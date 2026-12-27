@@ -1,0 +1,4 @@
+classTweaker	v1	official
+# Lets piece icons shrink the layers of the full block's icon.
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	activeLayerCount	I
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	layers	[Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;

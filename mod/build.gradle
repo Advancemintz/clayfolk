@@ -34,6 +34,14 @@ java {
 }
 
 loom {
+	accessWidenerPath = file("src/main/resources/clayfolk.classtweaker")
+	splitEnvironmentSourceSets()
+	mods {
+		clayfolk {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
 	runs {
 		configureEach {
 			vmArg "--enable-native-access=ALL-UNNAMED"
@@ -45,7 +53,7 @@ fabricApi {
 	configureTests {
 		createSourceSet = true
 		modId = "clayfolk-test"
-		enableClientGameTests = false
+		enableClientGameTests = true
 	}
 }
 

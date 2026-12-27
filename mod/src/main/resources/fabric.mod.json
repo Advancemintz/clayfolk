@@ -6,8 +6,10 @@
 	"description": "Tiny clay people build cities and try to work out what you are.",
 	"license": "All-Rights-Reserved",
 	"environment": "*",
+	"accessWidener": "clayfolk.classtweaker",
 	"entrypoints": {
-		"main": ["dev.clayfolk.Clayfolk"]
+		"main": ["dev.clayfolk.Clayfolk"],
+		"client": ["dev.clayfolk.client.ClayfolkClient"]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",

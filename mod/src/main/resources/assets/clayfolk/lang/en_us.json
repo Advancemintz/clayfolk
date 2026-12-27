@@ -1,0 +1,8 @@
+{
+	"block.clayfolk.mini_block": "Mini Block",
+	"item.clayfolk.chisel": "Chisel",
+	"item.clayfolk.piece.cube": "Tiny %s",
+	"item.clayfolk.piece.slab": "Tiny %s Slab",
+	"item.clayfolk.piece.post": "Tiny %s Post",
+	"message.clayfolk.need_pieces": "You need %s matching pieces to make a block"
+}

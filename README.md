@@ -2,7 +2,9 @@
 
 A planned Minecraft mod about tiny clay people and the unknown giant they live near: you. The design is in `docs/HANDOFF.md`.
 
-**Stages 1 and 2 are done:** the city simulation in Rust, and a bare Fabric mod that runs it inside Minecraft 26.4.1. There is nothing to see in the world yet.
+**Stages 1 to 3 are done:** the city simulation in Rust, a Fabric mod that runs it inside Minecraft 26.4.1, and mini blocks to build with. The clay people themselves are not in the world yet.
+
+![A sample village made of quarter-size pieces](docs/images/sample-village.png)
 
 | Folder | What it is |
 |---|---|
@@ -14,11 +16,26 @@ A planned Minecraft mod about tiny clay people and the unknown giant they live n
 
 ## The mod
 
-Put `clayfolk-0.2.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Then type `/clayfolk` to see how the simulation is doing.
+Put `clayfolk-0.3.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Then type `/clayfolk` to see how the simulation is doing.
 
 - The simulation runs on its own thread, so slow cities cannot hold up the game.
 - If the core cannot load or fails, cities pause, the log says why, and the game carries on.
 - **Cities are not saved yet.** They start again from day 0 each time the world opens. Saving is planned for stage 5.
+
+### Mini blocks
+
+One block can hold 64 pieces, each a quarter of a block wide. Any ordinary full block can become pieces.
+
+| To do this | Do this |
+|---|---|
+| Make a chisel | Craft an iron ingot diagonally above a stick |
+| Split a block into 64 pieces | Chisel in main hand, block in the other, right-click |
+| Change shape (cube, slab, post) | The same, with pieces in the other hand |
+| Turn 64 pieces back into a block | The same, while sneaking |
+| Place a piece | Right-click with it |
+| Remove one piece | Hit it with the chisel |
+| Remove everything in that block | Break it with anything else. All pieces drop |
+| Build the sample village | `/clayfolk village` (needs cheats). It only fills empty air |
 
 To build it (needs JDK 25, plus the tools listed in `build-natives.sh`):
 
@@ -28,8 +45,11 @@ cd mod
 ./gradlew build bridgeCheck           # the jar goes in build/libs
 ./gradlew runGameTest                 # tests inside a real server
 ./gradlew runGameTestPaused           # the same with the core missing
+./gradlew runClientGameTest           # plays the real game and takes screenshots
 ./gradlew build gametestJar && ./run-packaged.sh   # finished jar on a Fabric server
 ```
+
+On a machine with no screen, run `runClientGameTest` under `xvfb-run` with `SDL_VIDEO_FORCE_EGL=1` and `SDL_VIDEO_X11_FORCE_EGL=1` set.
 
 Tested on Linux x86-64 only. The Windows, Mac and Linux ARM cores are built and have the right functions, but have not been run.
 
@@ -69,6 +89,15 @@ The slowest ticks are probably when every stray moves at once, four times a day.
 
 The target is 2,000 us (2 ms). This covers city and stray logic only. It does **not** include Minecraft, finding routes around terrain, placing blocks or sending packets.
 
+**Drawing.** The sample village is 265 blocks holding 3,247 pieces. It draws 4,859 faces instead of 19,482, because hidden faces are skipped and touching ones are merged. Working them all out takes 4 to 8 ms, and only happens when something changes.
+
+| View | Frame time, average of 4 runs |
+|---|---|
+| Empty field | 31.6 ms |
+| Same view with the village | 34.4 ms |
+
+The village added 6-11% in each run. This machine has no graphics card, so the processor drew everything. A real graphics card has not been tested.
+
 ## Changes from the design's starting numbers
 
 - Soldiers with no city (strays) appear in explored land, like mobs. They join cities, fight, die out, or found a camp once 4 gather near clay. City deserters become strays too.
@@ -84,6 +113,9 @@ The target is 2,000 us (2 ms). This covers city and stray logic only. It does **
 
 ## Simplified for now
 
+- Pieces come in three shapes. Stairs, windows and doors come later.
+- The outline around a mini block shows the whole block, not the piece you are aiming at.
+- Pieces of logs always stand upright.
 - Soldiers walk in straight lines. Terrain, water and roads are ignored.
 - Only clay is tracked, not wood, stone or other materials.
 - Predators are a chance of loss per trip and per night. There is no weather, trade, giants or players.

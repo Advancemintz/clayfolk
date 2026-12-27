@@ -1,6 +1,6 @@
 # Handoff: Clayfolk (clay city mod)
 
-Version 2, updated 2026-12-27 after a second planning chat. **Code for stages 1 and 2 exists in the `clayfolk` project; there is no repo.** The user first stopped an early start on the simulator with "Don't build anything yet we are still planning". The user later approved stage 1 (the simulator) and stage 2 (a bare Fabric mod that runs it), and both are done. Do not start stage 3 (mini blocks) until the user says so.
+Version 2, updated 2026-12-27 after a second planning chat. **Code for stages 1 to 3 exists in the private GitHub repo `Advancemintz/clayfolk`.** The user first stopped an early start on the simulator with "Don't build anything yet we are still planning". The user later approved stage 1 (the simulator), stage 2 (a bare Fabric mod that runs it) and stage 3 (mini blocks), and all are done. Do not start stage 4 (soldiers and the hand companion) until the user says so.
 
 Labels used here:
 - **[User]**: the user asked for or decided this.
@@ -138,7 +138,7 @@ Reference low-cost server: 2 vCPU, 4 GB RAM, 2.5-3 GB heap, G1, compact object h
 - One normal block holds a 4x4x4 grid of pieces, so 64 pieces, each 1/4 block wide.
 - A soldier is about 0.4 blocks tall, or 1.6 pieces.
 - Piece shapes: cube, stair, slab, fence, window, door.
-- A 16-entry palette per block needs 32 bytes of index data. **Watch out:** each material and shape combination needs a palette entry, so allow more than 16 or a wider index.
+- A 16-entry palette per block needs 32 bytes of index data. **Watch out:** each material and shape combination needs a palette entry, so allow more than 16 or a wider index. **Built in stage 3:** one byte per piece (64 bytes), so all 64 can differ.
 - Merge a block's pieces into one model and rebuild it only on change.
 - Buildings have real interiors. Soldiers place pieces one at a time. Blueprints are data files listing pieces in build order.
 - Players get a chisel for single pieces. Normal tools break the whole section.
@@ -449,7 +449,7 @@ The first version is one small story: *you find a camp, they notice you, and wha
 
 ## 19. Stage 1: the simulator (done)
 
-This was the original brief. Results are in `README.md`. Stage 2, the Java-to-Rust bridge, is also done. Next is stage 3, the mini block prototype.
+This was the original brief. Results are in `README.md`. Stage 2 (the Java-to-Rust bridge) and stage 3 (the mini block prototype) are also done. Next is stage 4, one soldier walking and one riding in the player's hand.
 
 Create a Rust workspace with a Minecraft-free core library and a command-line simulator. Suggested names: `clay-core` and `clay-sim`.
 
