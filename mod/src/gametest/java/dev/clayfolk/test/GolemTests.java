@@ -115,6 +115,7 @@ public final class GolemTests {
         Steps.visit(test, p);
         int[] stage = {0};
         GolemMob[] it = {null};
+        BlockPos[] built = {null};
         java.util.Set<Integer> before = new java.util.HashSet<>(); // the test world is kept between runs
         test.onEachTick(() -> {
             Site s = cities.places().stream().findFirst().orElse(null);
@@ -133,6 +134,14 @@ public final class GolemTests {
                     if (here.isEmpty()) return;
                     it[0] = here.getFirst();
                     test.assertTrue(here.size() == 1 && it[0].city == s.city && it[0].getHealth() == 40, "raised " + here);
+                    if (built[0] == null) {
+                        // Something gets built right where it stands, and it has to move.
+                        built[0] = it[0].blockPosition();
+                        test.getLevel().setBlockAndUpdate(built[0], Blocks.STONE.defaultBlockState());
+                        return;
+                    }
+                    if (it[0].getBoundingBox().intersects(new AABB(built[0]).deflate(0.1))) return;
+                    test.getLevel().setBlockAndUpdate(built[0], Blocks.AIR.defaultBlockState());
                     // A war party goes out, and the giant goes with it.
                     test.assertTrue(!it[0].isFighting() && cities.attempt(p, "kill"), "no war party");
                     stage[0]++;
