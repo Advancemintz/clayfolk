@@ -6,17 +6,17 @@ import java.nio.file.Path;
 
 /**
  * Runs the real native core from plain Java, without Minecraft.
- * Arguments: library file, balance file.
+ * Arguments: library file, or "bundled" for the one in the jar, and balance file.
  */
 public final class BridgeCheck {
     public static void main(String[] args) throws Exception {
-        Path lib = Path.of(args[0]);
+        Path lib = args[0].equals("bundled") ? null : Path.of(args[0]);
         String config = Files.readString(Path.of(args[1]));
 
         expect(NativeFiles.resourceName("Windows 11", "amd64").equals("natives/windows-x86_64/clay_ffi.dll"), "Windows name");
         expect(NativeFiles.resourceName("Mac OS X", "aarch64").equals("natives/macos-aarch64/libclay_ffi.dylib"), "Mac name");
         fails(() -> NativeFiles.resourceName("Linux", "riscv64"), "riscv64");
-        fails(() -> ClayCore.start(lib.resolveSibling("missing.so"), config, 1, 1), "Could not load");
+        fails(() -> ClayCore.start(Path.of("missing.so").toAbsolutePath(), config, 1, 1), "Could not load");
         fails(() -> ClayCore.start(lib, "nonsense", 1, 1), "did not start");
 
         ClayCore.Status first = run(lib, config, 1);

@@ -137,7 +137,9 @@ public final class Clayfolk implements ModInitializer {
         return 1;
     }
 
-    private static int fail(CommandSourceStack to, String text) {
+    /** While cities are paused, the reason why says more than whatever a command could not find. */
+    private static int fail(CommandSourceStack to, String wrong) {
+        String text = CITIES.paused() ? CITIES.describe() : wrong;
         to.sendFailure(Component.literal(text));
         return 0;
     }

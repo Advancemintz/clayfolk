@@ -9,6 +9,7 @@ import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -35,36 +36,67 @@ final class Builder {
 
     private Builder() {}
 
-    /** Looks for a fairly flat, dry place near where the core says the city is. */
-    static Site settle(ServerLevel level, CoreView.City city, int x, int z) {
-        BlockPos best = null;
-        int bestScore = Integer.MAX_VALUE;
-        for (int r = 0; r <= 30 && bestScore > 2 + r / 6; r += 3) {
-            for (int k = 0; k < Math.max(1, r * 2); k++) {
-                double a = Math.PI * k / Math.max(1, r);
-                int cx = x + (int) Math.round(r * Math.cos(a)), cz = z + (int) Math.round(r * Math.sin(a));
-                int y = Ground.top(level, cx, cz);
-                if (y == Ground.NONE || !Ground.clear(level, cx, y, cz, 3)) continue;
-                int score = r / 6;
-                for (int dx = -9; dx <= 9; dx += 3) {
-                    for (int dz = -9; dz <= 9; dz += 3) {
-                        int h = Ground.top(level, cx + dx, cz + dz);
-                        score += h == Ground.NONE ? 6 : Math.max(0, Math.abs(h - y) - 1);
-                        if (h != Ground.NONE && !Ground.clear(level, cx + dx, h, cz + dz, 3)) score++;
-                    }
-                }
-                if (score < bestScore) {
-                    bestScore = score;
-                    best = new BlockPos(cx, y, cz);
+    /** Reads every plan now, rather than from the disk while someone is playing. */
+    static void ready() {
+        for (String plan : ORDER) Blueprint.get(plan);
+    }
+
+    /** Looks for a fairly flat, dry place near where the core says a city is, a little each tick. */
+    static final class Survey {
+        /** How far out to look, and how far out that needs to read. */
+        private static final int MOST = 30;
+        static final int REACH = MOST + 9 + 1;
+
+        final CoreView.City city;
+        final BlockPos near;
+        private final ServerLevel level;
+        private BlockPos best;
+        private int bestScore = Integer.MAX_VALUE, r, k;
+
+        Survey(ServerLevel level, CoreView.City city, BlockPos near) {
+            this.level = level;
+            this.city = city;
+            this.near = near;
+        }
+
+        /** True once finished, or false if there is more to do after {@code nanos}. The area must be loaded. */
+        boolean look(long nanos) {
+            long until = System.nanoTime() + nanos;
+            for (; r <= MOST && bestScore > 2 + r / 6; r += 3, k = 0) {
+                for (; k < Math.max(1, r * 2); k++) {
+                    if (System.nanoTime() - until > 0) return false;
+                    double a = Math.PI * k / Math.max(1, r);
+                    consider(near.getX() + (int) Math.round(r * Math.cos(a)), near.getZ() + (int) Math.round(r * Math.sin(a)));
                 }
             }
+            return true;
         }
-        if (best == null) return null; // all water: they stay out of sight
-        return new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
+
+        private void consider(int cx, int cz) {
+            int y = Ground.top(level, cx, cz);
+            if (y == Ground.NONE || !Ground.clear(level, cx, y, cz, 3)) return;
+            int score = r / 6;
+            for (int dx = -9; dx <= 9; dx += 3) {
+                for (int dz = -9; dz <= 9; dz += 3) {
+                    int h = Ground.top(level, cx + dx, cz + dz);
+                    score += h == Ground.NONE ? 6 : Math.max(0, Math.abs(h - y) - 1);
+                    if (h != Ground.NONE && !Ground.clear(level, cx + dx, h, cz + dz, 3)) score++;
+                }
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = new BlockPos(cx, y, cz);
+            }
+        }
+
+        /** Where the city goes, or null if it is all water: they stay out of sight. */
+        Site site() {
+            return best == null ? null : new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
+        }
     }
 
     /** Adds what is missing. Slowly when watched, quickly when catching up. */
-    static void work(ServerLevel level, Site site, CoreView.City city) {
+    static void work(ServerLevel level, Site site, CoreView.City city, long until) {
         hearth(level, site);
         long target = city.buildings() * PIECES_PER_CLAY;
         int up = 0;
@@ -82,7 +114,7 @@ final class Builder {
         long behind = b.plan.equals("tent") ? 1000 : target - up;
         int batch = behind > 48 ? 48 : behind > 8 ? 2 : 1;
         if (batch == 1 && level.getGameTime() % 10 != 0) return;
-        raise(level, site, b, batch, batch < 48);
+        raise(level, site, b, batch, batch < 48, until);
     }
 
     private static void hearth(ServerLevel level, Site site) {
@@ -127,7 +159,7 @@ final class Builder {
 
     static void paint(ServerLevel level, Site site) {
         for (Site.Building b : site.buildings) {
-            if (b.plan.startsWith("mural") && !b.finished()) raise(level, site, b, 2, true);
+            if (b.plan.startsWith("mural") && !b.finished()) raise(level, site, b, 2, true, Long.MAX_VALUE);
         }
     }
 
@@ -189,15 +221,25 @@ final class Builder {
         return high;
     }
 
-    private static void raise(ServerLevel level, Site site, Site.Building b, int count, boolean noisy) {
+    /** Puts up {@code count} pieces, or as many as there is time for, but always a few. */
+    private static void raise(ServerLevel level, Site site, Site.Building b, int count, boolean noisy, long until) {
+        // Each block is changed once however many of its pieces go up, as every change is sent to players.
+        Map<BlockPos, PieceGrid> changed = new LinkedHashMap<>();
+        fill(level, site, b, count, noisy, until, changed);
+        changed.forEach((at, grid) -> {
+            if (level.getBlockEntity(at) instanceof MiniBlockEntity m) m.setGrid(grid);
+        });
+    }
+
+    private static void fill(ServerLevel level, Site site, Site.Building b, int count, boolean noisy, long until, Map<BlockPos, PieceGrid> changed) {
         Blueprint bp = b.blueprint();
         if (b.done == 0) footing(level, site, b);
-        for (int i = 0; i < count && !b.finished(); i++) {
+        for (int i = 0; i < count && !b.finished() && (i < 4 || System.nanoTime() - until < 0); i++) {
             Blueprint.Part part = bp.parts().get(b.done);
             Cell cell = cell(b, bp.turned(part, b.turns));
             Block material = material(site, part.kind());
             Shape shape = part.kind() == 'p' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
-            if (!put(level, cell, new Piece(material, shape))) return; // someone is standing there
+            if (!put(level, cell, new Piece(material, shape), changed)) return; // someone is standing there
             b.done++;
             if (noisy && i == 0) {
                 var sound = material.defaultBlockState().getSounds(level);
@@ -257,7 +299,7 @@ final class Builder {
     }
 
     /** False only if a player is in the way right now. Blocked cells are skipped for good. */
-    private static boolean put(ServerLevel level, Cell cell, Piece piece) {
+    private static boolean put(ServerLevel level, Cell cell, Piece piece, Map<BlockPos, PieceGrid> changed) {
         BlockState s = level.getBlockState(cell.block());
         boolean road = Road.is(s), mini = s.is(MiniContent.MINI_BLOCK) && !road;
         if (!mini && !free(level, cell.block())) return true;
@@ -265,9 +307,9 @@ final class Builder {
         for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return false;
         if (road) level.removeBlock(cell.block(), false);
         if (!mini) level.setBlock(cell.block(), MiniContent.MINI_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
-        if (level.getBlockEntity(cell.block()) instanceof MiniBlockEntity m && m.grid().get(cell.x(), cell.y(), cell.z()) == null) {
-            m.setGrid(m.grid().with(cell.x(), cell.y(), cell.z(), piece));
-        }
+        PieceGrid grid = changed.get(cell.block());
+        if (grid == null && level.getBlockEntity(cell.block()) instanceof MiniBlockEntity m) grid = m.grid();
+        if (grid != null && grid.get(cell.x(), cell.y(), cell.z()) == null) changed.put(cell.block(), grid.with(cell.x(), cell.y(), cell.z(), piece));
         return true;
     }
 

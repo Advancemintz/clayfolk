@@ -121,7 +121,7 @@ All but the first need cheats.
 
 - The simulation runs on its own thread, so slow cities cannot hold up the game.
 - Cities, soldiers and opinions are saved with the world.
-- If the core cannot load or fails, cities pause, the log says why, and the game carries on.
+- If the core cannot load or fails, cities pause, `/clayfolk` and the log say why, and the game carries on. Saved cities are kept.
 
 ### Mini blocks
 
@@ -146,15 +146,19 @@ cd mod
 ./gradlew runGameTest                 # tests inside a real server
 ./gradlew runGameTestPaused           # the same with the core missing
 ./gradlew runClientGameTest           # plays the real game and takes screenshots
+CLAYFOLK_EULA=true ./gradlew duoTest  # a dedicated server and two real players, about 2 minutes
+CLAYFOLK_EULA=true CLAYFOLK_BENCH=crowd ./gradlew bench   # server tick times with three cities; run nothing else meanwhile
 CLAYFOLK_SEEDS=a,b ./gradlew runClientGameTest   # the terrain part on seeds you choose
 ./gradlew build gametestJar && ./run-packaged.sh   # finished jar on a Fabric server
 ```
 
 The longer play tests, the two-player test and the load test are described in [docs/TESTING.md](docs/TESTING.md).
 
+`duoTest` and `bench` start a real Minecraft server, so they need `CLAYFOLK_EULA=true`, which means you accept [Minecraft's EULA](https://aka.ms/MinecraftEULA).
+
 On a machine with no screen, run `runClientGameTest` under `xvfb-run` with `SDL_VIDEO_FORCE_EGL=1` and `SDL_VIDEO_X11_FORCE_EGL=1` set. If Minecraft's asset servers are blocked, add `-x downloadAssets`: it runs without sounds.
 
-Tested on Linux x86-64 only. The Windows, Mac and Linux ARM cores are built and have the right functions, but have not been run.
+The same finished jar has been started on real Windows, macOS (Apple silicon and Intel) and Linux x86-64 servers, both with its core and with the core missing: see `.github/workflows/platforms.yml`. The game window has only been run on Linux, and the Linux ARM core has not been run.
 
 ## Running the simulator
 
@@ -194,15 +198,24 @@ The slowest ticks are probably when every stray moves at once, four times a day.
 
 The target is 2,000 us (2 ms). This covers city and stray logic only. The next table covers the rest.
 
-**Inside Minecraft.** The mod's share of each server tick, with one player and one camp growing into a village over 7 skipped days:
+**Inside Minecraft.** Measured on a dedicated server with stand-in players, on a 4-core 2.1 GHz Xeon, one run each. The mod's share of each server tick, with one player and one camp growing into a village over 7 skipped days (`CLAYFOLK_BENCH=arrive`):
 
-| World seed | Mean | Slowest tick |
-|---|---|---|
-| clay (forest) | 1.0 ms | 37 ms |
-| hills (forest) | 0.5 ms | 12 ms |
-| river (mountain) | 0.9 ms | 34 ms |
+| World seed | Mean | 99% of ticks under | Slowest tick |
+|---|---|---|---|
+| clay (forest) | 0.9 ms | 8.6 ms | 22 ms |
+| hills (forest) | 0.7 ms | 10.6 ms | 17 ms |
+| river (mountain) | 0.8 ms | 7.3 ms | 22 ms |
 
-A whole tick is 50 ms, so the slowest ones could cause a small hitch. This does not include Minecraft's own handling of the soldiers sent to meet players. Several players at different cities have not been measured.
+Three cities of three factions, 345 soldiers and 31,542 pieces, with a player at each (`CLAYFOLK_BENCH=crowd`, seed clay):
+
+| | Mean | 99% of ticks under | Slowest tick |
+|---|---|---|---|
+| The mod, all three cities appearing at once | 2.1 ms | 13.0 ms | 21 ms |
+| The mod, once settled | 0.3 ms | 2.0 ms | 4 ms |
+| The whole server tick, once settled | 34.4 ms | 76.4 ms | 104 ms |
+| The whole server tick with the core missing | 33.1 ms | 69.4 ms | 97 ms |
+
+A whole tick is 50 ms. Most of it here is Minecraft itself, which has three separate places loaded on a slow machine. `/clayfolk` says what the slowest tick was mostly spent on.
 
 That was before walls and giants. Two runs of the clay seed with a thick wall and a long one built as well gave a mean of 0.7 and 0.8 ms and a slowest tick of 15 and 33 ms, none of the slow ticks spent on walls. On flat ground, planning and building a wall took 2 to 11 ms in its slowest tick, and most ticks took under 1 ms. Finished walls are ordinary blocks and cost nothing more. With streets and roads as well, one run of the clay seed gave a mean of 1.0 ms and a slowest tick of 23 ms. Planning a leg of road took up to 18 ms there.
 

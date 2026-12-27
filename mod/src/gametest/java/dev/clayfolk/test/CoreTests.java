@@ -36,6 +36,12 @@ public final class CoreTests {
     public void commandAnswers(GameTestHelper test) {
         var server = test.getLevel().getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "clayfolk");
+        String says = Clayfolk.cities().describe();
+        if (MISSING) {
+            test.assertTrue(says.contains("cities are paused: Could not load the Clayfolk core on ") && says.contains("missing"), "unclear: " + says);
+        } else {
+            test.assertTrue(says.startsWith("Clayfolk day "), "not running: " + says);
+        }
         test.succeed();
     }
 }

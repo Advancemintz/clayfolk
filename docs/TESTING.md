@@ -17,7 +17,7 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |
-| Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. **Not run on a dedicated server with two players**, because that needs Minecraft's EULA accepted. The mod itself is tested on Fabric's dedicated test server |
+| Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. On a dedicated server, `duoTest` compares camps, soldiers and pieces through fighting, travel, relogging and the core failing. It passed 73 checks. It needs Minecraft's EULA accepted |
 | A cheap host copes | **Pass** | Auto, see below |
 | Safe without the Rust library | **Pass** | Auto: the server test suite passes with it missing. Cities pause and the log says why |
 
@@ -32,7 +32,7 @@ Dedicated server limited to 2 processors and 2 GB, 3 players, each at a large vi
 
 In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft's own mobs and chunks. A virtual machine's processors are not the same as your host's.
 
-**Fixed hitch:** a single tick could take 0.7 to 1.7 seconds as a city first loaded. The mod took a chunk as loaded while it was still loading, and reading it made the server wait. It now leaves such chunks for later. In two runs side by side after the fix, the slowest tick was 0.1 seconds. Any tick over 0.1 seconds is logged as "A tick took ..." with the step that was slow.
+**Known hitch:** now and then a single tick takes 0.1 to 0.2 seconds as a city first loads. In two early runs one took 0.7 and 1.1 seconds. Likely causes have since been fixed: waiting for chunks still being made, and doing path finding, clay pits and placing cities in one go. In a later run the slowest tick with cities in view was 52 ms. On 2 processors and 2 GB, Java itself also stops everything for 30 to 70 ms now and then to free memory, and that time is blamed on whatever step was running. Any tick over 0.1 seconds is now logged as "A tick took ..." with the step that was slow.
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 

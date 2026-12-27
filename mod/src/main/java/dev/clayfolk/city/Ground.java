@@ -18,7 +18,11 @@ public final class Ground {
 
     private Ground() {}
 
-    /** Whether it can be read right now. The game's own hasChunk also says yes while a chunk is still loading, and reading it then stops the server until it is done. */
+    /**
+     * Whether this spot can be read at once. {@code hasChunk} is not enough: it
+     * is already true for chunks still being made, and reading one of those
+     * holds up the whole game until it is ready.
+     */
     public static boolean loaded(Level level, int x, int z) {
         return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
     }

@@ -49,8 +49,8 @@ public final class WildClientTest implements FabricClientGameTest {
         for (int i = 0; i < 12; i++) game.waitTicks(20);
         look(game, world, c, 11, "wild-village-" + seed);
         Clayfolk.LOG.info("Seed {}: {}", seed, server.computeOnServer(s -> Clayfolk.cities().describe()));
-        double[] pace = server.computeOnServer(s -> Clayfolk.cities().pace());
-        if (pace[0] > 5) throw new AssertionError("the clay people use " + pace[0] + " ms of every tick");
+        double pace = server.computeOnServer(s -> Clayfolk.cities().pace().mean());
+        if (pace > 5) throw new AssertionError("the clay people use " + pace + " ms of every tick");
         int up = server.computeOnServer(s -> site.piecesUp());
         if (up < 100) throw new AssertionError("only " + up + " pieces were built in seed " + seed);
     }

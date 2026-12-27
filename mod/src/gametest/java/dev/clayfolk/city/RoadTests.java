@@ -254,7 +254,7 @@ public final class RoadTests {
             test.assertTrue(pads.stream().anyMatch(p -> p.getX() == col), "no pad at " + x);
         }
         // Soldiers on their way to a pit can still use it.
-        test.assertTrue(Route.find(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).found, "pads block the way");
+        test.assertTrue(new Route.Search(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).look(10_000_000_000L).found, "pads block the way");
         BlockPos taken = pads.get(pads.size() / 2);
         level.removeBlock(taken, false);
         for (int tier : new int[] {Road.GRAVEL, Road.STONE}) {
@@ -271,7 +271,7 @@ public final class RoadTests {
         double feet = Ground.feet(level, on.getX() + 0.5, on.getZ() + 0.5, on.getY());
         test.assertTrue(feet > on.getY() && feet < on.getY() + 0.5, "they walk at " + feet + ", not on the deck");
         level.setBlockAndUpdate(taken, Blocks.AIR.defaultBlockState());
-        test.assertTrue(Route.find(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).open(level), "the bridge blocks the way");
+        test.assertTrue(new Route.Search(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).look(10_000_000_000L).open(level), "the bridge blocks the way");
         for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()), "changed " + e);
         test.succeed();
     }

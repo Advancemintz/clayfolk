@@ -75,6 +75,18 @@ public final class ClientFolk {
         return PICTURES.size();
     }
 
+    /** Every city this client knows, with the core's clock minus the game's, for tests. */
+    public static Map<Packets.Seen, Long> known() {
+        Map<Packets.Seen, Long> out = new HashMap<>();
+        for (City c : CITIES.values()) out.put(new Packets.Seen(c.scene, c.soldiers), c.ahead);
+        return out;
+    }
+
+    /** The picture of one soldier, or null, for tests. */
+    public static SoldierMob picture(int city, long soldier) {
+        return PICTURES.get(new Key(city, soldier));
+    }
+
     /** Everyone on show, for tests. */
     public static List<SoldierMob> all() {
         return List.copyOf(PICTURES.values());
