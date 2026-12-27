@@ -451,7 +451,7 @@ public final class Cities {
                 m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
     }
 
-    private void tell(JsonObject n) {
+    void tell(JsonObject n) {
         int id = n.get("city").getAsInt();
         Site s = site(id);
         String kind = n.get("kind").getAsString();
@@ -466,6 +466,8 @@ public final class Cities {
                 near(s, 96, Component.translatable("message.clayfolk.stage", s.name(), Component.translatable("stage.clayfolk." + stage)));
             }
             case "moved" -> near(s, 128, Component.translatable("message.clayfolk.moved", s.name()));
+            case "leaving" -> near(s, 128, Component.translatable("message.clayfolk.leaving", s.name(), name(n.get("to").getAsInt())));
+            case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> director.battle(s, n);
@@ -474,6 +476,11 @@ public final class Cities {
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
+    }
+
+    /** What a city is called, whether or not it has a place in the world. */
+    private String name(int city) {
+        return Faction.of(view.all().get(city).faction()).cityName(city);
     }
 
     void near(Site s, double range, Component text) {
@@ -768,10 +775,12 @@ public final class Cities {
             }]++;
         }
         CoreView.Relation r = c.relations().get(p.getStringUUID());
+        CoreView.Status h = c.status();
         ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
                 Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
-                c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most())));
+                c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
+                h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety())));
     }
 
     public void wave(ServerPlayer p) {
@@ -953,7 +962,8 @@ public final class Cities {
             CoreView.City c = view.cities().get(site.city);
             if (c == null) continue;
             out.append("\n").append(site.name()).append(" (").append(site.folk().title).append(") at ").append(site.center.toShortString())
-                    .append(": ").append(c.people()).append(" people, ").append(site.piecesUp()).append(" pieces built");
+                    .append(": ").append(c.people()).append(" people, ").append(site.piecesUp()).append(" pieces built, health ").append(c.status().health()).append("%, ")
+                    .append(Component.translatable("plan.clayfolk." + c.status().plan()).getString());
         }
         double[] pace = pace();
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most", pace[0], pace[1]));

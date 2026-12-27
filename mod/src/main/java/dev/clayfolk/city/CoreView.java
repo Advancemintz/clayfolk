@@ -14,7 +14,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
     public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Map<String, Relation> relations) {}
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations) {}
+
+    /** How a city is doing, each from 0 to 100, and what it has decided to do: grow, hold, gather, recover or join. */
+    public record Status(int health, int people, int food, int supply, int homes, int safety, String plan) {}
 
     public record March(long fromX, long fromZ, long start, long end) {}
 
@@ -88,6 +91,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4)));
         }
         JsonArray w = o.getAsJsonArray("wall");
+        JsonObject d = o.getAsJsonObject("status");
+        Status status = new Status(d.get("health").getAsInt(), d.get("people").getAsInt(), d.get("food").getAsInt(), d.get("supply").getAsInt(),
+                d.get("homes").getAsInt(), d.get("safety").getAsInt(), d.get("plan").getAsString());
         Map<String, Relation> relations = new HashMap<>();
         for (JsonElement e : o.getAsJsonArray("relations")) {
             JsonObject r = e.getAsJsonObject();
@@ -97,7 +103,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4)), relations);
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4)), status, relations);
     }
 
     private static int i(JsonArray a, int i) {
