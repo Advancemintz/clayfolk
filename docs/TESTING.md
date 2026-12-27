@@ -32,7 +32,7 @@ Dedicated server limited to 2 processors and 2 GB, 3 players, each at a large vi
 
 In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft's own mobs and chunks. A virtual machine's processors are not the same as your host's.
 
-**Known hitch:** now and then a single tick takes 0.1 to 0.2 seconds as a city first loads. In two early runs one took 0.7 and 1.1 seconds. The cause was not pinned down, since it did not come back while being recorded. Any tick over 0.1 seconds is now logged as "A tick took ..." with the step that was slow.
+**Fixed hitch:** a single tick could take 0.7 to 1.7 seconds as a city first loaded. The mod took a chunk as loaded while it was still loading, and reading it made the server wait. It now leaves such chunks for later. In two runs side by side after the fix, the slowest tick was 0.1 seconds. Any tick over 0.1 seconds is logged as "A tick took ..." with the step that was slow.
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
