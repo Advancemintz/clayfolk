@@ -13,7 +13,7 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Growth stalls when clay runs out | **Pass** | Auto: 40 worlds gained 450 people with clay and lost 65 without it |
 | Two factions fight unprompted, and fights end | **Pass** | Simulator: 39 raids in 20 worlds, 17 won by the attackers. In the game: a raid is watched until it ends |
 | The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
-| Giants: a fair fight, a clean death | **Cannot be tested** | Giants are not built. See the decision in the design's stage 11 |
+| Giants: a fair fight, a clean death | **Dies cleanly; fairness not tried by a person** | Auto: the giant game tests fight them and check that they simply die and leave clay. Whether a fight feels fair needs someone to play it |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |

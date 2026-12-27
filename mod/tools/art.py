@@ -64,6 +64,39 @@ for name,(clay,cloth,trim) in LOOK.items():
         if name=='porcelain':
             for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:trim if y==2 else cloth if y==1 and x%2 else None)
     im.save(R+f'textures/entity/soldier/{name}.png'); im.save(R+f'textures/item/soldier_{name}.png')
+# clay giants: rougher clay, painted bands, and cracks that spread in three steps
+os.makedirs(R+'textures/entity/golem',exist_ok=True)
+for name,(clay,cloth,trim) in LOOK.items():
+    if name=='stray': continue
+    rnd=random.Random(name+' golem'); clay,cloth,trim=map(hx,(clay,cloth,trim))
+    im=Image.new('RGBA',(64,64)); px=im.load()
+    for p in ('head','body','arm','leg'):
+        for f,(x0,y0,w,h) in faces(p).items():
+            for y in range(h):
+                for x in range(w):
+                    c=sh(clay,rnd.uniform(.82,1.04)*(1.02-.16*y/h))
+                    if f not in('top','bottom'):
+                        if p=='body' and y in(4,7): c=sh(trim,rnd.uniform(.9,1.05))
+                        if p=='body' and y in(5,6): c=trim if (x+y)%3==0 else sh(cloth,rnd.uniform(.9,1.05))
+                        if p=='arm' and y in(3,8): c=sh(cloth,rnd.uniform(.9,1.05))
+                        if p=='arm' and y>9 or p=='leg' and y>9: c=sh(clay,rnd.uniform(.6,.75))
+                    px[x0+x,y0+y]=c+(255,)
+    x0,y0,_,_=faces('head')['front']
+    for x in range(1,7): px[x0+x,y0+2]=sh(clay,.6)+(255,) # heavy brow
+    for ex in(1,2,5,6): px[x0+ex,y0+3]=(255,214,110,255); px[x0+ex,y0+4]=(226,140,52,255)
+    for x in(2,3,4,5): px[x0+x,y0+6]=sh(clay,.5)+(255,)
+    for level in range(3):
+        if level:
+            for p,n in(('head',2),('body',4),('arm',3),('leg',2)):
+                for f in('front','back','left','right'):
+                    a,b,w,h=faces(p)[f]
+                    for _ in range(n*level//2+(rnd.random()<.5)):
+                        x,y=rnd.randrange(w),rnd.randrange(h)
+                        for _ in range(3+3*level):
+                            px[a+x,b+y]=sh(clay,.34)+(255,)
+                            if rnd.random()<.65: y=min(h-1,y+1)
+                            else: x=max(0,min(w-1,x+rnd.choice((-1,1))))
+        im.save(R+f'textures/entity/golem/{name}_{level}.png')
 # the figure held in the hand, using the same skins. 1 skin pixel = 0.4 of a model unit
 U=0.4
 def el(part,x,y,z,grow=0,scale=1):
@@ -106,6 +139,7 @@ for y in range(16):
 im.save(R+'textures/block/trade_mat.png')
 L=json.load(open(R+'lang/en_us.json'))
 L.update({
+"entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
 "block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
 "tooltip.clayfolk.stray":"Belongs to nobody but you","tooltip.clayfolk.from":"From %s","tooltip.clayfolk.hurt":"Knocked out. Hold a clay ball in your other hand to mend",

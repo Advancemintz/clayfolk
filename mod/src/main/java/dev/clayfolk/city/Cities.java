@@ -6,6 +6,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -547,6 +548,8 @@ public final class Cities {
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> director.battle(s, n);
+            case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
+                    GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
             default -> {}
         }
     }
@@ -590,6 +593,29 @@ public final class Cities {
 
     void borrow(int city, int count) {
         cityAct("borrow", city, "count", count);
+    }
+
+    /** Keeps a golem off raids while it deals with something here. */
+    void engage(GolemMob m, int ticks) {
+        cityAct("engage", m.city, "golem", m.golem, "ticks", ticks);
+    }
+
+    public void golemHurt(GolemMob m) {
+        cityAct("wound", m.city, "golem", m.golem, "health", (int) Math.ceil(m.getHealth()));
+        engage(m, 400);
+    }
+
+    public void golemFell(GolemMob m) {
+        cityAct("fell", m.city, "golem", m.golem);
+        director.fell(m);
+    }
+
+    /** For trying things out: the nearest city gets a giant. */
+    public boolean mould(double x, double z, GolemMob.Kind kind) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("mould", cityAt(at), "kind", kind.ordinal());
+        return true;
     }
 
     public void gift(ServerPlayer player, int city, int pieces) {
@@ -781,7 +807,7 @@ public final class Cities {
         CoreView.Relation r = c.relations().get(p.getStringUUID());
         ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
-                Arrays.stream(jobs).boxed().toList()));
+                Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList()));
     }
 
     public void wave(ServerPlayer p) {

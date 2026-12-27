@@ -8,6 +8,8 @@ pub struct Ledger {
     pub carried: i64,
     pub soldiers: i64,
     pub buildings: i64,
+    /// Golems at home, and the clay set aside for one being shaped.
+    pub golems: i64,
     pub ruins: i64,
     /// Strays and what they carry.
     pub strays: i64,
@@ -24,7 +26,7 @@ pub struct Ledger {
 impl Ledger {
     pub fn existing(&self) -> i64 {
         self.ground + self.held + self.stock + self.carried + self.soldiers
-            + self.buildings + self.ruins + self.strays + self.transit
+            + self.buildings + self.golems + self.ruins + self.strays + self.transit
     }
     pub fn used(&self) -> i64 {
         self.used_upkeep + self.used_fallen

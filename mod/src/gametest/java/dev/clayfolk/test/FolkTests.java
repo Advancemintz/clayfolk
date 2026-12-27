@@ -74,6 +74,7 @@ public final class FolkTests {
         test.setBlock(new BlockPos(6, 1, 7), Blocks.WATER);
         BlockPos goal = test.absolutePos(new BlockPos(7, 2, 1));
         SoldierMob m = SoldierMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(0, 2, 1))), SoldierMob.Role.STRAY, -1, -1, false);
+        m.setPersistenceRequired(); // or it despawns, being far from the player another test brings in
         StringBuilder trail = new StringBuilder();
         test.onEachTick(() -> {
             if (m.tickCount % 40 == 0 && trail.length() < 400) trail.append(test.relativePos(m.blockPosition()).toShortString()).append(m.getNavigation().getPath() == null ? " lost; " : m.getNavigation().getPath().canReach() ? " ok; " : " partial; ");

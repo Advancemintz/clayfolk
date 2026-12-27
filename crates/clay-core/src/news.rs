@@ -10,8 +10,14 @@ pub enum News {
     Stage { city: u32, stage: usize },
     Moved { city: u32 },
     Fell { city: u32 },
-    /// `from` is empty when the attackers were strays.
-    Raid { city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool },
+    /// `from` is empty when the attackers were strays. The last two list the
+    /// kinds of golem on each side at the start.
+    Raid {
+        city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool,
+        attacking_golems: Vec<usize>, defending_golems: Vec<usize>,
+    },
+    /// A golem of this kind was finished.
+    Golem { city: u32, golem: usize },
     /// A city changed how it deals with a giant.
     Turned { city: u32, player: String, from: crate::opinion::Approach, to: crate::opinion::Approach },
 }

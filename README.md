@@ -45,6 +45,15 @@ A knocked-out companion drops as an item and is never lost. It warns you of mons
 
 What each camp does about you depends on its faction and what you have done: keep away, study you, trade, leave gifts, drive you off or try to kill you. If that keeps failing, it tries something else. Large drawings in a village show what it thinks you are. Foxes, ocelots and untamed cats hunt the clay people, and rain slows them down.
 
+Towns and cities raise clay giants when they can spare the clay. They stand guard at home, march on rival cities, and come for players the city wants dead.
+
+| Giant | Raised by | Height | Clay blocks | Health |
+|---|---|---|---|---|
+| Clay Brute | Towns, up to 2 | 1 block | 8 | 40 |
+| Clay Golem | Cities, 1 | 3 blocks | 40 | 150 |
+
+A giant cracks as it is hurt, and a killed one simply dies, leaving half its clay behind.
+
 | Command | What it does |
 |---|---|
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
@@ -52,6 +61,7 @@ What each camp does about you depends on its faction and what you have done: kee
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
 | `/clayfolk raid` | Sends raiders to the nearest camp |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
+| `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
 | `/clayfolk village` | Builds the sample village |
 
 All but the first need cheats.
@@ -114,22 +124,22 @@ cargo test --release
 
 Measured on a 4-core Intel Xeon at 2.10 GHz.
 
-**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 113 camps founded in each by strays:
+**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 108 camps founded in each by strays:
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 72 | 5 | 11 | 17 | 7 | 5 |
+| 70 | 4 | 12 | 15 | 4 | 6 |
 
-All 20 worlds had at least one city on day 200. Each world averaged 39 raids, 17 of them won, and 23 camps saw fighting.
+All 20 worlds had at least one city on day 200. Each world averaged 56 raids, 27 of them won, and 28 camps saw fighting.
 
-**Strays.** Average per world: 3,201 appeared and 643 left cities. 1,264 joined a city, 541 founded 113 camps and 1,568 died.
+**Strays.** Average per world: 3,191 appeared and 638 left cities. 1,254 joined a city, 520 founded 108 camps and 1,593 died.
 
 **Speed.** One thread, one tick at a time, over a full day, with up to 200 bands of strays:
 
 | Soldiers | Mean | 99% of ticks under | Slowest tick |
 |---|---|---|---|
-| 5,000 | 0.6 us | 1.8 us | 442 us |
-| 10,000 | 1.3 us | 3.7 us | 553 us |
+| 5,000 | 0.9 us | 1.8 us | 379 us |
+| 10,000 | 1.7 us | 3.4 us | 466 us |
 
 The slowest ticks are probably when every stray moves at once, four times a day. Spreading that out should remove the spike.
 
@@ -176,6 +186,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Upkeep is 1 ball per soldier every 8 days, not 4.
 - Cities grow only if known clay will last: 30 days for a camp, 100 for a settlement, 150 after that. Without this, almost every camp became a town.
 - A town needs 3 deposits claimed over its lifetime, not 2.
+- Towns and cities with a giant sometimes go to war with their most serious rival. Cities seldom raided before, so giants never fought.
 - Work is split across threads only when a step has at least 1,000 events. Below that, extra threads made it slower.
 
 ## Simplified for now
@@ -186,8 +197,9 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Towns and cities use the same buildings as villages, only more of them.
 - Pieces come in three shapes. Stairs, windows and doors come later.
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
+- The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how much a camp can build. Stone and wood you give go into its next walls and floors, but it does not need any.
-- The chicken is the only mount. Taming, giants, walls, boats and siege weapons come later.
+- The chicken is the only mount. Taming, walls, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors.
 - If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is.

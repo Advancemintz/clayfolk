@@ -48,6 +48,7 @@ impl City {
         if self.away > 0 {
             return; // one raid at a time
         }
+        let golems = self.march_golems(cfg);
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
             self.remove_random();
@@ -57,72 +58,94 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         let attack = cfg.factions[self.faction].attack;
-        self.send_at(at, owner, Kind::Raid { from: self.id, party, dep, attack });
+        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems })));
     }
 
     fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
         (distance(self.pos, map.deposits[dep as usize].pos) * map.cfg.work.ticks_per_block) as u64
     }
 
-    pub(super) fn defend(&mut self, map: &Map, from: u32, party: i64, dep: u32, attack: i64) {
+    pub(super) fn defend(&mut self, map: &Map, raid: Raid) {
+        let Raid { from, dep, attack, .. } = raid;
+        let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
         let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep) else {
             // Nothing left to fight over.
-            let back = Kind::RaidBack { survivors: party, loot: 0, dep, pieces: 0, won: false };
-            return self.send_at(self.now + self.raid_walk(map, dep), from, back);
+            let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems };
+            return self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         };
         self.totals.raids_suffered += 1;
-        let guards = if self.marching { 0 } else { (self.pop * w.defend_percent + 99) / 100 };
-        let defense = cfg.factions[self.faction].defense;
-        let (a, dropped, won) = self.battle(cfg, party, attack, guards, defense);
-        self.news.push(News::Raid { city: self.id, from: Some(from), attackers: party, attackers_left: a, defenders: guards, won });
+        let (party, dropped, won) = self.battle(cfg, Some(from), party, attack);
         let (mut loot, mut pieces) = (0, 0);
         if won {
             pieces = self.close_holding(h);
-            let taken = self.stock.min(a * w.loot_pieces);
+            let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
             self.stock -= taken;
             loot = taken + dropped;
             self.send(Msg::Transfer { dep, to: from });
         } else {
             self.stock += dropped;
         }
-        let back = Kind::RaidBack { survivors: a, loot, dep, pieces, won };
-        self.send_at(self.now + self.raid_walk(map, dep), from, back);
+        let back = RaidBack { survivors: party.soldiers, loot, dep, pieces, won, golems: party.golems };
+        self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         self.update_stage(cfg);
     }
 
-    pub(super) fn raid_back(&mut self, map: &Map, survivors: i64, loot: i64, dep: u32, pieces: i64, won: bool) {
+    pub(super) fn raid_back(&mut self, map: &Map, raid: RaidBack) {
         // Only one raid is out at a time, so everyone missing has fallen.
         self.away = 0;
-        for _ in 0..survivors {
+        for _ in 0..raid.survivors {
             self.add_soldier();
         }
-        self.stock += loot;
-        if won {
+        self.golems.extend(raid.golems);
+        self.stock += raid.loot;
+        if raid.won {
             self.totals.raids_won += 1;
-            self.add_holding(map, dep, pieces);
+            self.add_holding(map, raid.dep, raid.pieces);
         }
         self.update_stage(&map.cfg);
     }
 
-    /// Fights until a side breaks. Returns surviving attackers, clay dropped
-    /// by the fallen, and whether the attackers won.
-    fn battle(&mut self, cfg: &Config, party: i64, attack: i64, guards: i64, defense: i64) -> (i64, i64, bool) {
-        let holds = |n: i64, start: i64| n > 0 && n * 100 > start * cfg.war.retreat_percent;
-        let (mut a, mut d) = (party, guards);
-        while holds(a, party) && holds(d, guards) {
-            // Each clash fells one soldier. Numbers and skill set the odds.
-            if self.rng.below(a * attack + d * defense) < a * attack {
-                d -= 1;
-                self.remove_random();
-            } else {
-                a -= 1;
-            }
+    /// Fights at home until a side breaks. Returns what is left of the
+    /// attackers, clay dropped by the fallen, and whether the attackers won.
+    fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64) -> (Force, i64, bool) {
+        let defense = cfg.factions[self.faction].defense;
+        // On the march nobody is ready to fight, big or small.
+        let mut us = Force { soldiers: 0, golems: Vec::new() };
+        if !self.marching {
+            us.soldiers = (self.pop * cfg.war.defend_percent + 99) / 100;
+            us.golems = std::mem::take(&mut self.golems);
         }
-        let fallen = party - a + guards - d;
-        let dropped = fallen * cfg.clay.fallen_pieces;
-        self.totals.fallen += fallen * cfg.clay.soldier_pieces - dropped;
-        (a, dropped, !holds(d, guards))
+        let kinds = |f: &Force| f.golems.iter().map(|g| g.kind).collect::<Vec<_>>();
+        let (attackers, defenders) = (them.soldiers, us.soldiers);
+        let (attacking_golems, defending_golems) = (kinds(&them), kinds(&us));
+
+        let holds = |n: i64, start: i64| n > 0 && n * 100 > start * cfg.war.retreat_percent;
+        let (a0, d0) = (them.units(cfg), us.units(cfg));
+        let (mut a, mut d) = (a0, d0);
+        let mut dropped = 0;
+        while holds(a, a0) && holds(d, d0) {
+            // Each clash fells one soldier, or hurts a golem as much as that.
+            // Numbers and skill set the odds.
+            let ours = self.rng.below(a * attack + d * defense) < a * attack;
+            let (soldier, golem) = (if ours { &mut us } else { &mut them }).suffer(cfg, &mut self.rng);
+            if ours && soldier {
+                self.remove_random();
+            }
+            if let Some(g) = golem {
+                dropped += self.mourn(g);
+            }
+            (a, d) = (them.units(cfg), us.units(cfg));
+        }
+        let fallen = attackers - them.soldiers + defenders - us.soldiers;
+        dropped += fallen * cfg.clay.fallen_pieces;
+        self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
+        self.golems.append(&mut us.golems);
+        let won = !holds(d, d0);
+        self.news.push(News::Raid {
+            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, attacking_golems, defending_golems,
+        });
+        (them, dropped, won)
     }
 
     /// Strays attack for clay. Whoever survives goes back to wandering.
@@ -130,10 +153,9 @@ impl City {
         if self.collapsed_at.is_some() || self.pop == 0 {
             return self.turn_out(members, stock);
         }
-        let guards = if self.marching { 0 } else { (self.pop * cfg.war.defend_percent + 99) / 100 };
-        let defense = cfg.factions[self.faction].defense;
-        let (a, dropped, won) = self.battle(cfg, members, cfg.strays.attack, guards, defense);
-        self.news.push(News::Raid { city: self.id, from: None, attackers: members, attackers_left: a, defenders: guards, won });
+        let band = Force { soldiers: members, golems: Vec::new() };
+        let (band, dropped, won) = self.battle(cfg, None, band, cfg.strays.attack);
+        let a = band.soldiers;
         let mut spoils = stock + dropped;
         if won && a > 0 {
             let taken = self.stock.min(a * cfg.war.loot_pieces);

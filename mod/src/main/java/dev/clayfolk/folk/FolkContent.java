@@ -42,6 +42,10 @@ public final class FolkContent {
     public static final EntityType<SoldierMob> SOLDIER = entity("soldier", EntityType.Builder.of(SoldierMob::new, MobCategory.CREATURE)
             .sized(0.3f, 0.48f).eyeHeight(0.4f).nameTagOffset(0.1f).vehicleAttachment(new net.minecraft.world.phys.Vec3(0, 0.12, 0))
             .clientTrackingRange(5).updateInterval(2).noLootTable());
+    public static final EntityType<GolemMob> BRUTE = entity("brute", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
+            .sized(0.6f, 1).eyeHeight(0.85f).clientTrackingRange(6).updateInterval(3).noLootTable().noSave());
+    public static final EntityType<GolemMob> GOLEM = entity("golem", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
+            .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable().noSave());
     public static final EntityType<ThrownRider> THROWN_RIDER = entity("thrown_soldier", EntityType.Builder.<ThrownRider>of(ThrownRider::new, MobCategory.MISC)
             .sized(0.3f, 0.3f).clientTrackingRange(4).updateInterval(5).noLootTable());
     public static final EntityType<TinyArrow> TINY_ARROW = entity("tiny_arrow", EntityType.Builder.<TinyArrow>of(TinyArrow::new, MobCategory.MISC)
@@ -51,6 +55,7 @@ public final class FolkContent {
 
     public static void register() {
         FabricDefaultAttributeRegistry.register(SOLDIER, SoldierMob.attributes());
+        for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> out.accept(COMPANION));
     }
 

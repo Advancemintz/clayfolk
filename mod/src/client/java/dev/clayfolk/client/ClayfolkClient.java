@@ -1,6 +1,7 @@
 package dev.clayfolk.client;
 
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.mini.MiniContent;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
@@ -21,6 +22,8 @@ public final class ClayfolkClient implements ClientModInitializer {
                 context.state().is(MiniContent.MINI_BLOCK) ? new MiniBlockModel(model) : model));
         ModelLayerRegistry.registerModelLayer(SoldierRenderer.LAYER, SoldierRenderer::layer);
         draw("soldier", FolkContent.SOLDIER, SoldierRenderer::new);
+        draw("brute", FolkContent.BRUTE, x -> new GolemRenderer(x, GolemMob.Kind.BRUTE));
+        draw("golem", FolkContent.GOLEM, x -> new GolemRenderer(x, GolemMob.Kind.GOLEM));
         draw("thrown_soldier", FolkContent.THROWN_RIDER, c -> new ThrownItemRenderer<>(c, 1, false));
         draw("tiny_arrow", FolkContent.TINY_ARROW, c -> new ThrownItemRenderer<>(c, 0.35f, false));
         BlockEntityRendererProvider<dev.clayfolk.folk.TradeMatEntity, TradeMatRenderer.State> mat = TradeMatRenderer::new;
