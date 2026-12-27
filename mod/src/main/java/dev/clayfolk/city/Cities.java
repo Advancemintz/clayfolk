@@ -139,7 +139,16 @@ public final class Cities {
         Clayfolk.LOG.error("Clayfolk cities are paused: {}", reason, cause);
     }
 
+    /** Takes down what clients still show, or paused cities would stand there frozen. */
+    private void forget() {
+        sent.forEach((id, had) -> {
+            if (!(level.getPlayerByUUID(id) instanceof ServerPlayer p) || !ServerPlayNetworking.canSend(p, Packets.Gone.TYPE)) return;
+            for (int city : had.keySet()) ServerPlayNetworking.send(p, new Packets.Gone(city));
+        });
+    }
+
     private void close() {
+        forget();
         view = CoreView.EMPTY;
         acts = new JsonArray();
         sent.clear();
@@ -789,6 +798,10 @@ public final class Cities {
         return at != null && director.begin(siteAt(at), p, approach);
     }
 
+    public boolean paused() {
+        return core == null;
+    }
+
     /** For tests. Null while cities are paused. */
     public ClayCore.Status status() {
         return core == null ? null : core.status();
@@ -803,7 +816,7 @@ public final class Cities {
     }
 
     public String describe() {
-        if (core == null) return "Clayfolk cities are paused: " + paused;
+        if (core == null) return "Clayfolk cities are paused: " + paused + ". The rest of the game is not affected, and saved cities are kept.";
         ClayCore.Status s = core.status();
         StringBuilder out = new StringBuilder("Clayfolk day " + s.tick() / DAY + ": " + s.cities() + " camps and cities, " + s.people() + " people, " + s.strays() + " strays");
         for (Site site : sites()) {
