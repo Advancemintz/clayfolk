@@ -3,6 +3,7 @@ package dev.clayfolk.folk;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Ground;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -42,7 +43,9 @@ public final class GolemMob extends PathfinderMob {
     /** In the core's order. */
     public enum Kind {
         BRUTE(4, 0.4, 0.25, 0.27, 1.1, 24),
-        GOLEM(12, 1.2, 0.8, 0.23, 1.6, 36);
+        GOLEM(12, 1.2, 0.8, 0.23, 1.6, 36),
+        /** The size of a player, and about a match for one in diamond armour. */
+        AVATAR(9, 0.7, 0.6, 0.3, 1.1, 24);
 
         final double damage, knockback, footing, speed, step;
         final int rest;
@@ -61,7 +64,11 @@ public final class GolemMob extends PathfinderMob {
         }
 
         public EntityType<GolemMob> type() {
-            return this == BRUTE ? FolkContent.BRUTE : FolkContent.GOLEM;
+            return switch (this) {
+                case BRUTE -> FolkContent.BRUTE;
+                case GOLEM -> FolkContent.GOLEM;
+                case AVATAR -> FolkContent.AVATAR;
+            };
         }
 
         public AttributeSupplier.Builder attributes() {
@@ -72,8 +79,11 @@ public final class GolemMob extends PathfinderMob {
     }
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(GolemMob.class, EntityDataSerializers.INT);
-    /** How far it will chase from its post, and how long it holds a grudge. */
+    /** The player an avatar looks like, or empty. */
+    private static final EntityDataAccessor<String> LIKE = SynchedEntityData.defineId(GolemMob.class, EntityDataSerializers.STRING);
+    /** How far it will chase from home, and how long it holds a grudge. An avatar goes further. */
     private static final double LEASH = 48;
+    public static final double ROAM = 128;
     private static final int GRUDGE = 400;
 
     public int city = -1;
@@ -83,6 +93,10 @@ public final class GolemMob extends PathfinderMob {
     public int remains;
     /** Where it stands when there is nobody to fight. */
     public Vec3 post;
+    /** Where it came from, and will not stray too far from. */
+    public Vec3 home;
+    /** The player it walks with, or null. */
+    public UUID friend;
     private List<? extends LivingEntity> foes = List.of();
     private int until, nextBlow, hurtAt = -1000;
 
@@ -100,17 +114,25 @@ public final class GolemMob extends PathfinderMob {
         m.entityData.set(FACTION, faction);
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(most);
         m.setHealth(health);
-        m.post = m.position();
+        m.post = m.home = m.position();
         m.setPersistenceRequired();
         return level.addFreshEntity(m) ? m : null;
     }
 
     public Kind kind() {
-        return getType() == FolkContent.BRUTE ? Kind.BRUTE : Kind.GOLEM;
+        return getType() == FolkContent.BRUTE ? Kind.BRUTE : getType() == FolkContent.AVATAR ? Kind.AVATAR : Kind.GOLEM;
     }
 
     public int getFaction() {
         return entityData.get(FACTION);
+    }
+
+    public String getLike() {
+        return entityData.get(LIKE);
+    }
+
+    public void setLike(String player) {
+        entityData.set(LIKE, player);
     }
 
     /** 0 while whole, up to 2 when close to breaking. */
@@ -128,6 +150,7 @@ public final class GolemMob extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
         data.define(FACTION, 0);
+        data.define(LIKE, "");
     }
 
     // ---- Fighting ----
@@ -158,7 +181,7 @@ public final class GolemMob extends PathfinderMob {
         if (tickCount > until) return null;
         for (LivingEntity e : foes) {
             boolean safe = e instanceof Player p && (p.isCreative() || p.isSpectator());
-            if (e.isAlive() && !safe && e.level() == level() && (post == null || e.position().distanceTo(post) < LEASH)) return e;
+            if (e.isAlive() && !safe && e.level() == level() && (home == null || e.position().distanceTo(home) < (kind() == Kind.AVATAR ? ROAM : LEASH))) return e;
         }
         return null;
     }
@@ -169,8 +192,16 @@ public final class GolemMob extends PathfinderMob {
         LivingEntity foe = foe();
         if (foe == null) {
             if (!foes.isEmpty()) standDown();
-            if (tickCount % 20 == 0 && post != null && distanceToSqr(post) > 9 && getNavigation().isDone()) {
-                getNavigation().moveTo(post.x, post.y, post.z, 0.9);
+            if (post == null) return;
+            if (distanceToSqr(post) <= 9) {
+                if (friend == null) return;
+                getNavigation().stop(); // near enough, and not in the way
+                if (level.getPlayerByUUID(friend) instanceof Player p) getLookControl().setLookAt(p, 20, 30);
+                return;
+            }
+            boolean far = friend != null && distanceToSqr(post) > 64;
+            if (tickCount % 10 == 0 && friend != null || tickCount % 20 == 0 && getNavigation().isDone()) {
+                getNavigation().moveTo(post.x, post.y, post.z, far ? 1.3 : 0.9);
             }
             return;
         }
@@ -194,7 +225,7 @@ public final class GolemMob extends PathfinderMob {
     @Override
     public boolean doHurtTarget(ServerLevel level, Entity target) {
         boolean hit = super.doHurtTarget(level, target);
-        level.playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 0.8f, kind() == Kind.BRUTE ? 1.4f : 0.8f);
+        level.playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 0.8f, kind() == Kind.GOLEM ? 0.8f : 1.4f);
         return hit;
     }
 
@@ -217,7 +248,7 @@ public final class GolemMob extends PathfinderMob {
         hurtAt = tickCount;
         if (golem >= 0) Clayfolk.cities().golemHurt(this);
         if (by instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
-        if (by instanceof LivingEntity e && !isFighting()) fight(List.of(e), GRUDGE);
+        if (by instanceof LivingEntity e && !isFighting() && !e.getUUID().equals(friend)) fight(List.of(e), GRUDGE);
         return true;
     }
 
@@ -248,7 +279,11 @@ public final class GolemMob extends PathfinderMob {
 
     @Override
     public float getVoicePitch() {
-        return kind() == Kind.BRUTE ? 0.9f : 0.5f;
+        return switch (kind()) {
+            case BRUTE -> 0.9f;
+            case GOLEM -> 0.5f;
+            case AVATAR -> 0.7f;
+        };
     }
 
     @Override
@@ -263,7 +298,7 @@ public final class GolemMob extends PathfinderMob {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        playSound(SoundEvents.IRON_GOLEM_STEP, kind() == Kind.BRUTE ? 0.3f : 0.8f, kind() == Kind.BRUTE ? 1.3f : 0.7f);
+        playSound(SoundEvents.IRON_GOLEM_STEP, kind() == Kind.GOLEM ? 0.8f : 0.3f, kind() == Kind.GOLEM ? 0.7f : 1.3f);
     }
 
     @Override

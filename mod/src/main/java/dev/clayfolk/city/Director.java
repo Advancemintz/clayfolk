@@ -8,6 +8,7 @@ import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
 import dev.clayfolk.folk.TradeMatEntity;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -27,13 +28,18 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Turns what a city has decided about a player into something that happens. */
@@ -44,6 +50,8 @@ final class Director {
     private static final int REST = 900, STUDY_TIME = 900, WAIT = 1500, FIGHT = 1200, WARN = 600;
     /** How near a player must be to see the clay giants, and the trust below which they are sent just to scare. */
     private static final int GOLEM_NEAR = 48, HATED = -40;
+    /** An avatar is seen from further off, walks with those trusted this much, and hunts enemies this near its city. */
+    private static final int AVATAR_NEAR = 96, FRIEND = 40, HUNT = 96;
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
@@ -96,6 +104,8 @@ final class Director {
     /** When each city was last raided. */
     private final Map<Integer, Long> raided = new HashMap<>();
     private final Map<GolemMob, Long> golemShows = new HashMap<>();
+    /** When each city's avatar next has something for its friend. */
+    private final Map<Integer, Long> presents = new HashMap<>();
 
     Director(Cities cities) {
         this.cities = cities;
@@ -109,6 +119,7 @@ final class Director {
         gone.clear();
         raided.clear();
         golemShows.clear();
+        presents.clear();
     }
 
     // ---- Deciding, once a second ----
@@ -127,6 +138,7 @@ final class Director {
             patrol(s, c, level);
         }
         tend(level, now);
+        duty(level, now);
         shows.entrySet().removeIf(e -> {
             if (now < e.getValue() && e.getKey().isFighting()) return false;
             if (now < e.getValue() - 500 && e.getKey().isAlive()) return false;
@@ -172,10 +184,12 @@ final class Director {
         for (Site s : cities.sites()) {
             CoreView.City c = seen.get(s.city);
             if (s.ruin || c == null || c.march() != null || c.golems().isEmpty() || !cities.loaded(s.center, 16)) continue;
-            if (level.players().stream().noneMatch(p -> !p.isSpectator() && s.distanceTo(p.getX(), p.getZ()) < GOLEM_NEAR)) continue;
+            if (level.players().stream().noneMatch(p -> !p.isSpectator() && s.distanceTo(p.getX(), p.getZ()) < AVATAR_NEAR)) continue;
+            boolean near = level.players().stream().anyMatch(p -> !p.isSpectator() && s.distanceTo(p.getX(), p.getZ()) < GOLEM_NEAR);
             Map<Integer, GolemMob> out = golems.computeIfAbsent(s.city, k -> new HashMap<>());
             for (CoreView.Golem g : c.golems()) {
                 GolemMob m = out.get(g.id());
+                if (m == null && !near && g.kind() != GolemMob.Kind.AVATAR.ordinal()) continue;
                 // Someone built on the spot where it stood: find it another.
                 if (m != null && !m.isRemoved() && !m.isFighting() && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
                     m.discard();
@@ -193,10 +207,11 @@ final class Director {
         golems.entrySet().removeIf(e -> {
             Site s = cities.site(e.getKey());
             CoreView.City c = seen.get(e.getKey());
-            boolean watched = s != null && c != null && c.march() == null
-                    && level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < GOLEM_NEAR + 32);
             e.getValue().values().removeIf(m -> {
                 if (m.isRemoved() || !m.isAlive()) return true;
+                double range = m.kind() == GolemMob.Kind.AVATAR ? GolemMob.ROAM + 32 : GOLEM_NEAR + 32;
+                boolean watched = s != null && c != null && c.march() == null
+                        && level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < range);
                 if (watched && c.golems().stream().anyMatch(g -> g.id() == m.golem)) return false;
                 // Off to war, unless war has just come here.
                 if (watched && now - raided.getOrDefault(e.getKey(), -1000L) < 60) m.perish();
@@ -223,18 +238,106 @@ final class Director {
     /** Stands one up on open ground near the fire. */
     private GolemMob raise(ServerLevel level, Site s, CoreView.Golem g) {
         GolemMob.Kind kind = GolemMob.Kind.of(g.kind());
+        if (kind == GolemMob.Kind.AVATAR && s.statue != null) {
+            // It steps off the stand it was shaped on.
+            GolemMob m = GolemMob.send(level, Vec3.atBottomCenterOf(s.statue), kind, s.faction, s.city, g.health(), g.most());
+            s.statue = null;
+            if (m != null) return named(m, s, g);
+        }
         for (int i = 0; i < 16; i++) {
             double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = 4 + kind.ordinal() + i * 0.6;
             Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(a) * r, 0, Math.sin(a) * r);
             int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z), y = Ground.top(level, x, z);
             if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 5) continue;
             GolemMob m = GolemMob.send(level, new Vec3(at.x, y, at.z), kind, s.faction, s.city, g.health(), g.most());
-            if (m == null) continue;
-            m.golem = g.id();
-            m.remains = g.remains() / 64;
-            return m;
+            if (m != null) return named(m, s, g);
         }
         return null;
+    }
+
+    private GolemMob named(GolemMob m, Site s, CoreView.Golem g) {
+        m.golem = g.id();
+        m.remains = g.remains() / 64;
+        CoreView.City c = cities.view().cities().get(s.city);
+        if (m.kind() == GolemMob.Kind.AVATAR && c != null) {
+            m.setLike(c.gems().like());
+            m.home = Vec3.atBottomCenterOf(s.center);
+        }
+        return m;
+    }
+
+    /** What an avatar does with itself depends on whom its city likes. */
+    private void duty(ServerLevel level, long now) {
+        golems.forEach((city, all) -> {
+            Site s = cities.site(city);
+            CoreView.City c = cities.view().cities().get(city);
+            if (s == null || c == null) return;
+            for (GolemMob m : all.values()) {
+                if (m.kind() == GolemMob.Kind.AVATAR && m.isAlive() && !m.isRemoved() && !m.isFighting()) duty(level, s, c, m, now);
+            }
+        });
+    }
+
+    private void duty(ServerLevel level, Site s, CoreView.City c, GolemMob m, long now) {
+        ServerPlayer friend = null;
+        int most = FRIEND - 1;
+        for (ServerPlayer p : level.players()) {
+            CoreView.Relation r = c.relations().get(p.getStringUUID());
+            double home = s.distanceTo(p.getX(), p.getZ());
+            if (r == null || !p.isAlive() || p.isSpectator() || home > GolemMob.ROAM) continue;
+            if (r.trust() > most && m.distanceTo(p) < 64) {
+                friend = p;
+                most = r.trust();
+            } else if ((r.is("kill") || r.trust() <= HATED) && home < HUNT && !p.isCreative() && m.getHealth() * 3 > m.getMaxHealth()) {
+                Contact k = contacts.computeIfAbsent(s.city + "/" + p.getUUID(), x -> new Contact());
+                if (k.mission != null || now < k.next) continue;
+                k.next = now + FIGHT + REST;
+                m.friend = null;
+                m.fight(List.of(p), FIGHT);
+                cities.engage(m, FIGHT);
+                p.sendOverlayMessage(Component.translatable("message.clayfolk.hunted", s.name()));
+                horn(s, 0.8f);
+                return;
+            }
+        }
+        m.friend = friend == null ? null : friend.getUUID();
+        List<LivingEntity> foes = threats(level, m, friend, friend == null ? m.home : friend.position(), friend == null ? 24 : 16);
+        if (!foes.isEmpty()) {
+            m.fight(foes, 300);
+            cities.engage(m, 300);
+        } else if (friend != null) {
+            m.post = friend.position();
+            if (now % 100 < 20) cities.engage(m, 200); // it stays with them rather than go raiding
+            present(level, s, m, friend, most, now);
+        } else if (now % 300 < 20) {
+            // Its rounds.
+            double a = level.getRandom().nextDouble() * Math.PI * 2, r = 5 + level.getRandom().nextDouble() * (Builder.RADIUS - 5);
+            double x = m.home.x + Math.cos(a) * r, z = m.home.z + Math.sin(a) * r;
+            int y = Ground.top(level, (int) Math.floor(x), (int) Math.floor(z));
+            if (y != Ground.NONE && Math.abs(y - m.home.y) < 6) m.post = new Vec3(x, y, z);
+        }
+    }
+
+    /** Monsters it can see near a friend or its city, nearest first. It has the sense to leave creepers alone. */
+    private static List<LivingEntity> threats(ServerLevel level, GolemMob m, ServerPlayer friend, Vec3 around, double range) {
+        List<LivingEntity> out = new ArrayList<>(level.getEntitiesOfClass(Mob.class, new AABB(around, around).inflate(range, 8, range), e -> e.isAlive() && e instanceof Enemy
+                && !(e instanceof Creeper) && (!(e instanceof NeutralMob) || friend != null && e.getTarget() == friend) && m.hasLineOfSight(e)));
+        out.sort(Comparator.comparingDouble(m::distanceToSqr));
+        return out.size() > 6 ? out.subList(0, 6) : out;
+    }
+
+    /** Once a day or so it hands a good friend something from the stores. */
+    private void present(ServerLevel level, Site s, GolemMob m, ServerPlayer friend, int trust, long now) {
+        long due = presents.computeIfAbsent(s.city, k -> now + 1200);
+        if (now < due || trust < 60 || m.distanceTo(friend) > 5) return;
+        presents.put(s.city, now + 24_000);
+        Swap[] all = SWAPS[s.folk().ordinal()];
+        Swap swap = all[level.getRandom().nextInt(all.length)];
+        ItemEntity gift = new ItemEntity(level, m.getX(), m.getY(1), m.getZ(), new ItemStack(swap.give(), swap.giveCount()));
+        gift.setDeltaMovement(friend.position().subtract(m.position()).multiply(0.1, 0, 0.1).add(0, 0.2, 0));
+        gift.setTarget(friend.getUUID());
+        level.addFreshEntity(gift);
+        friend.sendOverlayMessage(Component.translatable("message.clayfolk.present", s.name()));
     }
 
     void fell(GolemMob m) {

@@ -139,7 +139,7 @@ for y in range(16):
 im.save(R+'textures/block/trade_mat.png')
 L=json.load(open(R+'lang/en_us.json'))
 L.update({
-"entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
+"entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","entity.clayfolk.avatar":"Clay Avatar","message.clayfolk.shaping":"%s has begun to shape a clay person as tall as you","message.clayfolk.shaping.like":"%s has begun to shape a giant of clay. It looks a lot like %s","message.clayfolk.avatar_fell":"The avatar of %s has fallen","message.clayfolk.hunted":"The avatar of %s is coming for you","message.clayfolk.present":"The avatar of %s has something for you","screen.clayfolk.avatar":"Their avatar stands","screen.clayfolk.avatar.shaping":"Shaping an avatar, %s%% done","screen.clayfolk.avatar.gems":"For an avatar: %s of %s diamonds","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
 "wall.clayfolk.1":"stick fence","wall.clayfolk.2":"wall of earth and logs","wall.clayfolk.3":"stone wall","wall.clayfolk.4":"great wall","message.clayfolk.wall":"%s has finished its %s","screen.clayfolk.wall":"Around it: a %s","screen.clayfolk.wall.part":"Around it: a %s, %s%% done",
 "block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",

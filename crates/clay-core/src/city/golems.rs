@@ -3,11 +3,16 @@
 //!
 //! A golem counts for as many soldiers as its `strength`, both in the odds and
 //! in how much it can take. It has one health bar, and dies when that is empty.
+//!
+//! The avatar is the last of them: as tall as a player, shaped in public over
+//! many days, from clay and diamonds. Only a great city can make one. It looks
+//! like the player the city knows best, if it knows anyone well.
 use super::*;
 
-pub const KINDS: usize = 2;
+pub const KINDS: usize = 3;
 pub const BRUTE: usize = 0;
 pub const GOLEM: usize = 1;
+pub const AVATAR: usize = 2;
 /// How much likelier a golem is to be hit than soldiers of the same worth.
 const FRONT: i64 = 3;
 
@@ -108,15 +113,98 @@ impl City {
         let fit = |k: &usize| {
             let clay = g.cost(*k);
             self.stage >= g.stage[*k]
+                && (*k != AVATAR || self.may_shape_avatar(cfg))
                 && self.golems.iter().filter(|x| x.kind == *k).count() < g.most[*k]
                 && self.stock >= clay + self.reserve(cfg)
                 && self.prospects(cfg, days) - clay >= self.upkeep(cfg, self.pop, days)
         };
-        let Some(kind) = (0..KINDS).rev().find(fit) else { return };
+        if let Some(kind) = (0..KINDS).rev().find(fit) {
+            self.shape(cfg, kind);
+        }
+    }
+
+    fn shape(&mut self, cfg: &Config, kind: usize) {
+        let g = &cfg.golems;
         let (clay, until) = (g.cost(kind), self.now + g.days[kind] * cfg.world.day_ticks);
         self.stock -= clay;
+        if kind == AVATAR {
+            self.gems -= g.gems;
+            self.likeness = self.most_regarded(cfg);
+            self.news.push(News::Shaping { city: self.id, like: self.likeness.clone() });
+        }
         self.moulding = Some(Moulding { kind, clay, since: self.now, until });
         self.at(until, Kind::Moulded);
+    }
+
+    /// The player whom they like or hate the most, if anyone much.
+    fn most_regarded(&self, cfg: &Config) -> Option<String> {
+        self.relations.iter().filter(|r| r.trust.abs() >= cfg.golems.avatar_known_trust)
+            .max_by_key(|r| r.trust.abs()).map(|r| r.player.clone())
+    }
+
+    pub fn avatar(&self) -> Option<&Golem> {
+        self.golems.iter().find(|g| g.kind == AVATAR)
+    }
+
+    fn may_shape_avatar(&self, cfg: &Config) -> bool {
+        self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after
+    }
+
+    /// Once a day. A great city that wants an avatar comes across a diamond
+    /// now and then, and one that has an avatar puts it to work.
+    pub(super) fn avatar_day(&mut self, cfg: &Config) {
+        let g = &cfg.golems;
+        let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
+        if self.avatar().is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
+            && self.gems < g.gems && self.rng.below(g.gem_days) == 0
+        {
+            self.gems += 1;
+        }
+        let idle = self.avatar().is_some_and(|a| a.engaged <= self.now && a.health * 2 >= g.health[AVATAR]);
+        if idle && !self.marching && self.stock < self.storage(cfg) {
+            // It carries what many soldiers would, from wherever there is most left.
+            let far = self.holdings.iter_mut().filter(|h| h.active).max_by_key(|h| h.ground - h.dig_reserved);
+            if let Some(h) = far {
+                // The diggers close the pit, so the last of it is theirs.
+                let load = (h.ground - h.dig_reserved - crate::BLOCK).min(g.avatar_haul_blocks * crate::BLOCK).max(0);
+                h.ground -= load;
+                self.stock += load;
+            }
+        }
+    }
+
+    /// Raiders who win knock an unfinished avatar about.
+    pub(super) fn spoil_avatar(&mut self, cfg: &Config) {
+        let set_back = cfg.golems.days[AVATAR] * cfg.world.day_ticks / 4;
+        let now = self.now;
+        if let Some(m) = self.moulding.as_mut().filter(|m| m.kind == AVATAR) {
+            let lost = set_back.min(now - m.since);
+            m.since += lost;
+            m.until += lost;
+            let until = m.until;
+            self.at(until, Kind::Moulded);
+        }
+    }
+
+    pub(super) fn lost_avatar(&mut self, cfg: &Config) {
+        self.avatar_after = self.now + cfg.golems.avatar_rest_days * cfg.world.day_ticks;
+        self.news.push(News::AvatarFell { city: self.id });
+    }
+
+    /// Starts on an avatar at once, with everything it takes. Returns the clay it brought.
+    pub(crate) fn begin_avatar(&mut self, cfg: &Config) -> i64 {
+        if self.marching || self.pop == 0 || self.moulding.is_some() {
+            return 0;
+        }
+        self.gems += cfg.golems.gems;
+        self.stock += cfg.golems.cost(AVATAR);
+        self.shape(cfg, AVATAR);
+        cfg.golems.cost(AVATAR)
+    }
+
+    /// Diamonds given, or left over from a raid.
+    pub(crate) fn hoard(&mut self, gems: i64) {
+        self.gems = (self.gems + gems).clamp(0, 640);
     }
 
     pub(super) fn moulded(&mut self, cfg: &Config) {
@@ -130,6 +218,10 @@ impl City {
     fn arise(&mut self, g: Golem) {
         self.next_golem += 1;
         self.totals.golems += 1;
+        if g.kind == AVATAR {
+            self.totals.avatars += 1;
+            self.first_avatar_at.get_or_insert(self.now);
+        }
         self.news.push(News::Golem { city: self.id, golem: g.kind });
         self.golems.push(g);
     }
@@ -178,12 +270,14 @@ impl City {
     pub(super) fn march_golems(&mut self, cfg: &Config) -> Vec<Golem> {
         let (go, stay) = std::mem::take(&mut self.golems).into_iter().partition(|g| self.fit_to_march(cfg, g));
         self.golems = stay;
+        self.avatar_out = go.iter().any(|g: &Golem| g.kind == AVATAR);
         go
     }
 
     /// Books the death of a golem. Returns the clay left behind.
     pub(super) fn mourn(&mut self, g: Golem) -> i64 {
         self.totals.golems_fallen += 1;
+        self.totals.avatars_fallen += (g.kind == AVATAR) as u32;
         self.totals.fallen += g.clay - g.remains();
         g.remains()
     }
@@ -204,15 +298,21 @@ impl City {
     }
 
     /// Killed in the game. Returns the clay left lying there.
-    pub(crate) fn fell(&mut self, id: u32) -> i64 {
+    pub(crate) fn fell(&mut self, cfg: &Config, id: u32) -> i64 {
         let Some(i) = self.golems.iter().position(|g| g.id == id) else { return 0 };
         let g = self.golems.remove(i);
+        if g.kind == AVATAR {
+            self.lost_avatar(cfg);
+        }
         self.mourn(g)
     }
 
     /// A finished golem from nowhere. Returns the clay it brought.
     pub(crate) fn grant(&mut self, cfg: &Config, kind: usize) -> i64 {
         let g = Golem::new(cfg, self.next_golem, kind);
+        if kind == AVATAR {
+            self.likeness = self.most_regarded(cfg);
+        }
         self.arise(g);
         g.clay
     }

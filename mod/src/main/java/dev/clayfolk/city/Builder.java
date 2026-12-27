@@ -109,7 +109,7 @@ final class Builder {
         int up = 0;
         for (int i = 0; i < site.buildings.size(); i++) {
             Site.Building b = site.buildings.get(i);
-            if (!b.plan.startsWith("mural") && !b.plan.equals("tent")) up += b.done;
+            if (!b.art() && !b.plan.equals("tent")) up += b.done;
         }
         boolean tents = site.planned < FREE || site.buildings.stream().anyMatch(b -> b.plan.equals("tent") && !b.finished());
         if (up >= target && !tents) return;
@@ -230,6 +230,31 @@ final class Builder {
         if (b == null) return;
         site.buildings.add(b);
         site.mural = plan;
+    }
+
+    /** What an avatar looks like while they shape it. */
+    static final String STATUE = "avatar";
+
+    /** The city's avatar goes up in the open, day by day, and is gone from its stand once it walks. */
+    static void statue(ServerLevel level, Site site, CoreView.City c, long tick, long now) {
+        Site.Building b = null;
+        for (Site.Building x : site.buildings) if (x.plan.equals(STATUE)) b = x;
+        if (!c.gems().shaping()) {
+            if (b == null || !loaded(level, b)) return;
+            site.buildings.remove(b);
+            clear(level, b);
+            site.statue = b.corner;
+            return;
+        }
+        if (b == null) {
+            if (now < site.statueAfter) return;
+            site.statueAfter = now + 1200;
+            b = place(level, site, site.center, RADIUS - 4, STATUE, 3.5);
+            if (b == null) return;
+            site.buildings.add(b);
+        }
+        int most = b.blueprint().parts().size(), want = Math.min(most - 1, 1 + (int) (most * c.gems().done(tick)));
+        if (b.done < want && loaded(level, b)) raise(level, site, b, want - b.done > 20 ? 4 : 1, true, Long.MAX_VALUE);
     }
 
     static void paint(ServerLevel level, Site site) {

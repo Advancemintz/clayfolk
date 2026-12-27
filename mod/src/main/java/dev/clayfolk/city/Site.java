@@ -52,6 +52,11 @@ public final class Site {
             return done >= blueprint().parts().size();
         }
 
+        /** Drawings and statues, which cost the city no clay. */
+        boolean art() {
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE);
+        }
+
         /** Just outside the door. */
         double doorX() {
             double w = blueprint().blocksX(turns);
@@ -117,6 +122,9 @@ public final class Site {
     int paved;
     /** The building looked over last, and gaps too small to be worth a piece of clay. */
     int looked, loose;
+    /** Where the last statue stood, and when to look again for room for one. */
+    BlockPos statue;
+    long statueAfter;
     /** When to look again for room for another district. */
     long openAfter;
 
@@ -155,7 +163,7 @@ public final class Site {
     }
 
     public int piecesUp() {
-        return buildings.stream().filter(b -> !b.plan.startsWith("mural")).mapToInt(b -> b.done - b.gaps.size()).sum();
+        return buildings.stream().filter(b -> !b.art()).mapToInt(b -> b.done - b.gaps.size()).sum();
     }
 
     /** Pieces that raiders have yet to knock out. */
@@ -165,10 +173,10 @@ public final class Site {
 
     /** The building being mended or worked on, or the last one. Drawings go up on the side. */
     Building current() {
-        for (Building b : buildings) if (!b.gaps.isEmpty() && !b.plan.startsWith("mural")) return b;
+        for (Building b : buildings) if (!b.gaps.isEmpty() && !b.art()) return b;
         Building last = null;
         for (Building b : buildings) {
-            if (b.plan.startsWith("mural")) continue;
+            if (b.art()) continue;
             if (!b.finished()) return b;
             last = b;
         }
@@ -177,7 +185,7 @@ public final class Site {
 
     /** The building going up for the first time, or null. */
     Building unfinished() {
-        for (Building b : buildings) if (!b.plan.startsWith("mural") && !b.finished()) return b;
+        for (Building b : buildings) if (!b.art() && !b.finished()) return b;
         return null;
     }
 
