@@ -44,6 +44,7 @@ impl City {
             }
             self.consider_wall(cfg);
         }
+        self.consider_truce(cfg);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.

@@ -373,6 +373,14 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **Built:** `city/status.rs` in the core. `City::status` gives the scores, `decide` picks the plan each day, and `Msg::Refuge` and `Msg::Merge` in `world.rs` find the friend and move everyone in. The game reads it from the city view. Numbers have defaults in `config.rs` (`StatusCfg`) until `[status]` is added to `balance.toml`.
 
+## 14c. Diplomacy
+
+**[User]** Rivals may make truces, and only then share a road. There should still be more war between cities, not less. The rest is **[Proposed]**.
+
+**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys, who take as long as the walk does. Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
+
+**Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages. Envoys cannot be seen walking yet.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
@@ -383,7 +391,7 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **Agreed order from here:** the avatar (player-sized, a copy of the player if they know them well, one per great city, built in public over many days for a lot of clay and rare materials, about a match for a player in diamond armour, used as the city's opinion suggests, never breaking player builds or attacking while they are offline), then one wonder per city, then empires, then the colossus.
 
-**Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them. **[User]** Roads join settlements of one faction only, except that a road already begun stays when one end is taken over. The core has no takeovers yet, so only a test covers that. **[User]** Rivals who make a truce may be joined by road too. There are no truces yet: whoever adds them should let `Roads.pairs` treat both sides as friends. **[User]** Water is crossed on lily pads (trails) or simple floating wooden bridges. These sit on the water, which never changes.
+**Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them. **[User]** Roads join settlements of one faction only, except that a road already begun stays when one end is taken over. The core has no takeovers yet, so only a test covers that. **[User]** Rivals who make a truce are joined by road too (section 14c). If they fall out, what was laid stays but nobody adds to it. **[User]** Water is crossed on lily pads (trails) or simple floating wooden bridges. These sit on the water, which never changes.
 
 | Stage | Wall | Height |
 |---|---|---|

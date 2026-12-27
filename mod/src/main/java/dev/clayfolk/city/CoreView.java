@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /** What the core last told us. Places are in the core's own coordinates. */
-public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<JsonObject> news) {
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<JsonObject> news) {
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
@@ -41,6 +41,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** A wall from one city to another. */
     public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
 
+    /** Two rivals who have agreed not to fight until a time on the core's clock. {@code a} is the lower number. */
+    public record Truce(int a, int b, long until) {
+        boolean between(int x, int y) {
+            return a == Math.min(x, y) && b == Math.max(x, y);
+        }
+    }
+
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
     public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
@@ -49,7 +56,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -73,9 +80,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonArray a = e.getAsJsonArray();
             walls.add(new LongWall(i(a, 0), i(a, 1), i(a, 2), l(a, 3), l(a, 4), l(a, 5), l(a, 6), l(a, 7), l(a, 8)));
         }
+        List<Truce> truces = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("truces")) {
+            JsonArray a = e.getAsJsonArray();
+            truces.add(new Truce(i(a, 0), i(a, 1), l(a, 2)));
+        }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, news);
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, news);
     }
 
     private static City city(JsonObject o) {

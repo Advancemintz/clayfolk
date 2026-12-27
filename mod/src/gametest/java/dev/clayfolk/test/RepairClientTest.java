@@ -58,7 +58,17 @@ public final class RepairClientTest extends Play {
     private void raid() {
         int up = cities(x -> site.piecesUp()), low = up;
         for (int day = 1; day <= 25 && low >= up; day++) {
-            if (day % 3 == 1) run("clayfolk raid");
+            if (day % 3 == 1) {
+                // The nearest camp is the one sent. On its own it may be a handful against a whole city.
+                world.getServer().runOnServer(s -> {
+                    var all = Clayfolk.cities().seen().all();
+                    var me = all.get(site.city);
+                    all.stream().filter(b -> b.alive() && b.id() != me.id()).min(java.util.Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z())))
+                            .ifPresent(b -> Clayfolk.cities().join(b.id(), 300));
+                });
+                game.waitTicks(20);
+                run("execute as @p at @s run clayfolk raid");
+            }
             run("clayfolk skip 1");
             for (int i = 0; i < 4 && low >= up; i++) {
                 game.waitTicks(10);

@@ -351,6 +351,7 @@ impl World {
                     // Mere camps are beneath them.
                     let best = self.cities.iter()
                         .filter(|c| c.faction != faction && (1..=most).contains(&c.stage) && c.collapsed_at.is_none())
+                        .filter(|c| !self.cities[from as usize].truce_with(c.id, self.now))
                         .filter_map(|c| Some((std::cmp::Reverse(c.stage), distance(pos, c.pos), c.id, c.any_deposit()?)))
                         .filter(|c| c.1 <= reach).min();
                     if let Some((_, _, owner, dep)) = best {
@@ -388,6 +389,13 @@ impl World {
                         && let Some(guests) = self.cities[from as usize].merge()
                     {
                         self.post(to, self.now, Kind::Refugees(Box::new(guests)));
+                    }
+                }
+                Msg::Envoy { to } => {
+                    let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
+                    if b.collapsed_at.is_none() && a.faction != b.faction {
+                        let walk = (distance(a.pos, b.pos) * self.map.cfg.work.ticks_per_block) as u64;
+                        self.post(to, self.now + walk, Kind::Envoy { from, walk });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

@@ -122,6 +122,8 @@ public final class Clayfolk implements ModInitializer {
                     })))
                     .then(Commands.literal("raid").requires(admin).executes(c -> CITIES.raid(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A war party is on its way") : fail(c.getSource(), "There is nobody nearby to raid, or to do the raiding")))
+                    .then(Commands.literal("truce").requires(admin).executes(c -> CITIES.truce(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp makes peace with a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(giants)
                     .then(walls)
                     .then(streets).then(grow)

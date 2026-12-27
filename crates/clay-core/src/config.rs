@@ -16,6 +16,7 @@ section!(Config {
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls,
     #[serde(default)] status: StatusCfg, #[serde(default)] districts: Districts,
+    #[serde(default)] diplomacy: Diplomacy,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -172,6 +173,29 @@ impl Districts {
     }
 }
 
+// Truces between rivals. This section may be left out of the file too. A
+// faction is as ready to talk as it is slow to raid: 100 less its raid_percent.
+section!(Diplomacy {
+    least_percent: i64, worn_percent: i64, ask_percent: i64, wait_days: u64, truce_days: u64,
+    renew_days: u64, memory_days: u64, wary_days: u64, break_percent: i64,
+});
+
+impl Default for Diplomacy {
+    fn default() -> Self {
+        Diplomacy {
+            least_percent: 10, // even the most warlike talk sometimes
+            worn_percent: 30,  // more ready when short of clay or just beaten
+            ask_percent: 10,   // of that, the chance a day to send envoys
+            wait_days: 6,      // between envoys to the same city
+            truce_days: 12,
+            renew_days: 4,     // before the end, they may ask again
+            memory_days: 15,   // a quarrel is forgotten after this
+            wary_days: 40,     // to trust someone who broke a truce
+            break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
+    }
+}
+
 impl Golems {
     /// Pieces of clay in a new one.
     pub fn cost(&self, kind: usize) -> i64 {
@@ -203,6 +227,7 @@ impl Config {
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),

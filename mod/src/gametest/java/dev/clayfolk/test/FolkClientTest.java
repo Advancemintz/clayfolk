@@ -114,7 +114,8 @@ public final class FolkClientTest extends Play {
         check(server(p -> p.getMainHandItem().getCount()) == 2, "the hearth did not take one clay block");
         check(relation() != null && relation().trust() > 0, "the gift was not noticed");
         run("item replace entity @p weapon.mainhand with air");
-        game.waitTicks(5);
+        run("execute as @p run clayfolk truce");
+        waitFor(100, () -> cities(x -> !x.seen().truces().isEmpty()), "a truce was made");
         press(1);
         game.waitTicks(10);
         check(game.computeOnClient(mc -> mc.gui.screen() != null), "the city screen did not open");

@@ -47,12 +47,39 @@ public final class RoadClientTest implements FabricClientGameTest {
                 return Math.atan2(to.z() - me.z(), to.x() - me.x());
             });
             WallClientTest.shoot(game, world, c, 12, 16, way + Math.PI, new Vec3(Math.cos(way) * 25, 0, Math.sin(way) * 25), "road-out");
+            truce(game, world, site);
             String said = server.computeOnServer(s -> Clayfolk.cities().describe());
             Clayfolk.LOG.info("Roads: {}", said);
             String streets = server.computeOnServer(s -> state(site));
             Clayfolk.LOG.info("Streets: {}", streets);
         }
         Clayfolk.LOG.info("Road client test passed");
+    }
+
+    /** Peace with a rival, and the road that comes of it. */
+    private static void truce(ClientGameTestContext game, TestSingleplayerContext world, Site site) {
+        var server = world.getServer();
+        long before = server.computeOnServer(s -> underTruce(site));
+        server.runCommand("execute as @p at @s run clayfolk truce");
+        game.waitTicks(20);
+        CoreView.Brief[] ends = server.computeOnServer(s -> {
+            CoreView v = Clayfolk.cities().seen();
+            var t = v.truces().stream().filter(x -> x.a() == site.city || x.b() == site.city).findFirst().orElseThrow(() -> new AssertionError("no truce"));
+            return new CoreView.Brief[] {v.all().get(site.city), v.all().get(t.a() == site.city ? t.b() : t.a())};
+        });
+        double dx = ends[1].x() - ends[0].x(), dz = ends[1].z() - ends[0].z(), far = Math.hypot(dx, dz), way = Math.atan2(dz, dx);
+        boolean due = ends[0].stage() > 0 && ends[1].stage() > 0 && far < 1000;
+        Clayfolk.LOG.info("Truce with a rival {} blocks away, stages {} and {}, so a road: {}", (int) far, ends[0].stage(), ends[1].stage(), due);
+        for (int i = 0; due && server.computeOnServer(s -> underTruce(site)) == before; i++) {
+            if (i > 100) throw new AssertionError("no road to the rival was begun");
+            game.waitTicks(5);
+        }
+        game.waitTicks(100);
+        WallClientTest.shoot(game, world, site.center, 12, 16, way + Math.PI, new Vec3(Math.cos(way) * 25, 0, Math.sin(way) * 25), "road-truce");
+    }
+
+    private static long underTruce(Site site) {
+        return Clayfolk.cities().truceRoads(site.city);
     }
 
     /** Each way of crossing water, side by side over one pond. */
