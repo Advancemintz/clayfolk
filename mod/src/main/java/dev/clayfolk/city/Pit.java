@@ -92,7 +92,9 @@ final class Pit {
         }
 
         private void survey(int dx, int dz) {
-            int x = near.getX() + dx, z = near.getZ() + dz, top = Ground.top(level, x, z);
+            int x = near.getX() + dx, z = near.getZ() + dz;
+            if (built(level, x, z)) return;
+            int top = Ground.top(level, x, z);
             if (top == Ground.NONE || Math.abs(top - center.getY()) > 5) return;
             for (int down = 1; down <= 3; down++) {
                 BlockPos p = new BlockPos(x, top - down, z);
@@ -100,6 +102,26 @@ final class Pit {
                 if (natural(level.getBlockState(p))) spots.add(new Spot(p, Math.sqrt(dx * dx + dz * dz) + 1.2 * (down - 1)));
             }
         }
+    }
+
+    /** True if somebody has built at this spot or right beside it, which clay must never replace. */
+    private static boolean built(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int top = Ground.loaded(level, x + dx, z + dz) ? Ground.top(level, x + dx, z + dz) : Ground.NONE;
+                if (top == Ground.NONE) continue;
+                for (int y = top - 4; y <= top + 3; y++) {
+                    BlockState s = level.getBlockState(p.set(x + dx, y, z + dz));
+                    // Air under the surface is a roof, or a cave too near it.
+                    if (y < top && s.isAir()) return true;
+                    if (!s.isAir() && !s.canBeReplaced() && s.getFluidState().isEmpty() && s.isSolidRender() && !natural(s)
+                            && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES) && !s.is(net.minecraft.world.level.block.Blocks.BEDROCK)) return true;
+                    if (s.hasBlockEntity() || s.is(BlockTags.DOORS) || s.is(BlockTags.FENCES) || s.is(BlockTags.SLABS) || s.is(BlockTags.STAIRS)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean natural(BlockState s) {

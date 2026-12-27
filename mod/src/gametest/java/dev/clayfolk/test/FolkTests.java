@@ -58,4 +58,39 @@ public final class FolkTests {
         test.assertTrue(again.city() == 3 && !again.done() && ItemStack.matches(again.offer(), mat.offer()) && ItemStack.matches(again.want(), mat.want()), "saved as " + tag);
         test.succeed();
     }
+
+    /** Up a slab, through a doorway, round lava and past water, to the other end. */
+    @GameTest(maxTicks = 900, padding = 12)
+    public void aSoldierFindsItsWay(GameTestHelper test) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) test.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+        for (int z = 0; z < 8; z++) if (z != 6) for (int y = 2; y < 5; y++) test.setBlock(new BlockPos(2, y, z), Blocks.STONE); // a wall with one gap
+        test.setBlock(new BlockPos(2, 4, 6), Blocks.STONE);
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.EAST)
+                .setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true); // they cannot open one themselves
+        test.setBlock(new BlockPos(2, 2, 6), door);
+        test.setBlock(new BlockPos(2, 3, 6), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        test.setBlock(new BlockPos(3, 2, 6), Blocks.STONE_SLAB);
+        for (int z = 0; z < 7; z++) test.setBlock(new BlockPos(4, 1, z), Blocks.LAVA); // one block of floor left
+        test.setBlock(new BlockPos(6, 1, 7), Blocks.WATER);
+        BlockPos goal = test.absolutePos(new BlockPos(7, 2, 1));
+        SoldierMob m = SoldierMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(0, 2, 1))), SoldierMob.Role.STRAY, -1, -1, false);
+        StringBuilder trail = new StringBuilder();
+        test.onEachTick(() -> {
+            if (m.tickCount % 40 == 0 && trail.length() < 400) trail.append(test.relativePos(m.blockPosition()).toShortString()).append(m.getNavigation().getPath() == null ? " lost; " : m.getNavigation().getPath().canReach() ? " ok; " : " partial; ");
+            if (m.isAlive() && m.tickCount % 10 == 0) m.getNavigation().moveTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5, 1.2);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(m.isAlive(), "it died on the way at " + test.relativePos(m.blockPosition()));
+            test.assertTrue(m.position().distanceTo(Vec3.atBottomCenterOf(goal)) < 1.7, "it is stuck at " + test.relativePos(m.blockPosition()) + " with " + m.getNavigation().getPath() + ", start " + trail);
+        });
+    }
+
+    @GameTest
+    public void aFallenRiderTakesItsMount(GameTestHelper test) {
+        SoldierMob m = SoldierMob.send(test.getLevel(), floor(test), SoldierMob.Role.GUARD, 0, -1, false);
+        var c = test.spawn(net.minecraft.world.entity.EntityTypes.CHICKEN, AT);
+        m.startRiding(c);
+        m.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(), 100);
+        test.succeedWhen(() -> test.assertTrue(c.isRemoved() && !m.isAlive(), "the chicken stayed"));
+    }
 }

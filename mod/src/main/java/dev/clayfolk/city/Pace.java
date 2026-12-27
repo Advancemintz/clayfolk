@@ -11,16 +11,19 @@ public final class Pace {
     private long ticks, spent, slowest, began, lapped, longest;
     private String longestPart = "", worstPart = "nothing yet";
     private long worstLongest;
+    private final StringBuilder parts = new StringBuilder();
 
     void begin() {
         began = lapped = System.nanoTime();
         longest = 0;
+        parts.setLength(0);
     }
 
     /** The time since the last call went on {@code part}. */
     void lap(String part) {
         long now = System.nanoTime(), took = now - lapped;
         lapped = now;
+        if (took > 5_000_000) parts.append(' ').append(part).append(' ').append(took / 1_000_000).append(" ms;");
         if (took <= longest) return;
         longest = took;
         longestPart = part;
@@ -49,6 +52,11 @@ public final class Pace {
     /** Milliseconds in the latest tick. */
     public double last() {
         return ticks == 0 ? 0 : recent[(int) ((ticks - 1) % KEPT)] / 1e6;
+    }
+
+    /** What in the latest tick took over 5 ms. */
+    String parts() {
+        return parts.toString();
     }
 
     /** Milliseconds in the slowest tick. */

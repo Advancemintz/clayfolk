@@ -26,12 +26,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Plays the real game: visits a camp and deals with the people in it. */
-public final class FolkClientTest implements FabricClientGameTest {
-    private ClientGameTestContext game;
-    private TestSingleplayerContext world;
-
+public final class FolkClientTest extends Play {
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!wanted(getClass())) return;
         game = context;
         var save = game.worldBuilder().create();
         int city, pieces, people;
@@ -205,115 +203,5 @@ public final class FolkClientTest implements FabricClientGameTest {
         shot(5, 2.6, 5, 135, 28, "raid-and-rain");
         run("weather clear");
         run("kill @e[type=fox]");
-    }
-
-    // ---- Helpers ----
-
-    private void tell(String when) {
-        CoreView.City c = city();
-        Clayfolk.LOG.info("State {}: day {} people {} stage {} stock {} buildings {} hungry {} known {} holdings {} jobs {}", when, cities(x -> x.clock() / 24000.0),
-                c.people(), c.stage(), c.stock(), c.buildings(), c.hungry(), c.known(), c.holdings(), c.soldiers().stream().map(x -> x.job() + "").sorted().toList());
-    }
-
-    private void attempt(String approach) {
-        check(server(p -> Clayfolk.cities().attempt(p, approach)), "the camp could not try to " + approach + ": " + cities(Cities::describe));
-    }
-
-    /** Stands within reach of a soldier who is not walking. */
-    private SoldierMob approach() {
-        run("gamemode survival @a");
-        run("effect give @p resistance 60 4 true");
-        for (int tries = 0; tries < 20; tries++) {
-            SoldierMob m = game.computeOnClient(mc -> ClientFolk.nearest(mc.player));
-            if (m != null) {
-                Vec3 at = m.position();
-                tp(at.x, at.y, at.z + 1.7, 180, 40);
-                if (!m.isRemoved() && game.computeOnClient(mc -> m.distanceTo(mc.player)) < 2.6) return m;
-            }
-            game.waitTicks(8);
-        }
-        throw new AssertionError("nobody came within reach");
-    }
-
-    private void aim(Vec3 at) {
-        game.runOnClient(mc -> mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at));
-        game.waitTicks(1);
-    }
-
-    private void press(int button) {
-        game.getInput().pressKey(o -> button == 0 ? o.keyAttack : o.keyUse);
-        game.waitTicks(2);
-    }
-
-    private CoreView.City city() {
-        return cities(c -> c.seen().cities().get(c.places().getFirst().city));
-    }
-
-    private CoreView.Relation relation() {
-        String me = server(ServerPlayer::getStringUUID);
-        return city().relations().get(me);
-    }
-
-    private TradeMatEntity mat() {
-        return server(FolkClientTest::mat);
-    }
-
-    private static TradeMatEntity mat(ServerPlayer p) {
-        for (BlockPos b : BlockPos.betweenClosed(p.blockPosition().offset(-6, -2, -6), p.blockPosition().offset(6, 2, 6))) {
-            if (p.level().getBlockEntity(b) instanceof TradeMatEntity m) return m;
-        }
-        return null;
-    }
-
-    private <T> T server(Function<ServerPlayer, T> f) {
-        return world.getServer().computeOnServer(s -> f.apply(s.getPlayerList().getPlayers().getFirst()));
-    }
-
-    private <T> T cities(Function<Cities, T> f) {
-        return world.getServer().computeOnServer(s -> f.apply(Clayfolk.cities()));
-    }
-
-    private BlockPos center() {
-        return cities(c -> c.places().getFirst().center);
-    }
-
-    private void run(String command) {
-        world.getServer().runCommand(command);
-    }
-
-    private void tp(double x, double y, double z, float yaw, float pitch) {
-        run("tp @a " + x + " " + y + " " + z + " " + yaw + " " + pitch);
-        game.waitTicks(3);
-    }
-
-    /** A picture from beside the hearth, floating so as not to scare anyone. */
-    private void shot(double x, double y, double z, float yaw, float pitch, String name) {
-        BlockPos c = center();
-        run("gamemode spectator @a");
-        tp(c.getX() + 0.5 + x, c.getY() + y, c.getZ() + 0.5 + z, yaw, pitch);
-        game.waitTicks(20);
-        world.getConnection().waitForChunksRender();
-        picture(name);
-    }
-
-    private void picture(String name) {
-        game.getInput().pressKey(o -> o.keyToggleGui);
-        game.waitTicks(2);
-        game.takeScreenshot(name);
-        game.getInput().pressKey(o -> o.keyToggleGui);
-        game.waitTicks(1);
-    }
-
-    private void waitFor(int ticks, BooleanSupplier ready, String what) {
-        for (int i = 0; i < ticks; i += 5) {
-            if (ready.getAsBoolean()) return;
-            game.waitTicks(5);
-        }
-        game.takeScreenshot("failed");
-        throw new AssertionError("never happened: " + what + "\n" + cities(Cities::describe));
-    }
-
-    private static void check(boolean ok, String problem) {
-        if (!ok) throw new AssertionError(problem);
     }
 }

@@ -229,6 +229,25 @@ impl World {
         self.cities[camp as usize].learn(dep);
     }
 
+    /// A camp a player made starts with free clay it knows of, like the first
+    /// camp does. If there is none within a short walk, some turns up.
+    pub(crate) fn show_clay(&mut self, camp: u32) {
+        const WALK: i64 = 90;
+        let pos = self.cities[camp as usize].pos;
+        let mut near = Vec::new();
+        self.map.deposits_near(pos, WALK, |d| near.push(d));
+        let free = near.into_iter().filter(|&d| self.deposit_left(d).1.is_none() && self.deposit_left(d).0 >= 30 * crate::BLOCK)
+            .min_by_key(|&d| crate::world::distance(pos, self.map.deposits[d as usize].pos));
+        let dep = free.unwrap_or_else(|| {
+            let o = self.rng.offset(40);
+            let pieces = 60 * crate::BLOCK;
+            self.arrived += pieces;
+            let edge = self.map.cfg.world.size - 1;
+            self.add_deposit(((pos.0 + o.0).clamp(0, edge), (pos.1 + o.1).clamp(0, edge)), pieces)
+        });
+        self.cities[camp as usize].learn(dep);
+    }
+
     /// The camps a new world begins with, placed near clay.
     pub(crate) fn starting_camps(&mut self) {
         let w = self.map.cfg.world.clone();

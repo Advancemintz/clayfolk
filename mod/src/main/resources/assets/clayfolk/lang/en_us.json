@@ -82,5 +82,7 @@
 	"note.clayfolk.appease.1": "please have flower",
 	"note.clayfolk.appease.2": "we were wrong. you are big",
 	"note.clayfolk.appease.3": "not food. we are not food",
-	"message.clayfolk.hide": "They scatter and hide. Crouch to look harmless"
+	"message.clayfolk.hide": "They scatter and hide. Crouch to look harmless",
+	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
+	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp"
 }

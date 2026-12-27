@@ -13,19 +13,34 @@ import net.minecraft.world.phys.Vec3;
 /** A walked path as points on the ground, found once and shared by everyone who uses it. */
 public final class Route {
     private static final int MOST_STEPS = 14_000;
+    /** Above 1, long searches head for the goal instead of looking everywhere. Paths come out nearly as good. */
+    private static final double PULL = 1.6;
 
     private final List<Vec3> points;
     private final double[] at;
     /** False if part of the way was not loaded, so it is worth trying again. */
     final boolean complete;
-    /** The game time when it was found, for trying again later. */
-    long found;
+    /** False if this is only a straight line, because there was no way round. */
+    final boolean found;
+    /** The game time when it was looked for, for trying again later. */
+    long when;
 
-    Route(List<Vec3> points, boolean complete) {
+    Route(List<Vec3> points, boolean complete, boolean found) {
+        this.found = found;
         this.points = points;
         this.complete = complete;
         at = new double[points.size()];
         for (int i = 1; i < at.length; i++) at[i] = at[i - 1] + points.get(i).distanceTo(points.get(i - 1));
+    }
+
+    int steepest() {
+        double most = 0;
+        for (int i = 1; i < points.size(); i++) most = Math.max(most, Math.abs(points.get(i).y - points.get(i - 1).y));
+        return (int) most;
+    }
+
+    int inLava(Level level) {
+        return (int) points.stream().filter(p -> level.getFluidState(BlockPos.containing(p.x, p.y - 0.5, p.z)).is(net.minecraft.tags.FluidTags.LAVA)).count();
     }
 
     public Vec3 end() {
@@ -43,6 +58,22 @@ public final class Route {
         }
         if (at.length == 1 || at[hi] == at[lo]) return points.get(lo);
         return points.get(lo).lerp(points.get(hi), (want - at[lo]) / (at[hi] - at[lo]));
+    }
+
+    /** A step is easy. Anything higher is worth a long way round. */
+    private static int climb(int up) {
+        return up <= 1 ? up * 2 : up * up * 4;
+    }
+
+    /** False once something has been built across the path. */
+    boolean open(Level level) {
+        // The ends are the hearth and the pit, which change all the time.
+        for (int i = 2; i < points.size() - 2; i++) {
+            Vec3 p = points.get(i);
+            int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
+            if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
+        }
+        return true;
     }
 
     /**
@@ -73,6 +104,8 @@ public final class Route {
         private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
         private final PriorityQueue<Step> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
         private int steps;
+        /** The way may lead through country nobody has seen yet: ask again later. */
+        private boolean edge;
 
         Search(Level level, BlockPos from, int toX, int toZ) {
             this.level = level;
@@ -94,32 +127,38 @@ public final class Route {
                 Step s = open.poll();
                 Node n = s.node;
                 if (s.cost > n.cost) continue;
-                if (n.x == toX && n.z == toZ) return trace(n);
+                // Beside it will do: a tree may be standing on the very middle.
+                if (Math.abs(n.x - toX) <= 1 && Math.abs(n.z - toZ) <= 1) return trace(n);
                 for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) reach(n, dx, dz);
             }
-            return straight(level, from, toX, toZ, false);
+            return straight(level, from, toX, toZ, edge);
         }
 
         private void reach(Node n, int dx, int dz) {
             int x = n.x + dx, z = n.z + dz;
             Node to = nodes.get(key(x, z));
             if (to == null) {
-                to = new Node(level, x, z, Ground.loaded(level, x, z) ? walkable(level, x, z) : Ground.NONE);
+                boolean there = Ground.loaded(level, x, z);
+                if (!there) edge = true;
+                to = new Node(level, x, z, there ? walkable(level, x, z) : Ground.NONE);
                 nodes.put(key(x, z), to);
             }
             if (to.height == Ground.NONE) return;
-            double cost = n.cost + (dx != 0 && dz != 0 ? 1.414 : 1) + Math.abs(to.height - n.height) * 3 + (to.wet ? 5 : 0);
+            double cost = n.cost + (dx != 0 && dz != 0 ? 1.414 : 1) + climb(Math.abs(to.height - n.height)) + (to.wet ? 5 : 0);
             if (cost >= to.cost) return;
             to.cost = cost;
             to.back = n;
-            open.add(new Step(to, cost, Math.hypot(toX - x, toZ - z)));
+            open.add(new Step(to, cost, PULL * Math.hypot(toX - x, toZ - z)));
         }
     }
 
     /** Ground, or the top of water, which they cross on lily pads. Trunks and builds block the way. */
     private static int walkable(Level level, int x, int z) {
         int y = Ground.top(level, x, z);
-        if (y == Ground.NONE) return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
+        if (y == Ground.NONE) {
+            y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
+            return level.getFluidState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.FluidTags.WATER) ? y : Ground.NONE;
+        }
         return Ground.clear(level, x, y, z, 1) ? y : Ground.NONE;
     }
 
@@ -130,7 +169,7 @@ public final class Route {
         // Every other point is plenty, and halves the packet.
         List<Vec3> thin = new ArrayList<>();
         for (int i = 0; i < points.size(); i++) if (i % 2 == 0 || i == points.size() - 1) thin.add(points.get(i));
-        return new Route(thin, true);
+        return new Route(thin, true, true);
     }
 
     private static Route straight(Level level, BlockPos from, int toX, int toZ, boolean unloaded) {
@@ -146,7 +185,7 @@ public final class Route {
             }
             points.add(new Vec3(x, y, z));
         }
-        return new Route(points, !unloaded);
+        return new Route(points, !unloaded, false);
     }
 
     private static long key(int x, int z) {
@@ -166,6 +205,6 @@ public final class Route {
         int n = Math.clamp(b.readVarInt(), 1, 4096);
         List<Vec3> points = new ArrayList<>(n);
         for (int i = 0; i < n; i++) points.add(new Vec3(b.readFloat(), b.readFloat(), b.readFloat()));
-        return new Route(points, true);
+        return new Route(points, true, true);
     }
 }

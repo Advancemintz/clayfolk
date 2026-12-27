@@ -59,6 +59,7 @@ public final class CompanionItem extends Item {
         Rider r = rider(stack);
         out.accept((r.city() < 0 ? Component.translatable("tooltip.clayfolk.stray")
                 : Component.translatable("tooltip.clayfolk.from", Faction.of(r.faction()).cityName(r.city()))).withStyle(ChatFormatting.GRAY));
+        if (r.city() < 0) out.accept(Component.translatable("tooltip.clayfolk.free").withStyle(ChatFormatting.DARK_GRAY));
         if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
     }
 
@@ -85,6 +86,26 @@ public final class CompanionItem extends Item {
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity user) {
         return LONGEST;
+    }
+
+    @Override
+    public void onCraftedBy(ItemStack stack, Player player) {
+        super.onCraftedBy(stack, player);
+        stack.set(FolkContent.RIDER, new Rider(Rider.nameFor(player.getRandom().nextInt(1000)), -1, -1, Rider.MAX_HEALTH));
+    }
+
+    /** Crouching sets one that belongs to no city down, to live its own life. */
+    @Override
+    public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        Player player = context.getPlayer();
+        Rider r = rider(context.getItemInHand());
+        if (player == null || !player.isShiftKeyDown() || r.city() >= 0 || r.health() == 0) return InteractionResult.PASS;
+        if (context.getLevel() instanceof ServerLevel level) {
+            var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(context.getClickedPos().relative(context.getClickedFace()));
+            if (SoldierMob.free(level, at, r) == null) return InteractionResult.FAIL;
+            context.getItemInHand().shrink(1);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
