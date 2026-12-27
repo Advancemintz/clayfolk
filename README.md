@@ -69,8 +69,9 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Soldiers of other factions cannot step or jump over a wall or fence, however low it looks. They have to break it. Giants can still step over the lower ones.
 - City gates are real doors. They open for the city's own people and shut behind them. They open for you too, unless the city wants you gone. Long walls between cities keep open gaps for travellers.
 - Walls help defenders against soldiers but not against giants. Raiders who break in leave a hole, which gets mended. So does any whole block you knock out.
+- A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
-If you are near a raid on a walled city, you see it happen at the wall. Raiders try one of four ways in, a little over half the time the gate:
+If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders try one of four ways in, a little over half the time the gate:
 
 | Way | What happens |
 |---|---|
@@ -80,8 +81,6 @@ If you are near a raid on a walled city, you see it happen at the wall. Raiders 
 | False friends | They come with flowers, or during a truce, and are let in |
 
 A trick that works makes the wall useless, but leaves it standing. It works about half the time, more often for a city they had a truce with. After any trick the city trusts no gifts or visitors for 30 days, and it does not make a truce with false friends for 40.
-
-- A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
 Cities never stop growing. Once its great wall is up and its homes are nearly full, a city opens a new district about 48 blocks away, with its own fire, homes and streets, and an avenue to the old middle. Each costs a third more clay than the last. People move there and still go to work from it.
 
@@ -302,5 +301,5 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Truces are the only diplomacy so far. Envoys cannot be seen walking, and players cannot carry messages.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
-- They cannot open doors.
+- They cannot open doors, only their own city gates.
 - If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is.
