@@ -74,6 +74,8 @@ final class Gates {
                 if (p.act() != Scene.Act.HIDDEN && s.distanceTo(p.x(), p.z()) > 8 && s.fromCenter(p.x(), p.z()) < r + 12) out.add(new Vec3(p.x(), Double.isNaN(p.y()) ? s.center.getY() : p.y(), p.z()));
             }
         }
+        // Envoys come to talk, so they are let in and out.
+        for (Vec3 at : cities.envoys().keySet()) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
         AABB all = new AABB(s.center).inflate(r + 12, 24, r + 12);
         for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
         for (GolemMob m : level.getEntitiesOfClass(GolemMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());

@@ -46,6 +46,18 @@ city_pieces = 12800
 pieces = 6400
 great = 3                    # this many make a great city, able to do great things
 
+[diplomacy]
+least_percent = 10           # even the most warlike talk sometimes
+worn_percent = 30            # more ready when short of clay or just beaten
+ask_percent = 10             # of that, the chance a day to send envoys
+wait_days = 6                # between envoys to the same city
+talk_ticks = 600             # how long envoys stay
+truce_days = 12
+renew_days = 4               # before the end, they may ask again
+memory_days = 15             # a quarrel is forgotten after this
+wary_days = 40               # to trust someone who broke a truce
+break_percent = 25           # of raid_percent, for a city with no clay of its own
+
 [clay]
 soldier_pieces = 64
 fallen_pieces = 32           # recovered from a soldier killed in battle

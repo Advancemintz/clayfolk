@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{CityView, STAGES, golems::KINDS, siege::Way};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, siege::Way};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -29,6 +29,8 @@ pub enum Act {
     Raid { from: u32, to: u32, #[serde(default)] way: Option<Way> },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
+    /// For trying things out: one city sends envoys to a rival.
+    Envoys { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
     Engage { city: u32, golem: u32, ticks: u64 },
     /// A golem was hurt in the world and has this much health left.
@@ -69,7 +71,25 @@ pub struct View<'a> {
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
     /// Pairs of rivals who have a truce, and when it runs out.
     truces: Vec<(u32, u32, u64)>,
+    envoys: Vec<Trip>,
     news: Vec<News>,
+}
+
+/// Envoys near one of the spots.
+#[derive(Serialize)]
+struct Trip {
+    city: u32,
+    faction: usize,
+    to: u32,
+    from: Pos,
+    end: Pos,
+    left: u64,
+    walk: u64,
+    stay: u64,
+    /// Empty while nobody has answered.
+    agreed: Option<bool>,
+    /// number, generation
+    party: Vec<(u32, u32)>,
 }
 
 /// Whether the line from `a` to `b` comes within `range` of `p`.
@@ -101,6 +121,12 @@ impl World {
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
             truces: self.truces(),
+            envoys: self.cities.iter().filter_map(|c| Some((c, c.mission()?)))
+                .filter(|(c, m)| ask.spots.iter().any(|p| distance(*p, m.at(c.pos, self.now)) <= ask.range))
+                .map(|(c, m)| Trip {
+                    city: c.id, faction: c.faction, to: m.to, from: c.pos, end: m.end, left: m.left, walk: m.walk, stay: m.stay,
+                    agreed: m.answer.map(|t| t > 0), party: m.party.iter().copied().filter(|p| c.has(p.0, p.1)).collect(),
+                }).filter(|t| !t.party.is_empty()).collect(),
             news,
         }
     }
@@ -219,6 +245,13 @@ impl World {
                         self.cities[c].agree(with, until);
                     }
                     self.deliver();
+                }
+            }
+            Act::Envoys { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if self.cities[a].faction != self.cities[b].faction {
+                    let pos = self.cities[b].pos;
+                    self.post(from, self.now, Kind::Talk { to, pos });
                 }
             }
             Act::Engage { city, golem, ticks } => {

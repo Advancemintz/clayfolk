@@ -65,7 +65,9 @@ public final class RepairClientTest extends Play {
                     var all = Clayfolk.cities().seen().all();
                     var me = all.get(site.city);
                     all.stream().filter(b -> b.alive() && b.id() != me.id()).min(java.util.Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z())))
-                            .ifPresent(b -> Clayfolk.cities().join(b.id(), 300));
+                            .ifPresent(b -> {
+                                for (int k = 0; k < 6; k++) Clayfolk.cities().join(b.id(), 50); // 50 is the most at a time
+                            });
                 });
                 game.waitTicks(20);
                 run("execute as @p at @s run clayfolk raid");

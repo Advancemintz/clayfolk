@@ -156,29 +156,6 @@ impl Default for StatusCfg {
     }
 }
 
-// Truces between rivals. This section may be left out of the file too. A
-// faction is as ready to talk as it is slow to raid: 100 less its raid_percent.
-section!(Diplomacy {
-    least_percent: i64, worn_percent: i64, ask_percent: i64, wait_days: u64, truce_days: u64,
-    renew_days: u64, memory_days: u64, wary_days: u64, break_percent: i64,
-});
-
-impl Default for Diplomacy {
-    fn default() -> Self {
-        Diplomacy {
-            least_percent: 10, // even the most warlike talk sometimes
-            worn_percent: 30,  // more ready when short of clay or just beaten
-            ask_percent: 10,   // of that, the chance a day to send envoys
-            wait_days: 6,      // between envoys to the same city
-            truce_days: 12,
-            renew_days: 4,     // before the end, they may ask again
-            memory_days: 15,   // a quarrel is forgotten after this
-            wary_days: 40,     // to trust someone who broke a truce
-            break_percent: 25, // of raid_percent, for a city with no clay of its own
-        }
-    }
-}
-
 // How cities keep growing. This section may be left out of the file too.
 section!(Districts {
     people: i64, renew_people: i64, blocks: i64, dearer_percent: i64, storage_blocks: i64, reach: i64, full_percent: i64,
@@ -211,6 +188,30 @@ impl Districts {
             one = one * self.dearer_percent / 100;
         }
         sum
+    }
+}
+
+// Truces between rivals. This section may be left out of the file too. A
+// faction is as ready to talk as it is slow to raid: 100 less its raid_percent.
+section!(Diplomacy {
+    least_percent: i64, worn_percent: i64, ask_percent: i64, wait_days: u64, truce_days: u64,
+    renew_days: u64, memory_days: u64, wary_days: u64, break_percent: i64, talk_ticks: u64,
+});
+
+impl Default for Diplomacy {
+    fn default() -> Self {
+        Diplomacy {
+            least_percent: 10, // even the most warlike talk sometimes
+            worn_percent: 30,  // more ready when short of clay or just beaten
+            ask_percent: 10,   // of that, the chance a day to send envoys
+            wait_days: 6,      // between envoys to the same city
+            truce_days: 12,
+            renew_days: 4,     // before the end, they may ask again
+            memory_days: 15,   // a quarrel is forgotten after this
+            wary_days: 40,     // to trust someone who broke a truce
+            talk_ticks: 600,   // that envoys stay
+            break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
     }
 }
 

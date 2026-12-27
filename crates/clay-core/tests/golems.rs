@@ -68,16 +68,23 @@ fn wins(attacker: Option<usize>, defender: Option<usize>) -> (i32, i32) {
 #[test]
 fn only_advanced_cities_make_them_and_they_go_to_war() {
     let (mut made, mut marched, mut met, mut fell) = ([0; 2], 0, 0, 0);
+    let mut took_in = std::collections::HashSet::new();
     for seed in 500..506 {
         let mut w = world(seed);
         let cfg = w.map.cfg.golems.clone();
         for day in 1..=200 {
             w.run_until(day * DAY);
             assert!(balanced(&w), "clay changed on day {day}, seed {seed}");
+            for n in w.news.as_ref().unwrap() {
+                if let News::Joined { city, .. } = n {
+                    took_in.insert((seed, *city));
+                }
+            }
             for c in &w.cities {
                 for kind in [BRUTE, GOLEM] {
                     let n = c.golems().iter().filter(|g| g.kind == kind).count();
-                    assert!(n <= cfg.most[kind], "city {} has {n} of kind {kind}", c.id);
+                    // People who move in bring their giants along, on top of what a city makes.
+                    assert!(n <= cfg.most[kind] || took_in.contains(&(seed, c.id)), "city {} has {n} of kind {kind}", c.id);
                 }
                 if c.collapsed_at.is_some() {
                     assert!(c.golems().is_empty() && c.moulding().is_none(), "ruins with a golem in them");

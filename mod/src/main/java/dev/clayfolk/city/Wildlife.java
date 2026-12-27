@@ -82,7 +82,7 @@ final class Wildlife {
             }
             if (best > 1.4) {
                 hunter.getNavigation().moveTo(at.x, at.y, at.z, 1.25);
-            } else if (cities.slay(s, prey, at)) {
+            } else if (cities.slay(s.city, prey, at)) {
                 full.put(hunter.getUUID(), now + FULL_FOR);
                 level.playSound(null, hunter.blockPosition(), SoundEvents.FOX_BITE, SoundSource.NEUTRAL, 1, 1);
                 hunter.getNavigation().stop();

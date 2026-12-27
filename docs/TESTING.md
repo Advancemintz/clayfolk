@@ -15,7 +15,7 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Two factions fight unprompted, and fights end | **Pass** | Simulator: about 227 raids per world in 200 days, 125 won by the attackers. In the game: a raid is watched until it ends |
 | The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
 | Giants: a fair fight, a clean death | **Dies cleanly; fairness not tried by a person** | Auto: the giant game tests fight them and check that they simply die and leave clay. Whether a fight feels fair needs someone to play it |
-| Great cities appear, but are rare | **Pass** | Simulator, new in 0.10.0: with nobody playing, 36 of 36 worlds had one by day 400, and about 5 each. On day 100, 9 of the 36 did. See the README |
+| Great cities appear, but are rare | **Pass** | Simulator, new in 0.10.0: with nobody playing, 36 of 36 worlds had one by day 400, and about 5 each. On day 100 about a quarter did. See the README |
 | A great city builds all of its districts | **Pass** | Auto, new in 0.10.0: four districts, their streets, avenues and the second wall, on flat ground and in the forest of seed `clay`. On seed `hills` the districts were built, but the run was stopped before the wall |
 | A great city does not slow the game | **Pass** | Auto: 38,500 pieces, 159 buildings and 5 fires took the mod 0.8 ms of each 50 ms tick once built. The slowest tick was 34 ms, while planning the second wall |
 | Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers told to get inside never did, until a hole was made |

@@ -377,9 +377,13 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **[User]** Rivals may make truces, and only then share a road. There should still be more war between cities, not less. The rest is **[Proposed]**.
 
-**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys, who take as long as the walk does. Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
+**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys (see below). Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
 
-**Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages. Envoys cannot be seen walking yet.
+**Built: envoys you can see.** Two soldiers leave their work (`Job::Envoy`) and walk to the rival, stay for `talk_ticks`, and walk home. `Mission` in `city/truce.rs` holds the trip and who is on it. The rival hears of them only if one arrives, and the answer counts at home only once one is back, so killing both stops it. A rival who said yes still keeps its side. A city sends nobody with fewer than 6 people, while raiding or moving, or while others are away, and does not raid a city its envoys are visiting. Older saves load.
+
+In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way in legs of 24 blocks, only near players and at most 1 ms a tick, and takes over finished legs of a `Highway`. `Trip` works out where each one is, on the server and on every client, as `Scene` does for soldiers in a city, so movement is never sent. They are pictures: a hit or an empty hand goes through `Cities.touch`. `/clayfolk envoys` tries it out.
+
+**Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages.
 
 ## 15. Walls
 
