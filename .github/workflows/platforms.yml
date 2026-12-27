@@ -1,21 +1,9 @@
 # Builds one jar on Linux, then starts that same jar on a real server on every platform.
 # macOS minutes cost ten times as much as Linux ones in a private repository, so this
-# only runs when a pull request that affects loading opens or is marked ready, or by hand.
+# only runs when started by hand. Do that after changing how the core is built or loaded.
 name: Platforms
 on:
   workflow_dispatch:
-  pull_request:
-    types: [opened, reopened, ready_for_review]
-    paths:
-      - .github/workflows/platforms.yml
-      - build-natives.sh
-      - Cargo.lock
-      - crates/clay-ffi/**
-      - mod/build.gradle
-      - mod/gradle.properties
-      - mod/run-packaged.sh
-      - mod/src/main/java/dev/clayfolk/bridge/**
-      - mod/src/test/**
 permissions:
   contents: read
 concurrency:
