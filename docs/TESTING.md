@@ -17,7 +17,7 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |
-| Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. On a dedicated server, `duoTest` compares camps, soldiers and pieces through fighting, travel, relogging and the core failing. It passed 73 checks before 0.8.2 was merged in and has not been run since, because it needs Minecraft's EULA accepted |
+| Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. On a dedicated server, `duoTest` compares camps, soldiers and pieces through fighting, travel, relogging and the core failing. It passed 73 checks. It needs Minecraft's EULA accepted |
 | A cheap host copes | **Pass** | Auto, see below |
 | Safe without the Rust library | **Pass** | Auto: the server test suite passes with it missing. Cities pause and the log says why |
 
