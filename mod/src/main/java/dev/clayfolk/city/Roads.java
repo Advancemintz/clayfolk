@@ -17,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * and stone from nearby, so the core does not need to know.
  */
 final class Roads {
-    private static final int LEG = 24, SIGHT = 112, PER_TICK = 4, REACH = 1000;
+    static final int LEG = 24;
+    private static final int SIGHT = 112, PER_TICK = 4, REACH = 1000;
     /** Roads run beside the straight line, to leave room for a long wall on it. */
     private static final int ASIDE = 5;
 

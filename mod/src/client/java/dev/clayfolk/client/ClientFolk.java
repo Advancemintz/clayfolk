@@ -3,6 +3,7 @@ package dev.clayfolk.client;
 import dev.clayfolk.city.Ground;
 import dev.clayfolk.city.Scene;
 import dev.clayfolk.city.Soldier;
+import dev.clayfolk.city.Trip;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.net.Packets;
@@ -24,6 +25,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +49,8 @@ public final class ClientFolk {
     private static final Map<Integer, Key> BY_ID = new HashMap<>();
     /** Just hit or picked up, so not drawn again before the server says so. */
     private static final Map<Key, Integer> TAKEN = new HashMap<>();
+    private static List<Trip> envoys = List.of();
+    private static long envoysAhead;
     private static ClientLevel shownIn;
     private static int nextId = -1_000_000;
 
@@ -59,6 +63,10 @@ public final class ClientFolk {
             city.scene = seen.scene();
             city.soldiers = seen.soldiers();
             city.ahead = p.ahead();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Packets.Envoys.TYPE, (p, c) -> {
+            envoys = Trip.read(p.body());
+            envoysAhead = p.ahead();
         });
         ClientPlayNetworking.registerGlobalReceiver(Packets.Gone.TYPE, (p, c) -> CITIES.remove(p.city()));
         ClientPlayNetworking.registerGlobalReceiver(Packets.Card.TYPE, (p, c) -> c.client().gui.setScreen(new CityScreen(p)));
@@ -87,6 +95,11 @@ public final class ClientFolk {
         return PICTURES.get(new Key(city, soldier));
     }
 
+    /** Envoys on show, for tests. */
+    public static List<SoldierMob> envoys() {
+        return envoys.stream().flatMap(t -> t.party().stream().map(s -> PICTURES.get(new Key(t.city(), s)))).filter(java.util.Objects::nonNull).toList();
+    }
+
     /** Everyone on show, for tests. */
     public static List<SoldierMob> all() {
         return List.copyOf(PICTURES.values());
@@ -99,6 +112,7 @@ public final class ClientFolk {
 
     private static void clear() {
         CITIES.clear();
+        envoys = List.of();
         PICTURES.clear();
         BY_ID.clear();
         TAKEN.clear();
@@ -139,15 +153,25 @@ public final class ClientFolk {
                 long now = level.getGameTime() + c.ahead;
                 for (Soldier s : c.soldiers) {
                     Key key = new Key(c.scene.city(), s.key());
-                    if (!TAKEN.containsKey(key) && show(level, player, c.scene, s, key, now)) still.add(key);
+                    if (!TAKEN.containsKey(key) && show(level, player, c.scene.faction(), c.scene.raining(), s, key, c.scene.pose(s, now), now)) still.add(key);
+                }
+            }
+            long now = level.getGameTime() + envoysAhead;
+            for (Trip t : envoys) {
+                for (int i = 0; i < t.party().size(); i++) {
+                    long who = t.party().get(i);
+                    Key key = new Key(t.city(), who);
+                    Scene.Pose p = t.pose(i, now);
+                    if (p == null || TAKEN.containsKey(key)) continue;
+                    boolean wet = level.isRainingAt(net.minecraft.core.BlockPos.containing(p.x(), player.getY() + 8, p.z()));
+                    if (show(level, player, t.faction(), wet, new Soldier((int) (who >> 32), (int) who, Soldier.ENVOY, -1, 0, 0, 0), key, p, now)) still.add(key);
                 }
             }
         }
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
     }
 
-    private static boolean show(ClientLevel level, LocalPlayer player, Scene scene, Soldier s, Key key, long now) {
-        Scene.Pose p = scene.pose(s, now);
+    private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {
         if (p.act() == Scene.Act.HIDDEN || Math.hypot(p.x() - player.getX(), p.z() - player.getZ()) > SHOWN) return false;
         int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
         if (!Ground.loaded(level, x, z)) return false;
@@ -161,7 +185,7 @@ public final class ClientFolk {
             if (m == null) return false;
             m.puppet = true;
             m.setId(nextId--);
-            m.setFaction(scene.faction());
+            m.setFaction(faction);
             m.snapTo(p.x(), y, p.z(), s.roll(12) * 360, 0);
             m.yBodyRot = m.yHeadRot = m.getYRot();
             PICTURES.put(key, m);
@@ -176,8 +200,9 @@ public final class ClientFolk {
             case TOOL -> Items.STONE_SHOVEL;
             case TORCH -> Items.TORCH;
             case SPYGLASS -> Items.SPYGLASS;
+            case FLAG -> null;
         });
-        hold(m, EquipmentSlot.HEAD, scene.raining() ? FolkContent.LEAF_HAT : null);
+        hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
         return true;

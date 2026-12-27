@@ -393,8 +393,8 @@ impl World {
                 Msg::Envoy { to } => {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
                     if b.collapsed_at.is_none() && a.faction != b.faction {
-                        let walk = (distance(a.pos, b.pos) * self.map.cfg.work.ticks_per_block) as u64;
-                        self.post(to, self.now + walk, Kind::Envoy { from, walk });
+                        let pos = b.pos;
+                        self.post(from, self.now, Kind::Talk { to, pos });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

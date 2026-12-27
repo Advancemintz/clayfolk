@@ -63,6 +63,10 @@ public final class Route {
         return false;
     }
 
+    double length() {
+        return at[at.length - 1];
+    }
+
     /** The place a fraction of the way along. */
     public Vec3 along(double f) {
         double want = Math.clamp(f, 0, 1) * at[at.length - 1];

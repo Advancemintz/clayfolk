@@ -4,7 +4,14 @@
 //! one of them envoys, more often if it is worn down or its faction is not
 //! fond of war. While a truce lasts neither side raids the other. It runs out
 //! unless it is renewed, and a city with no clay left may break it.
+//!
+//! Envoys are soldiers who leave their work and walk there and back. Whatever
+//! was agreed is only known at home once one of them returns.
 use super::*;
+
+/// How many go, and the fewest a city needs before it can spare them.
+const PARTY: usize = 2;
+const MIN_POP: i64 = 6;
 
 /// How things stand with one rival city.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -20,7 +27,36 @@ pub struct Dealing {
     wary_until: u64,
 }
 
+/// Envoys on their way to a rival, talking there, or on their way home.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Mission {
+    pub to: u32,
+    pub end: Pos,
+    /// When they set out, how long they walk each way, and how long they stay.
+    pub left: u64,
+    pub walk: u64,
+    pub stay: u64,
+    /// Soldiers, by number and generation.
+    pub party: Vec<(u32, u32)>,
+    /// When the truce they were given runs out, or 0 if they were turned away.
+    pub answer: Option<u64>,
+}
+
+impl Mission {
+    /// Where they are, as a straight line sees it.
+    pub fn at(&self, home: Pos, now: u64) -> Pos {
+        let t = now.saturating_sub(self.left).min(2 * self.walk + self.stay);
+        let done = t.min(self.walk).min(2 * self.walk + self.stay - t) as i64;
+        let walk = self.walk.max(1) as i64;
+        (home.0 + (self.end.0 - home.0) * done / walk, home.1 + (self.end.1 - home.1) * done / walk)
+    }
+}
+
 impl City {
+    pub fn mission(&self) -> Option<&Mission> {
+        self.mission.as_ref()
+    }
+
     /// Rivals this city has a truce with.
     pub fn truces(&self, now: u64) -> impl Iterator<Item = &Dealing> {
         self.dealings.iter().filter(move |d| d.until > now)
@@ -59,7 +95,7 @@ impl City {
         }
         let memory = d.memory_days * day;
         self.dealings.retain(|t| t.until > now || t.wary_until > now || t.quarrel + memory > now);
-        if self.away > 0 || self.marching || self.pop == 0 {
+        if self.away > 0 || self.marching || self.mission.is_some() || self.pop < MIN_POP {
             return;
         }
         // The latest quarrel first. A truce about to end counts as well.
@@ -72,7 +108,52 @@ impl City {
         }
     }
 
-    /// Envoys are at the gate. `walk` is how long their way home takes.
+    /// Two of them set out, from those at rest if possible.
+    pub(super) fn set_out(&mut self, cfg: &Config, to: u32, end: Pos) {
+        if self.marching || self.mission.is_some() || self.pop < MIN_POP {
+            return;
+        }
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| self.soldiers.job[i] != Job::Dead).collect();
+        who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
+        who.truncate(PARTY);
+        let walk = (distance(self.pos, end) * cfg.work.ticks_per_block).max(1) as u64;
+        let (left, stay) = (self.now, cfg.diplomacy.talk_ticks);
+        // Before the soldiers' own events, so that they are still envoys when it ends.
+        self.at(left + walk, Kind::Mission { left });
+        self.at(left + 2 * walk + stay, Kind::Mission { left });
+        for &i in &who {
+            self.cancel_job(i);
+            self.set_job(i, Job::Envoy);
+            self.wake(i, left + 2 * walk + stay);
+        }
+        let party = who.iter().map(|&i| (i as u32, self.soldiers.generation[i])).collect();
+        self.mission = Some(Mission { to, end, left, walk, stay, party, answer: None });
+        self.news.push(News::Envoys { city: self.id, to });
+    }
+
+    /// They have got there, or home. Nothing comes of it if none of them has.
+    pub(super) fn mission_due(&mut self, left: u64) {
+        let Some(mut m) = self.mission.take_if(|m| m.left == left) else { return };
+        m.party.retain(|&(i, generation)| self.has(i, generation) && self.soldiers.job[i as usize] == Job::Envoy);
+        if m.party.is_empty() {
+            return;
+        }
+        if self.now == m.left + m.walk {
+            self.send_at(self.now, m.to, Kind::Envoy { from: self.id, walk: m.stay + m.walk });
+            self.mission = Some(m);
+        } else if let Some(until) = m.answer.filter(|t| *t > self.now) {
+            self.agree(m.to, until);
+        }
+    }
+
+    /// What the rival said, while they are still there.
+    pub(super) fn answered(&mut self, by: u32, until: u64) {
+        if let Some(m) = self.mission.as_mut().filter(|m| m.to == by) {
+            m.answer = Some(until);
+        }
+    }
+
+    /// Envoys are at the gate. `walk` is how long until they are home again.
     pub(super) fn envoy(&mut self, cfg: &Config, from: u32, walk: u64) {
         if self.collapsed_at.is_some() || self.pop == 0 {
             return;
@@ -82,8 +163,9 @@ impl City {
         if self.away == 0 && believed && self.rng.percent(self.willing(cfg)) {
             let until = now + walk + cfg.diplomacy.truce_days * cfg.world.day_ticks;
             self.agree(from, until);
-            self.send_at(now + walk, from, Kind::Truce { with: self.id, until });
+            self.send_at(now, from, Kind::Truce { with: self.id, until });
         } else {
+            self.send_at(now, from, Kind::Truce { with: self.id, until: 0 });
             self.news.push(News::Refused { city: self.id, from });
         }
     }
@@ -118,6 +200,11 @@ impl City {
     }
 
     pub(super) fn feed_dealings(&self, add: &mut impl FnMut(i64)) {
+        if let Some(m) = &self.mission {
+            for v in [m.to as u64, m.left, m.walk, m.party.len() as u64, m.answer.unwrap_or(1)] {
+                add(v as i64);
+            }
+        }
         for d in &self.dealings {
             for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until] {
                 add(v as i64);

@@ -140,7 +140,7 @@ impl Default for StatusCfg {
 // faction is as ready to talk as it is slow to raid: 100 less its raid_percent.
 section!(Diplomacy {
     least_percent: i64, worn_percent: i64, ask_percent: i64, wait_days: u64, truce_days: u64,
-    renew_days: u64, memory_days: u64, wary_days: u64, break_percent: i64,
+    renew_days: u64, memory_days: u64, wary_days: u64, break_percent: i64, talk_ticks: u64,
 });
 
 impl Default for Diplomacy {
@@ -154,6 +154,7 @@ impl Default for Diplomacy {
             renew_days: 4,     // before the end, they may ask again
             memory_days: 15,   // a quarrel is forgotten after this
             wary_days: 40,     // to trust someone who broke a truce
+            talk_ticks: 600,   // that envoys stay
             break_percent: 25, // of raid_percent, for a city with no clay of its own
         }
     }

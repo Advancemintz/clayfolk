@@ -123,6 +123,94 @@ fn friends_and_the_dead_make_no_truces() {
     assert!(w.truces().is_empty());
 }
 
+/// Sends envoys from the first city and returns when they left, who went, and how long they walk.
+fn send(w: &mut World) -> (u64, Vec<(u32, u32)>, u64) {
+    w.act(Act::Envoys { from: 0, to: 1 });
+    w.run_until(w.now + 200);
+    let m = w.cities[0].mission().expect("nobody went");
+    (m.left, m.party.clone(), m.walk)
+}
+
+fn slay(w: &mut World, who: (u32, u32)) {
+    w.act(Act::Slay { city: 0, soldier: who.0, generation: who.1 });
+}
+
+fn trips(w: &mut World, near: (i64, i64)) -> Vec<serde_json::Value> {
+    let v = serde_json::to_value(w.view(&Ask { cities: vec![], spots: vec![near], range: 100 })).unwrap();
+    v["envoys"].as_array().unwrap().clone()
+}
+
+#[test]
+fn envoys_walk_there_and_back() {
+    let mut w = rivals(0);
+    let people = w.cities[0].population();
+    let (left, party, walk) = send(&mut w);
+    let (home, end) = (w.cities[0].pos, w.cities[1].pos);
+    assert_eq!((party.len(), w.cities[0].population()), (2, people), "they still belong to the city");
+    assert!(walk > 2000, "too near to tell");
+    assert!(trips(&mut w, home).len() == 1 && trips(&mut w, end).is_empty());
+    // They can be seen on the way, where neither city is near.
+    w.run_until(left + walk / 2);
+    let half = ((home.0 + end.0) / 2, (home.1 + end.1) / 2);
+    assert_eq!(trips(&mut w, half)[0]["party"].as_array().unwrap().len(), 2);
+    w.run_until(left + walk + 200);
+    let there = trips(&mut w, end);
+    assert_eq!(there[0]["agreed"], true);
+    assert!(w.cities[1].truce_with(0, w.now) && w.truces().is_empty(), "nobody at home knows yet");
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.truces().len() == 1 && w.cities[0].mission().is_none() && balanced(&w));
+}
+
+#[test]
+fn one_survivor_is_enough_but_none_is_not() {
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    slay(&mut w, party[0]);
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.truces().len() == 1 && balanced(&w));
+
+    // Killed on the way there: the other side never hears of it.
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(!w.cities[1].truce_with(0, w.now) && w.cities[0].mission().is_none() && balanced(&w));
+
+    // Killed on the way home: their own side never does.
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(!w.cities[0].truce_with(1, w.now) && w.truces().is_empty() && balanced(&w));
+}
+
+#[test]
+fn envoys_who_are_turned_away_come_home() {
+    let mut w = rivals(100);
+    w.map.cfg.diplomacy.least_percent = 0;
+    w.map.cfg.diplomacy.worn_percent = 0;
+    let people = w.cities[0].population();
+    let (left, _, walk) = send(&mut w);
+    let end = w.cities[1].pos;
+    w.run_until(left + walk + 200);
+    assert_eq!(trips(&mut w, end)[0]["agreed"], false);
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.truces().is_empty() && w.cities[0].mission().is_none() && w.cities[0].population() >= people - 2);
+}
+
+#[test]
+fn missions_survive_saving() {
+    let mut w = rivals(0);
+    let (left, _, walk) = send(&mut w);
+    let bytes = w.save().unwrap();
+    let mut again = World::load(w.map.cfg.clone(), &bytes, 1).unwrap();
+    for w in [&mut w, &mut again] {
+        w.run_until(left + 2 * walk + 1000);
+    }
+    assert!(w.truces().len() == 1 && w.fingerprint() == again.fingerprint());
+}
+
 /// Whole worlds: truces happen, some are broken, there is still war, and
 /// nobody raids a city it has a truce with.
 #[test]
@@ -167,6 +255,8 @@ fn truces_survive_saving_and_old_saves_still_load() {
     let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     for c in old["cities"].as_array_mut().unwrap() {
         c.as_object_mut().unwrap().remove("dealings").unwrap();
+        c.as_object_mut().unwrap().remove("mission").unwrap();
+        c["jobs"].as_array_mut().unwrap().pop();
         for k in ["truces", "truces_broken"] {
             c["totals"].as_object_mut().unwrap().remove(k).unwrap();
         }

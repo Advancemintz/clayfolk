@@ -110,6 +110,7 @@ impl City {
     pub(super) fn end(&mut self) {
         self.collapsed_at = Some(self.now);
         self.bound_for = None;
+        self.mission = None;
         self.stage = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
@@ -263,6 +264,7 @@ impl City {
                 self.set_job(i, Job::March);
             }
         }
+        self.mission = None;
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept

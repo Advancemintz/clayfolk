@@ -14,6 +14,8 @@ pub enum News {
     Leaving { city: u32, to: u32 },
     /// Friends moved in.
     Joined { city: u32, from: u32, people: i64 },
+    /// Sent someone to talk peace with a rival.
+    Envoys { city: u32, to: u32 },
     /// Made with a rival. Both sides report it.
     Truce { city: u32, with: u32 },
     /// It ran out.

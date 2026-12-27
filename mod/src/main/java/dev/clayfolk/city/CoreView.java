@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /** What the core last told us. Places are in the core's own coordinates. */
-public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<JsonObject> news) {
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<JsonObject> news) {
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
     public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, long damage, int hungry, int known,
@@ -39,6 +39,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
+    /** Envoys from one city to another, and how long they walk each way. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
+    public record Envoys(int city, int faction, int to, long x0, long z0, long x1, long z1, long left, long walk, long stay, int answer, List<Long> party) {}
+
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
     public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
@@ -47,7 +50,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -76,9 +79,19 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonArray a = e.getAsJsonArray();
             truces.add(new Truce(i(a, 0), i(a, 1), l(a, 2)));
         }
+        List<Envoys> envoys = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("envoys")) {
+            JsonObject t = e.getAsJsonObject();
+            JsonArray from = t.getAsJsonArray("from"), end = t.getAsJsonArray("end");
+            List<Long> party = new ArrayList<>();
+            for (JsonElement s : t.getAsJsonArray("party")) party.add(Soldier.key(i(s.getAsJsonArray(), 0), i(s.getAsJsonArray(), 1)));
+            JsonElement agreed = t.get("agreed");
+            envoys.add(new Envoys(t.get("city").getAsInt(), t.get("faction").getAsInt(), t.get("to").getAsInt(), l(from, 0), l(from, 1), l(end, 0), l(end, 1),
+                    t.get("left").getAsLong(), t.get("walk").getAsLong(), t.get("stay").getAsLong(), agreed.isJsonNull() ? -1 : agreed.getAsBoolean() ? 1 : 0, party));
+        }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, news);
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, news);
     }
 
     private static City city(JsonObject o) {

@@ -17,7 +17,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                     Vec3 work, Vec3 wall, List<Vec3> doors, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
     public enum Act { WALK, IDLE, DIG, BUILD, HIDDEN }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG }
 
     /** Where and how a soldier is. {@code y} is only a hint, and NaN where unknown. */
     public record Pose(double x, double y, double z, Act act, Carry carry) {
@@ -37,6 +37,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
         Pose p = switch (s.job()) {
             case Soldier.MARCH -> march(s, now, hx, hz);
+            case Soldier.ENVOY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
                 yield new Pose(cx + hx + Math.cos(way) * d, d < 8 ? cy : Double.NaN, cz + hz + Math.sin(way) * d, Act.WALK, Carry.SPYGLASS);
