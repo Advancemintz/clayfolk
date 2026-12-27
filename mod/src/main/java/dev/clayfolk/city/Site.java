@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -20,14 +21,22 @@ public final class Site {
                 Codec.STRING.fieldOf("plan").forGetter(b -> b.plan),
                 BlockPos.CODEC.fieldOf("corner").forGetter(b -> b.corner),
                 Codec.INT.fieldOf("turns").forGetter(b -> b.turns),
-                Codec.INT.fieldOf("done").forGetter(b -> b.done)).apply(i, Building::new));
+                Codec.INT.fieldOf("done").forGetter(b -> b.done),
+                Codec.INT.listOf().optionalFieldOf("gaps", List.of()).forGetter(b -> List.copyOf(b.gaps))).apply(i, Building::new));
 
         public final String plan;
         public final BlockPos corner;
         public final int turns;
         public int done;
+        /** Pieces that were up and have been knocked out, lowest first. */
+        public final TreeSet<Integer> gaps;
 
         Building(String plan, BlockPos corner, int turns, int done) {
+            this(plan, corner, turns, done, List.of());
+        }
+
+        private Building(String plan, BlockPos corner, int turns, int done, List<Integer> gaps) {
+            this.gaps = new TreeSet<>(gaps);
             this.plan = plan;
             this.corner = corner;
             this.turns = turns;
@@ -67,7 +76,8 @@ public final class Site {
             Codec.unboundedMap(BuiltInRegistries.BLOCK.byNameCodec(), Codec.INT).fieldOf("donated").forGetter(s -> s.donated),
             Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers)),
             Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings),
-            Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets)).apply(i, Site::new));
+            Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets),
+            Codec.INT.optionalFieldOf("razed", 0).forGetter(s -> s.razed)).apply(i, Site::new));
 
     public final int city;
     public final int faction;
@@ -89,15 +99,26 @@ public final class Site {
     /** Paths around the fire, to doors and to clay pits. */
     public final List<Road> streets;
 
+    /** Pieces that raiders have yet to knock out. */
+    int razed;
+
     // Not saved.
     long hiddenFrom, hiddenUntil;
     final Map<Integer, Route> routes = new HashMap<>();
     boolean raining;
     /** At least this kind of street, whatever the stage. */
     int paved;
+    /** The building looked over last, and gaps too small to be worth a piece of clay. */
+    int looked, loose;
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
+        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0);
+    }
+
+    private Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
+         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets, int razed) {
+        this.razed = razed;
         this.city = city;
         this.faction = faction;
         this.center = center;
@@ -122,11 +143,17 @@ public final class Site {
     }
 
     public int piecesUp() {
-        return buildings.stream().filter(b -> !b.plan.startsWith("mural")).mapToInt(b -> b.done).sum();
+        return buildings.stream().filter(b -> !b.plan.startsWith("mural")).mapToInt(b -> b.done - b.gaps.size()).sum();
     }
 
-    /** The building being worked on, or the last one. Drawings go up on the side. */
+    /** Pieces that raiders have yet to knock out. */
+    public int razed() {
+        return razed;
+    }
+
+    /** The building being mended or worked on, or the last one. Drawings go up on the side. */
     Building current() {
+        for (Building b : buildings) if (!b.gaps.isEmpty() && !b.plan.startsWith("mural")) return b;
         Building last = null;
         for (Building b : buildings) {
             if (b.plan.startsWith("mural")) continue;
@@ -134,6 +161,12 @@ public final class Site {
             last = b;
         }
         return last;
+    }
+
+    /** The building going up for the first time, or null. */
+    Building unfinished() {
+        for (Building b : buildings) if (!b.plan.startsWith("mural") && !b.finished()) return b;
+        return null;
     }
 
     /** The newest wall, or null. */

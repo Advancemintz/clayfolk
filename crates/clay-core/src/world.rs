@@ -1,5 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
-use crate::city::{City, Event, Kind, Msg, VILLAGE};
+use crate::city::{City, Event, Kind, Msg};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -344,12 +344,12 @@ impl World {
                         c.owner = NOBODY;
                     }
                 }
-                Msg::Rival { reach } => {
+                Msg::Rival { reach, most } => {
                     let (pos, faction) = (self.cities[from as usize].pos, self.cities[from as usize].faction);
-                    // The most serious rival first, then the nearest. Anything
-                    // smaller than a village is beneath them.
+                    // The most serious rival they dare to face, then the nearest.
+                    // Mere camps are beneath them.
                     let best = self.cities.iter()
-                        .filter(|c| c.faction != faction && c.stage >= VILLAGE && c.collapsed_at.is_none())
+                        .filter(|c| c.faction != faction && (1..=most).contains(&c.stage) && c.collapsed_at.is_none())
                         .filter_map(|c| Some((std::cmp::Reverse(c.stage), distance(pos, c.pos), c.id, c.any_deposit()?)))
                         .filter(|c| c.1 <= reach).min();
                     if let Some((_, _, owner, dep)) = best {

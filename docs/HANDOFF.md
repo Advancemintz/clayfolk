@@ -429,6 +429,7 @@ Choices Claude made while building stages 4 to 8:
 - A companion comes from a volunteer or a naked stray. A snatched soldier also works but costs trust.
 - A city's theory about a player appears as a large drawing in the village.
 - Chickens carry patrols from village size up. Players cannot tame mounts yet.
+- Broken homes are mended from the camp's own clay (`Repair.java` in the mod, `damage` in the core), and won raids wreck homes. The user asked for this and for faster towns and wars, so camps look 60 to 90 days ahead for clay instead of 100 to 150, rest 3 days between raids, and villages start wars without needing clay.
 
 The first version is one small story: *you find a camp, they notice you, and what you do changes how they treat you.*
 

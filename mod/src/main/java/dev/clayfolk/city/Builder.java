@@ -31,7 +31,7 @@ final class Builder {
             "barracks", "hut", "tower", "hut", "hut", "workshop", "hut", "store", "hut", "barracks", "tower", "hut", "hut"};
     private static final int REPEAT = 7, FREE = 2, MOST = 45;
     /** Pieces seen for each piece of clay spent. The rest is wood, stone and dirt from nearby. */
-    private static final int PIECES_PER_CLAY = 2;
+    static final int PIECES_PER_CLAY = 2;
     static final int RADIUS = 26;
 
     private Builder() {}
@@ -98,7 +98,9 @@ final class Builder {
     /** Adds what is missing. Slowly when watched, quickly when catching up. */
     static void work(ServerLevel level, Site site, CoreView.City city, long until) {
         hearth(level, site);
-        long target = city.buildings() * PIECES_PER_CLAY;
+        if (site.razed > 0) return;
+        // What has been knocked out is mended by {@link Repair}, not built anew.
+        long target = (city.buildings() + city.damage()) * PIECES_PER_CLAY;
         int up = 0;
         for (int i = 0; i < site.buildings.size(); i++) {
             Site.Building b = site.buildings.get(i);
@@ -106,8 +108,8 @@ final class Builder {
         }
         boolean tents = site.planned < FREE || site.buildings.stream().anyMatch(b -> b.plan.equals("tent") && !b.finished());
         if (up >= target && !tents) return;
-        Site.Building b = site.current();
-        if (b == null || b.finished()) {
+        Site.Building b = site.unfinished();
+        if (b == null) {
             b = next(level, site);
             if (b == null) return;
         }
@@ -226,26 +228,35 @@ final class Builder {
         // Each block is changed once however many of its pieces go up, as every change is sent to players.
         Map<BlockPos, PieceGrid> changed = new LinkedHashMap<>();
         fill(level, site, b, count, noisy, until, changed);
+        apply(level, changed);
+    }
+
+    static void apply(ServerLevel level, Map<BlockPos, PieceGrid> changed) {
         changed.forEach((at, grid) -> {
             if (level.getBlockEntity(at) instanceof MiniBlockEntity m) m.setGrid(grid);
         });
     }
 
     private static void fill(ServerLevel level, Site site, Site.Building b, int count, boolean noisy, long until, Map<BlockPos, PieceGrid> changed) {
-        Blueprint bp = b.blueprint();
         if (b.done == 0) footing(level, site, b);
         for (int i = 0; i < count && !b.finished() && (i < 4 || System.nanoTime() - until < 0); i++) {
-            Blueprint.Part part = bp.parts().get(b.done);
-            Cell cell = cell(b, bp.turned(part, b.turns));
-            Block material = material(site, part.kind());
-            Shape shape = part.kind() == 'p' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
-            if (!put(level, cell, new Piece(material, shape), changed)) return; // someone is standing there
+            if (!set(level, site, b, b.done, changed, noisy && i == 0)) return; // someone is standing there
             b.done++;
-            if (noisy && i == 0) {
-                var sound = material.defaultBlockState().getSounds(level);
-                sound.placeSound().ifPresent(s -> level.playSound(null, cell.block(), s, SoundSource.BLOCKS, 0.25f, 1.7f));
-            }
         }
+    }
+
+    /** Puts up one piece of a building. False if a player is in the way. */
+    static boolean set(ServerLevel level, Site site, Site.Building b, int index, Map<BlockPos, PieceGrid> changed, boolean noisy) {
+        Blueprint.Part part = b.blueprint().parts().get(index);
+        Cell cell = cell(b, b.blueprint().turned(part, b.turns));
+        Block material = material(site, part.kind());
+        Shape shape = part.kind() == 'p' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
+        if (!put(level, cell, new Piece(material, shape), changed)) return false;
+        if (noisy) {
+            var sound = material.defaultBlockState().getSounds(level);
+            sound.placeSound().ifPresent(s -> level.playSound(null, cell.block(), s, SoundSource.BLOCKS, 0.25f, 1.7f));
+        }
+        return true;
     }
 
     static Cell cell(Site.Building b, Blueprint.Part p) {
@@ -276,7 +287,7 @@ final class Builder {
     }
 
     /** Fills the gap under a floor on uneven ground. */
-    private static void footing(ServerLevel level, Site site, Site.Building b) {
+    static void footing(ServerLevel level, Site site, Site.Building b) {
         Block material = site.folk().material('b');
         Piece[] full = new Piece[PieceGrid.CELLS];
         java.util.Arrays.fill(full, new Piece(material, Shape.CUBE));
@@ -293,7 +304,7 @@ final class Builder {
         }
     }
 
-    private static boolean free(ServerLevel level, BlockPos p) {
+    static boolean free(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         return (s.isAir() || s.canBeReplaced() || Road.is(s)) && s.getFluidState().isEmpty();
     }
@@ -319,7 +330,7 @@ final class Builder {
         for (int i = 0; i < b.done && i < bp.parts().size(); i++) remove(level, cell(b, bp.turned(bp.parts().get(i), b.turns)));
     }
 
-    private static void remove(ServerLevel level, Cell c) {
+    static void remove(ServerLevel level, Cell c) {
         if (level.getBlockEntity(c.block()) instanceof MiniBlockEntity m && m.grid().get(c.x(), c.y(), c.z()) != null) {
             m.setGrid(m.grid().with(c.x(), c.y(), c.z(), null));
         }

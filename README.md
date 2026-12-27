@@ -66,8 +66,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - A new city starts on its great wall within a couple of days, even if the old wall is not finished. The first third does not wait for a full store of clay. Cobblestone you give makes it go faster.
 - Walls have four gates, two blocks wide, and go around anything you built. They never replace your blocks.
 - Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
-- Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended.
+- Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended. So does any whole block you knock out.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
+
+Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
 Every city keeps an eye on how it is doing. Its fire shows its health, made up of five scores: people, clay in store, clay it can still dig, homes, and safety since the last lost raid. Once a day it picks a plan from them:
 
@@ -166,24 +168,24 @@ cargo test --release
 
 Measured on a 4-core Intel Xeon at 2.10 GHz.
 
-**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 110 camps founded in each by strays:
+**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 600-619, not used for tuning) after 200 days, with about 104 camps founded in each by strays:
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 74 | 5 | 10 | 14 | 4 | 7 |
+| 63 | 4 | 6 | 6 | 5 | 19 |
 
-All 20 worlds had at least one city on day 200. Each world averaged 49 raids, 22 of them won, and 26 camps saw fighting.
+All 20 worlds had a city by day 40, and an average of 2 towns and 2 cities. The first town came on day 11 and the first city on day 21. Typical ones took 38 and 61 days after being founded. Each world averaged 227 raids in 200 days, 125 of them won, and 44 camps saw fighting. That is over four times as many raids as before version 0.9, and more than twice as many cities.
 
-**Strays.** Average per world: 3,207 appeared and 734 left cities. 1,240 joined a city, 533 founded 110 camps and 1,637 died.
+**Strays.** Average per world: 3,203 appeared and 883 left cities. 973 joined a city, 495 founded 101 camps and 1,754 died.
 
-**Walls.** On day 200 of the same worlds, 114 of the 117 thick city walls were whole. 113 of 133 cities had begun a long wall to a friend. Of 253 long walls, 181 were finished, and they averaged 1,228 blocks.
+**Walls.** Measured before version 0.9 sped up growth and war, on day 200 of seeds 500-519: 114 of the 117 thick city walls were whole. 113 of 133 cities had begun a long wall to a friend. Of 253 long walls, 181 were finished, and they averaged 1,228 blocks.
 
 **Speed.** One thread, one tick at a time, over a full day, with up to 200 bands of strays:
 
 | Soldiers | Mean | 99% of ticks under | Slowest tick |
 |---|---|---|---|
-| 5,000 | 0.8 us | 1.8 us | 395 us |
-| 10,000 | 1.6 us | 3.4 us | 446 us |
+| 5,000 | 1.5 us | 3.8 us | 696 us |
+| 10,000 | 2.4 us | 5.9 us | 745 us |
 
 The slowest ticks are probably when every stray moves at once, four times a day. Spreading that out should remove the spike.
 
@@ -227,18 +229,19 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - No new camps start while 100 are alive.
 - Small camps are fragile. Hunters visit at night, some spots are wilder than others, and a camp with fewer than 3 soldiers gives up.
 - Cities also build when their store is nearly full, not only when homes are full. Otherwise a camp losing people to hunters sat on its clay for days.
-- Factions raid more often than first planned, and rest 6 days between raids instead of 8.
+- Factions raid more often than first planned, and rest 3 days between raids instead of 8.
 - Raiders send 60% of their soldiers and defenders field 40%, because raids almost never worked before.
 - Upkeep is 1 ball per soldier every 8 days, not 4.
-- Cities grow only if known clay will last: 30 days for a camp, 100 for a settlement, 150 after that. Without this, almost every camp became a town.
+- Cities grow only if known clay will last: 30 days for a camp, 60 for a settlement, 90 after that. Without this, almost every camp became a town. With 100 and 150, towns and cities took too long.
 - A town needs 3 deposits claimed over its lifetime, not 2.
-- Towns and cities with a giant sometimes go to war with their most serious rival. Cities seldom raided before, so giants never fought.
+- Villages and larger places sometimes go to war with their most serious rival within 1,500 blocks, even with clay to spare. Those with a giant do so more often and take on anyone.
 - Work is split across threads only when a step has at least 1,000 events. Below that, extra threads made it slower.
 
 ## Simplified for now
 
 - Ordinary soldiers are drawn by each player's game and are not real mobs. Only ones dealing with a player, strays and companions are, which is what keeps large villages cheap.
 - When a camp has no player nearby, its buildings catch up quickly once someone arrives.
+- Pits, streets and drawings are not repaired. A wall only gets whole missing blocks back, for free.
 - A raid is decided by the simulation. The fight you see is a show of it.
 - Towns and cities use the same buildings as villages, only more of them.
 - Pieces come in three shapes. Stairs, windows and doors come later.

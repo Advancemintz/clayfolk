@@ -14,8 +14,8 @@ camp_clay_max = 500          # camps need unclaimed clay within this distance
 camp_soldiers = 5
 starter_pieces = 128
 deposits = 650
-deposit_min_blocks = 10      # sizes are skewed toward the small end
-deposit_max_blocks = 200
+deposit_min_blocks = 20      # sizes are skewed toward the small end
+deposit_max_blocks = 250
 window_ticks = 100           # how often cities exchange messages
 day_ticks = 24000
 work_ticks = 12000           # new trips only start in daytime
@@ -40,7 +40,7 @@ crack_days = 5               # days without upkeep before soldiers leave
 leave_percent = 10           # share leaving each day after that
 reserve_days = 6             # upkeep kept back before spending on growth
 # Grow only if known clay lasts this many days. Small camps take more risks.
-lookahead_days = [30, 100, 150, 150, 150]
+lookahead_days = [30, 60, 90, 90, 90]
 renew_pieces = 16            # clay a town worker makes from mud per job
 renew_ticks = 4000
 renew_worker_percent = 10
@@ -114,8 +114,13 @@ min_population = 10
 party_percent = 60
 defend_percent = 40
 retreat_percent = 40         # a side breaks at this share of its start
-cooldown_days = 6
+cooldown_days = 3
 loot_pieces = 16             # per surviving raider
+razed_percent = 20           # of the buildings, when raiders win
+# Chance a day that a village or bigger picks a fight with a neighbour, times
+# its faction's raid_percent.
+quarrel_percent = 40
+quarrel_reach = 1500         # blocks, or as far as it digs if that is more
 
 [[factions]]
 name = "Brick"

@@ -10,8 +10,9 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | No deaths in lava, nobody wanders off | **Pass** | Auto: no sighting was in lava. At most 2% may be inside a block or in mid-air |
 | Closed doors and caves | **Not supported** | They cannot open doors, and they stay on the surface |
 | Cities look for clay and dig it | **Pass** | Auto, core and game |
+| Broken homes are rebuilt | **Pass** | Auto, new in 0.9.0: a smashed hut came back block for block within two days and cost the camp its clay. After a lost raid, wrecked homes were being mended a day later. A chest put in a gap stayed |
 | Growth stalls when clay runs out | **Pass** | Auto: 40 worlds gained 450 people with clay and lost 65 without it |
-| Two factions fight unprompted, and fights end | **Pass** | Simulator: 39 raids in 20 worlds, 17 won by the attackers. In the game: a raid is watched until it ends |
+| Two factions fight unprompted, and fights end | **Pass** | Simulator: about 227 raids per world in 200 days, 125 won by the attackers. In the game: a raid is watched until it ends |
 | The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
 | Giants: a fair fight, a clean death | **Dies cleanly; fairness not tried by a person** | Auto: the giant game tests fight them and check that they simply die and leave clay. Whether a fight feels fair needs someone to play it |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
@@ -36,7 +37,7 @@ In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft'
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
-The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test.
+The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it.
 
 ## Running them
 

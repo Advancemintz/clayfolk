@@ -108,7 +108,8 @@ pub enum Msg {
     Transfer { dep: u32, to: u32 },
     Stray { members: i64, stock: i64 },
     /// Looking for a fight within this distance.
-    Rival { reach: i64 },
+    /// A rival up to this stage to pick a fight with.
+    Rival { reach: i64, most: usize },
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
@@ -222,6 +223,9 @@ pub struct City {
     buildings: i64,
     outposts: i64,
     build_reserved: i64,
+    /// Clay knocked out of the buildings and not yet put back.
+    #[serde(default)]
+    damage: i64,
     holdings: Vec<Holding>,
     known: Vec<Known>,
     claiming: bool,
@@ -276,7 +280,7 @@ impl City {
             totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
             pop: 0, births: 0, away: 0, jobs: [0; 8], stock,
-            carried: 0, buildings: 0, outposts: 0, build_reserved: 0, holdings: Vec::new(),
+            carried: 0, buildings: 0, outposts: 0, build_reserved: 0, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
@@ -542,7 +546,7 @@ impl City {
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
-        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from)] {
+        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage] {
             add(v);
         }
         for h in &self.holdings {

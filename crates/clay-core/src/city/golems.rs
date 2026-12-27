@@ -156,14 +156,21 @@ impl City {
         g.engaged <= self.now && g.health * 2 >= cfg.golems.health[g.kind]
     }
 
-    /// Nobody goes to this expense to keep the peace. A city with a golem to
-    /// spare looks for a rival, more often in quarrelsome factions.
+    /// Villages and up pick quarrels with neighbours no bigger than themselves.
+    /// Nobody pays for a golem to keep the peace, so a city with one to spare
+    /// does so more often and takes on anyone. Some factions are worse than others.
     pub(super) fn consider_war(&mut self, cfg: &Config) {
-        let ready = self.war_target.is_none() && self.away == 0 && self.hungry_days == 0
-            && self.now >= self.raid_ready_at && self.golems.iter().any(|g| self.fit_to_march(cfg, g));
-        let odds = cfg.golems.war_percent * cfg.factions[self.faction].raid_percent;
-        if ready && self.rng.below(10_000) < odds {
-            self.send(Msg::Rival { reach: cfg.stages.reach[self.stage] });
+        let w = &cfg.war;
+        let ready = self.stage >= VILLAGE && self.pop >= w.min_population && self.war_target.is_none()
+            && self.away == 0 && self.hungry_days == 0 && self.now >= self.raid_ready_at;
+        if !ready {
+            return;
+        }
+        let golem = self.plan == Plan::Grow && self.golems.iter().any(|g| self.fit_to_march(cfg, g));
+        let percent = w.quarrel_percent + if golem { cfg.golems.war_percent } else { 0 };
+        if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent {
+            let reach = w.quarrel_reach.max(cfg.stages.reach[self.stage]);
+            self.send(Msg::Rival { reach, most: if golem { CITY } else { self.stage } });
         }
     }
 

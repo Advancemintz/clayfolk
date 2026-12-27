@@ -50,7 +50,8 @@ section!(StrayCfg {
 });
 section!(War {
     min_population: i64, party_percent: i64, defend_percent: i64, retreat_percent: i64,
-    cooldown_days: i64, loot_pieces: i64,
+    cooldown_days: i64, loot_pieces: i64, razed_percent: i64,
+    quarrel_percent: i64, quarrel_reach: i64,
 });
 section!(Giants {
     alarm_ticks: u64, study_ticks: u64, patience: i64, trust_fades_days: i64, news_range: i64,
@@ -166,6 +167,7 @@ impl Config {
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),

@@ -67,15 +67,19 @@ fn every_city_starts_on_a_great_wall() {
     let mut cities = 0;
     for seed in 500..506 {
         let mut w = world(seed);
+        let mut days = Vec::new();
         for day in 1..=200 {
             w.run_until(day * DAY);
-            for c in w.cities.iter().filter(|c| c.stage == 4) {
-                let since = w.now - c.reached[4].unwrap();
-                if since < 5 * DAY {
+            days.resize(w.cities.len(), 0);
+            for c in &w.cities {
+                // In a row, since a city can shrink and grow back.
+                let n = &mut days[c.id as usize];
+                *n = if c.stage == 4 { *n + 1 } else { 0 };
+                if *n < 6 {
                     continue;
                 }
-                assert!(c.wall().tier == 4 && c.wall().pieces > 0, "seed {seed}, city {} after {} days: {:?}", c.id, since / DAY, c.wall());
-                cities += (since < 6 * DAY) as u32;
+                assert!(c.wall().tier == 4 && c.wall().pieces > 0, "seed {seed}, city {} after {n} days: {:?}", c.id, c.wall());
+                cities += (*n == 6) as u32;
             }
         }
     }
@@ -223,4 +227,45 @@ fn walls_can_be_left_out() {
     assert!(w.cities.iter().all(|c| c.wall().tier == 0 && c.wall().clay == 0));
     cfg.walls.pieces = [5, 0, 0, 0, 0];
     assert!(cfg.check().is_err());
+}
+
+/// Raiders who win wreck homes too, and the city pays clay to put them back.
+#[test]
+fn wrecked_homes_are_rebuilt() {
+    let mut w = rivals(1);
+    w.run_until(3 * DAY);
+    let homes = |w: &World, c: usize| w.cities[c].homes();
+    let mut lost = None;
+    for _ in 0..40 {
+        w.act(Act::Give { city: 0, pieces: 40 * BLOCK });
+        w.act(Act::Give { city: 1, pieces: 40 * BLOCK });
+        let before = homes(&w, 1);
+        w.news = Some(Vec::new());
+        w.act(Act::Raid { from: 0, to: 1 });
+        w.run_until(w.now + DAY / 4);
+        assert!(balanced(&w));
+        let razed = w.news.as_ref().unwrap().iter().find_map(|n| match n {
+            News::Raid { city: 1, won: true, razed, .. } if *razed > 0 => Some(*razed),
+            _ => None,
+        });
+        if razed.is_some() {
+            lost = razed.map(|r| (r, before));
+            break;
+        }
+        w.run_until(w.now + 4 * DAY);
+    }
+    let (razed, before) = lost.expect("no raid was ever won");
+    assert!(razed <= before / 4, "{razed} of {before}");
+    w.act(Act::Give { city: 1, pieces: 100 * BLOCK });
+    w.run_until(w.now + 6 * DAY);
+    assert!(homes(&w, 1) >= before, "{} of {before} after six days", homes(&w, 1));
+    // What players break is gone from the world, and is rebuilt the same way.
+    let whole = homes(&w, 1);
+    w.act(Act::Damage { city: 1, pieces: 100 });
+    assert!(homes(&w, 1) == whole - 100 && balanced(&w));
+    w.act(Act::Give { city: 1, pieces: 40 * BLOCK });
+    w.run_until(w.now + 2 * DAY);
+    assert!(homes(&w, 1) >= whole && balanced(&w));
+    w.act(Act::Damage { city: 1, pieces: 1 << 40 });
+    assert!(homes(&w, 1) == 0 && balanced(&w));
 }

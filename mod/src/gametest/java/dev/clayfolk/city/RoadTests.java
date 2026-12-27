@@ -68,7 +68,7 @@ public final class RoadTests {
     }
 
     /** Three finished huts, really standing there. */
-    private static Site village(ServerLevel level, BlockPos at) {
+    static Site village(ServerLevel level, BlockPos at) {
         Site s = WallTests.site(at);
         int[][] spots = {{8, 1, 1}, {-11, -3, 3}, {2, 10, 2}};
         for (int[] p : spots) {

@@ -162,6 +162,36 @@ public final class Wall {
         return true;
     }
 
+    /** Whether whole blocks are gone from a column that was up. What a player put there instead is no hole. */
+    static boolean holed(ServerLevel level, int tier, Column c) {
+        if (c.gate()) return false;
+        for (int up = 0; up < blocks(tier, c); up++) {
+            BlockState s = level.getBlockState(c.pos.above(up));
+            if (s.isAir()) return true;
+            if (!s.is(MiniContent.MINI_BLOCK) || Road.is(s)) return false;
+        }
+        return false;
+    }
+
+    /** Puts back the blocks that are gone, unless a player is standing there. */
+    static void mend(ServerLevel level, int tier, Column c, Function<Character, Block> material) {
+        if (level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return;
+        AABB box = new AABB(c.pos).expandTowards(0, blocks(tier, c) - 1, 0).inflate(0.1);
+        for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return;
+        for (int up = 0; up < blocks(tier, c); up++) {
+            BlockPos p = c.pos.above(up);
+            BlockState s = level.getBlockState(p);
+            if (!s.isAir()) {
+                if (s.is(MiniContent.MINI_BLOCK)) continue;
+                return;
+            }
+            PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
+            if (grid.isEmpty()) continue;
+            level.setBlock(p, MiniContent.MINI_BLOCK.defaultBlockState(), FLAGS);
+            if (level.getBlockEntity(p) instanceof MiniBlockEntity m) m.setGrid(grid);
+        }
+    }
+
     /** Takes a column's own pieces away, leaving anything else. */
     static void remove(ServerLevel level, int tier, Column c) {
         take(level, tier, c, y -> 100, RandomSource.create(0));

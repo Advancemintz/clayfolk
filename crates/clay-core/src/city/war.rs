@@ -101,7 +101,13 @@ impl City {
         self.stock += raid.loot;
         if raid.won {
             self.totals.raids_won += 1;
-            self.add_holding(map, raid.dep, raid.pieces);
+            let far = distance(self.pos, map.deposits[raid.dep as usize].pos);
+            if far <= map.cfg.stages.reach[self.stage].max(map.cfg.stages.reach[VILLAGE]) {
+                self.add_holding(map, raid.dep, raid.pieces);
+            } else {
+                // Too far to dig there. It was only ever about the loot.
+                self.send(Msg::Release { dep: raid.dep, pieces: raid.pieces });
+            }
         }
         self.update_stage(&map.cfg);
     }
@@ -142,12 +148,15 @@ impl City {
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
         let won = !holds(d, d0);
+        let mut razed = 0;
         if won {
             self.beaten_at = Some(self.now);
             self.breach(cfg);
+            razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
+            self.totals.ruins += razed;
         }
         self.news.push(News::Raid {
-            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, attacking_golems, defending_golems,
+            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, razed, attacking_golems, defending_golems,
         });
         (them, dropped, won)
     }

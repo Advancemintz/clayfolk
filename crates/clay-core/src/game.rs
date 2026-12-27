@@ -35,6 +35,8 @@ pub enum Act {
     Fell { city: u32, golem: u32 },
     /// For trying things out: a finished golem, clay and all.
     Mould { city: u32, kind: usize },
+    /// Somebody broke this much clay out of the buildings and it is gone.
+    Damage { city: u32, pieces: i64 },
     /// Building material handed over, in pieces.
     Donate { city: u32, #[serde(default)] stone: i64, #[serde(default)] wood: i64 },
     /// For trying things out: a finished wall, and a long one to another city.
@@ -212,6 +214,11 @@ impl World {
             Act::Mould { city, kind } if kind < KINDS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
+                }
+            }
+            Act::Damage { city, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].wreck(pieces);
                 }
             }
             Act::Donate { city, stone, wood } => {

@@ -14,10 +14,11 @@ pub enum News {
     Leaving { city: u32, to: u32 },
     /// Friends moved in.
     Joined { city: u32, from: u32, people: i64 },
-    /// `from` is empty when the attackers were strays. The last two list the
+    /// `from` is empty when the attackers were strays. `razed` is the clay
+    /// knocked out of the buildings by raiders who won. The last two list the
     /// kinds of golem on each side at the start.
     Raid {
-        city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool,
+        city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool, razed: i64,
         attacking_golems: Vec<usize>, defending_golems: Vec<usize>,
     },
     /// A golem of this kind was finished.

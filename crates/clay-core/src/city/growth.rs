@@ -39,7 +39,7 @@ impl City {
             if self.plan != Plan::Recover {
                 self.consider_raid(map);
             }
-            if self.plan == Plan::Grow {
+            if matches!(self.plan, Plan::Grow | Plan::Hold) {
                 self.consider_war(cfg);
             }
             self.consider_wall(cfg);
@@ -116,6 +116,7 @@ impl City {
             + self.leave_wall();
         self.golems.clear();
         self.moulding = None;
+        self.damage = 0;
     }
 
     pub(super) fn update_stage(&mut self, cfg: &Config) {
@@ -171,15 +172,29 @@ impl City {
         }
     }
 
-    /// Clay still needed in buildings. They build once homes are full, or
-    /// when the store is nearly full and there is nothing better to do.
+    /// Clay still needed in buildings. Repairs come first. They build more once
+    /// homes are full, or when the store is nearly full and there is nothing
+    /// better to do.
     pub(super) fn building_wanted(&self, cfg: &Config) -> i64 {
         let homes_full = self.population() + self.births >= cfg.population_cap(self.stage);
         let store_full = self.stock * 4 >= self.storage(cfg) * 3;
         if self.stage == CITY || !(homes_full || store_full) {
-            return 0;
+            return self.damage;
         }
-        (cfg.buildings_needed(self.stage + 1) - self.buildings).max(0)
+        (cfg.buildings_needed(self.stage + 1) - self.buildings).max(self.damage)
+    }
+
+    /// Clay in the buildings.
+    pub fn homes(&self) -> i64 {
+        self.buildings
+    }
+
+    /// Knocks clay out of the buildings. Returns how much there really was.
+    pub(crate) fn wreck(&mut self, pieces: i64) -> i64 {
+        let lost = pieces.clamp(0, self.buildings);
+        self.buildings -= lost;
+        self.damage += lost;
+        lost
     }
 
     pub(super) fn wants_clay(&self, cfg: &Config) -> bool {
@@ -253,6 +268,7 @@ impl City {
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
             + self.leave_wall() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
+        self.damage = 0;
         self.marching = true;
 
         let dist = distance(self.pos, to);
