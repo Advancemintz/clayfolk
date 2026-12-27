@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{CityView, golems::KINDS};
+use crate::city::{CityView, STAGES, golems::KINDS};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -35,6 +35,10 @@ pub enum Act {
     Fell { city: u32, golem: u32 },
     /// For trying things out: a finished golem, clay and all.
     Mould { city: u32, kind: usize },
+    /// Building material handed over, in pieces.
+    Donate { city: u32, #[serde(default)] stone: i64, #[serde(default)] wood: i64 },
+    /// For trying things out: a finished wall, and a long one to another city.
+    Wall { city: u32, tier: usize, #[serde(default)] to: Option<u32> },
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,7 +58,17 @@ pub struct View<'a> {
     cities: Vec<CityView<'a>>,
     /// number, x, z, pieces left in the ground, owner or -1
     deposits: Vec<(u32, i64, i64, i64, i64)>,
+    /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
+    long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
     news: Vec<News>,
+}
+
+/// Whether the line from `a` to `b` comes within `range` of `p`.
+fn passes(p: Pos, a: Pos, b: Pos, range: i64) -> bool {
+    let (dx, dz) = (b.0 - a.0, b.1 - a.1);
+    let len = (dx * dx + dz * dz).max(1);
+    let t = ((p.0 - a.0) * dx + (p.1 - a.1) * dz).clamp(0, len);
+    distance(p, (a.0 + dx * t / len, a.1 + dz * t / len)) <= range
 }
 
 impl World {
@@ -74,6 +88,9 @@ impl World {
                 let (p, (left, owner)) = (self.map.deposits[d as usize].pos, self.deposit_left(d));
                 (d, p.0, p.1, left, owner.map_or(-1, i64::from))
             }).collect(),
+            long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
+                .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
+                .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
             news,
         }
     }
@@ -196,7 +213,23 @@ impl World {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
                 }
             }
-            Act::Give { .. } | Act::Mould { .. } => {}
+            Act::Donate { city, stone, wood } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].donate(stone.clamp(0, 1 << 20), wood.clamp(0, 1 << 20));
+                }
+            }
+            Act::Wall { city, tier, to } if (1..STAGES.len()).contains(&tier) => {
+                let Some(c) = self.living(city) else { return };
+                let cfg = &self.map.cfg;
+                if let Some(o) = to.and_then(|o| self.living(o)).filter(|o| *o != c) {
+                    let end = self.cities[o].pos;
+                    if !self.cities[c].wall().links.iter().any(|l| l.to == o as u32) {
+                        self.cities[c].link(&cfg.walls, o as u32, end);
+                    }
+                }
+                self.arrived += self.cities[c].grant_wall(cfg, tier);
+            }
+            Act::Give { .. } | Act::Mould { .. } | Act::Wall { .. } => {}
         }
     }
 

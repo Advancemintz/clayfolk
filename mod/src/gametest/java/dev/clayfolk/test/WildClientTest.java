@@ -33,6 +33,7 @@ public final class WildClientTest implements FabricClientGameTest {
         var server = world.getServer();
         server.runCommand("time set 1000");
         long start = System.nanoTime();
+        Play.awaitCamps(game, server);
         server.runCommand("execute as @p run clayfolk goto");
         for (int i = 0; server.computeOnServer(s -> Clayfolk.cities().places().isEmpty()); i++) {
             if (i > 200) throw new AssertionError("no camp in seed " + seed + ": " + server.computeOnServer(s -> Clayfolk.cities().describe()));

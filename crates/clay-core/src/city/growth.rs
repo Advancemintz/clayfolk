@@ -23,6 +23,7 @@ impl City {
         if !self.marching {
             self.consider_raid(map);
             self.consider_war(cfg);
+            self.consider_wall(cfg);
         }
     }
 
@@ -86,7 +87,8 @@ impl City {
         self.stage = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
-            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay();
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay()
+            + self.leave_wall();
         self.golems.clear();
         self.moulding = None;
     }
@@ -220,7 +222,7 @@ impl City {
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
-            + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
+            + self.leave_wall() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.marching = true;
         self.totals.moves += 1;

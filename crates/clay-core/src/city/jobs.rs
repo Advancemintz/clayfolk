@@ -50,6 +50,7 @@ impl City {
                 }
                 self.consider_birth(cfg);
             }
+            Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_built(cfg, t, load),
             Job::Build => {
                 self.carried -= load;
                 if t == HOME {
@@ -170,6 +171,10 @@ impl City {
                 self.carried += load;
                 return self.start(cfg, i, Job::Build, HOME, load, w.build_ticks);
             }
+        }
+
+        if let Some((what, load)) = self.wall_work(cfg) {
+            return self.start(cfg, i, Job::Build, what, load, w.build_ticks);
         }
 
         if room && let Some(t) = nearest(self, &|h| h.outpost == 0 && h.ground > h.dig_reserved) {

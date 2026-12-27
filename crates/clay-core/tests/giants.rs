@@ -54,6 +54,11 @@ fn every_act_keeps_the_clay_books_straight() {
         Act::Wound { city: 0, golem: 0, health: -5 },
         Act::Fell { city: 0, golem: 0 },
         Act::Fell { city: 999, golem: 0 },
+        Act::Donate { city: 0, stone: 640, wood: i64::MAX },
+        Act::Wall { city: 0, tier: 2, to: None },
+        Act::Wall { city: 0, tier: 4, to: Some(1) },
+        Act::Wall { city: 0, tier: 4, to: Some(0) },
+        Act::Wall { city: 0, tier: 9, to: Some(999) },
     ];
     for a in acts {
         let name = format!("{a:?}");

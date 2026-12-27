@@ -1,0 +1,359 @@
+package dev.clayfolk.city;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.clayfolk.mini.MiniBlockEntity;
+import dev.clayfolk.mini.MiniContent;
+import dev.clayfolk.mini.Piece;
+import dev.clayfolk.mini.PieceGrid;
+import dev.clayfolk.mini.Shape;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * What a wall looks like and where it can stand. A wall is a line of columns,
+ * each one block wide, joined side to side. It only ever fills air and plants,
+ * and keeps a block away from anything a player built.
+ */
+public final class Wall {
+    /** The kinds, in the core's order: a stick fence, earth and logs, stone, and a thick one with a walkway. */
+    public static final int FENCE = 1, EARTH = 2, STONE = 3, GREAT = 4;
+    /** Which neighbours a column is joined to. */
+    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, TOWER = 16, GATE = 32;
+    private static final int N = PieceGrid.SIZE, FLAGS = Block.UPDATE_ALL;
+    /** Blocks that must be open above the ground, enough for a tower. */
+    private static final int ROOM = 3;
+
+    /** One block of wall, at the first open block above the ground. */
+    public record Column(BlockPos pos, int form) {
+        public boolean gate() {
+            return (form & GATE) != 0;
+        }
+
+        public boolean tower() {
+            return (form & TOWER) != 0;
+        }
+
+        Column with(int more) {
+            return new Column(pos, form | more);
+        }
+    }
+
+    /** Saved as two lists of numbers, since a wall can have hundreds of columns. */
+    private record Packed(LongStream at, IntStream forms) {}
+
+    static final Codec<List<Column>> COLUMNS = RecordCodecBuilder.<Packed>create(i -> i.group(
+            Codec.LONG_STREAM.fieldOf("at").forGetter(Packed::at),
+            Codec.INT_STREAM.fieldOf("forms").forGetter(Packed::forms)).apply(i, Packed::new)).xmap(p -> {
+                long[] at = p.at.toArray();
+                int[] forms = p.forms.toArray();
+                List<Column> out = new ArrayList<>();
+                for (int i = 0; i < Math.min(at.length, forms.length); i++) out.add(new Column(BlockPos.of(at[i]), forms[i]));
+                return out;
+            }, l -> new Packed(l.stream().mapToLong(c -> c.pos.asLong()), l.stream().mapToInt(c -> c.form)));
+
+    private Wall() {}
+
+    // ---- Looks ----
+
+    private static int height(int tier, boolean tower) {
+        return switch (tier) {
+            case FENCE -> 2;
+            case EARTH -> 3;
+            case STONE -> tower ? 8 : 5;
+            default -> tower ? 10 : 6;
+        };
+    }
+
+    /** What is in one cell of a column: a letter as in a building plan, or 0. */
+    private static char cell(int tier, Column c, int x, int y, int z) {
+        boolean tower = c.tower() && tier >= STONE;
+        int top = height(tier, tower) - 1;
+        boolean odd = (x + z & 1) == 1;
+        if (tower) {
+            boolean edge = x == 0 || z == 0 || x == N - 1 || z == N - 1;
+            if (y == top) return edge && !odd ? 'w' : 0;
+            return y == 0 ? 'b' : y == top - 1 ? 'r' : 'w';
+        }
+        int lo = tier == GREAT ? 0 : 1, hi = tier == FENCE ? 1 : tier == GREAT ? N - 1 : 2;
+        boolean inX = x >= lo && x <= hi, inZ = z >= lo && z <= hi;
+        boolean in = inX && inZ || inX && (z < lo && has(c, NORTH) || z > hi && has(c, SOUTH))
+                || inZ && (x < lo && has(c, WEST) || x > hi && has(c, EAST));
+        if (!in) return 0;
+        return switch (tier) {
+            case FENCE -> odd ? y == 1 ? 's' : 0 : 'p';
+            case EARTH -> y < 2 ? 'e' : 'l';
+            case STONE -> y == top && odd ? 0 : y == top ? 'w' : 'b';
+            default -> {
+                if (y == 0 || y == top - 1) yield 'b';
+                if (y < top) yield 'w';
+                boolean edge = x == 0 && !has(c, WEST) || x == N - 1 && !has(c, EAST) || z == 0 && !has(c, NORTH) || z == N - 1 && !has(c, SOUTH);
+                yield edge && !odd ? 'w' : 0;
+            }
+        };
+    }
+
+    private static boolean has(Column c, int side) {
+        return (c.form & side) != 0;
+    }
+
+    /** One block of a column, {@code up} blocks from its foot. */
+    private static Piece[] pieces(int tier, Column c, int up, Function<Character, Block> material) {
+        Piece[] out = new Piece[PieceGrid.CELLS];
+        for (int y = 0; y < N; y++) {
+            for (int z = 0; z < N; z++) {
+                for (int x = 0; x < N; x++) {
+                    if (y + up * N >= height(tier, c.tower())) continue;
+                    char k = cell(tier, c, x, y + up * N, z);
+                    if (k == 0) continue;
+                    Shape shape = k == 'p' ? Shape.POST : k == 's' ? Shape.SLAB : Shape.CUBE;
+                    out[PieceGrid.index(x, y, z)] = new Piece(material.apply(k), shape);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static int blocks(int tier, Column c) {
+        return (height(tier, c.tower()) + N - 1) / N;
+    }
+
+    // ---- Building ----
+
+    /** Puts up a column. False only if a player is standing there right now. */
+    public static boolean raise(ServerLevel level, int tier, Column c, Function<Character, Block> material, boolean noisy) {
+        // The ground may have changed since it was planned.
+        if (c.gate() || level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return true;
+        AABB box = new AABB(c.pos).expandTowards(0, blocks(tier, c) - 1, 0).inflate(0.1);
+        for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return false;
+        for (int up = 0; up < blocks(tier, c); up++) {
+            BlockPos p = c.pos.above(up);
+            BlockState s = level.getBlockState(p);
+            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s) || !s.getFluidState().isEmpty()) return true;
+            PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
+            if (grid.isEmpty()) continue;
+            level.setBlock(p, MiniContent.MINI_BLOCK.defaultBlockState(), FLAGS);
+            if (level.getBlockEntity(p) instanceof MiniBlockEntity m) m.setGrid(grid);
+            if (noisy && up == 0) {
+                var sound = grid.pieces().getFirst().material().defaultBlockState().getSounds(level);
+                sound.placeSound().ifPresent(x -> level.playSound(null, p, x, SoundSource.BLOCKS, 0.4f, 1.4f));
+            }
+        }
+        return true;
+    }
+
+    /** Takes a column's own pieces away, leaving anything else. */
+    static void remove(ServerLevel level, int tier, Column c) {
+        take(level, tier, c, y -> 100, RandomSource.create(0));
+    }
+
+    /** Weather and neglect: much of the top goes, and little of the foot. */
+    static void crumble(ServerLevel level, int tier, Column c, RandomSource random) {
+        int h = height(tier, c.tower());
+        take(level, tier, c, y -> 10 + 60 * y / h, random);
+    }
+
+    private static void take(ServerLevel level, int tier, Column c, IntUnaryOperator percent, RandomSource random) {
+        if (c.gate()) return;
+        if (Road.is(level.getBlockState(c.pos))) return; // a road came through here
+        for (int up = 0; up < blocks(tier, c); up++) {
+            if (!(level.getBlockEntity(c.pos.above(up)) instanceof MiniBlockEntity m)) continue;
+            Piece[] ours = pieces(tier, c, up, k -> Blocks.CLAY), left = new Piece[PieceGrid.CELLS];
+            for (int y = 0; y < N; y++) {
+                for (int z = 0; z < N; z++) {
+                    for (int x = 0; x < N; x++) {
+                        int i = PieceGrid.index(x, y, z);
+                        boolean gone = ours[i] != null && random.nextInt(100) < percent.applyAsInt(y + up * N);
+                        left[i] = gone ? null : m.grid().get(x, y, z);
+                    }
+                }
+            }
+            PieceGrid grid = PieceGrid.of(left);
+            if (!grid.equals(m.grid())) m.setGrid(grid);
+        }
+    }
+
+    // ---- Choosing where ----
+
+    /** Finds places for walls, remembering what it has looked at. Good for one plan. */
+    static final class Surveyor {
+        private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        final Level level;
+        private final Map<Long, Integer> floors = new HashMap<>();
+        /** Columns already spoken for. */
+        final Set<Long> taken = new HashSet<>();
+        /** Pieces of our own wall it may touch. It keeps away from all others. */
+        final Set<Long> joins = new HashSet<>();
+        /** Only for walking on: it needs little headroom, and may pass right beside the city's own buildings. */
+        boolean narrow;
+        private final Keep keep;
+
+        /** Whether a spot may be used at all, and how unwelcome it is. Below 0 means never. */
+        interface Keep {
+            double cost(int x, int z);
+        }
+
+        Surveyor(Level level, Keep keep) {
+            this.level = level;
+            this.keep = keep;
+        }
+
+        /** The first open block above natural ground with room for a wall, or {@link Ground#NONE}. */
+        int floor(int x, int z) {
+            return floors.computeIfAbsent(key(x, z), k -> look(x, z));
+        }
+
+        private int look(int x, int z) {
+            if (keep.cost(x, z) < 0 || !Ground.loaded(level, x, z)) return Ground.NONE;
+            int y = Ground.top(level, x, z);
+            boolean wet = narrow && y == Ground.NONE; // walkers get bridges and lily pads
+            if (wet) y = Ground.water(level, x, z);
+            if (y == Ground.NONE || !wet && (!Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
+            for (int[] d : SIDES) {
+                if (joins.contains(key(x + d[0], z + d[1]))) continue;
+                if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
+                for (int up = 0; up < 2; up++) {
+                    BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));
+                    boolean wild = s.isAir() || s.canBeReplaced() || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS)
+                            || Road.is(s) || narrow && (s.is(MiniContent.MINI_BLOCK) || s.is(Blocks.LILY_PAD));
+                    if (!wild) return Ground.NONE;
+                }
+            }
+            return y;
+        }
+
+        /** The nearest usable spot within {@code r}, or null. */
+        BlockPos near(int x, int z, int r) {
+            BlockPos best = null;
+            double least = Double.MAX_VALUE;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    double d = dx * dx + dz * dz;
+                    if (d >= least || taken.contains(key(x + dx, z + dz))) continue;
+                    int y = floor(x + dx, z + dz);
+                    if (y == Ground.NONE) continue;
+                    least = d;
+                    best = new BlockPos(x + dx, y, z + dz);
+                }
+            }
+            return best;
+        }
+
+        /** Side by side steps from one spot to another, both included. Null if there is no way within {@code most} looks. */
+        List<BlockPos> path(BlockPos from, BlockPos to, int most) {
+            record Node(long key, double cost, double guess) {}
+            Map<Long, Double> best = new HashMap<>();
+            Map<Long, Long> back = new HashMap<>();
+            PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
+            long start = key(from.getX(), from.getZ()), goal = key(to.getX(), to.getZ());
+            floors.put(start, from.getY());
+            floors.put(goal, to.getY()); // something of ours may stand at either end
+            best.put(start, 0.0);
+            open.add(new Node(start, 0, 0));
+            for (int looks = 0; !open.isEmpty() && looks < most; looks++) {
+                Node n = open.poll();
+                if (n.cost > best.get(n.key)) continue;
+                int x = (int) (n.key >> 32), z = (int) n.key, y = floors.get(n.key);
+                if (n.key == goal) {
+                    List<BlockPos> out = new ArrayList<>();
+                    for (Long k = goal; k != null; k = back.get(k)) out.add(new BlockPos((int) (k >> 32), floors.get(k), (int) (long) k));
+                    Collections.reverse(out);
+                    return out;
+                }
+                for (int[] d : SIDES) {
+                    int nx = x + d[0], nz = z + d[1];
+                    long k = key(nx, nz);
+                    if (taken.contains(k) && k != goal) continue;
+                    int h = floor(nx, nz);
+                    if (h == Ground.NONE || Math.abs(h - y) > 2) continue;
+                    double cost = n.cost + 1 + Math.abs(h - y) * 2 + keep.cost(nx, nz);
+                    if (cost < best.getOrDefault(k, Double.MAX_VALUE)) {
+                        best.put(k, cost);
+                        back.put(k, n.key);
+                        open.add(new Node(k, cost, Math.abs(to.getX() - nx) + Math.abs(to.getZ() - nz)));
+                    }
+                }
+            }
+            return null;
+        }
+    }
+
+    /** Ground the world made. Roads, floors, roofs and fields are not. */
+    static boolean natural(BlockState s) {
+        return s.is(BlockTags.SUBSTRATE_OVERWORLD) || s.is(BlockTags.SAND) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BADLANDS_TERRACOTTA)
+                || s.is(BlockTags.ICE) || s.is(BlockTags.SNOW) || s.is(Blocks.GRAVEL) || s.is(Blocks.SANDSTONE) || s.is(Blocks.RED_SANDSTONE);
+    }
+
+    static long key(int x, int z) {
+        return (long) x << 32 | z & 0xFFFFFFFFL;
+    }
+
+    /** Cuts out detours that come back right beside where they left. */
+    static List<BlockPos> straighten(List<BlockPos> path) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int i = 0; i < path.size(); i++) {
+            BlockPos p = path.get(i);
+            out.add(p);
+            // Never far enough to cut off a side of a whole ring.
+            for (int j = Math.min(i + 24, path.size() - 1); j > i + 1; j--) {
+                BlockPos q = path.get(j);
+                boolean beside = Math.abs(q.getX() - p.getX()) + Math.abs(q.getZ() - p.getZ()) == 1 && Math.abs(q.getY() - p.getY()) <= 2;
+                if (!beside) continue;
+                i = j - 1;
+                break;
+            }
+        }
+        return out;
+    }
+
+    /** Joins neighbours up. {@code round} also joins the last to the first. */
+    static List<Column> join(List<BlockPos> path, boolean round) {
+        List<Column> out = new ArrayList<>();
+        for (int i = 0; i < path.size(); i++) {
+            BlockPos p = path.get(i);
+            int form = 0;
+            for (int j : new int[] {i - 1, i + 1}) {
+                if (round) j = Math.floorMod(j, path.size());
+                if (j < 0 || j >= path.size()) continue;
+                int dx = path.get(j).getX() - p.getX(), dz = path.get(j).getZ() - p.getZ();
+                if (Math.abs(dx) + Math.abs(dz) == 1) form |= dx > 0 ? EAST : dx < 0 ? WEST : dz > 0 ? SOUTH : NORTH;
+            }
+            out.add(new Column(p, form));
+        }
+        return out;
+    }
+
+    /** Opens a gate two blocks wide at column {@code i}, with a tower on each side. */
+    static void gate(List<Column> wall, int i) {
+        int n = wall.size();
+        if (n < 8) return;
+        for (int k = -1; k <= 2; k++) {
+            int at = Math.floorMod(i + k, n);
+            wall.set(at, wall.get(at).with(k == 0 || k == 1 ? GATE : TOWER));
+        }
+    }
+
+    static void tower(List<Column> wall, int i) {
+        wall.set(i, wall.get(i).with(TOWER));
+    }
+}

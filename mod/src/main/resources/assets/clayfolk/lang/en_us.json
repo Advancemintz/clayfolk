@@ -87,6 +87,13 @@
 	"entity.clayfolk.golem": "Clay Golem",
 	"message.clayfolk.golem": "%s has raised a %s",
 	"screen.clayfolk.golems": "Giants: %s brutes, %s golems",
+	"wall.clayfolk.1": "stick fence",
+	"wall.clayfolk.2": "wall of earth and logs",
+	"wall.clayfolk.3": "stone wall",
+	"wall.clayfolk.4": "great wall",
+	"message.clayfolk.wall": "%s has finished its %s",
+	"screen.clayfolk.wall": "Around it: a %s",
+	"screen.clayfolk.wall.part": "Around it: a %s, %s%% done",
 	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
 	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp"
 }

@@ -96,6 +96,7 @@ public final class VisualsClientTest extends Play {
     }
 
     private void places() {
+        awaitCamps(game, world.getServer());
         run("execute as @p run clayfolk goto");
         waitFor(400, () -> cities(c -> !c.places().isEmpty()), "a camp appeared");
         BlockPos c = center();

@@ -109,7 +109,7 @@ impl City {
     /// Fights at home until a side breaks. Returns what is left of the
     /// attackers, clay dropped by the fallen, and whether the attackers won.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64) -> (Force, i64, bool) {
-        let defense = cfg.factions[self.faction].defense;
+        let defense = self.walled(cfg, cfg.factions[self.faction].defense, &them);
         // On the march nobody is ready to fight, big or small.
         let mut us = Force { soldiers: 0, golems: Vec::new() };
         if !self.marching {
@@ -142,6 +142,9 @@ impl City {
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
         let won = !holds(d, d0);
+        if won {
+            self.breach(cfg);
+        }
         self.news.push(News::Raid {
             city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, attacking_golems, defending_golems,
         });

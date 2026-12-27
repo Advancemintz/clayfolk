@@ -140,6 +140,7 @@ im.save(R+'textures/block/trade_mat.png')
 L=json.load(open(R+'lang/en_us.json'))
 L.update({
 "entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
+"wall.clayfolk.1":"stick fence","wall.clayfolk.2":"wall of earth and logs","wall.clayfolk.3":"stone wall","wall.clayfolk.4":"great wall","message.clayfolk.wall":"%s has finished its %s","screen.clayfolk.wall":"Around it: a %s","screen.clayfolk.wall.part":"Around it: a %s, %s%% done",
 "block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
 "tooltip.clayfolk.stray":"Belongs to nobody but you","tooltip.clayfolk.from":"From %s","tooltip.clayfolk.hurt":"Knocked out. Hold a clay ball in your other hand to mend",

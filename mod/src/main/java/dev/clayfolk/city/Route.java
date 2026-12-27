@@ -33,6 +33,10 @@ public final class Route {
         for (int i = 1; i < at.length; i++) at[i] = at[i - 1] + points.get(i).distanceTo(points.get(i - 1));
     }
 
+    List<Vec3> points() {
+        return points;
+    }
+
     int steepest() {
         double most = 0;
         for (int i = 1; i < points.size(); i++) most = Math.max(most, Math.abs(points.get(i).y - points.get(i - 1).y));
@@ -45,6 +49,18 @@ public final class Route {
 
     public Vec3 end() {
         return points.getLast();
+    }
+
+    /** Whether anyone on this path would walk over this spot. */
+    boolean passes(double x, double z) {
+        for (int i = 1; i < points.size(); i++) {
+            Vec3 a = points.get(i - 1), b = points.get(i);
+            if (Math.min(a.x, b.x) > x + 1 || Math.max(a.x, b.x) < x - 1 || Math.min(a.z, b.z) > z + 1 || Math.max(a.z, b.z) < z - 1) continue;
+            double dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
+            double t = len == 0 ? 0 : Math.clamp(((x - a.x) * dx + (z - a.z) * dz) / len, 0, 1);
+            if (Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < 0.8) return true;
+        }
+        return false;
     }
 
     /** The place a fraction of the way along. */
@@ -71,7 +87,7 @@ public final class Route {
         for (int i = 2; i < points.size() - 2; i++) {
             Vec3 p = points.get(i);
             int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
-            if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
+            if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && Ground.water(level, x, z) != y && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
         }
         return true;
     }
@@ -156,6 +172,8 @@ public final class Route {
     private static int walkable(Level level, int x, int z) {
         int y = Ground.top(level, x, z);
         if (y == Ground.NONE) {
+            y = Ground.water(level, x, z);
+            if (y != Ground.NONE) return y;
             y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
             return level.getFluidState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.FluidTags.WATER) ? y : Ground.NONE;
         }

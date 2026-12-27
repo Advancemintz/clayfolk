@@ -356,6 +356,18 @@ impl World {
                         self.post(from, self.now, Kind::Rival { owner, dep });
                     }
                 }
+                Msg::Ally { reach } => {
+                    let a = &self.cities[from as usize];
+                    let joined = |a: &City, b: &City| a.wall().links.iter().any(|l| l.to == b.id);
+                    // The nearest settled friend not linked already, from either side.
+                    let best = self.cities.iter()
+                        .filter(|c| c.id != from && c.faction == a.faction && c.stage > 0 && c.collapsed_at.is_none())
+                        .filter(|c| !joined(a, c) && !joined(c, a))
+                        .map(|c| (distance(a.pos, c.pos), c.id, c.pos)).filter(|c| c.0 <= reach).min();
+                    if let Some((_, to, end)) = best {
+                        self.cities[from as usize].link(&self.map.cfg.walls, to, end);
+                    }
+                }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
                 Msg::Stray { members, stock } => {
                     let pos = self.cities[from as usize].pos;

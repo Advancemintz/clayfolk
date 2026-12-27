@@ -38,6 +38,11 @@ abstract class Play implements FabricClientGameTest {
 
     // ---- Helpers ----
 
+    /** On a busy machine the first camps can take a moment to be known, and until then there is nowhere to go to. */
+    static void awaitCamps(ClientGameTestContext game, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
+        for (int i = 0; i < 200 && server.computeOnServer(s -> Clayfolk.cities().nearestCity(0, 0) == null); i++) game.waitTicks(5);
+    }
+
     void tell(String when) {
         CoreView.City c = city();
         Clayfolk.LOG.info("State {}: day {} people {} stage {} stock {} buildings {} hungry {} known {} holdings {} jobs {}", when, cities(x -> x.clock() / 24000.0),

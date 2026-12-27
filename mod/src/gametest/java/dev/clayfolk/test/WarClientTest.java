@@ -35,6 +35,7 @@ public final class WarClientTest extends Play {
             run("gamerule advance_time true");
             run("time set 1000");
             overClay();
+            awaitCamps(game, world.getServer());
             run("execute as @p run clayfolk goto");
             waitFor(300, () -> cities(c -> !c.places().isEmpty()), "a camp appeared");
             home = center();

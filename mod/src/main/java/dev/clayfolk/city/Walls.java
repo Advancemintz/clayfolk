@@ -1,0 +1,323 @@
+package dev.clayfolk.city;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Shows the walls the core says are there. Rings go up around cities as
+ * players watch, and long walls appear a leg at a time near players. Finished
+ * walls cost nothing.
+ */
+final class Walls {
+    /** Distance from the hearth for each kind: at least, and at most. */
+    private static final int[] NEAREST = {0, 13, 17, 21, 25}, FARTHEST = {0, 16, 20, 24, 28};
+    private static final int CORNERS = 16, LEG = 24, SIGHT = 112, PER_TICK = 4;
+    /** Around another city's hearth, where no long wall goes. */
+    private static final int BERTH = 32;
+
+    private final Cities cities;
+    /** Rings being worked out, a stretch each tick. */
+    private final Map<Site, Plan> plans = new HashMap<>();
+    /** Columns of long walls to put up, a few each tick. */
+    private final Deque<Runnable> todo = new ArrayDeque<>();
+
+    Walls(Cities cities) {
+        this.cities = cities;
+    }
+
+    void clear() {
+        plans.clear();
+        todo.clear();
+    }
+
+    void forget(Site s) {
+        plans.remove(s);
+    }
+
+    // ---- Around the city ----
+
+    void work(ServerLevel level, Site s, CoreView.City c, long now) {
+        CoreView.Wall w = c.wall();
+        if (w.tier() == 0 || w.most() == 0) return;
+        Ring ring = s.ring();
+        if (ring == null || ring.tier < w.tier()) {
+            if (s.rings.size() > 1) strip(level, s, s.rings.getFirst().columns.size());
+            else if (cities.loaded(s.center, FARTHEST[w.tier()] + 6)) plan(level, s, w.tier());
+            return;
+        }
+        int all = ring.columns.size(), want = (int) (all * Math.min(w.pieces(), w.most()) / w.most());
+        int behind = want - ring.done;
+        if (behind < 0) {
+            // Someone broke through.
+            ring.done--;
+            Wall.remove(level, ring.tier, ring.columns.get(ring.done));
+        }
+        boolean hurry = behind > 6;
+        if (behind > 0 && (hurry || now % 20 == 0)) {
+            for (int i = 0; i < (hurry ? PER_TICK : 1); i++) {
+                Wall.Column next = ring.columns.get(ring.done);
+                if (!crossed(level, next) && !Wall.raise(level, ring.tier, next, stuff(s, s.folk(), ring.tier), !hurry)) break;
+                ring.done++;
+            }
+        }
+        // The old one is taken down as the new one goes up.
+        if (s.rings.size() > 1) strip(level, s, all == 0 ? Integer.MAX_VALUE : s.rings.getFirst().columns.size() * ring.done / all);
+    }
+
+    private void strip(ServerLevel level, Site s, int to) {
+        Ring old = s.rings.getFirst();
+        for (int i = 0; i < PER_TICK && old.from < Math.min(to, old.done); i++) Wall.remove(level, old.tier, old.columns.get(old.from++));
+        if (old.from >= old.done) s.rings.removeFirst();
+    }
+
+    private void plan(ServerLevel level, Site s, int tier) {
+        Plan p = plans.get(s);
+        if (p == null || p.tier != tier) plans.put(s, p = new Plan(level, s, tier));
+        if (!p.step()) return;
+        plans.remove(s);
+        s.rings.add(new Ring(tier, p.radius, p.finish(), 0, 0));
+    }
+
+    /** Soldiers keep the paths they already use. */
+    private boolean crossed(ServerLevel level, Wall.Column c) {
+        if (Road.is(level.getBlockState(c.pos()))) return true;
+        double x = c.pos().getX() + 0.5, z = c.pos().getZ() + 0.5;
+        for (Site s : cities.sites()) {
+            if (s.distanceTo(x, z) > 300) continue;
+            for (Route r : s.routes.values()) if (r.passes(x, z)) return true;
+        }
+        return false;
+    }
+
+    /** Presents are used first: wood in the early walls, stone in the later ones. Great walls are mostly cobblestone, with the faction's own stone as trim. */
+    private static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
+        return k -> {
+            Block given = s == null ? null : Builder.given(s, tier <= Wall.EARTH);
+            return given != null ? given : tier == Wall.GREAT && k == 'w' ? Blocks.COBBLESTONE : folk.material(k);
+        };
+    }
+
+    /** Where builders at the wall stand. */
+    static Vec3 post(Site s) {
+        Ring r = s.ring();
+        if (r == null || r.columns.isEmpty()) return null;
+        Vec3 at = Vec3.atBottomCenterOf(r.columns.get(Math.min(r.done, r.columns.size() - 1)).pos());
+        Vec3 in = Vec3.atBottomCenterOf(s.center).subtract(at).multiply(1, 0, 1).normalize();
+        return at.add(in.scale(1.1));
+    }
+
+    static void decay(ServerLevel level, Site s, RandomSource random) {
+        for (Ring r : s.rings) for (int i = r.from; i < r.done; i++) Wall.crumble(level, r.tier, r.columns.get(i), random);
+    }
+
+    /** Works out a ring between corners, going around whatever is in the way. */
+    static final class Plan {
+        final int tier, radius;
+        private final Site site;
+        private final Wall.Surveyor land;
+        private final List<BlockPos> path = new ArrayList<>();
+        private final List<BlockPos> corners = new ArrayList<>();
+        private BlockPos first, last;
+        private int next;
+
+        Plan(ServerLevel level, Site s, int tier) {
+            this.tier = tier;
+            site = s;
+            double far = 0;
+            for (Site.Building b : s.buildings) {
+                int w = b.blueprint().blocksX(b.turns), d = b.blueprint().blocksZ(b.turns);
+                for (int k = 0; k < 4; k++) far = Math.max(far, s.distanceTo(b.corner.getX() + (k & 1) * w, b.corner.getZ() + (k >> 1) * d));
+            }
+            int r = Math.clamp((int) Math.ceil(far) + 2, NEAREST[tier], FARTHEST[tier]);
+            for (Ring old : s.rings) r = Math.max(r, old.radius + 3);
+            radius = r;
+            Set<Long> houses = new HashSet<>();
+            for (Site.Building b : s.buildings) {
+                for (int x = -1; x <= b.blueprint().blocksX(b.turns); x++) {
+                    for (int z = -1; z <= b.blueprint().blocksZ(b.turns); z++) houses.add(Wall.key(b.corner.getX() + x, b.corner.getZ() + z));
+                }
+            }
+            land = new Wall.Surveyor(level, (x, z) -> {
+                double off = Math.abs(s.distanceTo(x + 0.5, z + 0.5) - radius);
+                return off > 7 || houses.contains(Wall.key(x, z)) ? -1 : off * 0.4;
+            });
+        }
+
+        /** Does one stretch. True once the whole ring is worked out. */
+        boolean step() {
+            if (next > CORNERS) return true;
+            int k = next++;
+            BlockPos to = first;
+            if (k < CORNERS) {
+                double a = Math.PI * 2 * k / CORNERS;
+                to = land.near(site.center.getX() + (int) Math.round(Math.cos(a) * radius), site.center.getZ() + (int) Math.round(Math.sin(a) * radius), 3);
+                if (to != null && Math.abs(to.getY() - site.center.getY()) > 8) to = null;
+            }
+            if (to == null) return false; // water, a cliff or a house: leave a gap if there is no way past
+            if (first == null) {
+                first = to;
+                add(to);
+            } else {
+                List<BlockPos> way = land.path(last, to, 700);
+                if (way != null) for (int i = 1; i < way.size() - (k == CORNERS ? 1 : 0); i++) add(way.get(i));
+                else if (k < CORNERS) add(to);
+            }
+            last = to;
+            if (k < CORNERS) corners.add(to);
+            return false;
+        }
+
+        private void add(BlockPos p) {
+            path.add(p);
+            land.taken.add(Wall.key(p.getX(), p.getZ()));
+        }
+
+        /** Gates on four sides, and towers between them on the better walls. */
+        List<Wall.Column> finish() {
+            List<BlockPos> way = Wall.straighten(path);
+            List<Wall.Column> wall = Wall.join(way, true);
+            for (int i = 1; i < corners.size(); i += 2) Wall.tower(wall, closest(way, corners.get(i)));
+            for (int i = 0; i < corners.size(); i += 4) {
+                int at = closest(way, corners.get(i));
+                // Where there is a road already, the gate goes there.
+                for (int k = 0; k <= 16; k++) {
+                    int j = Math.floorMod(at + (k % 2 == 0 ? k / 2 : -k / 2 - 1), way.size());
+                    if (!Road.is(land.level.getBlockState(way.get(j)))) continue;
+                    at = j;
+                    break;
+                }
+                Wall.gate(wall, at);
+            }
+            return wall;
+        }
+
+        private static int closest(List<BlockPos> way, BlockPos to) {
+            int best = 0;
+            for (int i = 1; i < way.size(); i++) if (way.get(i).distManhattan(to) < way.get(best).distManhattan(to)) best = i;
+            return best;
+        }
+    }
+
+    // ---- Between cities ----
+
+    /** Puts up a few columns of long wall. */
+    void tick() {
+        for (int i = 0; i < PER_TICK && !todo.isEmpty(); i++) todo.poll().run();
+    }
+
+    /** Before saving, since a leg counts as done once it is planned. */
+    void flush() {
+        while (!todo.isEmpty()) todo.poll().run();
+    }
+
+    /** Plans the next leg of any long wall that a player could see. One at a time is plenty. */
+    void extend(ServerLevel level, List<LongWall> built, List<CoreView.LongWall> all) {
+        if (!todo.isEmpty()) return;
+        for (CoreView.LongWall w : all) {
+            Vec3 a = cities.place(w.x0(), w.z0()), b = cities.place(w.x1(), w.z1());
+            int legs = Math.max(1, (int) Math.ceil(a.distanceTo(b) / LEG));
+            int up = (int) (legs * w.pieces() / Math.max(1, w.most()));
+            LongWall mine = null;
+            for (int i = 0; i < up; i++) {
+                Vec3 from = a.lerp(b, (double) i / legs), to = a.lerp(b, (i + 1.0) / legs), mid = from.lerp(to, 0.5);
+                if (level.players().stream().noneMatch(p -> Math.hypot(p.getX() - mid.x, p.getZ() - mid.z) < SIGHT)) continue;
+                if (mine == null) mine = find(built, w);
+                if (mine.done.contains(i) || !cities.loaded(BlockPos.containing(mid), LEG)) continue;
+                if (leg(level, w, mine, i, from, to)) return;
+            }
+        }
+    }
+
+    private static LongWall find(List<LongWall> built, CoreView.LongWall w) {
+        List<Long> line = List.of((long) w.city(), (long) w.to(), w.x0(), w.z0(), w.x1(), w.z1());
+        for (LongWall l : built) if (l.line.equals(line)) return l;
+        LongWall l = new LongWall(line, List.of(), Map.of());
+        built.add(l);
+        return l;
+    }
+
+    /** Works out one leg. False if it has to wait for the city at that end to be built. */
+    private boolean leg(ServerLevel level, CoreView.LongWall w, LongWall mine, int i, Vec3 from, Vec3 to) {
+        Site[] ends = {cities.site(w.city()), cities.site(w.to())};
+        boolean[] start = new boolean[2], end = new boolean[2];
+        for (int k = 0; k < 2; k++) {
+            Vec3 core = k == 0 ? cities.place(w.x0(), w.z0()) : cities.place(w.x1(), w.z1());
+            Site s = ends[k];
+            if (s == null) {
+                if (cities.waiting(k == 0 ? w.city() : w.to(), k == 0 ? w.x0() : w.x1(), k == 0 ? w.z0() : w.z1()) && Math.min(core.distanceTo(from), core.distanceTo(to)) < 80) return false;
+                continue;
+            }
+            // The core's idea of where a city is can be a little off.
+            if (s.distanceTo(core.x, core.z) > 60) continue;
+            double reach = (s.ring() == null ? FARTHEST[Wall.GREAT] : s.ring().radius) + 4;
+            start[k] = s.distanceTo(from.x, from.z) < reach;
+            end[k] = s.distanceTo(to.x, to.z) < reach;
+            if (start[k] != end[k] && (s.ring() == null || !s.ring().finished())) return false;
+        }
+        mine.done.add(i);
+        boolean inside = start[0] || start[1], arriving = end[0] || end[1];
+        if (inside && arriving) return true;
+        Vec3 way = to.subtract(from).normalize();
+        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> {
+            for (Site s : cities.sites()) {
+                double d = s.distanceTo(x + 0.5, z + 0.5);
+                boolean own = s == ends[0] || s == ends[1];
+                if (d < (own ? s.ring() == null ? BERTH : s.ring().radius - 3 : BERTH)) return -1;
+            }
+            // Hug the straight line, so that it does not wander where the ground is open.
+            return Math.abs((x + 0.5 - from.x) * way.z - (z + 0.5 - from.z) * way.x) * 0.05;
+        });
+        for (Site s : ends) if (s != null && s.ring() != null) for (Wall.Column c : s.ring().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
+        mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));
+        BlockPos a = inside ? null : post(land, mine, i, from), b = arriving ? null : post(land, mine, i + 1, to);
+        if (inside && b != null) a = nearest(ends[start[0] ? 0 : 1].ring(), b);
+        if (arriving && a != null) b = nearest(ends[end[0] ? 0 : 1].ring(), a);
+        List<BlockPos> path = a == null || b == null ? null : land.path(a, b, 3000);
+        if (path == null || path.size() > LEG * 5) return true; // a lake or a cliff: that is a wall too
+        List<Wall.Column> wall = Wall.join(path, false);
+        Wall.tower(wall, 0);
+        // Everyone else has to get through as well.
+        if (i % 2 == 0) Wall.gate(wall, wall.size() / 2);
+        Site home = ends[0];
+        int last = wall.size() - (arriving ? 0 : 1); // the next leg begins with a tower there
+        for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), c, 0));
+        return true;
+    }
+
+    private void put(ServerLevel level, Site home, int faction, Wall.Column c, int tries) {
+        if (!Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(level, c)) return;
+        if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), false) && tries < 200) {
+            todo.add(() -> put(level, home, faction, c, tries + 1));
+        }
+    }
+
+    private static BlockPos post(Wall.Surveyor land, LongWall mine, int i, Vec3 at) {
+        BlockPos p = mine.posts.get(i);
+        if (p != null) return p;
+        p = land.near((int) Math.floor(at.x), (int) Math.floor(at.z), 6);
+        if (p != null) mine.posts.put(i, p);
+        return p;
+    }
+
+    /** The part of a ring closest to {@code to}, where a long wall meets it. */
+    private static BlockPos nearest(Ring ring, BlockPos to) {
+        BlockPos best = null;
+        for (Wall.Column c : ring.columns) {
+            if (!c.gate() && (best == null || c.pos().distSqr(to) < best.distSqr(to))) best = c.pos();
+        }
+        return best;
+    }
+}

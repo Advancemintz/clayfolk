@@ -70,6 +70,7 @@ public final class PieceItem extends Item {
         if (level.isClientSide()) return true;
         if (!mini) level.setBlock(cell.block(), MiniContent.MINI_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         if (!(level.getBlockEntity(cell.block()) instanceof MiniBlockEntity e)) return false;
+        MiniBlock.claim(level, cell.block());
         e.setGrid(grid.with(cell.x(), cell.y(), cell.z(), piece));
         return true;
     }

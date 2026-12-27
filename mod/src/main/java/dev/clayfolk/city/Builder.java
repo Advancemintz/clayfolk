@@ -15,6 +15,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -90,7 +91,7 @@ final class Builder {
 
         /** Where the city goes, or null if it is all water: they stay out of sight. */
         Site site() {
-            return best == null ? null : new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of());
+            return best == null ? null : new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
         }
     }
 
@@ -164,6 +165,12 @@ final class Builder {
 
     /** The nearest open spot, with its door towards the hearth. */
     private static Site.Building place(ServerLevel level, Site site, String plan, double from) {
+        // Not on a street, unless there is nowhere else.
+        Site.Building b = place(level, site, plan, from, true);
+        return b != null ? b : place(level, site, plan, from, false);
+    }
+
+    private static Site.Building place(ServerLevel level, Site site, String plan, double from, boolean clear) {
         Blueprint bp = Blueprint.get(plan);
         RandomSource random = RandomSource.create(site.center.asLong() * 31 + site.buildings.size());
         double start = random.nextDouble() * Math.PI * 2;
@@ -175,7 +182,7 @@ final class Builder {
                 int turns = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
                 int w = bp.blocksX(turns), d = bp.blocksZ(turns);
                 int x = site.center.getX() + (int) Math.round(dx - w / 2.0), z = site.center.getZ() + (int) Math.round(dz - d / 2.0);
-                int y = fits(level, site, x, z, w, d, (bp.height() + 3) / 4);
+                int y = fits(level, site, x, z, w, d, (bp.height() + 3) / 4, clear);
                 if (y != Ground.NONE) return new Site.Building(plan, new BlockPos(x, y, z), turns, 0);
             }
         }
@@ -183,7 +190,7 @@ final class Builder {
     }
 
     /** The floor height for a building here, or NONE. */
-    private static int fits(ServerLevel level, Site site, int x, int z, int w, int d, int height) {
+    private static int fits(ServerLevel level, Site site, int x, int z, int w, int d, int height, boolean clear) {
         BlockPos c = site.center;
         if (c.getX() >= x - 2 && c.getX() <= x + w + 1 && c.getZ() >= z - 2 && c.getZ() <= z + d + 1) return Ground.NONE;
         for (Site.Building b : site.buildings) {
@@ -192,12 +199,13 @@ final class Builder {
                 return Ground.NONE;
             }
         }
+        for (Ring r : site.rings) if (r.covers(x - 1, z - 1, x + w, z + d)) return Ground.NONE;
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int dx = 0; dx < w; dx++) {
             for (int dz = 0; dz < d; dz++) {
                 if (!Ground.loaded(level, x + dx, z + dz)) return Ground.NONE;
                 int y = Ground.top(level, x + dx, z + dz);
-                if (y == Ground.NONE) return Ground.NONE;
+                if (y == Ground.NONE || clear && Road.is(level.getBlockState(new BlockPos(x + dx, y, z + dz)))) return Ground.NONE;
                 low = Math.min(low, y);
                 high = Math.max(high, y);
             }
@@ -247,13 +255,24 @@ final class Builder {
 
     /** Donated stone and wood goes into walls and floors first. */
     private static Block material(Site site, char kind) {
-        if ((kind == 'w' || kind == 'b' || kind == 'f') && !site.donated.isEmpty()) {
-            var e = site.donated.entrySet().iterator().next();
-            if (e.getValue() <= 1) site.donated.remove(e.getKey());
-            else e.setValue(e.getValue() - 1);
-            return e.getKey();
-        }
-        return site.folk().material(kind);
+        Block given = kind == 'w' || kind == 'b' || kind == 'f' ? given(site, false) : null;
+        return given != null ? given : site.folk().material(kind);
+    }
+
+    /** One donated piece, wood or stone by preference. Null if there are none left. */
+    static Block given(Site site, boolean wood) {
+        if (site.donated.isEmpty()) return null;
+        Map.Entry<Block, Integer> best = null;
+        for (var e : site.donated.entrySet()) if (best == null || wooden(e.getKey()) == wood && wooden(best.getKey()) != wood) best = e;
+        Block given = best.getKey();
+        if (best.getValue() <= 1) site.donated.remove(given);
+        else best.setValue(best.getValue() - 1);
+        return given;
+    }
+
+    static boolean wooden(Block b) {
+        BlockState s = b.defaultBlockState();
+        return s.is(BlockTags.LOGS) || s.is(BlockTags.PLANKS);
     }
 
     /** Fills the gap under a floor on uneven ground. */
@@ -276,16 +295,17 @@ final class Builder {
 
     private static boolean free(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
-        return (s.isAir() || s.canBeReplaced()) && s.getFluidState().isEmpty();
+        return (s.isAir() || s.canBeReplaced() || Road.is(s)) && s.getFluidState().isEmpty();
     }
 
     /** False only if a player is in the way right now. Blocked cells are skipped for good. */
     private static boolean put(ServerLevel level, Cell cell, Piece piece, Map<BlockPos, PieceGrid> changed) {
         BlockState s = level.getBlockState(cell.block());
-        boolean mini = s.is(MiniContent.MINI_BLOCK);
+        boolean road = Road.is(s), mini = s.is(MiniContent.MINI_BLOCK) && !road;
         if (!mini && !free(level, cell.block())) return true;
         AABB box = new AABB(cell.block()).inflate(0.1);
         for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return false;
+        if (road) level.removeBlock(cell.block(), false);
         if (!mini) level.setBlock(cell.block(), MiniContent.MINI_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         PieceGrid grid = changed.get(cell.block());
         if (grid == null && level.getBlockEntity(cell.block()) instanceof MiniBlockEntity m) grid = m.grid();
@@ -316,6 +336,8 @@ final class Builder {
                 if (random.nextFloat() < chance) remove(level, cell(b, bp.turned(p, b.turns)));
             }
         }
+        Walls.decay(level, site, random);
+        Roads.decay(level, site, random);
         if (level.getBlockState(site.center).is(FolkContent.HEARTH)) level.removeBlock(site.center, false);
     }
 }
