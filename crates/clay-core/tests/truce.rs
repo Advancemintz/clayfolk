@@ -47,6 +47,7 @@ fn a_quarrel_ends_in_a_truce() {
     let mut w = rivals(0);
     w.run_until(w.now + 10 * DAY);
     assert!(w.truces().is_empty(), "nothing to make peace about");
+    w.map.cfg.diplomacy.ask_percent = 100; // no waiting for a lucky day
     w.act(Act::Raid { from: 0, to: 1 });
     let end = w.now + 40 * DAY;
     while w.truces().is_empty() && w.now < end {
