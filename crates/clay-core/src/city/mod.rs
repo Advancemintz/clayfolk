@@ -1,11 +1,13 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 mod giants;
+pub mod golems;
 mod growth;
 mod jobs;
 mod war;
 
 pub use giants::CityView;
+use golems::{Force, Golem, Moulding};
 
 use crate::world::{Map, Pos, distance};
 use crate::{BALL, Config, Ledger, rng::Rng};
@@ -16,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BinaryHeap;
 
 pub const STAGES: [&str; 5] = ["camp", "settlement", "village", "town", "city"];
-const VILLAGE: usize = 2;
+pub(crate) const VILLAGE: usize = 2;
 const TOWN: usize = 3;
 const CITY: usize = 4;
 
@@ -32,10 +34,36 @@ pub enum Kind {
     Empty { dep: u32 },
     ShareAsk { from: u32, dep: u32 },
     ShareGive { dep: u32, pieces: i64 },
-    Raid { from: u32, party: i64, dep: u32, attack: i64 },
-    RaidBack { survivors: i64, loot: i64, dep: u32, pieces: i64, won: bool },
+    // Boxed because they are big and rare, and every event is as big as the
+    // biggest kind.
+    Raid(Box<Raid>),
+    RaidBack(Box<RaidBack>),
+    Moulded,
+    /// A city worth sending golems against, and clay of theirs to take.
+    Rival { owner: u32, dep: u32 },
     Join { members: i64, stock: i64 },
     Ambush { members: i64, stock: i64 },
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Raid {
+    from: u32,
+    party: i64,
+    dep: u32,
+    attack: i64,
+    #[serde(default)]
+    golems: Vec<Golem>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct RaidBack {
+    survivors: i64,
+    loot: i64,
+    dep: u32,
+    pieces: i64,
+    won: bool,
+    #[serde(default)]
+    golems: Vec<Golem>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -72,6 +100,8 @@ pub enum Msg {
     Release { dep: u32, pieces: i64 },
     Transfer { dep: u32, to: u32 },
     Stray { members: i64, stock: i64 },
+    /// Looking for a fight within this distance.
+    Rival { reach: i64 },
     Send { to: u32, kind: Kind },
 }
 
@@ -137,6 +167,10 @@ pub struct Totals {
     pub raids_sent: u32,
     pub raids_won: u32,
     pub raids_suffered: u32,
+    #[serde(default)]
+    pub golems: u32,
+    #[serde(default)]
+    pub golems_fallen: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -187,6 +221,13 @@ pub struct City {
     outposts_built: u32,
     /// The march in progress: where from, when it began and when it ends.
     march: Option<(Pos, u64, u64)>,
+    /// Those at home. Raiding ones travel with the raid.
+    #[serde(default)]
+    golems: Vec<Golem>,
+    #[serde(default)]
+    next_golem: u32,
+    #[serde(default)]
+    moulding: Option<Moulding>,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -204,7 +245,8 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, relations: Vec::new(), news: Vec::new(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None,
+            relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
         for _ in 0..soldiers {
@@ -299,9 +341,11 @@ impl City {
                 }
                 Kind::Join { members, stock } => self.join(&map.cfg, members, stock),
                 Kind::Ambush { members, stock } => self.ambushed(&map.cfg, members, stock),
-                Kind::Raid { from, party, dep, attack } => self.defend(map, from, party, dep, attack),
-                Kind::RaidBack { survivors, loot, dep, pieces, won } => {
-                    self.raid_back(map, survivors, loot, dep, pieces, won)
+                Kind::Raid(r) => self.defend(map, *r),
+                Kind::RaidBack(r) => self.raid_back(map, *r),
+                Kind::Moulded => self.moulded(&map.cfg),
+                Kind::Rival { owner, dep } => {
+                    self.war_target.get_or_insert((owner, dep));
                 }
             }
         }
@@ -415,21 +459,23 @@ impl City {
 
     pub fn add_to_ledger(&self, cfg: &Config, l: &mut Ledger) {
         let body = cfg.clay.soldier_pieces;
+        let clay = |g: &[Golem]| g.iter().map(|g| g.clay).sum::<i64>();
         l.held += self.holdings.iter().map(|h| h.ground + h.pile).sum::<i64>();
         l.stock += self.stock;
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
         l.buildings += self.buildings + self.outposts;
+        l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
         l.made += self.totals.made;
         for e in &self.queue {
-            l.transit += match e.0.kind {
-                Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } => pieces,
-                Kind::Raid { party, .. } => party * body,
+            l.transit += match &e.0.kind {
+                Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } => *pieces,
+                Kind::Raid(r) => r.party * body + clay(&r.golems),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
-                Kind::RaidBack { survivors, loot, pieces, .. } => survivors * body + loot + pieces,
+                Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + clay(&r.golems),
                 _ => 0,
             };
         }
@@ -446,6 +492,11 @@ impl City {
         for r in &self.relations {
             r.feed(add);
         }
+        for g in &self.golems {
+            add(g.id as i64);
+            add(g.health);
+        }
+        add(self.moulding.map_or(0, |m| m.until as i64));
         for h in &self.holdings {
             add(h.dep as i64);
             add(h.ground);

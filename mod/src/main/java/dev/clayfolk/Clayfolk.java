@@ -3,6 +3,7 @@ package dev.clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.TradeMatEntity;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.SampleVillage;
@@ -91,6 +92,12 @@ public final class Clayfolk implements ModInitializer {
                         ? say(c.getSource(), "The nearest camp will try: " + a)
                         : fail(c.getSource(), "No camp within 64 blocks has the people for that")));
             }
+            var giants = Commands.literal("giant").requires(admin);
+            for (GolemMob.Kind k : GolemMob.Kind.values()) {
+                String name = k.name().toLowerCase(java.util.Locale.ROOT);
+                giants.then(Commands.literal(name).executes(c -> CITIES.mould(c.getSource().getPosition().x, c.getSource().getPosition().z, k)
+                        ? say(c.getSource(), "The nearest camp now has a " + name) : fail(c.getSource(), "There is no camp within 200 blocks")));
+            }
             dispatcher.register(Commands.literal("clayfolk").executes(c -> say(c.getSource(), CITIES.describe()))
                     .then(Commands.literal("goto").requires(admin).executes(c -> visit(c.getSource().getPlayerOrException(), c.getSource())))
                     .then(Commands.literal("skip").requires(admin).then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
@@ -99,6 +106,7 @@ public final class Clayfolk implements ModInitializer {
                     })))
                     .then(Commands.literal("raid").requires(admin).executes(c -> CITIES.raid(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A war party is on its way") : fail(c.getSource(), "There is nobody nearby to raid, or to do the raiding")))
+                    .then(giants)
                     .then(attempts)
                     .then(Commands.literal("village").requires(admin).executes(c -> {
                         BlockPos at = BlockPos.containing(c.getSource().getPosition()).offset(2, 0, 2);

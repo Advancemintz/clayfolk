@@ -1,11 +1,12 @@
 //! Balance numbers, loaded from `config/balance.toml`.
+use crate::city::golems::KINDS;
 use serde::Deserialize;
 
 macro_rules! section {
-    ($name:ident { $($f:ident : $t:ty),* $(,)? }) => {
+    ($name:ident { $($(#[$a:meta])* $f:ident : $t:ty),* $(,)? }) => {
         #[derive(Clone, Debug, Deserialize)]
         #[serde(deny_unknown_fields)]
-        pub struct $name { $(pub $f: $t),* }
+        pub struct $name { $($(#[$a])* pub $f: $t),* }
     };
 }
 
@@ -13,6 +14,7 @@ section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
+    #[serde(default)] golems: Golems,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -60,6 +62,38 @@ section!(Faction {
     approaches: Vec<crate::opinion::Approach>, stubborn: i64,
 });
 
+// Clay giants. Each list has one entry per kind: brute, golem. The whole section
+// may be left out of the file, and then these numbers apply.
+section!(Golems {
+    cost_blocks: [i64; KINDS], health: [i64; KINDS], strength: [i64; KINDS],
+    stage: [usize; KINDS], most: [usize; KINDS], days: [u64; KINDS], mend_percent: i64,
+    war_percent: i64,
+});
+
+impl Default for Golems {
+    fn default() -> Self {
+        Golems {
+            cost_blocks: [8, 40],
+            health: [40, 150],
+            strength: [6, 25], // soldiers it is worth in a fight, at full health
+            stage: [3, 4],     // town, city
+            most: [2, 1],      // per city
+            days: [1, 3],      // to shape one
+            mend_percent: 20,  // of full health a day, for clay
+            // Chance a day that a city with a golem starts a war, times its
+            // faction's raid_percent.
+            war_percent: 8,
+        }
+    }
+}
+
+impl Golems {
+    /// Pieces of clay in a new one.
+    pub fn cost(&self, kind: usize) -> i64 {
+        self.cost_blocks[kind] * crate::BLOCK
+    }
+}
+
 impl Config {
     pub fn parse(text: &str) -> Result<Self, String> {
         let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
@@ -79,6 +113,8 @@ impl Config {
             (!self.factions.is_empty(), "at least one faction is needed"),
             (self.factions.iter().all(|f| !f.approaches.is_empty() && f.stubborn > 0), "factions need approaches and stubbornness"),
             (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
+            (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
+            (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),

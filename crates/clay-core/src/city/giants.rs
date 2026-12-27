@@ -22,6 +22,10 @@ pub struct CityView<'a> {
     soldiers: Vec<(u32, u32, u8, u32, i64, u64, u64)>,
     /// number, deposit, x, z, ground, pile
     holdings: Vec<(usize, u32, i64, i64, i64, i64)>,
+    /// number, kind, health, full health, clay left when it falls
+    golems: Vec<(u32, usize, i64, i64, i64)>,
+    /// The one being shaped: kind, start, end
+    moulding: Option<(usize, u64, u64)>,
     relations: &'a [Relation],
 }
 
@@ -38,6 +42,8 @@ impl City {
                 let p = map.deposits[h.dep as usize].pos;
                 (i, h.dep, p.0, p.1, h.ground, h.pile)
             }).collect(),
+            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
+            moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             relations: &self.relations,
         }
     }

@@ -47,6 +47,12 @@ fn every_act_keeps_the_clay_books_straight() {
         Act::Raid { from: 1, to: 2 },
         Act::Rain { cities: vec![0, 1, 999], raining: true },
         Act::Give { city: 999, pieces: 64 },
+        Act::Mould { city: 0, kind: 1 },
+        Act::Mould { city: 0, kind: 9 },
+        Act::Engage { city: 0, golem: 0, ticks: u64::MAX },
+        Act::Wound { city: 0, golem: 0, health: -5 },
+        Act::Fell { city: 0, golem: 0 },
+        Act::Fell { city: 999, golem: 0 },
     ];
     for a in acts {
         let name = format!("{a:?}");

@@ -1,5 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
-use crate::city::{City, Event, Kind, Msg};
+use crate::city::{City, Event, Kind, Msg, VILLAGE};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -175,7 +175,7 @@ impl World {
         cfg.world.camp_soldiers = 100;
         cfg.world.starter_pieces = 1_000_000;
         cfg.stages.max_population = 100; // already full, so no births
-        cfg.stages.storage_blocks = [i64::MAX / 128; 5];
+        cfg.stages.storage_blocks = [i64::MAX / 1024; 5]; // room to multiply
         cfg.predators.trip_ppm = 0;
         cfg.predators.per_100_blocks_ppm = 0;
         cfg.predators.night_percent = [0; 5];
@@ -338,6 +338,18 @@ impl World {
                     c.ground += pieces;
                     if c.owner == from {
                         c.owner = NOBODY;
+                    }
+                }
+                Msg::Rival { reach } => {
+                    let (pos, faction) = (self.cities[from as usize].pos, self.cities[from as usize].faction);
+                    // The most serious rival first, then the nearest. Anything
+                    // smaller than a village is beneath them.
+                    let best = self.cities.iter()
+                        .filter(|c| c.faction != faction && c.stage >= VILLAGE && c.collapsed_at.is_none())
+                        .filter_map(|c| Some((std::cmp::Reverse(c.stage), distance(pos, c.pos), c.id, c.any_deposit()?)))
+                        .filter(|c| c.1 <= reach).min();
+                    if let Some((_, _, owner, dep)) = best {
+                        self.post(from, self.now, Kind::Rival { owner, dep });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

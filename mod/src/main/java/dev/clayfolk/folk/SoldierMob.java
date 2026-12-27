@@ -431,6 +431,7 @@ public final class SoldierMob extends PathfinderMob {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (source.getEntity() instanceof SoldierMob other && other.role != Role.STRAY && other.city == city && city >= 0) return false;
+        if (source.getEntity() instanceof GolemMob g && g.city == city && city >= 0) return false;
         if (role == Role.COMPANION && source.getEntity() instanceof Player p && p.getUUID().equals(owner)) return false;
         boolean hurt = super.hurtServer(level, source, damage);
         if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);

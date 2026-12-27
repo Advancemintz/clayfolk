@@ -1,6 +1,6 @@
 # Handoff: Clayfolk (clay city mod)
 
-Version 3, updated 2026-12-27. **Stages 1 to 8, the first playable version, are built** and live in the private GitHub repo `Advancemintz/clayfolk`. The user asked Claude to make the remaining choices itself and come back with a working prototype. Those choices are in section 18. Nobody but Claude's automated tests has played it yet, so expect to tune it once the user has. Stage 9 has not been started.
+Version 3, updated 2026-12-27. **Stages 1 to 8, the first playable version, are built** and live in the private GitHub repo `Advancemintz/clayfolk`. The user asked Claude to make the remaining choices itself and come back with a working prototype. Those choices are in section 18. Nobody but Claude's automated tests has played it yet, so expect to tune it once the user has. Stage 9 has not been started, but the brute and golem from stage 11 are built (section 11).
 
 Labels used here:
 - **[User]**: the user asked for or decided this.
@@ -257,6 +257,8 @@ They can ally, trade, fight over clay, split in civil wars and leave ruins. Firs
 | Brute | 1 block | 8 | 40 | Breaks lines, hauls |
 | Golem | 3 blocks | 40 | 150 | Smashes walls, fights players |
 | Colossus | 8 blocks | 150 | 400 | Siege and roaming boss |
+
+**Built:** the brute and the golem, in `city/golems.rs` (core) and `folk/GolemMob.java` (mod). The code says "golem" for all clay giants, because "giant" there means the player. Towns raise brutes, cities raise golems, and both stand guard, go along on raids and hunt players the city wants dead. They crack as health drops, then simply die and leave half their clay. **Not built:** the colossus, hearts, riders, throwing, healing by absorbing, and water weakness. Balance numbers have defaults in `config.rs` until `[golems]` is added to `balance.toml`.
 
 - One health bar, one normal boss-style mob, no separate hit zones. Cracks spread as health drops.
 - On death it hardens and collapses into a clay pile. It drops half its clay and its heart.

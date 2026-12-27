@@ -17,9 +17,12 @@ impl City {
         self.at(self.now + cfg.world.day_ticks, Kind::Daily);
         self.update_stage(cfg);
         self.consider_birth(cfg);
+        self.mend_golems(cfg);
+        self.consider_golem(cfg);
         self.consider_claim(map);
         if !self.marching {
             self.consider_raid(map);
+            self.consider_war(cfg);
         }
     }
 
@@ -83,7 +86,9 @@ impl City {
         self.stage = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
-            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts);
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay();
+        self.golems.clear();
+        self.moulding = None;
     }
 
     pub(super) fn update_stage(&mut self, cfg: &Config) {
@@ -113,7 +118,7 @@ impl City {
     }
 
     /// Clay this city can count on over the next `days`.
-    fn prospects(&self, cfg: &Config, days: i64) -> i64 {
+    pub(super) fn prospects(&self, cfg: &Config, days: i64) -> i64 {
         let mut clay = self.stock + self.held_clay();
         if self.stage >= TOWN {
             let makers = self.pop * cfg.clay.renew_worker_percent / 100;
@@ -214,7 +219,8 @@ impl City {
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
-            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts);
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
+            + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.marching = true;
         self.totals.moves += 1;

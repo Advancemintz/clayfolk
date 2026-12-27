@@ -82,5 +82,9 @@
 	"note.clayfolk.appease.1": "please have flower",
 	"note.clayfolk.appease.2": "we were wrong. you are big",
 	"note.clayfolk.appease.3": "not food. we are not food",
-	"message.clayfolk.hide": "They scatter and hide. Crouch to look harmless"
+	"message.clayfolk.hide": "They scatter and hide. Crouch to look harmless",
+	"entity.clayfolk.brute": "Clay Brute",
+	"entity.clayfolk.golem": "Clay Golem",
+	"message.clayfolk.golem": "%s has raised a %s",
+	"screen.clayfolk.golems": "Giants: %s brutes, %s golems"
 }

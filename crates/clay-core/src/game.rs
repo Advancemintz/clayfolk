@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::CityView;
+use crate::city::{CityView, golems::KINDS};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -27,6 +27,14 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// For trying things out: one city marches on another at once.
     Raid { from: u32, to: u32 },
+    /// A golem has business with a player for this long, so it stays off raids.
+    Engage { city: u32, golem: u32, ticks: u64 },
+    /// A golem was hurt in the world and has this much health left.
+    Wound { city: u32, golem: u32, health: i64 },
+    /// A golem was killed in the world, leaving some clay behind there.
+    Fell { city: u32, golem: u32 },
+    /// For trying things out: a finished golem, clay and all.
+    Mould { city: u32, kind: usize },
 }
 
 #[derive(Debug, Deserialize)]
@@ -164,7 +172,28 @@ impl World {
                     self.deliver();
                 }
             }
-            Act::Give { .. } => {}
+            Act::Engage { city, golem, ticks } => {
+                let until = self.now + ticks.min(cfg.world.day_ticks);
+                if let Some(c) = self.living(city) {
+                    self.cities[c].engage(golem, until);
+                }
+            }
+            Act::Wound { city, golem, health } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wound(golem, health);
+                }
+            }
+            Act::Fell { city, golem } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].fell(golem);
+                }
+            }
+            Act::Mould { city, kind } if kind < KINDS => {
+                if let Some(c) = self.living(city) {
+                    self.arrived += self.cities[c].grant(&self.map.cfg, kind);
+                }
+            }
+            Act::Give { .. } | Act::Mould { .. } => {}
         }
     }
 

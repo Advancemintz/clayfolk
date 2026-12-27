@@ -1,6 +1,7 @@
 package dev.clayfolk.client;
 
 import dev.clayfolk.city.Faction;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.net.Packets;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -11,7 +12,7 @@ import net.minecraft.world.item.Items;
 
 /** What you can tell about a city by crouching at its fire. */
 final class CityScreen extends Screen {
-    private static final int WIDTH = 232, HEIGHT = 168, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
+    private static final int WIDTH = 232, HEIGHT = 182, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
     private static final Item[] JOBS = {Items.CAMPFIRE, Items.STONE_SHOVEL, Items.CLAY_BALL, Items.BRICK, Items.SPYGLASS};
     private static final String[] JOB_NAMES = {"rest", "dig", "haul", "build", "scout"};
 
@@ -50,6 +51,10 @@ final class CityScreen extends Screen {
         g.text(font, Component.translatable("screen.clayfolk.people", card.people()), x + 8, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.clay", card.clayBlocks()), x + 84, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.pieces", card.pieces()), x + 154, row, INK, false);
+        if (!card.golems().isEmpty()) {
+            int golems = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.GOLEM.ordinal()).count();
+            g.text(font, Component.translatable("screen.clayfolk.golems", card.golems().size() - golems, golems), x + 8, y + HEIGHT - 12, INK, false);
+        }
 
         for (int i = 0; i < JOBS.length && i < card.jobs().size(); i++) {
             int cx = x + 10 + i * 44;

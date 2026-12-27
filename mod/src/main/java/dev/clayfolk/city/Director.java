@@ -1,15 +1,19 @@
 package dev.clayfolk.city;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
 import dev.clayfolk.folk.TradeMatEntity;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -38,6 +42,8 @@ final class Director {
     static final int HIDE = 80;
     private static final double AWARE = 40, SCARED = 13;
     private static final int REST = 900, STUDY_TIME = 900, WAIT = 1500, FIGHT = 1200, WARN = 600;
+    /** How near a player must be to see the clay giants, and the trust below which they are sent just to scare. */
+    private static final int GOLEM_NEAR = 48, HATED = -40;
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
@@ -54,6 +60,7 @@ final class Director {
         final String kind;
         final long started;
         final List<SoldierMob> sent = new ArrayList<>();
+        final List<GolemMob> golems = new ArrayList<>();
         int crew;
         /** Nearest the player came to the hearth, for those who hope to be left alone. */
         double closest = Double.MAX_VALUE;
@@ -82,6 +89,14 @@ final class Director {
     private final Map<Integer, List<SoldierMob>> guards = new HashMap<>();
     private final Map<SoldierMob, Long> shows = new HashMap<>();
 
+    /** The clay giants on show, by city and then by their number there. */
+    private final Map<Integer, Map<Integer, GolemMob>> golems = new HashMap<>();
+    /** Killed here, but still in the core's last report. */
+    private final Set<Long> gone = new HashSet<>();
+    /** When each city was last raided. */
+    private final Map<Integer, Long> raided = new HashMap<>();
+    private final Map<GolemMob, Long> golemShows = new HashMap<>();
+
     Director(Cities cities) {
         this.cities = cities;
     }
@@ -90,6 +105,10 @@ final class Director {
         contacts.clear();
         guards.clear();
         shows.clear();
+        golems.clear();
+        gone.clear();
+        raided.clear();
+        golemShows.clear();
     }
 
     // ---- Deciding, once a second ----
@@ -107,6 +126,7 @@ final class Director {
             }
             patrol(s, c, level);
         }
+        tend(level, now);
         shows.entrySet().removeIf(e -> {
             if (now < e.getValue() && e.getKey().isFighting()) return false;
             if (now < e.getValue() - 500 && e.getKey().isAlive()) return false;
@@ -142,6 +162,82 @@ final class Director {
         if (k.mission != null || now < k.next || cities.clock() < r.alarmUntil() || d > AWARE) return;
         boolean day = Math.floorMod(cities.clock(), 24_000L) < 12_000;
         if (day || r.is("kill")) begin(s, p, r.approach());
+    }
+
+    // ---- Clay giants ----
+
+    /** Shows the giants of cities with a player near, and puts the rest away. */
+    private void tend(ServerLevel level, long now) {
+        Map<Integer, CoreView.City> seen = cities.view().cities();
+        for (Site s : cities.sites()) {
+            CoreView.City c = seen.get(s.city);
+            if (s.ruin || c == null || c.march() != null || c.golems().isEmpty() || !cities.loaded(s.center, 16)) continue;
+            if (level.players().stream().noneMatch(p -> !p.isSpectator() && s.distanceTo(p.getX(), p.getZ()) < GOLEM_NEAR)) continue;
+            Map<Integer, GolemMob> out = golems.computeIfAbsent(s.city, k -> new HashMap<>());
+            for (CoreView.Golem g : c.golems()) {
+                GolemMob m = out.get(g.id());
+                if (m == null && !gone.contains(golemKey(s.city, g.id()))) {
+                    m = raise(level, s, g);
+                    if (m != null) out.put(g.id(), m);
+                } else if (m != null && !m.isRemoved() && !m.justHurt()) {
+                    m.setHealth(g.health()); // mended, or hurt in a raid
+                }
+            }
+        }
+        golems.entrySet().removeIf(e -> {
+            Site s = cities.site(e.getKey());
+            CoreView.City c = seen.get(e.getKey());
+            boolean watched = s != null && c != null && c.march() == null
+                    && level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < GOLEM_NEAR + 32);
+            e.getValue().values().removeIf(m -> {
+                if (m.isRemoved() || !m.isAlive()) return true;
+                if (watched && c.golems().stream().anyMatch(g -> g.id() == m.golem)) return false;
+                // Off to war, unless war has just come here.
+                if (watched && now - raided.getOrDefault(e.getKey(), -1000L) < 60) m.perish();
+                else m.discard();
+                return true;
+            });
+            return e.getValue().isEmpty();
+        });
+        gone.removeIf(k -> {
+            CoreView.City c = seen.get((int) (k >> 32));
+            return c == null || c.golems().stream().noneMatch(g -> g.id() == (int) (long) k);
+        });
+        golemShows.entrySet().removeIf(e -> {
+            if (now < e.getValue() && e.getKey().isFighting()) return false;
+            if (e.getKey().isAlive()) e.getKey().discard();
+            return true;
+        });
+    }
+
+    private static long golemKey(int city, int golem) {
+        return (long) city << 32 | golem;
+    }
+
+    /** Stands one up on open ground near the fire. */
+    private GolemMob raise(ServerLevel level, Site s, CoreView.Golem g) {
+        GolemMob.Kind kind = GolemMob.Kind.of(g.kind());
+        for (int i = 0; i < 16; i++) {
+            double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = 4 + kind.ordinal() + i * 0.6;
+            Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(a) * r, 0, Math.sin(a) * r);
+            int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z), y = Ground.top(level, x, z);
+            if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 5) continue;
+            GolemMob m = GolemMob.send(level, new Vec3(at.x, y, at.z), kind, s.faction, s.city, g.health(), g.most());
+            if (m == null) continue;
+            m.golem = g.id();
+            m.remains = g.remains() / 64;
+            return m;
+        }
+        return null;
+    }
+
+    void fell(GolemMob m) {
+        gone.add(golemKey(m.city, m.golem));
+    }
+
+    /** The giants of a city that are here and able to fight. */
+    private List<GolemMob> golemsOf(Site s) {
+        return golems.getOrDefault(s.city, Map.of()).values().stream().filter(m -> !m.isRemoved() && m.isAlive()).toList();
     }
 
     private void horn(Site s, float pitch) {
@@ -188,8 +284,17 @@ final class Director {
                 return false;
             }
         }
+        // Giants are for serious enemies.
+        CoreView.Relation r = c.relations().get(p.getStringUUID());
+        if (kind.equals("kill") || kind.equals("drive_off") && r != null && r.trust() <= HATED) {
+            for (GolemMob g : golemsOf(s)) {
+                g.fight(List.of(p), FIGHT);
+                cities.engage(g, FIGHT);
+                m.golems.add(g);
+            }
+        }
         m.crew = m.sent.size();
-        if (m.crew == 0 && !kind.equals("avoid")) {
+        if (m.crew == 0 && m.golems.isEmpty() && !kind.equals("avoid")) {
             k.next = now + REST;
             return false;
         }
@@ -230,6 +335,7 @@ final class Director {
                 continue;
             }
             m.sent.removeIf(x -> x.isRemoved() || !x.isAlive());
+            m.golems.removeIf(x -> x.isRemoved() || !x.isAlive());
             String result = step(m, p, level.getGameTime() - m.started, level);
             if (result != null) end(k, result);
         }
@@ -241,7 +347,7 @@ final class Director {
         double d = m.site.distanceTo(p.getX(), p.getZ());
         m.closest = Math.min(m.closest, d);
         SoldierMob lead = m.sent.isEmpty() ? null : m.sent.getFirst();
-        if (lead == null && !m.kind.equals("avoid")) return m.happy ? "success" : "failure";
+        if (lead == null && m.golems.isEmpty() && !m.kind.equals("avoid")) return m.happy ? "success" : "failure";
         switch (m.kind) {
             case "avoid" -> {
                 return time < REST ? null : m.closest > 10 ? "success" : "failure";
@@ -289,7 +395,7 @@ final class Director {
             }
             case "kill" -> {
                 if (d > AWARE + 24) return "success"; // ran away: a win
-                return time > FIGHT || m.sent.size() * 3 < m.crew ? "failure" : null;
+                return time > FIGHT || m.golems.isEmpty() && m.sent.size() * 3 < m.crew ? "failure" : null;
             }
             default -> {
                 return "nothing";
@@ -304,6 +410,7 @@ final class Director {
         k.next = level.getGameTime() + REST + level.getRandom().nextInt(REST);
         if (result != null) cities.deed(m.player, m.site.city, result);
         for (SoldierMob x : m.sent) x.goHome();
+        for (GolemMob x : m.golems) x.standDown();
         if (m.mat != null && level.getBlockState(m.mat).is(FolkContent.TRADE_MAT)) level.removeBlock(m.mat, false);
     }
 
@@ -427,6 +534,7 @@ final class Director {
     void battle(Site s, JsonObject n) {
         ServerLevel level = cities.level();
         boolean won = n.get("won").getAsBoolean(); // by the attackers
+        raided.put(s.city, level.getGameTime());
         cities.near(s, 96, Component.translatable(won ? "message.clayfolk.raid_lost" : "message.clayfolk.raid_won", s.name()));
         if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) return;
         horn(s, 1.4f);
@@ -442,6 +550,30 @@ final class Director {
         for (int i = 0; i < d; i++) extra(ours, s, s.faction, way, 5, i, won ? 3 : 8, s.city);
         for (int i = 0; i < theirs.size() && !ours.isEmpty(); i++) theirs.get(i).fight(ours.get(i % ours.size()));
         for (int i = 0; i < ours.size() && !theirs.isEmpty(); i++) ours.get(i).fight(theirs.get(i % theirs.size()));
+
+        GolemMob big = extra(s, from, way, 11, n.getAsJsonArray("attacking_golems"), won, -2);
+        // Their own giants join in if they are standing there already.
+        List<GolemMob> home = new ArrayList<>(golemsOf(s));
+        if (home.isEmpty()) {
+            GolemMob one = extra(s, s.faction, way, 4, n.getAsJsonArray("defending_golems"), !won, s.city);
+            if (one != null) home.add(one);
+        }
+        List<LivingEntity> targets = new ArrayList<>(theirs), prey = new ArrayList<>(home);
+        if (big != null) targets.addFirst(big);
+        prey.addAll(ours);
+        home.forEach(m -> m.fight(targets, 600));
+        if (big != null) big.fight(prey, 600);
+    }
+
+    /** The biggest giant on one side of a battle, for show. Null if there is none. */
+    private GolemMob extra(Site s, int faction, double way, double reach, JsonArray kinds, boolean wins, int city) {
+        int kind = -1;
+        for (var k : kinds) kind = Math.max(kind, k.getAsInt());
+        if (kind < 0) return null;
+        Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(way) * reach, 0, Math.sin(way) * reach);
+        GolemMob m = GolemMob.send(cities.level(), at, GolemMob.Kind.of(kind), Math.max(0, faction), city, wins ? 80 : 20, 80);
+        if (m != null) golemShows.put(m, cities.level().getGameTime() + 600);
+        return m;
     }
 
     private void extra(List<SoldierMob> side, Site s, int faction, double way, double reach, int i, int health, int city) {

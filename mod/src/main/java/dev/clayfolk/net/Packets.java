@@ -51,9 +51,9 @@ public final class Packets {
         }
     }
 
-    /** Opens the city screen. {@code jobs} counts resting, digging, hauling, building and out scouting. */
+    /** Opens the city screen. {@code jobs} counts resting, digging, hauling, building and out scouting. {@code golems} lists the kinds at home. */
     public record Card(String name, int faction, int stage, int people, int clayBlocks, int pieces, String theory, String approach,
-                       int trust, List<Integer> jobs) implements CustomPacketPayload {
+                       int trust, List<Integer> jobs, List<Integer> golems) implements CustomPacketPayload {
         public static final Type<Card> TYPE = new Type<>(MiniContent.id("card"));
         static final StreamCodec<RegistryFriendlyByteBuf, Card> CODEC = StreamCodec.of((b, p) -> {
             b.writeUtf(p.name);
@@ -67,8 +67,10 @@ public final class Packets {
             b.writeInt(p.trust);
             b.writeVarInt(p.jobs.size());
             p.jobs.forEach(b::writeVarInt);
+            b.writeVarInt(p.golems.size());
+            p.golems.forEach(b::writeVarInt);
         }, b -> new Card(b.readUtf(), b.readByte(), b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readUtf(), b.readInt(),
-                list(b, FriendlyByteBuf::readVarInt)));
+                list(b, FriendlyByteBuf::readVarInt), list(b, FriendlyByteBuf::readVarInt)));
 
         @Override
         public Type<Card> type() {
