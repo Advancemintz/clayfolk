@@ -1,10 +1,11 @@
 # Builds one jar on Linux, then starts that same jar on a real server on every platform.
 # macOS minutes cost ten times as much as Linux ones in a private repository, so this
-# only runs when something that affects loading changes, or by hand.
+# only runs when a pull request that affects loading opens or is marked ready, or by hand.
 name: Platforms
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, reopened, ready_for_review]
     paths:
       - .github/workflows/platforms.yml
       - build-natives.sh

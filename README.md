@@ -52,7 +52,7 @@ All but the first need cheats.
 
 - The simulation runs on its own thread, so slow cities cannot hold up the game.
 - Cities, soldiers and opinions are saved with the world.
-- If the core cannot load or fails, cities pause, the log says why, and the game carries on.
+- If the core cannot load or fails, cities pause, `/clayfolk` and the log say why, and the game carries on. Saved cities are kept.
 
 ### Mini blocks
 
@@ -83,7 +83,7 @@ CLAYFOLK_SEEDS=a,b ./gradlew runClientGameTest   # the terrain part on seeds you
 
 On a machine with no screen, run `runClientGameTest` under `xvfb-run` with `SDL_VIDEO_FORCE_EGL=1` and `SDL_VIDEO_X11_FORCE_EGL=1` set.
 
-Tested on Linux x86-64 only. The Windows, Mac and Linux ARM cores are built and have the right functions, but have not been run.
+The same finished jar has been started on real Windows, macOS (Apple silicon and Intel) and Linux x86-64 servers, both with its core and with the core missing: see `.github/workflows/platforms.yml`. The game window has only been run on Linux, and the Linux ARM core has not been run.
 
 ## Running the simulator
 
