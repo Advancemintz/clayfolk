@@ -41,6 +41,7 @@ public final class FolkClientTest extends Play {
             run("time set 1000");
             run("gamerule spawn_mobs false");
             run("gamemode creative @a");
+            awaitCamps(game, world.getServer());
             run("execute as @p run clayfolk goto");
             waitFor(300, () -> cities(c -> !c.places().isEmpty()), "a camp appeared");
             city = cities(c -> c.places().getFirst().city);

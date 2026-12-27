@@ -64,6 +64,7 @@ public final class TwoClientTest implements FabricClientGameTest {
         server.runCommand("gamerule spawn_mobs false");
         server.runCommand("time set 1000");
         server.runCommand("gamemode spectator @a");
+        Play.awaitCamps(game, server);
         server.runCommand("execute as @p run clayfolk goto");
         for (int i = 0; server.computeOnServer(s -> Clayfolk.cities().places().isEmpty()); i++) {
             if (i > 100) throw new AssertionError("no camp appeared");

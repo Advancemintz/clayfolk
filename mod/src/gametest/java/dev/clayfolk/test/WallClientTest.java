@@ -19,6 +19,7 @@ public final class WallClientTest implements FabricClientGameTest {
             game.getInput().resizeWindow(1600, 900);
             var server = world.getServer();
             server.runCommand("time set 1000");
+            Play.awaitCamps(game, server);
             server.runCommand("execute as @p run clayfolk goto");
             for (int i = 0; server.computeOnServer(s -> Clayfolk.cities().places().isEmpty()); i++) {
                 if (i > 200) throw new AssertionError("no camp: " + server.computeOnServer(s -> Clayfolk.cities().describe()));
