@@ -14,6 +14,14 @@ pub enum News {
     Leaving { city: u32, to: u32 },
     /// Friends moved in.
     Joined { city: u32, from: u32, people: i64 },
+    /// Made with a rival. Both sides report it.
+    Truce { city: u32, with: u32 },
+    /// It ran out.
+    TruceOver { city: u32, with: u32 },
+    /// This city went to war on someone it had a truce with.
+    Betrayed { city: u32, with: u32 },
+    /// Turned a rival's envoys away.
+    Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. The last two list the
     /// kinds of golem on each side at the start.
     Raid {

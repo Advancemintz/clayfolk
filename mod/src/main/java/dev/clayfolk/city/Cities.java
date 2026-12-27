@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -326,7 +327,7 @@ public final class Cities {
         settle(players);
         dig();
         walls.extend(level, save.longWalls, view.longWalls());
-        roads.extend(level, save.roads, view.all());
+        roads.extend(level, save.roads, view.all(), view.truces());
         weather();
         for (ServerPlayer p : players) send(p);
         sent.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
@@ -459,6 +460,12 @@ public final class Cities {
             director.turned(s, n);
             return;
         }
+        if (kind.equals("betrayed")) {
+            // Both of them have something to say about it.
+            int with = n.get("with").getAsInt();
+            for (Site o : new Site[] {s, site(with)}) if (o != null && !o.ruin) near(o, 128, Component.translatable("message.clayfolk.betrayed", name(id), name(with)));
+            return;
+        }
         if (s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -468,6 +475,9 @@ public final class Cities {
             case "moved" -> near(s, 128, Component.translatable("message.clayfolk.moved", s.name()));
             case "leaving" -> near(s, 128, Component.translatable("message.clayfolk.leaving", s.name(), name(n.get("to").getAsInt())));
             case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
+            case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
+            case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
+            case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> director.battle(s, n);
@@ -780,7 +790,12 @@ public final class Cities {
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
                 Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
-                h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety())));
+                h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city)));
+    }
+
+    /** The names of the rivals a city has a truce with. */
+    List<String> truces(int city) {
+        return view.truces().stream().filter(t -> t.a() == city || t.b() == city).map(t -> name(t.a() == city ? t.b() : t.a())).toList();
     }
 
     public void wave(ServerPlayer p) {
@@ -894,6 +909,22 @@ public final class Cities {
         }).min((a, b) -> Double.compare(Math.hypot(a.getX() - x, a.getZ() - z), Math.hypot(b.getX() - x, b.getZ() - z))).orElse(null);
     }
 
+    /** For trying things out: the nearest city to {@code p} makes a truce with the nearest rival past a camp, or any rival. */
+    public boolean truce(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        Site s = siteAt(at);
+        CoreView.Brief me = view.all().get(s.city);
+        CoreView.Brief rival = view.all().stream().filter(b -> b.alive() && b.faction() != me.faction())
+                .min(Comparator.comparing((CoreView.Brief b) -> b.stage() == 0).thenComparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(null);
+        if (rival == null) return false;
+        JsonObject o = act("truce");
+        o.addProperty("a", s.city);
+        o.addProperty("b", rival.id());
+        acts.add(o);
+        return true;
+    }
+
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
     public boolean raid(ServerPlayer p) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
@@ -954,6 +985,11 @@ public final class Cities {
         return view;
     }
 
+    /** For tests: how many legs have been planned of a city's roads to rivals. */
+    public long truceRoads(int city) {
+        return save.roads.stream().filter(h -> h.truce() && (h.line.get(0) == city || h.line.get(1) == city)).mapToLong(h -> h.legs.size()).sum();
+    }
+
     public String describe() {
         if (core == null) return "Clayfolk cities are paused: " + paused;
         ClayCore.Status s = core.status();
@@ -964,6 +1000,8 @@ public final class Cities {
             out.append("\n").append(site.name()).append(" (").append(site.folk().title).append(") at ").append(site.center.toShortString())
                     .append(": ").append(c.people()).append(" people, ").append(site.piecesUp()).append(" pieces built, health ").append(c.status().health()).append("%, ")
                     .append(Component.translatable("plan.clayfolk." + c.status().plan()).getString());
+            List<String> truces = truces(site.city);
+            if (!truces.isEmpty()) out.append(", truce with ").append(String.join(", ", truces));
         }
         double[] pace = pace();
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most", pace[0], pace[1]));

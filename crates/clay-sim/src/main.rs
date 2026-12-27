@@ -93,6 +93,7 @@ fn single(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Typical age on reaching: {}", pace.collect::<Vec<_>>().join(", "));
     println!("Born {}, eaten by predators {}, raids {} ({} won), moves {}",
         sum(|t| t.births), sum(|t| t.eaten), sum(|t| t.raids_sent), sum(|t| t.raids_won), sum(|t| t.moves));
+    println!("Truces: {} made, {} broken, {} in force", sum(|t| t.truces) / 2, sum(|t| t.truces_broken), w.truces().len());
     println!("Moved in with friends: {} cities, {} people", sum(|t| t.merged), sum(|t| t.sheltered));
     let t = w.strays.totals;
     println!("Strays: {} appeared, {} left cities, {} asked in and joined, {} founded {} camps, {} died, {} still wandering",

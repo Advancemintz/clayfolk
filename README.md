@@ -89,10 +89,18 @@ They wear paths into the ground, from the fire to every door and out to their cl
 | Village | Gravel with earth at the edges |
 | Town, city | Raised stone on a gravel bed, in their own stone |
 
-- Each settlement also has a road to the nearest one of its own faction within 1,000 blocks. Rivals never get one, but a road already begun stays if one end changes hands. It appears as you travel along it, and is as good as the poorer of the two can manage.
+- Each settlement also has a road to the nearest one of its own faction within 1,000 blocks. Rivals only get one while they have a truce, and what was laid stays if they fall out. A road already begun also stays if one end changes hands. It appears as you travel along it, and is as good as the poorer of the two can manage.
 - Paths lie on top of the ground and never replace it or anything you built. If you dig a bit up or change it, they leave it that way.
 - They cross water on lily pads at first, and later on floating wooden bridges. Boats cannot pass a bridge, but you can break a piece out and they leave the gap.
 - Paths cost no clay. Trails to clay pits stay gravel at best.
+
+Rivals fight over clay, but they can also make peace:
+
+- A city sometimes sends envoys to a rival it has fought, or that wants the same clay. They take as long as the walk does.
+- Porcelain is the readiest to talk and Mud the least. Any city is readier when it is short of clay or was just beaten.
+- During a truce neither side raids the other, and a road can join them. It lasts 12 days unless they renew it.
+- A city that has run out of clay may break a truce. The other side then turns its envoys away for 40 days.
+- You see a message when you are near, and the city's fire shows who it has a truce with.
 
 | Command | What it does |
 |---|---|
@@ -102,6 +110,7 @@ They wear paths into the ground, from the fire to every door and out to their cl
 | `/clayfolk raid` | Sends raiders to the nearest camp |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
+| `/clayfolk truce` | The nearest camp makes a truce with a rival |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
 | `/clayfolk village` | Builds the sample village |
@@ -233,6 +242,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids are still shown near the fire, not at the wall. Nobody patrols, shuts or climbs walls yet.
+- Truces are the only diplomacy so far. Envoys cannot be seen walking, and players cannot carry messages.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors.

@@ -27,6 +27,8 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// For trying things out: one city marches on another at once.
     Raid { from: u32, to: u32 },
+    /// For trying things out: a truce between two rivals.
+    Truce { a: u32, b: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
     Engage { city: u32, golem: u32, ticks: u64 },
     /// A golem was hurt in the world and has this much health left.
@@ -60,6 +62,8 @@ pub struct View<'a> {
     deposits: Vec<(u32, i64, i64, i64, i64)>,
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    /// Pairs of rivals who have a truce, and when it runs out.
+    truces: Vec<(u32, u32, u64)>,
     news: Vec<News>,
 }
 
@@ -91,8 +95,16 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+            truces: self.truces(),
             news,
         }
+    }
+
+    /// Pairs of living rivals with a truce, lowest number first. Both must have heard of it.
+    pub fn truces(&self) -> Vec<(u32, u32, u64)> {
+        let alive = |c: u32| self.cities[c as usize].collapsed_at.is_none();
+        self.cities.iter().filter(|c| alive(c.id)).flat_map(|c| c.truces(self.now).map(move |t| (c.id, t.with, t.until)))
+            .filter(|t| t.0 < t.1 && alive(t.1) && self.cities[t.1 as usize].truce_with(t.0, self.now)).collect()
     }
 
     /// Applies something that happened in the game. Unknown cities and
@@ -189,6 +201,17 @@ impl World {
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
                     self.cities[a].wind(now);
                     self.cities[a].march_on(&self.map, to, dep);
+                    self.deliver();
+                }
+            }
+            Act::Truce { a, b } => {
+                let (Some(x), Some(y)) = (self.living(a), self.living(b)) else { return };
+                if self.cities[x].faction != self.cities[y].faction {
+                    let until = self.now + cfg.diplomacy.truce_days * cfg.world.day_ticks;
+                    for (c, with) in [(x, b), (y, a)] {
+                        self.cities[c].wind(self.now);
+                        self.cities[c].agree(with, until);
+                    }
                     self.deliver();
                 }
             }

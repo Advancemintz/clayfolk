@@ -24,6 +24,7 @@ final class Roads {
     private final Cities cities;
     private final List<Line> lines = new ArrayList<>();
     private List<CoreView.Brief> known = List.of();
+    private List<CoreView.Truce> agreed = List.of();
 
     /** A pair of neighbours, and the kind of road they deserve. */
     record Line(CoreView.Brief a, CoreView.Brief b, int tier) {}
@@ -35,6 +36,7 @@ final class Roads {
     void clear() {
         lines.clear();
         known = List.of();
+        agreed = List.of();
     }
 
     /** What a settlement of this stage walks on. */
@@ -124,9 +126,10 @@ final class Roads {
 
     /**
      * Who has a road to whom: everyone past a camp, to the nearest friend. A
-     * road that has been begun stays, even if one end changes hands.
+     * road that has been begun stays, even if one end changes hands. Rivals with
+     * a truce share one too. If they fall out it is left as it is, unfinished or not.
      */
-    static List<Line> pairs(List<CoreView.Brief> all, List<Highway> built) {
+    static List<Line> pairs(List<CoreView.Brief> all, List<CoreView.Truce> truces, List<Highway> built) {
         List<CoreView.Brief> there = all.stream().filter(b -> b.alive() && b.stage() >= 1).toList();
         List<Line> out = new ArrayList<>();
         Set<Long> had = new HashSet<>();
@@ -144,7 +147,17 @@ final class Roads {
             CoreView.Brief first = a.id() < b.id() ? a : b, second = first == a ? b : a;
             if (had.add(Wall.key(first.id(), second.id()))) out.add(new Line(first, second, tier(Math.min(a.stage(), b.stage()))));
         }
+        for (CoreView.Truce t : truces) {
+            CoreView.Brief a = null, b = null;
+            for (CoreView.Brief o : there) {
+                if (o.id() == t.a()) a = o;
+                if (o.id() == t.b()) b = o;
+            }
+            if (a == null || b == null || Math.hypot(a.x() - b.x(), a.z() - b.z()) >= REACH) continue;
+            if (had.add(Wall.key(a.id(), b.id()))) out.add(new Line(a, b, tier(Math.min(a.stage(), b.stage()))));
+        }
         for (Highway h : built) {
+            if (h.truce()) continue;
             CoreView.Brief a = end(there, h, 0), b = end(there, h, 1);
             if (a != null && b != null && !h.legs.isEmpty() && had.add(Wall.key(a.id(), b.id()))) out.add(new Line(a, b, tier(Math.min(a.stage(), b.stage()))));
         }
@@ -158,11 +171,12 @@ final class Roads {
     }
 
     /** Plans or lays one more bit of whatever road a player could see. */
-    void extend(ServerLevel level, List<Highway> built, List<CoreView.Brief> all) {
-        if (!all.equals(known)) {
+    void extend(ServerLevel level, List<Highway> built, List<CoreView.Brief> all, List<CoreView.Truce> truces) {
+        if (!all.equals(known) || !truces.equals(agreed)) {
             known = all;
+            agreed = truces;
             lines.clear();
-            lines.addAll(pairs(all, built));
+            lines.addAll(pairs(all, truces, built));
         }
         for (Line l : lines) {
             Vec3 a = cities.place(l.a.x(), l.a.z()), b = cities.place(l.b.x(), l.b.z());
@@ -185,7 +199,7 @@ final class Roads {
         for (Highway h : built) {
             for (Road r : h.legs.values()) {
                 if (level.players().stream().noneMatch(p -> Math.hypot(p.getX() - r.from.getX(), p.getZ() - r.from.getZ()) < SIGHT + LEG) || r.finished()) continue;
-                while (left > 0 && !r.finished() && r.lay(level, Faction.of((int) (long) h.line.getLast()), false)) left--;
+                while (left > 0 && !r.finished() && r.lay(level, Faction.of((int) (long) h.line.get(6)), false)) left--;
                 if (left == 0) return;
             }
         }
@@ -195,6 +209,10 @@ final class Roads {
         List<Long> line = List.of((long) l.a.id(), (long) l.b.id(), l.a.x(), l.a.z(), l.b.x(), l.b.z(), (long) l.a.faction());
         // Whoever holds it now, it is the same road.
         for (Highway h : built) if (h.line.subList(0, 6).equals(line.subList(0, 6))) return h;
+        if (l.a.faction() != l.b.faction()) {
+            line = new ArrayList<>(line);
+            line.add(1L);
+        }
         Highway h = new Highway(line, Map.of(), Map.of());
         built.add(h);
         return h;

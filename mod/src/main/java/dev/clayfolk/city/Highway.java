@@ -15,11 +15,15 @@ final class Highway {
             Codec.unboundedMap(NUMBER, Road.CODEC).fieldOf("legs").forGetter(h -> h.legs),
             Codec.unboundedMap(NUMBER, BlockPos.CODEC).fieldOf("posts").forGetter(h -> h.posts)).apply(i, Highway::new));
 
-    /** Both settlements and where they are, in the core's terms. */
+    /** Both settlements and where they are, in the core's terms, and whose road it is. An eighth number marks one begun under a truce. */
     final List<Long> line;
     final Map<Integer, Road> legs;
     /** Where legs meet, by the number of the leg that starts there. */
     final Map<Integer, BlockPos> posts;
+
+    boolean truce() {
+        return line.size() > 7;
+    }
 
     Highway(List<Long> line, Map<Integer, Road> legs, Map<Integer, BlockPos> posts) {
         this.line = List.copyOf(line);

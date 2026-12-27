@@ -369,13 +369,21 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **Built:** `city/status.rs` in the core. `City::status` gives the scores, `decide` picks the plan each day, and `Msg::Refuge` and `Msg::Merge` in `world.rs` find the friend and move everyone in. The game reads it from the city view. Numbers have defaults in `config.rs` (`StatusCfg`) until `[status]` is added to `balance.toml`.
 
+## 14c. Diplomacy
+
+**[User]** Rivals may make truces, and only then share a road. There should still be more war between cities, not less. The rest is **[Proposed]**.
+
+**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys, who take as long as the walk does. Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about a tenth of all raids, so `war_percent` for giants went from 8 to 16 to make up for it.
+
+**Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages. Envoys cannot be seen walking yet.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
 
 **Built:** `city/walls.rs` in the core counts how much of a wall is up and what it is made of. The mod decides where it stands: `Wall.java` (looks and pathfinding), `Ring.java` (one city's wall), `Walls.java` (building it) and `LongWall.java`. Long walls are built in 24-block legs, only near players. **[User]** A developed city must at least be starting on a small Great Wall around its base when it has the materials, mostly cobblestone: a new city switches to it at once, and `start_percent` of it goes up without waiting for a full store. Heights are lower than proposed below: 1/2, 3/4, 1 1/4 and 1 1/2 blocks, about three soldiers tall at most. **Not built:** signal fires, patrols, tolls, closing gates, and siege tools other than giants. Balance numbers have defaults in `config.rs` until `[walls]` is added to `balance.toml`.
 
-**Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them. **[User]** Roads join settlements of one faction only, except that a road already begun stays when one end is taken over. The core has no takeovers yet, so only a test covers that. **[User]** Rivals who make a truce may be joined by road too. There are no truces yet: whoever adds them should let `Roads.pairs` treat both sides as friends. **[User]** Water is crossed on lily pads (trails) or simple floating wooden bridges. These sit on the water, which never changes.
+**Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them. **[User]** Roads join settlements of one faction only, except that a road already begun stays when one end is taken over. The core has no takeovers yet, so only a test covers that. **[User]** Rivals who make a truce are joined by road too (section 14c). If they fall out, what was laid stays but nobody adds to it. **[User]** Water is crossed on lily pads (trails) or simple floating wooden bridges. These sit on the water, which never changes.
 
 | Stage | Wall | Height |
 |---|---|---|

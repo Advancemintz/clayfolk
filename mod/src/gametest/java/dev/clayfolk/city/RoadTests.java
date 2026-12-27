@@ -176,7 +176,7 @@ public final class RoadTests {
             var all = List.of(new CoreView.Brief(100_001, 0, x - 400, z, stage, 9, true), new CoreView.Brief(100_002, 0, x + 400, z, 4, 9, true));
             for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
-                if (i % 10 == 0) roads.extend(level, built, all);
+                if (i % 10 == 0) roads.extend(level, built, all, List.of());
                 roads.tick(level, built);
                 times.add((System.nanoTime() - t) / 1e6);
             }
@@ -199,7 +199,7 @@ public final class RoadTests {
     public void roadsJoinFriendsOnly(GameTestHelper test) {
         var all = List.of(new CoreView.Brief(0, 0, 0, 0, 1, 9, true), new CoreView.Brief(1, 1, 300, 0, 3, 9, true), new CoreView.Brief(2, 2, 700, 0, 4, 9, true),
                 new CoreView.Brief(3, 0, 310, 0, 0, 9, true), new CoreView.Brief(4, 0, 320, 0, 4, 9, false), new CoreView.Brief(5, 0, 5000, 0, 4, 9, true));
-        test.assertTrue(Roads.pairs(all, List.of()).isEmpty(), "a road to a rival");
+        test.assertTrue(Roads.pairs(all, List.of(), List.of()).isEmpty(), "a road to a rival");
         all = List.of(new CoreView.Brief(0, 2, 0, 0, 1, 9, true), all.get(1), new CoreView.Brief(2, 2, 700, 0, 4, 9, true), all.get(3), all.get(4), all.get(5));
         test.assertTrue(paired(all, List.of()).equals("[0-2:1]"), "friends got " + paired(all, List.of()));
         // The road was begun, and then one end was taken over.
@@ -212,8 +212,24 @@ public final class RoadTests {
         test.succeed();
     }
 
+    @GameTest
+    public void aTruceAllowsARoad(GameTestHelper test) {
+        var all = List.of(new CoreView.Brief(0, 0, 0, 0, 2, 9, true), new CoreView.Brief(1, 1, 300, 0, 3, 9, true), new CoreView.Brief(2, 2, 5000, 0, 4, 9, true), new CoreView.Brief(3, 3, 0, 300, 0, 9, true));
+        var truces = List.of(new CoreView.Truce(0, 1, 99), new CoreView.Truce(0, 2, 99), new CoreView.Truce(0, 3, 99));
+        var lines = Roads.pairs(all, truces, List.of());
+        test.assertTrue(lines.size() == 1 && lines.getFirst().a().id() == 0 && lines.getFirst().b().id() == 1, "too far, or only a camp: " + lines);
+        // What was laid stays, but nobody adds to it once they fall out.
+        Highway h = new Highway(List.of(0L, 1L, 0L, 0L, 300L, 0L, 0L, 1L), Map.of(3, new Road(BlockPos.ZERO, List.of(), 1)), Map.of());
+        test.assertTrue(h.truce() && Roads.pairs(all, List.of(), List.of(h)).isEmpty(), "still building a road to a rival");
+        test.assertTrue(Roads.pairs(all, truces, List.of(h)).size() == 1, "not taken up again");
+        // By then they may have become one faction.
+        all = List.of(all.get(0), new CoreView.Brief(1, 0, 300, 0, 3, 9, true));
+        test.assertTrue(paired(all, List.of(h)).equals("[0-1:2]"), "friends got " + paired(all, List.of(h)));
+        test.succeed();
+    }
+
     private static String paired(List<CoreView.Brief> all, List<Highway> built) {
-        return Roads.pairs(all, built).stream().map(l -> l.a().id() + "-" + l.b().id() + ":" + l.tier()).toList().toString();
+        return Roads.pairs(all, List.of(), built).stream().map(l -> l.a().id() + "-" + l.b().id() + ":" + l.tier()).toList().toString();
     }
 
     /** A pond in the way: lily pads at first, and then a floating bridge. */

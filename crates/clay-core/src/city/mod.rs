@@ -5,12 +5,14 @@ pub mod golems;
 mod growth;
 mod jobs;
 pub mod status;
+pub mod truce;
 pub mod walls;
 mod war;
 
 pub use giants::CityView;
 use golems::{Force, Golem, Moulding};
 use status::{Plan, Refugees};
+use truce::Dealing;
 use walls::Wall;
 
 use crate::world::{Map, Pos, distance};
@@ -50,6 +52,11 @@ pub enum Kind {
     /// A friend who will take them in.
     Refuge { to: u32, pos: Pos },
     Refugees(Box<Refugees>),
+    /// A rival wants to talk peace.
+    Envoy { from: u32, walk: u64 },
+    /// Envoys are back with good news.
+    Truce { with: u32, until: u64 },
+    Betrayed { by: u32 },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -115,6 +122,8 @@ pub enum Msg {
     Refuge { reach: i64 },
     /// Arrived at that friend's city, all of them.
     Merge { to: u32 },
+    /// Someone to talk peace with that rival.
+    Envoy { to: u32 },
     Send { to: u32, kind: Kind },
 }
 
@@ -190,6 +199,11 @@ pub struct Totals {
     /// Soldiers taken in from friends who did.
     #[serde(default)]
     pub sheltered: u32,
+    #[serde(default)]
+    pub truces: u32,
+    /// By this city.
+    #[serde(default)]
+    pub truces_broken: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -262,6 +276,8 @@ pub struct City {
     seeking: bool,
     #[serde(default)]
     bound_for: Option<u32>,
+    #[serde(default)]
+    dealings: Vec<Dealing>,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -280,7 +296,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
-            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None,
+            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None, dealings: Vec::new(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -382,8 +398,13 @@ impl City {
                 Kind::Refugees(r) => self.take_in(&map.cfg, *r),
                 Kind::Moulded => self.moulded(&map.cfg),
                 Kind::Rival { owner, dep } => {
-                    self.war_target.get_or_insert((owner, dep));
+                    if !self.truce_with(owner, self.now) {
+                        self.war_target.get_or_insert((owner, dep));
+                    }
                 }
+                Kind::Envoy { from, walk } => self.envoy(&map.cfg, from, walk),
+                Kind::Truce { with, until } => self.agree(with, until),
+                Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
             }
         }
     }
@@ -542,6 +563,7 @@ impl City {
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
+        self.feed_dealings(add);
         for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from)] {
             add(v);
         }

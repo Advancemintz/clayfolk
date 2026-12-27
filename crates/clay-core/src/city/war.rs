@@ -11,10 +11,22 @@ impl City {
         }
         if faction == self.faction {
             self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
-        } else if self.war_target.is_none() && self.now >= self.raid_ready_at {
-            // Cities with no clay left are twice as willing to fight.
-            let desperate = 1 + (self.active_holdings() == 0) as i64;
-            if self.rng.percent(cfg.factions[self.faction].raid_percent * desperate) {
+            return;
+        }
+        let truce = self.truce_with(owner, self.now);
+        if !truce {
+            self.quarrel(owner);
+        }
+        if self.war_target.is_none() && self.now >= self.raid_ready_at {
+            // Cities with no clay left are twice as willing to fight. Only they
+            // would break a truce over it.
+            let desperate = self.active_holdings() == 0;
+            let odds = match (truce, desperate) {
+                (true, false) => 0,
+                (true, true) => cfg.diplomacy.break_percent,
+                (false, _) => 100 * (1 + desperate as i64),
+            };
+            if self.rng.percent(cfg.factions[self.faction].raid_percent * odds / 100) {
                 self.war_target = Some((owner, dep));
             }
         }
@@ -48,6 +60,8 @@ impl City {
         if self.away > 0 {
             return; // one raid at a time
         }
+        self.break_truce(owner);
+        self.quarrel(owner);
         let golems = self.march_golems(cfg);
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
@@ -69,12 +83,15 @@ impl City {
         let Raid { from, dep, attack, .. } = raid;
         let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep) else {
+        // They may have set out before they heard of the truce.
+        let truce = self.truce_with(from, self.now);
+        let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep && !truce) else {
             // Nothing left to fight over.
             let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems };
             return self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         };
         self.totals.raids_suffered += 1;
+        self.quarrel(from);
         let (party, dropped, won) = self.battle(cfg, Some(from), party, attack);
         let (mut loot, mut pieces) = (0, 0);
         if won {
