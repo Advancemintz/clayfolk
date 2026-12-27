@@ -61,8 +61,9 @@ They also wall in their cities, at their own size. A better stage brings a bette
 | Settlement | Stick fence | 1/2 block |
 | Village | Earth and logs | 3/4 block |
 | Town | Stone with towers | 1 1/4 blocks |
-| City | Thick wall with a walkway and towers | 1 1/2 blocks |
+| City | Great wall: thick, mostly cobblestone, with a walkway and towers | 1 1/2 blocks |
 
+- A new city starts on its great wall within a couple of days, even if the old wall is not finished. The first third does not wait for a full store of clay. Cobblestone you give makes it go faster.
 - Walls have four gates, two blocks wide, and go around anything you built. They never replace your blocks.
 - Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
 - Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended.

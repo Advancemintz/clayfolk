@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -101,11 +102,11 @@ final class Walls {
         return false;
     }
 
-    /** Presents are used first: wood in the early walls, stone in the later ones. */
+    /** Presents are used first: wood in the early walls, stone in the later ones. Great walls are mostly cobblestone, with the faction's own stone as trim. */
     private static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
         return k -> {
             Block given = s == null ? null : Builder.given(s, tier <= Wall.EARTH);
-            return given != null ? given : folk.material(k);
+            return given != null ? given : tier == Wall.GREAT && k == 'w' ? Blocks.COBBLESTONE : folk.material(k);
         };
     }
 

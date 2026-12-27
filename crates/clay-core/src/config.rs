@@ -90,7 +90,7 @@ impl Default for Golems {
 // City walls, one entry per stage. Sizes are in visible pieces. This section may
 // be left out of the file too.
 section!(Walls {
-    pieces: [i64; 5], defense_percent: [i64; 5], breach_percent: i64, store_percent: i64,
+    pieces: [i64; 5], defense_percent: [i64; 5], breach_percent: i64, store_percent: i64, start_percent: i64,
     builders_percent: i64, links: usize, link_reach: i64, link_pieces: i64,
 });
 
@@ -102,6 +102,7 @@ impl Default for Walls {
             defense_percent: [0, 5, 15, 30, 50], // when whole, against soldiers
             breach_percent: 25,   // of the ring, lost with a battle
             store_percent: 40,    // clay is spared only when the store is this full
+            start_percent: 33,    // of a great wall goes up without waiting for that
             builders_percent: 25, // of the soldiers, at most
             links: 3,             // long walls per city
             link_reach: 2500,     // blocks

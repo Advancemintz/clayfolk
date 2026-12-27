@@ -165,6 +165,25 @@ public final class WallTests {
         test.succeed();
     }
 
+    /** A new city does not finish its old wall first. */
+    @GameTest(maxTicks = 100)
+    public void aGreatWallStartsRightAway(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = country(test, 7000, 6400, 48);
+        Site s = site(at);
+        Walls walls = new Walls(Clayfolk.cities());
+        build(test, () -> walls.work(level, s, city(Wall.STONE, 30), clock++), () -> s.ring() != null && s.ring().done == s.ring().columns.size() * 30 / 100);
+        build(test, () -> walls.work(level, s, city(Wall.GREAT, 13), clock++), () -> s.ring().tier == Wall.GREAT && s.ring().done > 0 && s.ring().done == s.ring().columns.size() * 13 / 100);
+        test.assertTrue(made(level, s, Blocks.COBBLESTONE) > 300, "only " + made(level, s, Blocks.COBBLESTONE) + " cobblestone at the start");
+        build(test, () -> walls.work(level, s, city(Wall.GREAT, 100), clock++), () -> s.ring().finished() && s.rings.size() == 1);
+        int all = 0;
+        for (BlockPos p : minis(level, at, 36)) if (level.getBlockEntity(p) instanceof MiniBlockEntity m) all += m.grid().pieces().size();
+        int cobble = made(level, s, Blocks.COBBLESTONE), own = made(level, s, s.folk().material('b'));
+        test.assertTrue(cobble * 2 > all && own > 0, cobble + " cobblestone and " + own + " of their own stone, of " + all);
+        test.assertTrue(!out(level, s, 34, false) && out(level, s, 34, true), "it should have gates and no holes");
+        test.succeed();
+    }
+
     private static int made(ServerLevel level, Site s, Block of) {
         int n = 0;
         for (BlockPos p : minis(level, s.center, 36)) {
