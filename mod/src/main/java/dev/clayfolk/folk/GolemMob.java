@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -205,6 +206,7 @@ public final class GolemMob extends PathfinderMob {
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         Entity by = source.getEntity();
         if (sameSide(by)) return false;
+        if (source.is(DamageTypes.IN_WALL)) return false; // clay does not breathe, and its city may build over it
         if (golem >= 0 && (by instanceof SoldierMob s && s.city < -1 || by instanceof GolemMob g && g.golem < 0)) {
             // A raid being acted out. The simulation has already settled who was hurt.
             playSound(getHurtSound(source), 0.5f, getVoicePitch());

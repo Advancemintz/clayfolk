@@ -176,6 +176,12 @@ final class Director {
             Map<Integer, GolemMob> out = golems.computeIfAbsent(s.city, k -> new HashMap<>());
             for (CoreView.Golem g : c.golems()) {
                 GolemMob m = out.get(g.id());
+                // Someone built on the spot where it stood: find it another.
+                if (m != null && !m.isRemoved() && !m.isFighting() && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
+                    m.discard();
+                    out.remove(g.id());
+                    m = null;
+                }
                 if (m == null && !gone.contains(golemKey(s.city, g.id()))) {
                     m = raise(level, s, g);
                     if (m != null) out.put(g.id(), m);
