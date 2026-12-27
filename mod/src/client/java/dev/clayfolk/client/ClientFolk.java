@@ -75,6 +75,11 @@ public final class ClientFolk {
         return PICTURES.size();
     }
 
+    /** Everyone on show, for tests. */
+    public static List<SoldierMob> all() {
+        return List.copyOf(PICTURES.values());
+    }
+
     /** One of the pictures nearest to the player, for tests. */
     public static SoldierMob nearest(LocalPlayer player) {
         return PICTURES.values().stream().min((a, b) -> Double.compare(a.distanceToSqr(player), b.distanceToSqr(player))).orElse(null);

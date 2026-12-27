@@ -144,7 +144,7 @@ L.update({
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
 "tooltip.clayfolk.stray":"Belongs to nobody but you","tooltip.clayfolk.from":"From %s","tooltip.clayfolk.hurt":"Knocked out. Hold a clay ball in your other hand to mend",
 "message.clayfolk.offer":"They offer %s %s for %s %s","message.clayfolk.knocked_out":"%s is out cold and needs a clay ball","message.clayfolk.behind":"%s tugs your sleeve: %s behind you!",
-"message.clayfolk.clay":"%s points %s  Clay, %s blocks","message.clayfolk.horn":"A tiny horn sounds. They have seen you","message.clayfolk.hide":"They scatter and hide. Crouch to look harmless","message.clayfolk.cold":"Nobody is home",
+"message.clayfolk.clay":"%s points %s  Clay, %s blocks","message.clayfolk.horn":"A tiny horn sounds. They have seen you","message.clayfolk.hide":"They scatter and hide. Crouch to look harmless","message.clayfolk.crowded":"Another camp is too near for them to start their own","tooltip.clayfolk.free":"Crouch and use on the ground to set down. Four together start a camp","message.clayfolk.cold":"Nobody is home",
 "message.clayfolk.stage":"%s is now a %s","message.clayfolk.moved":"%s has packed up and moved on","message.clayfolk.fell":"%s has fallen silent",
 "message.clayfolk.turned":"%s has changed its mind about you","message.clayfolk.volunteer":"%s steps forward and wants to go with you","message.clayfolk.hunter":"A %s is stalking %s",
 "message.clayfolk.raid_won":"%s has beaten off a raid","message.clayfolk.raid_lost":"Raiders have broken into %s",

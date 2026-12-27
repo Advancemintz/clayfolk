@@ -107,6 +107,16 @@ public final class SoldierMob extends PathfinderMob {
         return m;
     }
 
+    /** One made by a player and set down to live its own life. */
+    static SoldierMob free(ServerLevel level, Vec3 at, Rider rider) {
+        SoldierMob m = send(level, at, Role.STRAY, -1, -1, false);
+        if (m == null) return null;
+        m.name = rider.name();
+        m.setHealth(Math.clamp(rider.health(), 1, m.getMaxHealth()));
+        m.setPersistenceRequired();
+        return m;
+    }
+
     /** Someone brave steps forward and waits to be picked up. */
     public void volunteer(UUID player) {
         role = Role.COMPANION;
@@ -378,20 +388,28 @@ public final class SoldierMob extends PathfinderMob {
             }
             return;
         }
+        boolean made = isPersistenceRequired(); // by a player, so not afraid of them
         Player giant = level.getNearestPlayer(this, 5);
-        if (giant != null && !giant.isShiftKeyDown() && !giant.isSpectator()) {
+        if (!made && giant != null && !giant.isShiftKeyDown() && !giant.isSpectator()) {
             walk(position().add(position().subtract(giant.position()).multiply(1, 0, 1).normalize().scale(6)), 1.4);
             return;
         }
         var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
-        if (band.size() >= 4 && tickCount > 400 && cities.found(getX(), getZ(), band.size())) {
-            band.forEach(Entity::discard);
-            return;
+        if (band.size() >= 4 && tickCount > 400 && tickCount % 200 == 0 || band.size() >= 4 && tickCount == 400) {
+            if (cities.found(getX(), getZ(), band.size(), made)) {
+                band.forEach(Entity::discard);
+                return;
+            }
+            // Whoever made them should know why nothing is happening.
+            if (made && level.getNearestPlayer(this, 24) instanceof ServerPlayer p) {
+                p.sendOverlayMessage(Component.translatable("message.clayfolk.crowded"));
+            }
         }
         if (random.nextInt(4) != 0 || !getNavigation().isDone()) return;
         SoldierMob friend = band.stream().filter(m -> m != this && m.getId() < getId()).findFirst().orElse(null);
         Vec3 around = friend != null && distanceTo(friend) > 4 ? friend.position() : position();
-        walk(around.add(random.nextInt(13) - 6, 0, random.nextInt(13) - 6), 0.8);
+        int roam = made ? 3 : 6;
+        walk(around.add(random.nextInt(roam * 2 + 1) - roam, 0, random.nextInt(roam * 2 + 1) - roam), 0.8);
     }
 
     /** About a third of strays would rather take than ask. */
@@ -451,7 +469,12 @@ public final class SoldierMob extends PathfinderMob {
                 return;
             }
             if (source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "kill", 1);
-            if (getVehicle() instanceof Chicken c) stopRiding();
+            // The mount goes with its rider, or every lost patrol would leave a chicken behind.
+            if (getVehicle() instanceof Chicken c) {
+                stopRiding();
+                level.sendParticles(ParticleTypes.POOF, c.getX(), c.getY() + 0.3, c.getZ(), 8, 0.2, 0.2, 0.2, 0.02);
+                c.discard();
+            }
         }
         super.die(source);
     }
@@ -476,6 +499,12 @@ public final class SoldierMob extends PathfinderMob {
     @Override
     protected SoundEvent getDeathSound() {
         return SoundEvents.DECORATED_POT_SHATTER.value();
+    }
+
+    /** Small things normally vanish at some 25 blocks. That is too soon to tell whose soldiers are coming. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < 48 * 48 * getViewScale() * getViewScale();
     }
 
     @Override
@@ -510,5 +539,6 @@ public final class SoldierMob extends PathfinderMob {
         name = in.getStringOr("folk_name", name);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         // Whatever they were doing was forgotten, so they head back.
+        if (role == Role.GUARD) goHome();
     }
 }

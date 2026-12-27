@@ -42,6 +42,7 @@ final class Pit {
         int r = (int) Math.ceil(Math.sqrt(want / 2.0 / Math.PI)) + 2;
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
+                if (built(level, x + dx, z + dz)) continue;
                 int top = Ground.top(level, x + dx, z + dz);
                 if (top == Ground.NONE || Math.abs(top - center.getY()) > 5) continue;
                 for (int down = 1; down <= 3; down++) {
@@ -62,6 +63,26 @@ final class Pit {
         // Dug from the top down, working outward.
         used.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()).thenComparingDouble(p -> p.distSqr(center)));
         return new Pit(deposit, center, used);
+    }
+
+    /** True if somebody has built at this spot or right beside it, which clay must never replace. */
+    private static boolean built(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int top = Ground.loaded(level, x + dx, z + dz) ? Ground.top(level, x + dx, z + dz) : Ground.NONE;
+                if (top == Ground.NONE) continue;
+                for (int y = top - 4; y <= top + 3; y++) {
+                    BlockState s = level.getBlockState(p.set(x + dx, y, z + dz));
+                    // Air under the surface is a roof, or a cave too near it.
+                    if (y < top && s.isAir()) return true;
+                    if (!s.isAir() && !s.canBeReplaced() && s.getFluidState().isEmpty() && s.isSolidRender() && !natural(s)
+                            && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES) && !s.is(net.minecraft.world.level.block.Blocks.BEDROCK)) return true;
+                    if (s.hasBlockEntity() || s.is(BlockTags.DOORS) || s.is(BlockTags.FENCES) || s.is(BlockTags.SLABS) || s.is(BlockTags.STAIRS)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean natural(BlockState s) {

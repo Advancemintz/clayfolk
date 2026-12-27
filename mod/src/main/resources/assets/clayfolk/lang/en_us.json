@@ -86,5 +86,7 @@
 	"entity.clayfolk.brute": "Clay Brute",
 	"entity.clayfolk.golem": "Clay Golem",
 	"message.clayfolk.golem": "%s has raised a %s",
-	"screen.clayfolk.golems": "Giants: %s brutes, %s golems"
+	"screen.clayfolk.golems": "Giants: %s brutes, %s golems",
+	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
+	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp"
 }

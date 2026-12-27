@@ -24,6 +24,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class MiniClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext game) {
+        if (!Play.wanted(getClass())) return;
         var save = game.worldBuilder().create();
         BlockPos corner;
         int built;
