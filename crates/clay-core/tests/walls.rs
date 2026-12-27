@@ -38,13 +38,13 @@ fn rivals(seed: u64) -> World {
 fn walls_grow_with_the_city_and_reach_for_friends() {
     let mut w = world(500);
     let mut news = Vec::new();
-    for day in 1..=200 {
+    for day in 1..=300 {
         w.run_until(day * DAY);
         news.append(w.news.as_mut().unwrap());
         assert!(balanced(&w), "day {day}");
         for c in w.cities.iter() {
             let v = c.wall();
-            assert!(v.tier <= c.peak_stage && v.pieces <= w.map.cfg.walls.pieces[v.tier], "{v:?}");
+            assert!(v.tier <= c.peak_stage && v.pieces <= v.ring(&w.map.cfg.walls), "{v:?}");
             assert!(v.stone == 0 && v.wood == 0 && v.clay >= 0);
             assert!(c.collapsed_at.is_none() || v.tier == 0, "a dead city keeps no wall");
         }

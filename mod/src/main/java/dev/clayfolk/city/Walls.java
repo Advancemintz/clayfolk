@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 final class Walls {
     /** Distance from the hearth for each kind: at least, and at most. */
     private static final int[] NEAREST = {0, 13, 17, 21, 25}, FARTHEST = {0, 16, 20, 24, 28};
+    /** The same for the wall around all of a great city. */
+    private static final int[] OUTER = {40, 110};
     private static final int CORNERS = 16, LEG = 24, SIGHT = 112, PER_TICK = 4;
     /** Around another city's hearth, where no long wall goes. */
     private static final int BERTH = 32;
@@ -58,10 +60,37 @@ final class Walls {
             else if (cities.loaded(s.center, FARTHEST[w.tier()] + 6)) plan(level, s, w.tier());
             return;
         }
-        int all = ring.columns.size(), want = (int) (all * Math.min(w.pieces(), w.most()) / w.most());
+        long inner = Math.min(w.inner(), w.most());
+        raise(level, s, ring, Math.min(w.pieces(), inner), inner, now);
+        // The old one is taken down as the new one goes up.
+        int all = ring.columns.size();
+        if (s.rings.size() > 1) strip(level, s, all == 0 ? Integer.MAX_VALUE : s.rings.getFirst().columns.size() * ring.done / all);
+        else if (w.most() > inner && ring.finished()) {
+            if (s.outer != null) raise(level, s, s.outer, w.pieces() - inner, w.most() - inner, now);
+            else if (now % 5 == 0 || plans.containsKey(s)) planOuter(level, s);
+        }
+    }
+
+    /** Works out the wall around every district there is so far. */
+    private void planOuter(ServerLevel level, Site s) {
+        Plan p = plans.get(s);
+        if (p == null) {
+            p = new Plan(level, s, Wall.GREAT, true);
+            plans.put(s, p);
+        }
+        // It is too big to be sure of all being loaded at once.
+        if (!cities.loaded(p.ahead(), p.radius / 5 + 12) || !p.step()) return;
+        plans.remove(s);
+        s.outer = new Ring(Wall.GREAT, p.radius, p.finish(), 0, 0);
+    }
+
+    /** Brings one wall nearer to {@code pieces} of {@code most}, and fills holes in it. */
+    private void raise(ServerLevel level, Site s, Ring ring, long pieces, long most, long now) {
+        int all = ring.columns.size(), want = (int) (all * Math.min(pieces, most) / most);
         int behind = want - ring.done;
         if (behind < 0) {
             // Someone broke through.
+            if (!here(level, ring.columns.get(ring.done - 1))) return;
             ring.done--;
             Wall.remove(level, ring.tier, ring.columns.get(ring.done));
         }
@@ -69,6 +98,7 @@ final class Walls {
         if (behind > 0 && (hurry || now % 20 == 0)) {
             for (int i = 0; i < (hurry ? PER_TICK : 1); i++) {
                 Wall.Column next = ring.columns.get(ring.done);
+                if (!here(level, next)) break;
                 if (!crossed(level, next) && !Wall.raise(level, ring.tier, next, stuff(s, s.folk(), ring.tier), !hurry)) break;
                 ring.done++;
             }
@@ -76,10 +106,12 @@ final class Walls {
         // Someone made a hole. It is only earth and stone from nearby, so they just fill it.
         if (now % 5 == 0 && ring.done > ring.from) {
             Wall.Column c0 = ring.columns.get(ring.from + ring.looked++ % ring.standing());
-            if (Wall.holed(level, ring.tier, c0) && !crossed(level, c0)) Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier));
+            if (here(level, c0) && Wall.holed(level, ring.tier, c0) && !crossed(level, c0)) Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier));
         }
-        // The old one is taken down as the new one goes up.
-        if (s.rings.size() > 1) strip(level, s, all == 0 ? Integer.MAX_VALUE : s.rings.getFirst().columns.size() * ring.done / all);
+    }
+
+    private static boolean here(ServerLevel level, Wall.Column c) {
+        return Ground.loaded(level, c.pos().getX(), c.pos().getZ());
     }
 
     private void strip(ServerLevel level, Site s, int to) {
@@ -90,7 +122,7 @@ final class Walls {
 
     private void plan(ServerLevel level, Site s, int tier) {
         Plan p = plans.get(s);
-        if (p == null || p.tier != tier) plans.put(s, p = new Plan(level, s, tier));
+        if (p == null || p.tier != tier) plans.put(s, p = new Plan(level, s, tier, false));
         if (!p.step()) return;
         plans.remove(s);
         s.rings.add(new Ring(tier, p.radius, p.finish(), 0, 0));
@@ -117,7 +149,7 @@ final class Walls {
 
     /** Where builders at the wall stand. */
     static Vec3 post(Site s) {
-        Ring r = s.ring();
+        Ring r = s.outer != null && !s.outer.finished() ? s.outer : s.ring();
         if (r == null || r.columns.isEmpty()) return null;
         Vec3 at = Vec3.atBottomCenterOf(r.columns.get(Math.min(r.done, r.columns.size() - 1)).pos());
         Vec3 in = Vec3.atBottomCenterOf(s.center).subtract(at).multiply(1, 0, 1).normalize();
@@ -125,7 +157,7 @@ final class Walls {
     }
 
     static void decay(ServerLevel level, Site s, RandomSource random) {
-        for (Ring r : s.rings) for (int i = r.from; i < r.done; i++) Wall.crumble(level, r.tier, r.columns.get(i), random);
+        for (Ring r : s.walls()) for (int i = r.from; i < r.done; i++) Wall.crumble(level, r.tier, r.columns.get(i), random);
     }
 
     /** Works out a ring between corners, going around whatever is in the way. */
@@ -138,15 +170,19 @@ final class Walls {
         private BlockPos first, last;
         private int next;
 
-        Plan(ServerLevel level, Site s, int tier) {
+        Plan(ServerLevel level, Site s, int tier, boolean outer) {
             this.tier = tier;
             site = s;
             double far = 0;
             for (Site.Building b : s.buildings) {
+                // The first wall is for the first district alone.
+                if (!outer && !s.fire(b.doorX(), b.doorZ()).equals(s.center)) continue;
                 int w = b.blueprint().blocksX(b.turns), d = b.blueprint().blocksZ(b.turns);
-                for (int k = 0; k < 4; k++) far = Math.max(far, s.distanceTo(b.corner.getX() + (k & 1) * w, b.corner.getZ() + (k >> 1) * d));
+                for (int k = 0; k < 4; k++) far = Math.max(far, s.fromCenter(b.corner.getX() + (k & 1) * w, b.corner.getZ() + (k >> 1) * d));
             }
-            int r = Math.clamp((int) Math.ceil(far) + 2, NEAREST[tier], FARTHEST[tier]);
+            // Newer districts may still be filling up.
+            if (outer) for (BlockPos f : s.quarters) far = Math.max(far, s.fromCenter(f.getX(), f.getZ()) + 15);
+            int r = outer ? Math.clamp((int) Math.ceil(far) + 4, OUTER[0], OUTER[1]) : Math.clamp((int) Math.ceil(far) + 2, NEAREST[tier], FARTHEST[tier]);
             for (Ring old : s.rings) r = Math.max(r, old.radius + 3);
             radius = r;
             Set<Long> houses = new HashSet<>();
@@ -156,9 +192,16 @@ final class Walls {
                 }
             }
             land = new Wall.Surveyor(level, (x, z) -> {
-                double off = Math.abs(s.distanceTo(x + 0.5, z + 0.5) - radius);
-                return off > 7 || houses.contains(Wall.key(x, z)) ? -1 : off * 0.4;
+                double off = Math.abs(s.fromCenter(x + 0.5, z + 0.5) - radius);
+                return off > (outer ? 10 : 7) || houses.contains(Wall.key(x, z)) ? -1 : off * 0.4;
             });
+            if (outer) land.pull = 1.3;
+        }
+
+        /** The middle of the stretch that comes next. */
+        BlockPos ahead() {
+            double a = Math.PI * 2 * (next - 0.5) / CORNERS;
+            return site.center.offset((int) Math.round(Math.cos(a) * radius), 0, (int) Math.round(Math.sin(a) * radius));
         }
 
         /** Does one stretch. True once the whole ring is worked out. */
@@ -168,15 +211,15 @@ final class Walls {
             BlockPos to = first;
             if (k < CORNERS) {
                 double a = Math.PI * 2 * k / CORNERS;
-                to = land.near(site.center.getX() + (int) Math.round(Math.cos(a) * radius), site.center.getZ() + (int) Math.round(Math.sin(a) * radius), 3);
-                if (to != null && Math.abs(to.getY() - site.center.getY()) > 8) to = null;
+                to = land.near(site.center.getX() + (int) Math.round(Math.cos(a) * radius), site.center.getZ() + (int) Math.round(Math.sin(a) * radius), radius > OUTER[0] ? 6 : 3);
+                if (to != null && Math.abs(to.getY() - site.center.getY()) > (radius > OUTER[0] ? 16 : 8)) to = null;
             }
             if (to == null) return false; // water, a cliff or a house: leave a gap if there is no way past
             if (first == null) {
                 first = to;
                 add(to);
             } else {
-                List<BlockPos> way = land.path(last, to, 700);
+                List<BlockPos> way = land.path(last, to, radius > OUTER[0] ? 1500 : 700);
                 if (way != null) for (int i = 1; i < way.size() - (k == CORNERS ? 1 : 0); i++) add(way.get(i));
                 else if (k < CORNERS) add(to);
             }
@@ -267,10 +310,10 @@ final class Walls {
             }
             // The core's idea of where a city is can be a little off.
             if (s.distanceTo(core.x, core.z) > 60) continue;
-            double reach = (s.ring() == null ? FARTHEST[Wall.GREAT] : s.ring().radius) + 4;
-            start[k] = s.distanceTo(from.x, from.z) < reach;
-            end[k] = s.distanceTo(to.x, to.z) < reach;
-            if (start[k] != end[k] && (s.ring() == null || !s.ring().finished())) return false;
+            double reach = (s.edge() == null ? FARTHEST[Wall.GREAT] : s.edge().radius) + 4;
+            start[k] = s.fromCenter(from.x, from.z) < reach;
+            end[k] = s.fromCenter(to.x, to.z) < reach;
+            if (start[k] != end[k] && (s.edge() == null || !s.edge().finished())) return false;
         }
         mine.done.add(i);
         boolean inside = start[0] || start[1], arriving = end[0] || end[1];
@@ -278,18 +321,18 @@ final class Walls {
         Vec3 way = to.subtract(from).normalize();
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> {
             for (Site s : cities.sites()) {
-                double d = s.distanceTo(x + 0.5, z + 0.5);
                 boolean own = s == ends[0] || s == ends[1];
-                if (d < (own ? s.ring() == null ? BERTH : s.ring().radius - 3 : BERTH)) return -1;
+                double d = own ? s.fromCenter(x + 0.5, z + 0.5) : s.distanceTo(x + 0.5, z + 0.5);
+                if (d < (own && s.edge() != null ? s.edge().radius - 3 : BERTH)) return -1;
             }
             // Hug the straight line, so that it does not wander where the ground is open.
             return Math.abs((x + 0.5 - from.x) * way.z - (z + 0.5 - from.z) * way.x) * 0.05;
         });
-        for (Site s : ends) if (s != null && s.ring() != null) for (Wall.Column c : s.ring().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
+        for (Site s : ends) if (s != null && s.edge() != null) for (Wall.Column c : s.edge().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));
         BlockPos a = inside ? null : post(land, mine, i, from), b = arriving ? null : post(land, mine, i + 1, to);
-        if (inside && b != null) a = nearest(ends[start[0] ? 0 : 1].ring(), b);
-        if (arriving && a != null) b = nearest(ends[end[0] ? 0 : 1].ring(), a);
+        if (inside && b != null) a = nearest(ends[start[0] ? 0 : 1].edge(), b);
+        if (arriving && a != null) b = nearest(ends[end[0] ? 0 : 1].edge(), a);
         List<BlockPos> path = a == null || b == null ? null : land.path(a, b, 3000);
         if (path == null || path.size() > LEG * 5) return true; // a lake or a cliff: that is a wall too
         List<Wall.Column> wall = Wall.join(path, false);

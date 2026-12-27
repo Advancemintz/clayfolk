@@ -175,6 +175,7 @@ impl World {
         cfg.world.camp_soldiers = 100;
         cfg.world.starter_pieces = 1_000_000;
         cfg.stages.max_population = 100; // already full, so no births
+        cfg.districts.full_percent = 1000;
         cfg.stages.storage_blocks = [i64::MAX / 1024; 5]; // room to multiply
         cfg.predators.trip_ppm = 0;
         cfg.predators.per_100_blocks_ppm = 0;

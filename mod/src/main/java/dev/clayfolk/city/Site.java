@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
@@ -77,7 +78,9 @@ public final class Site {
             Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers)),
             Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings),
             Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets),
-            Codec.INT.optionalFieldOf("razed", 0).forGetter(s -> s.razed)).apply(i, Site::new));
+            Codec.INT.optionalFieldOf("razed", 0).forGetter(s -> s.razed),
+            BlockPos.CODEC.listOf().optionalFieldOf("quarters", List.of()).forGetter(s -> s.quarters),
+            Ring.CODEC.optionalFieldOf("outer").forGetter(s -> Optional.ofNullable(s.outer))).apply(i, Site::new));
 
     public final int city;
     public final int faction;
@@ -101,6 +104,10 @@ public final class Site {
 
     /** Pieces that raiders have yet to knock out. */
     int razed;
+    /** Fires of the districts beyond the first, in the order they were opened. */
+    public final List<BlockPos> quarters;
+    /** The wall around all of a great city, or null. */
+    Ring outer;
 
     // Not saved.
     long hiddenFrom, hiddenUntil;
@@ -110,14 +117,19 @@ public final class Site {
     int paved;
     /** The building looked over last, and gaps too small to be worth a piece of clay. */
     int looked, loose;
+    /** When to look again for room for another district. */
+    long openAfter;
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
-        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0);
+        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), Optional.empty());
     }
 
     private Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
-         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets, int razed) {
+         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets, int razed,
+         List<BlockPos> quarters, Optional<Ring> outer) {
+        this.quarters = new ArrayList<>(quarters);
+        this.outer = outer.orElse(null);
         this.razed = razed;
         this.city = city;
         this.faction = faction;
@@ -174,7 +186,44 @@ public final class Site {
         return rings.isEmpty() ? null : rings.getLast();
     }
 
+    /** The last wall out, or null. */
+    public Ring edge() {
+        return outer != null ? outer : ring();
+    }
+
+    /** Every wall there is. */
+    List<Ring> walls() {
+        List<Ring> all = new ArrayList<>(rings);
+        if (outer != null) all.add(outer);
+        return all;
+    }
+
+    /** Every fire, the oldest first. */
+    public List<BlockPos> fires() {
+        List<BlockPos> all = new ArrayList<>(quarters.size() + 1);
+        all.add(center);
+        all.addAll(quarters);
+        return all;
+    }
+
+    /** The fire of the district this place is in. */
+    BlockPos fire(double x, double z) {
+        BlockPos best = center;
+        for (BlockPos f : quarters) if (off(f, x, z) < off(best, x, z)) best = f;
+        return best;
+    }
+
+    /** Blocks to the nearest fire. */
     double distanceTo(double x, double z) {
-        return Math.hypot(x - center.getX() - 0.5, z - center.getZ() - 0.5);
+        return off(fire(x, z), x, z);
+    }
+
+    /** Blocks to the first fire, in the middle of it all. */
+    double fromCenter(double x, double z) {
+        return off(center, x, z);
+    }
+
+    private static double off(BlockPos fire, double x, double z) {
+        return Math.hypot(x - fire.getX() - 0.5, z - fire.getZ() - 0.5);
     }
 }

@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.8.2.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.10.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -69,6 +69,12 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended. So does any whole block you knock out.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
+Cities never stop growing. Once its great wall is up and its homes are nearly full, a city opens a new district about 48 blocks away, with its own fire, homes and streets, and an avenue to the old middle. Each costs a third more clay than the last. People move there and still go to work from it.
+
+**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 37 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
+
+![A great city](docs/images/great-city.png)
+
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
 Every city keeps an eye on how it is doing. Its fire shows its health, made up of five scores: people, clay in store, clay it can still dig, homes, and safety since the last lost raid. Once a day it picks a plan from them:
@@ -105,6 +111,7 @@ They wear paths into the ground, from the fire to every door and out to their cl
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
+| `/clayfolk grow <districts>` | Makes the nearest camp a city with up to 10 more districts, and the people and clay for them |
 | `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
 | `/clayfolk village` | Builds the sample village |
 
@@ -168,17 +175,32 @@ cargo test --release
 
 Measured on a 4-core Intel Xeon at 2.10 GHz.
 
-**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 600-619, not used for tuning) after 200 days, with about 104 camps founded in each by strays:
+**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 900-919, not used for tuning) after 200 days, with nobody playing:
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 63 | 4 | 6 | 6 | 5 | 19 |
+| 66 | 3 | 6 | 9 | 15 | 6 |
 
-All 20 worlds had a city by day 40, and an average of 2 towns and 2 cities. The first town came on day 11 and the first city on day 21. Typical ones took 38 and 61 days after being founded. Each world averaged 227 raids in 200 days, 125 of them won, and 44 camps saw fighting. That is over four times as many raids as before version 0.9, and more than twice as many cities.
+**How rare great cities are.** Average of 12 worlds (seeds 900-911) of 400 days, with nobody playing:
 
-**Strays.** Average per world: 3,203 appeared and 883 left cities. 973 joined a city, 495 founded 101 camps and 1,754 died.
+| Day | Cities | Great cities | Worlds with a great city | Soldiers in the largest city |
+|---|---|---|---|---|
+| 40 | 0.6 | 0 | 0 of 12 | 133 |
+| 100 | 2.8 | 0.2 | 2 of 12 | 222 |
+| 160 | 4.6 | 0.8 | 7 of 12 | 275 |
+| 200 | 6.0 | 1.3 | 10 of 12 | 320 |
+| 300 | 10.5 | 3.1 | 12 of 12 | 400 |
+| 400 | 14.8 | 4.7 | 12 of 12 | 441 |
 
-**Walls.** Measured before version 0.9 sped up growth and war, on day 200 of seeds 500-519: 114 of the 117 thick city walls were whole. 113 of 133 cities had begun a long wall to a friend. Of 253 long walls, 181 were finished, and they averaged 1,228 blocks.
+- The first town came on day 17, the first city on day 41 and the first great city on day 144 (medians).
+- One in 10 camps became a city, and one in 37 a great city.
+- The nearest great city was typically about 2,000 blocks from where a player starts.
+- Another 24 worlds (seeds 800-823) gave nearly the same: 1.5 great cities on day 200 and 4.8 on day 400.
+- There were 430 raids per world in 400 days, 251 of them won.
+
+To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
+
+**Walls.** Raids now leave more walls broken than before version 0.9. In a sample of worlds, 44 of 77 great walls were whole on day 200, and 111 of 183 on day 400. The rest were being built or mended. Of 142 long walls begun by day 400, 15 were finished.
 
 **Speed.** One thread, one tick at a time, over a full day, with up to 200 bands of strays:
 
@@ -232,7 +254,10 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Factions raid more often than first planned, and rest 3 days between raids instead of 8.
 - Raiders send 60% of their soldiers and defenders field 40%, because raids almost never worked before.
 - Upkeep is 1 ball per soldier every 8 days, not 4.
-- Cities grow only if known clay will last: 30 days for a camp, 60 for a settlement, 90 after that. Without this, almost every camp became a town. With 100 and 150, towns and cities took too long.
+- Cities grow only if known clay will last: 30 days for a camp, 60 for a settlement, 90 for a village, 120 for a town and 90 for a city. Without this, almost every camp became a town.
+- A city needs 320 blocks of clay and 5 claimed deposits, not 220 and 2, so cities come late in a player's own progress and stay special.
+- Only 40 people in a town or city can live by making clay from mud, and 32 more for each district. More than that need real clay. Without this limit, one camp in six became a great city.
+- A city shows more pieces for its clay than a town does, and the same number for every district however dear it was.
 - A town needs 3 deposits claimed over its lifetime, not 2.
 - Villages and larger places sometimes go to war with their most serious rival within 1,500 blocks, even with clay to spare. Those with a giant do so more often and take on anyone.
 - Work is split across threads only when a step has at least 1,000 events. Below that, extra threads made it slower.
@@ -243,7 +268,8 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - When a camp has no player nearby, its buildings catch up quickly once someone arrives.
 - Pits, streets and drawings are not repaired. A wall only gets whole missing blocks back, for free.
 - A raid is decided by the simulation. The fight you see is a show of it.
-- Towns and cities use the same buildings as villages, only more of them.
+- Towns, cities and their districts use the same buildings as villages, only more of them.
+- Great cities have no special powers yet. The clay avatar is next, then wonders, empires and the colossus.
 - Pieces come in three shapes. Stairs, windows and doors come later.
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.

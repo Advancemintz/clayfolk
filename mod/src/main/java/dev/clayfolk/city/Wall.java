@@ -236,6 +236,8 @@ public final class Wall {
         final Set<Long> joins = new HashSet<>();
         /** Only for walking on: it needs little headroom, and may pass right beside the city's own buildings. */
         boolean narrow;
+        /** Above 1 it heads straight for the goal, which is much quicker over a long way, and seldom any worse. */
+        double pull = 1;
         private final Keep keep;
 
         /** Whether a spot may be used at all, and how unwelcome it is. Below 0 means never. */
@@ -320,7 +322,7 @@ public final class Wall {
                     if (cost < best.getOrDefault(k, Double.MAX_VALUE)) {
                         best.put(k, cost);
                         back.put(k, n.key);
-                        open.add(new Node(k, cost, Math.abs(to.getX() - nx) + Math.abs(to.getZ() - nz)));
+                        open.add(new Node(k, cost, pull * (Math.abs(to.getX() - nx) + Math.abs(to.getZ() - nz))));
                     }
                 }
             }

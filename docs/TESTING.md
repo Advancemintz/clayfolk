@@ -15,6 +15,9 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Two factions fight unprompted, and fights end | **Pass** | Simulator: about 227 raids per world in 200 days, 125 won by the attackers. In the game: a raid is watched until it ends |
 | The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
 | Giants: a fair fight, a clean death | **Dies cleanly; fairness not tried by a person** | Auto: the giant game tests fight them and check that they simply die and leave clay. Whether a fight feels fair needs someone to play it |
+| Great cities appear, but are rare | **Pass** | Simulator, new in 0.10.0: with nobody playing, 36 of 36 worlds had one by day 400, and about 5 each. On day 100, 9 of the 36 did. See the README |
+| A great city builds all of its districts | **Pass** | Auto, new in 0.10.0: four districts, their streets, avenues and the second wall, on flat ground and in the forest of seed `clay`. On seed `hills` the districts were built, but the run was stopped before the wall |
+| A great city does not slow the game | **Pass** | Auto: 38,500 pieces, 159 buildings and 5 fires took the mod 0.8 ms of each 50 ms tick once built. The slowest tick was 34 ms, while planning the second wall |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |
@@ -37,13 +40,14 @@ In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft'
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
-The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it.
+The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it, or on 0.10.0, which adds districts.
 
 ## Running them
 
 ```
 cd mod
 CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
+CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest   # a great city; leave the seed out for flat ground
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load

@@ -8,6 +8,7 @@ import dev.clayfolk.mini.Piece;
 import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,10 @@ final class Builder {
     /** Pieces seen for each piece of clay spent. The rest is wood, stone and dirt from nearby. */
     static final int PIECES_PER_CLAY = 2;
     static final int RADIUS = 26;
+    /** Buildings in each district beyond the first, how far from its fire they go, and how many districts there is room for. */
+    private static final int EACH = 30, WIDE = 18, ROOM = 20;
+    /** Districts stand in rings around the first: how many places to try in each, and how far out. */
+    private static final int[] SPOTS = {16, 16, 28}, OUT = {48, 56, 88};
 
     private Builder() {}
 
@@ -100,7 +105,7 @@ final class Builder {
         hearth(level, site);
         if (site.razed > 0) return;
         // What has been knocked out is mended by {@link Repair}, not built anew.
-        long target = (city.buildings() + city.damage()) * PIECES_PER_CLAY;
+        long target = city.shown();
         int up = 0;
         for (int i = 0; i < site.buildings.size(); i++) {
             Site.Building b = site.buildings.get(i);
@@ -113,6 +118,7 @@ final class Builder {
             b = next(level, site);
             if (b == null) return;
         }
+        if (!loaded(level, b)) return;
         long behind = b.plan.equals("tent") ? 1000 : target - up;
         int batch = behind > 48 ? 48 : behind > 8 ? 2 : 1;
         if (batch == 1 && level.getGameTime() % 10 != 0) return;
@@ -121,17 +127,84 @@ final class Builder {
 
     private static void hearth(ServerLevel level, Site site) {
         if (level.getGameTime() % 100 != 0 && site.planned > 0) return;
-        BlockState s = level.getBlockState(site.center);
-        if (!s.is(FolkContent.HEARTH) && (s.isAir() || s.canBeReplaced())) {
-            level.setBlock(site.center, FolkContent.HEARTH.defaultBlockState(), Block.UPDATE_ALL);
+        for (BlockPos fire : site.fires()) {
+            if (!Ground.loaded(level, fire.getX(), fire.getZ())) continue;
+            BlockState s = level.getBlockState(fire);
+            if (!s.is(FolkContent.HEARTH) && (s.isAir() || s.canBeReplaced())) level.setBlock(fire, FolkContent.HEARTH.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
 
+    static boolean loaded(ServerLevel level, Site.Building b) {
+        int x = b.corner.getX(), z = b.corner.getZ();
+        return Ground.loaded(level, x, z) && Ground.loaded(level, x + b.blueprint().blocksX(b.turns), z)
+                && Ground.loaded(level, x, z + b.blueprint().blocksZ(b.turns)) && Ground.loaded(level, x + b.blueprint().blocksX(b.turns), z + b.blueprint().blocksZ(b.turns));
+    }
+
+    private static boolean loaded(ServerLevel level, BlockPos p, int r) {
+        for (int x = p.getX() - r >> 4; x <= p.getX() + r >> 4; x++) {
+            for (int z = p.getZ() - r >> 4; z <= p.getZ() + r >> 4; z++) if (!Ground.loaded(level, x << 4, z << 4)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Finds the flattest dry place for one more district, near the first ones if it can. False if there is none, or
+     * if some of the country has to load first.
+     */
+    static boolean open(ServerLevel level, Site site) {
+        if (site.quarters.size() >= ROOM) return false;
+        for (int ring = 0; ring < OUT.length; ring++) {
+            BlockPos best = null;
+            boolean unseen = false;
+            int least = 60; // worse than this is not worth living on
+            for (int k = 0; k < SPOTS[ring]; k++) {
+                double a = Math.PI * 2 * (k + (site.center.hashCode() & 7) / 8.0) / SPOTS[ring];
+                int x = site.center.getX() + (int) Math.round(Math.cos(a) * OUT[ring]), z = site.center.getZ() + (int) Math.round(Math.sin(a) * OUT[ring]);
+                if (site.distanceTo(x + 0.5, z + 0.5) < WIDE * 2 - 2) continue;
+                if (!loaded(level, new BlockPos(x, 0, z), WIDE + 4)) {
+                    unseen = true;
+                    continue;
+                }
+                int y = Ground.top(level, x, z);
+                if (y == Ground.NONE || Math.abs(y - site.center.getY()) > 14 || !Ground.clear(level, x, y, z, 3)) continue;
+                int score = Math.abs(y - site.center.getY());
+                for (int dx = -15; dx <= 15; dx += 5) {
+                    for (int dz = -15; dz <= 15; dz += 5) {
+                        int h = Ground.top(level, x + dx, z + dz);
+                        score += h == Ground.NONE ? 5 : Math.max(0, Math.abs(h - y) - 1);
+                        if (h != Ground.NONE && !Ground.clear(level, x + dx, h, z + dz, 3)) score++;
+                    }
+                }
+                if (score >= least) continue;
+                least = score;
+                best = new BlockPos(x, y, z);
+            }
+            if (best == null && unseen) return false;
+            if (best == null) continue;
+            site.quarters.add(best);
+            if (free(level, best)) level.setBlock(best, FolkContent.HEARTH.defaultBlockState(), Block.UPDATE_ALL);
+            return true;
+        }
+        return false;
+    }
+
     private static Site.Building next(ServerLevel level, Site site) {
-        for (int tries = 0; tries < 3 && site.planned < MOST; tries++) {
+        // Where it is full, it tries another kind next turn.
+        for (int tries = 0; tries < (site.planned < MOST ? 3 : 1); tries++) {
+            // The first district fills up, then the next, and so on for ever.
+            int quarter = site.planned < MOST ? 0 : 1 + (site.planned - MOST) / EACH;
+            if (quarter > site.quarters.size()) {
+                if (level.getGameTime() < site.openAfter) return null;
+                if (!open(level, site)) {
+                    site.openAfter = level.getGameTime() + 200;
+                    return null;
+                }
+            }
+            BlockPos fire = quarter == 0 ? site.center : site.quarters.get(quarter - 1);
+            if (!loaded(level, fire, RADIUS)) return null;
             int i = site.planned++;
             String plan = ORDER[i < ORDER.length ? i : REPEAT + (i - ORDER.length) % (ORDER.length - REPEAT)];
-            Site.Building b = place(level, site, plan, plan.equals("tent") ? 3.2 : 5);
+            Site.Building b = place(level, site, fire, quarter == 0 ? RADIUS - 4 : WIDE, plan, plan.equals("tent") ? 3.2 : 5);
             if (b != null) {
                 site.buildings.add(b);
                 return b;
@@ -153,7 +226,7 @@ final class Builder {
             site.mural = plan;
             return;
         }
-        Site.Building b = place(level, site, plan, 3.5);
+        Site.Building b = place(level, site, site.center, RADIUS - 4, plan, 3.5);
         if (b == null) return;
         site.buildings.add(b);
         site.mural = plan;
@@ -161,66 +234,94 @@ final class Builder {
 
     static void paint(ServerLevel level, Site site) {
         for (Site.Building b : site.buildings) {
-            if (b.plan.startsWith("mural") && !b.finished()) raise(level, site, b, 2, true, Long.MAX_VALUE);
+            if (b.plan.startsWith("mural") && !b.finished() && loaded(level, b)) raise(level, site, b, 2, true, Long.MAX_VALUE);
         }
     }
 
     /** The nearest open spot, with its door towards the hearth. */
-    private static Site.Building place(ServerLevel level, Site site, String plan, double from) {
+    private static Site.Building place(ServerLevel level, Site site, BlockPos fire, double to, String plan, double from) {
         // Not on a street, unless there is nowhere else.
-        Site.Building b = place(level, site, plan, from, true);
-        return b != null ? b : place(level, site, plan, from, false);
+        Site.Building b = place(level, site, fire, to, plan, from, true);
+        return b != null ? b : place(level, site, fire, to, plan, from, false);
     }
 
-    private static Site.Building place(ServerLevel level, Site site, String plan, double from, boolean clear) {
+    private static Site.Building place(ServerLevel level, Site site, BlockPos fire, double to, String plan, double from, boolean clear) {
         Blueprint bp = Blueprint.get(plan);
+        Lot lot = new Lot(level, site, fire, clear);
         RandomSource random = RandomSource.create(site.center.asLong() * 31 + site.buildings.size());
         double start = random.nextDouble() * Math.PI * 2;
-        for (double r = from; r < RADIUS - 4; r += 1.5) {
+        for (double r = from; r < to; r += 1.5) {
             int steps = (int) (r * 2.5);
             for (int k = 0; k < steps; k++) {
                 double a = start + k * Math.PI * 2 / steps;
                 double dx = Math.cos(a) * r, dz = Math.sin(a) * r;
                 int turns = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
                 int w = bp.blocksX(turns), d = bp.blocksZ(turns);
-                int x = site.center.getX() + (int) Math.round(dx - w / 2.0), z = site.center.getZ() + (int) Math.round(dz - d / 2.0);
-                int y = fits(level, site, x, z, w, d, (bp.height() + 3) / 4, clear);
+                int x = fire.getX() + (int) Math.round(dx - w / 2.0), z = fire.getZ() + (int) Math.round(dz - d / 2.0);
+                int y = lot.fits(x, z, w, d, (bp.height() + 3) / 4);
                 if (y != Ground.NONE) return new Site.Building(plan, new BlockPos(x, y, z), turns, 0);
             }
         }
         return null;
     }
 
-    /** The floor height for a building here, or NONE. */
-    private static int fits(ServerLevel level, Site site, int x, int z, int w, int d, int height, boolean clear) {
-        BlockPos c = site.center;
-        if (c.getX() >= x - 2 && c.getX() <= x + w + 1 && c.getZ() >= z - 2 && c.getZ() <= z + d + 1) return Ground.NONE;
-        for (Site.Building b : site.buildings) {
-            int bw = b.blueprint().blocksX(b.turns), bd = b.blueprint().blocksZ(b.turns);
-            if (x < b.corner.getX() + bw + 1 && b.corner.getX() < x + w + 1 && z < b.corner.getZ() + bd + 1 && b.corner.getZ() < z + d + 1) {
-                return Ground.NONE;
+    /** What is around one fire, looked at once however many spots are tried. */
+    private static final class Lot {
+        /** No building is wider than this. */
+        private static final int SIDE = RADIUS + 14;
+        private final ServerLevel level;
+        private final BlockPos c;
+        private final List<int[]> taken = new ArrayList<>();
+        private final List<Ring> walls;
+        private final Map<Long, Integer> tops = new HashMap<>();
+        private final boolean clear;
+
+        Lot(ServerLevel level, Site site, BlockPos fire, boolean clear) {
+            this.level = level;
+            this.clear = clear;
+            c = fire;
+            walls = site.walls();
+            taken.add(new int[] {c.getX() - 1, c.getZ() - 1, c.getX() + 2, c.getZ() + 2});
+            for (Site.Building b : site.buildings) {
+                int x = b.corner.getX(), z = b.corner.getZ();
+                if (Math.abs(x - c.getX()) > SIDE || Math.abs(z - c.getZ()) > SIDE) continue;
+                taken.add(new int[] {x, z, x + b.blueprint().blocksX(b.turns), z + b.blueprint().blocksZ(b.turns)});
             }
         }
-        for (Ring r : site.rings) if (r.covers(x - 1, z - 1, x + w, z + d)) return Ground.NONE;
-        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-        for (int dx = 0; dx < w; dx++) {
-            for (int dz = 0; dz < d; dz++) {
-                if (!Ground.loaded(level, x + dx, z + dz)) return Ground.NONE;
-                int y = Ground.top(level, x + dx, z + dz);
-                if (y == Ground.NONE || clear && Road.is(level.getBlockState(new BlockPos(x + dx, y, z + dz)))) return Ground.NONE;
-                low = Math.min(low, y);
-                high = Math.max(high, y);
-            }
+
+        /** The floor here, or NONE if nothing may be built on it. */
+        private int top(int x, int z) {
+            return tops.computeIfAbsent(Wall.key(x, z), k -> {
+                if (!Ground.loaded(level, x, z)) return Ground.NONE;
+                int y = Ground.top(level, x, z);
+                return y == Ground.NONE || clear && Road.is(level.getBlockState(new BlockPos(x, y, z))) ? Ground.NONE : y;
+            });
         }
-        if (high - low > 2 || Math.abs(high - c.getY()) > 6) return Ground.NONE;
-        for (int dx = 0; dx < w; dx++) {
-            for (int dz = 0; dz < d; dz++) {
-                if (!Ground.clear(level, x + dx, high, z + dz, height)) return Ground.NONE;
-                int y = Ground.top(level, x + dx, z + dz);
-                if (!Ground.clear(level, x + dx, y, z + dz, high - y)) return Ground.NONE;
+
+        /** The floor height for a building here, or NONE. */
+        int fits(int x, int z, int w, int d, int height) {
+            for (int[] b : taken) if (x < b[2] + 1 && b[0] < x + w + 1 && z < b[3] + 1 && b[1] < z + d + 1) return Ground.NONE;
+            int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+            for (int dx = 0; dx < w; dx++) {
+                for (int dz = 0; dz < d; dz++) {
+                    int y = top(x + dx, z + dz);
+                    if (y == Ground.NONE) return Ground.NONE;
+                    low = Math.min(low, y);
+                    high = Math.max(high, y);
+                    if (high - low > 2) return Ground.NONE;
+                }
             }
+            if (Math.abs(high - c.getY()) > 6) return Ground.NONE;
+            for (Ring r : walls) if (r.covers(x - 1, z - 1, x + w, z + d)) return Ground.NONE;
+            for (int dx = 0; dx < w; dx++) {
+                for (int dz = 0; dz < d; dz++) {
+                    if (!Ground.clear(level, x + dx, high, z + dz, height)) return Ground.NONE;
+                    int y = top(x + dx, z + dz);
+                    if (!Ground.clear(level, x + dx, y, z + dz, high - y)) return Ground.NONE;
+                }
+            }
+            return high;
         }
-        return high;
     }
 
     /** Puts up {@code count} pieces, or as many as there is time for, but always a few. */
@@ -349,6 +450,6 @@ final class Builder {
         }
         Walls.decay(level, site, random);
         Roads.decay(level, site, random);
-        if (level.getBlockState(site.center).is(FolkContent.HEARTH)) level.removeBlock(site.center, false);
+        for (BlockPos fire : site.fires()) if (level.getBlockState(fire).is(FolkContent.HEARTH)) level.removeBlock(fire, false);
     }
 }

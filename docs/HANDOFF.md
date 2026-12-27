@@ -33,6 +33,9 @@ Build a new Minecraft mod inspired by Clay Soldiers Reborn. Tiny clay people for
 18. **Camps spawn over time while the world is active, and only some survive long enough to build cities.**
 19. **Naked clay soldiers (strays) spawn like normal mobs.** They can join or fight other groups, start their own, or die out.
 20. There should be more war between cities.
+21. **Camps should become cities in about the time a player takes to reach endgame, and cities never stop expanding.**
+22. **Clay people need endgame projects of their own**, such as a player-sized, very strong clay avatar that the city uses however it wants.
+23. **Cities able to do such things should be uncommon without a player's help, but a player who keeps playing should meet one.**
 
 The user also agreed to have a plan written after Claude recommended a fresh Fabric mod on Minecraft 26.4, so treat that as the working platform.
 
@@ -184,7 +187,8 @@ Existing full-size objects can become landmarks: pumpkin homes, hollow stumps, a
 | Settlement | 12 | 15 | Steady digging |
 | Village | 30 | 50 | Storage and haulers |
 | Town | 60 | 105 | Second deposit |
-| City | 120 | 220 | Outposts, trade, war |
+| City | 120 | 320 | Five deposits, trade, war |
+| Each district after that | 50 | 70, then 35% more each time | A finished great wall |
 
 - A new soldier costs 4 balls (1 clay block).
 - Upkeep is 1 ball per soldier every 4 in-game days. A village of 30 uses about 2 blocks a day. **Probably too high:** 12 soldiers would use about 150 blocks in 200 days but cost only 15 to establish. Start the simulator at about half this rate and tune.
@@ -374,6 +378,10 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
 
 **Built:** `city/walls.rs` in the core counts how much of a wall is up and what it is made of. The mod decides where it stands: `Wall.java` (looks and pathfinding), `Ring.java` (one city's wall), `Walls.java` (building it) and `LongWall.java`. Long walls are built in 24-block legs, only near players. **[User]** A developed city must at least be starting on a small Great Wall around its base when it has the materials, mostly cobblestone: a new city switches to it at once, and `start_percent` of it goes up without waiting for a full store. Heights are lower than proposed below: 1/2, 3/4, 1 1/4 and 1 1/2 blocks, about three soldiers tall at most. **Not built:** signal fires, patrols, tolls, closing gates, and siege tools other than giants. Balance numbers have defaults in `config.rs` until `[walls]` is added to `balance.toml`.
+
+**Districts, also built:** a city whose great wall is whole and whose homes are nearly full opens districts without end (`[districts]` in `balance.toml`, `city/growth.rs`). Three make it a great city, which is the gate for the endgame projects. In the mod, `Site.quarters` holds the fires of the extra districts, `Site.fire` says which one a place belongs to, and `Site.outer` is the second wall. `distanceTo` is to the nearest fire, and `fromCenter` to the first one. `Scene.Home` gives each soldier a fire to live at. The core's `--great` survey counts how many worlds get great cities.
+
+**Agreed order from here:** the avatar (player-sized, a copy of the player if they know them well, one per great city, built in public over many days for a lot of clay and rare materials, about a match for a player in diamond armour, used as the city's opinion suggests, never breaking player builds or attacking while they are offline), then one wonder per city, then empires, then the colossus.
 
 **Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them. **[User]** Roads join settlements of one faction only, except that a road already begun stays when one end is taken over. The core has no takeovers yet, so only a test covers that. **[User]** Rivals who make a truce may be joined by road too. There are no truces yet: whoever adds them should let `Roads.pairs` treat both sides as friends. **[User]** Water is crossed on lily pads (trails) or simple floating wooden bridges. These sit on the water, which never changes.
 

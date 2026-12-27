@@ -48,8 +48,8 @@ final class Roads {
         int tier = Math.max(tier(c.stage()), s.paved), behind = 0;
         Road next = null;
         for (Road r : s.streets) {
-            r.improve(r.from.closerThan(s.center, Builder.RADIUS + 4) ? tier : Math.min(tier, Road.GRAVEL));
-            if (r.finished()) continue;
+            r.improve(s.distanceTo(r.from.getX(), r.from.getZ()) < Builder.RADIUS + 4 ? tier : Math.min(tier, Road.GRAVEL));
+            if (r.finished() || !Ground.loaded(level, r.from.getX(), r.from.getZ())) continue;
             behind++;
             if (next == null) next = r;
         }
@@ -71,17 +71,23 @@ final class Roads {
     private void plan(ServerLevel level, Site s, int tier) {
         Set<BlockPos> had = new HashSet<>();
         for (Road r : s.streets) had.add(r.from);
-        if (!had.contains(s.center)) {
+        for (BlockPos fire : s.fires()) {
+            if (had.contains(fire)) continue;
             List<BlockPos> round = new ArrayList<>();
             for (int k = 0; k <= 12; k++) {
                 double a = Math.PI * 2 * k / 12;
-                round.add(s.center.offset((int) Math.round(Math.cos(a) * 1.6), 0, (int) Math.round(Math.sin(a) * 1.6)));
+                round.add(fire.offset((int) Math.round(Math.cos(a) * 1.6), 0, (int) Math.round(Math.sin(a) * 1.6)));
             }
-            s.streets.add(new Road(s.center, round, tier));
+            s.streets.add(new Road(fire, round, tier));
+            return;
+        }
+        for (BlockPos fire : s.quarters) {
+            if (had.contains(fire.below()) || !cities.loaded(BlockPos.containing(Vec3.atCenterOf(fire).lerp(Vec3.atCenterOf(s.center), 0.5)), 48)) continue;
+            s.streets.add(new Road(fire.below(), avenue(level, s, fire), tier));
             return;
         }
         for (Site.Building b : s.buildings) {
-            if (!b.finished() || b.plan.startsWith("mural") || had.contains(b.corner)) continue;
+            if (!b.finished() || b.plan.startsWith("mural") || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
             s.streets.add(new Road(b.corner, street(level, s, b), tier));
             return;
         }
@@ -95,16 +101,43 @@ final class Roads {
         }
     }
 
+    /** The street from a district to the first fire, through the gates if it can. */
+    private static List<BlockPos> avenue(ServerLevel level, Site s, BlockPos fire) {
+        Map<Long, Double> dear = new HashMap<>();
+        for (Ring r : s.walls()) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
+        for (Road r : s.streets) for (BlockPos p : r.way) dear.putIfAbsent(Wall.key(p.getX(), p.getZ()), -0.6);
+        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> Math.max(0, 0.6 + dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z)));
+        land.narrow = true;
+        land.pull = 1.5;
+        for (BlockPos f : List.of(fire, s.center)) land.joins.add(Wall.key(f.getX(), f.getZ()));
+        List<BlockPos> path = land.path(fire, s.center, 4000);
+        return path == null || path.size() < 3 ? List.of() : path;
+    }
+
+    /** How people walk from a district to the first fire, or null while there is no way. */
+    Route avenue(Site s, BlockPos fire) {
+        for (Road r : s.streets) {
+            if (!r.from.equals(fire.below())) continue;
+            if (r.way.isEmpty()) return null;
+            // Every few steps is plenty, as this goes to each player.
+            List<Vec3> points = new ArrayList<>();
+            for (int i = 0; i < r.way.size(); i++) if (i % 3 == 0 || i == r.way.size() - 1) points.add(Vec3.atBottomCenterOf(r.way.get(i)));
+            return new Route(points, true, true);
+        }
+        return null;
+    }
+
     /** From a door to the fire, or to the first street on the way. */
     private static List<BlockPos> street(ServerLevel level, Site s, Site.Building b) {
+        BlockPos fire = s.fire(b.doorX(), b.doorZ());
         Set<Long> streets = new HashSet<>();
         for (Road r : s.streets) for (BlockPos p : r.way) streets.add(Wall.key(p.getX(), p.getZ()));
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> s.distanceTo(x + 0.5, z + 0.5) > Builder.RADIUS + 4 ? -1 : streets.contains(Wall.key(x, z)) ? 0 : 0.8 + wet(level, x, z));
         land.narrow = true;
-        land.joins.add(Wall.key(s.center.getX(), s.center.getZ()));
+        land.joins.add(Wall.key(fire.getX(), fire.getZ()));
         int x = (int) Math.floor(b.doorX()), z = (int) Math.floor(b.doorZ()), y = Ground.top(level, x, z);
         if (y == Ground.NONE) return List.of();
-        List<BlockPos> path = land.path(new BlockPos(x, y, z), s.center, 700);
+        List<BlockPos> path = land.path(new BlockPos(x, y, z), fire, 700);
         if (path == null) return List.of();
         int end = 1;
         while (end < path.size() - 1 && !streets.contains(Wall.key(path.get(end).getX(), path.get(end).getZ()))) end++;
@@ -208,7 +241,7 @@ final class Roads {
         Map<Long, Double> dear = new HashMap<>();
         for (Site s : cities.sites()) {
             // Through a gate, rather than leaving a hole in a wall still going up.
-            for (Ring r : s.rings) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
+            for (Ring r : s.walls()) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
         }
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z));
         land.narrow = true;

@@ -169,7 +169,7 @@ impl City {
         let golem = self.plan == Plan::Grow && self.golems.iter().any(|g| self.fit_to_march(cfg, g));
         let percent = w.quarrel_percent + if golem { cfg.golems.war_percent } else { 0 };
         if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent {
-            let reach = w.quarrel_reach.max(cfg.stages.reach[self.stage]);
+            let reach = w.quarrel_reach.max(self.reach(cfg));
             self.send(Msg::Rival { reach, most: if golem { CITY } else { self.stage } });
         }
     }

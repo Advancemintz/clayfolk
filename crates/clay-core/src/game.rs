@@ -39,6 +39,8 @@ pub enum Act {
     Damage { city: u32, pieces: i64 },
     /// Building material handed over, in pieces.
     Donate { city: u32, #[serde(default)] stone: i64, #[serde(default)] wood: i64 },
+    /// For trying things out: a city with this many districts.
+    Expand { city: u32, districts: u32 },
     /// For trying things out: a finished wall, and a long one to another city.
     Wall { city: u32, tier: usize, #[serde(default)] to: Option<u32> },
 }
@@ -224,6 +226,13 @@ impl World {
             Act::Donate { city, stone, wood } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].donate(stone.clamp(0, 1 << 20), wood.clamp(0, 1 << 20));
+                }
+            }
+            Act::Expand { city, districts } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].expand(&self.map.cfg, districts.min(12));
                 }
             }
             Act::Wall { city, tier, to } if (1..STAGES.len()).contains(&tier) => {

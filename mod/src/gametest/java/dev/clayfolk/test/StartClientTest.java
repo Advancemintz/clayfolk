@@ -136,7 +136,10 @@ public final class StartClientTest extends Play {
                     if (s.is(dev.clayfolk.mini.MiniContent.MINI_BLOCK)) mini++;
                     else if (s.isSolidRender()) solid++;
                     if (mc.level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA)) lava++;
-                    if (mc.level.getBlockState(at.below()).isAir() && mc.level.getBlockState(at.below(2)).isAir() && s.isAir()) high++;
+                    if (mc.level.getBlockState(at.below()).isAir() && mc.level.getBlockState(at.below(2)).isAir() && s.isAir()) {
+                        if (high++ == 0) Clayfolk.LOG.info("In mid-air: {} at {}, ground at {}, {} blocks from the fire at {}", m.role, m.position(),
+                                dev.clayfolk.city.Ground.top(mc.level, at.getX(), at.getZ()), Math.hypot(m.getX() - home.center.getX(), m.getZ() - home.center.getZ()), home.center);
+                    }
                 }
                 return new int[] {all, solid, lava, mini, high};
             });

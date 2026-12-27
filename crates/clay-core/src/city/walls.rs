@@ -19,7 +19,10 @@ pub(super) const WOOD: usize = u32::MAX as usize - 3;
 pub struct Wall {
     /// The stage it was planned for, or 0 for none.
     pub tier: usize,
-    /// Pieces up in the ring.
+    /// A great city has a second one, around all its districts.
+    #[serde(default)]
+    pub outer: bool,
+    /// Pieces up around the city.
     pub pieces: i64,
     /// Clay in all of it, long walls included.
     pub clay: i64,
@@ -41,8 +44,9 @@ pub struct Link {
 }
 
 impl Wall {
-    fn ring(&self, w: &Walls) -> i64 {
-        w.pieces[self.tier]
+    /// Pieces in all around the city, long walls aside.
+    pub fn ring(&self, w: &Walls) -> i64 {
+        w.pieces[self.tier] * if self.outer { w.outer_percent } else { 100 } / 100
     }
     pub fn finished(&self, w: &Walls) -> bool {
         self.pieces >= self.ring(w)
@@ -52,11 +56,17 @@ impl Wall {
     }
     /// The first part of a great wall, which does not wait for a full store.
     fn starting(&self, w: &Walls) -> bool {
-        self.tier == CITY && self.pieces * 100 < self.ring(w) * w.start_percent
+        self.tier == CITY && self.pieces * 100 < w.pieces[CITY] * w.start_percent
     }
     /// How much harder it makes the city to take, in percent.
     fn guard(&self, w: &Walls) -> i64 {
-        if self.tier == 0 { 0 } else { w.defense_percent[self.tier] * self.pieces.min(self.ring(w)) / self.ring(w) }
+        let (inner, all) = (w.pieces[self.tier], self.ring(w));
+        if self.tier == 0 {
+            return 0;
+        }
+        // A second wall helps half as much again.
+        let second = if self.outer { (self.pieces - inner).clamp(0, all - inner) * 50 / (all - inner) } else { 0 };
+        w.defense_percent[self.tier] * (self.pieces.min(inner) * 100 / inner + second) / 100
     }
 }
 
@@ -74,6 +84,8 @@ impl City {
         }
         if self.stage > self.wall.tier && w.pieces[self.stage] > 0 {
             self.wall.tier = self.stage;
+        } else if self.wall.tier == CITY && !self.wall.outer && self.districts >= cfg.districts.great {
+            self.wall.outer = true;
         } else if self.stage == CITY && self.wall.tier == CITY && self.wall.links.len() < w.links
             && self.wall.links.iter().all(|l| l.pieces >= l.total)
         {

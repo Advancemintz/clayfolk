@@ -155,6 +155,12 @@ public final class ClientFolk {
         double hint = p.y();
         if (Double.isNaN(hint)) hint = m != null && Math.abs(m.getX() - p.x()) + Math.abs(m.getZ() - p.z()) < 2 ? m.getY() : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         double y = Ground.feet(level, p.x(), p.z(), hint);
+        if (Double.isNaN(p.y())) {
+            // Out in the country the ground can drop away or rise faster than their feet can follow.
+            int top = Ground.top(level, x, z);
+            boolean buried = level.getBlockState(net.minecraft.core.BlockPos.containing(p.x(), y + 0.2, p.z())).isSolidRender();
+            if (top != Ground.NONE && (y - top > 2 || buried)) y = Ground.feet(level, p.x(), p.z(), top);
+        }
         if (!level.getFluidState(net.minecraft.core.BlockPos.containing(p.x(), y - 0.05, p.z())).isEmpty()) y -= WADE;
         if (m == null) {
             m = FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);

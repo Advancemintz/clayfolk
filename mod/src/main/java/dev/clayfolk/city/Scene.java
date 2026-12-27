@@ -14,7 +14,16 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, Vec3 wall, List<Vec3> doors, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
+                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
+    /** A district: its fire, the way from there to the first fire, and the doors around it. The first is the oldest. */
+    public record Home(BlockPos fire, Route way, List<Vec3> doors) {
+        static final Route HERE = new Route(List.of(Vec3.ZERO), true, true);
+
+        double off(Vec3 p) {
+            return Math.hypot(p.x - fire.getX() - 0.5, p.z - fire.getZ() - 0.5);
+        }
+    }
+
     public enum Act { WALK, IDLE, DIG, BUILD, HIDDEN }
 
     public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS }
@@ -28,8 +37,23 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     private static final long DAY = 24_000, WORK = 12_000;
 
+    /** Where they live. When a district opens some move there, and everyone else stays. */
+    private Home home(Soldier s) {
+        Home best = homes.getFirst();
+        if (homes.size() == 1) return best;
+        int most = Integer.MIN_VALUE;
+        for (Home h : homes) {
+            int n = s.hash(h.fire.hashCode());
+            if (n <= most) continue;
+            most = n;
+            best = h;
+        }
+        return best;
+    }
+
     public Pose pose(Soldier s, long now) {
-        double cx = center.getX() + 0.5, cy = center.getY(), cz = center.getZ() + 0.5;
+        Home home = home(s);
+        double cx = home.fire.getX() + 0.5, cy = home.fire.getY(), cz = home.fire.getZ() + 0.5;
         double t = Math.clamp((now - s.since()) / (double) Math.max(1, s.until() - s.since()), 0, 1);
         // Each has a patch of ground by the fire that is theirs.
         double angle = s.roll(1) * Mth.TWO_PI, reach = 1.2 + s.roll(2) * 1.8;
@@ -41,17 +65,17 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
                 yield new Pose(cx + hx + Math.cos(way) * d, d < 8 ? cy : Double.NaN, cz + hz + Math.sin(way) * d, Act.WALK, Carry.SPYGLASS);
             }
-            case Soldier.DIG, Soldier.HAUL -> trip(s, t, hx, hz);
-            case Soldier.BUILD -> s.target() < 0 ? build(s, now, t, cx, cy, cz, hx, hz) : trip(s, t, hx, hz);
+            case Soldier.DIG, Soldier.HAUL -> trip(s, home, t, hx, hz);
+            case Soldier.BUILD -> s.target() < 0 ? build(s, home, now, t, cx, cy, cz, hx, hz) : trip(s, home, t, hx, hz);
             case Soldier.RENEW -> new Pose(cx + hx * 1.5, cy, cz + hz * 1.5, Act.DIG, Carry.TOOL);
-            default -> rest(s, now, cx, cy, cz, hx, hz);
+            default -> rest(s, home, now, cx, cy, cz, hx, hz);
         };
-        return now >= hiddenFrom && now < hiddenUntil && p.near(cx, cz, 24) && s.job() != Soldier.MARCH ? hide(s, p, now) : p;
+        return now >= hiddenFrom && now < hiddenUntil && p.near(cx, cz, 24) && s.job() != Soldier.MARCH ? hide(s, home, p, now, hiddenFrom) : p;
     }
 
-    private Pose trip(Soldier s, double t, double hx, double hz) {
+    private Pose trip(Soldier s, Home home, double t, double hx, double hz) {
         Route r = routes.get(s.target());
-        if (r == null) return new Pose(center.getX() + 0.5 + hx, center.getY(), center.getZ() + 0.5 + hz, Act.IDLE, Carry.NONE);
+        if (r == null) return new Pose(home.fire.getX() + 0.5 + hx, home.fire.getY(), home.fire.getZ() + 0.5 + hz, Act.IDLE, Carry.NONE);
         // Diggers spend real time at the pit. 25 ticks a piece, as in balance.toml.
         double stay = s.job() == Soldier.DIG ? Math.min(0.8, s.load() * 25.0 / Math.max(1, s.until() - s.since())) : 0.02;
         double walk = (1 - stay) / 2;
@@ -61,27 +85,31 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         // Keep to the path in the middle, with a little room to pass.
         double edge = Math.abs(f * 2 - 1);
         double squeeze = 0.25 + 0.75 * edge * edge * edge * edge;
-        Vec3 p = r.along(f);
+        // From the outer districts it is through the middle first.
+        double lead = home.way.length(), all = lead + r.length();
+        Vec3 p = f * all < lead ? home.way.along(f * all / lead) : r.along(r.length() == 0 ? f : (f * all - lead) / r.length());
         boolean there = f >= 1, back = t > 0.5;
         Carry carry = s.job() == Soldier.HAUL ? (back ? Carry.CLAY : Carry.NONE) : s.job() == Soldier.DIG ? Carry.TOOL : back ? Carry.NONE : Carry.BRICK;
         return new Pose(p.x + ox * squeeze, p.y, p.z + oz * squeeze, there && s.job() == Soldier.DIG ? Act.DIG : Act.WALK, carry);
     }
 
-    private Pose build(Soldier s, long now, double t, double cx, double cy, double cz, double hx, double hz) {
+    private Pose build(Soldier s, Home home, long now, double t, double cx, double cy, double cz, double hx, double hz) {
         double a = s.roll((int) s.since()) * Mth.TWO_PI;
         // The core's numbers for the wall count down from -2.
         Vec3 to = s.target() < -1 ? wall : work;
+        // Too far to walk there and back: they shape bricks by their own fire.
+        if (homes.size() > 1 && home.off(to) > 32) return new Pose(cx + hx * 1.5, cy, cz + hz * 1.5, Act.BUILD, Carry.BRICK);
         double tx = to.x + Math.cos(a) * 0.6, tz = to.z + Math.sin(a) * 0.6;
         double f = t < 0.25 ? t * 4 : t > 0.75 ? (1 - t) * 4 : 1;
         return new Pose(Mth.lerp(f, cx + hx, tx), Mth.lerp(f, cy, to.y), Mth.lerp(f, cz + hz, tz), f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
     }
 
-    private Pose rest(Soldier s, long now, double cx, double cy, double cz, double hx, double hz) {
+    private Pose rest(Soldier s, Home home, long now, double cx, double cy, double cz, double hx, double hz) {
         long time = Math.floorMod(now, DAY);
         if (time >= WORK) {
             // Night: most sleep indoors, and a few keep watch by the fire.
             if (s.hash(6) % 5 == 0) return new Pose(cx + hx * 0.7, cy, cz + hz * 0.7, Act.IDLE, Carry.TORCH);
-            return hide(s, new Pose(cx + hx, cy, cz + hz, Act.IDLE, Carry.NONE), now, s.since());
+            return hide(s, home, new Pose(cx + hx, cy, cz + hz, Act.IDLE, Carry.NONE), now, s.since());
         }
         long turn = (now + (s.hash(7) & 255)) / 220, into = (now + (s.hash(7) & 255)) % 220;
         double[] a = spot(s, turn), b = spot(s, turn + 1);
@@ -103,11 +131,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         return new Pose(Mth.lerp(f, marchFrom.x, cx) + hx * 0.4, Double.NaN, Mth.lerp(f, marchFrom.z, cz) + hz * 0.4, Act.WALK, s.hash(9) % 3 == 0 ? Carry.CLAY : Carry.BRICK);
     }
 
-    private Pose hide(Soldier s, Pose p, long now) {
-        return hide(s, p, now, hiddenFrom);
-    }
-
-    private Pose hide(Soldier s, Pose p, long now, long from) {
+    private static Pose hide(Soldier s, Home home, Pose p, long now, long from) {
+        List<Vec3> doors = home.doors;
         if (doors.isEmpty()) return new Pose(p.x, p.y, p.z, now - from > 40 ? Act.HIDDEN : Act.WALK, Carry.NONE);
         Vec3 door = doors.get(Math.floorMod(s.hash(10), doors.size()));
         double f = (now - from) / 40.0;
@@ -125,8 +150,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         b.writeBoolean(raining);
         vec(b, work);
         vec(b, wall);
-        b.writeVarInt(doors.size());
-        doors.forEach(d -> vec(b, d));
+        b.writeVarInt(homes.size());
+        for (Home h : homes) {
+            b.writeBlockPos(h.fire);
+            h.way.write(b);
+            b.writeVarInt(h.doors.size());
+            h.doors.forEach(d -> vec(b, d));
+        }
         b.writeVarInt(routes.size());
         routes.forEach((i, r) -> {
             b.writeVarInt(i);
@@ -146,12 +176,18 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         long from = b.readLong(), until = b.readLong();
         boolean raining = b.readBoolean();
         Vec3 work = vec(b), wall = vec(b);
-        List<Vec3> doors = new ArrayList<>();
-        for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) doors.add(vec(b));
+        List<Home> homes = new ArrayList<>();
+        for (int n = Math.min(b.readVarInt(), 64); n > 0; n--) {
+            BlockPos fire = b.readBlockPos();
+            Route way = Route.read(b);
+            List<Vec3> doors = new ArrayList<>();
+            for (int k = Math.min(b.readVarInt(), 256); k > 0; k--) doors.add(vec(b));
+            homes.add(new Home(fire, way, doors));
+        }
         Map<Integer, Route> routes = new HashMap<>();
         for (int n = Math.min(b.readVarInt(), 64); n > 0; n--) routes.put(b.readVarInt(), Route.read(b));
         boolean march = b.readBoolean();
-        return new Scene(city, faction, stage, center, from, until, raining, work, wall, doors, routes,
+        return new Scene(city, faction, stage, center, from, until, raining, work, wall, homes, routes,
                 march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0);
     }
 

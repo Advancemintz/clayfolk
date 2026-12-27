@@ -16,7 +16,7 @@ public final class Ring {
 
     public final int tier, radius;
     public final List<Wall.Column> columns;
-    int from, done;
+    public int from, done;
     /** Where to look next for holes. Not saved. */
     int looked;
 
