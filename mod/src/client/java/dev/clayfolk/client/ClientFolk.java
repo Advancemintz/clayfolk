@@ -75,6 +75,18 @@ public final class ClientFolk {
         return PICTURES.size();
     }
 
+    /** Every city this client knows, with the core's clock minus the game's, for tests. */
+    public static Map<Packets.Seen, Long> known() {
+        Map<Packets.Seen, Long> out = new HashMap<>();
+        for (City c : CITIES.values()) out.put(new Packets.Seen(c.scene, c.soldiers), c.ahead);
+        return out;
+    }
+
+    /** The picture of one soldier, or null, for tests. */
+    public static SoldierMob picture(int city, long soldier) {
+        return PICTURES.get(new Key(city, soldier));
+    }
+
     /** One of the pictures nearest to the player, for tests. */
     public static SoldierMob nearest(LocalPlayer player) {
         return PICTURES.values().stream().min((a, b) -> Double.compare(a.distanceToSqr(player), b.distanceToSqr(player))).orElse(null);

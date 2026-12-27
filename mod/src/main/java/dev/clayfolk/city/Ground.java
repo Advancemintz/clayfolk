@@ -16,8 +16,13 @@ public final class Ground {
 
     private Ground() {}
 
+    /**
+     * Whether this spot can be read at once. {@code hasChunk} is not enough: it
+     * is already true for chunks still being made, and reading one of those
+     * holds up the whole game until it is ready.
+     */
     public static boolean loaded(Level level, int x, int z) {
-        return level.hasChunk(x >> 4, z >> 4);
+        return level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null;
     }
 
     /** The first open y above solid ground. The chunk must be loaded. */

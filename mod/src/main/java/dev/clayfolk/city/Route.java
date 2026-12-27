@@ -1,10 +1,9 @@
 package dev.clayfolk.city;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.PriorityQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -19,6 +18,8 @@ public final class Route {
     private final double[] at;
     /** False if part of the way was not loaded, so it is worth trying again. */
     final boolean complete;
+    /** The game time when it was found, for trying again later. */
+    long found;
 
     Route(List<Vec3> points, boolean complete) {
         this.points = points;
@@ -44,48 +45,75 @@ public final class Route {
         return points.get(lo).lerp(points.get(hi), (want - at[lo]) / (at[hi] - at[lo]));
     }
 
-    /** Finds a way around water, trees and cliffs. Falls back to a straight line. */
-    static Route find(Level level, BlockPos from, int toX, int toZ) {
-        record Node(long key, double cost, double guess) {}
-        Map<Long, Double> best = new HashMap<>();
-        Map<Long, Long> back = new HashMap<>();
-        Map<Long, Integer> heights = new HashMap<>();
-        PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
-        long start = key(from.getX(), from.getZ()), goal = key(toX, toZ);
-        heights.put(start, from.getY());
-        best.put(start, 0.0);
-        open.add(new Node(start, 0, 0));
-        boolean unloaded = !Ground.loaded(level, toX, toZ);
-        for (int steps = 0; !unloaded && !open.isEmpty() && steps < MOST_STEPS; steps++) {
-            Node n = open.poll();
-            if (n.cost > best.get(n.key)) continue;
-            if (n.key == goal) return trace(back, heights, goal);
-            int x = (int) (n.key >> 32), z = (int) n.key, y = heights.get(n.key);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    if (dx == 0 && dz == 0) continue;
-                    int nx = x + dx, nz = z + dz;
-                    long k = key(nx, nz);
-                    Integer h = heights.get(k);
-                    if (h == null) {
-                        h = Ground.loaded(level, nx, nz) ? walkable(level, nx, nz) : Ground.NONE;
-                        heights.put(k, h);
-                    }
-                    if (h == Ground.NONE) continue;
-                    double cost = n.cost + (dx != 0 && dz != 0 ? 1.414 : 1) + Math.abs(h - y) * 3 + (wet(level, nx, h, nz) ? 5 : 0);
-                    if (cost < best.getOrDefault(k, Double.MAX_VALUE)) {
-                        best.put(k, cost);
-                        back.put(k, n.key);
-                        open.add(new Node(k, cost, Math.hypot(toX - nx, toZ - nz)));
-                    }
-                }
+    /**
+     * Looks for a way around water, trees and cliffs, a little each tick. Falls
+     * back to a straight line.
+     */
+    static final class Search {
+        private static final class Node {
+            final int x, z, height;
+            final boolean wet;
+            double cost = Double.MAX_VALUE;
+            Node back;
+
+            Node(Level level, int x, int z, int height) {
+                this.x = x;
+                this.z = z;
+                this.height = height;
+                wet = height != Ground.NONE && !level.getFluidState(new BlockPos(x, height - 1, z)).isEmpty();
             }
         }
-        return straight(level, from, toX, toZ, unloaded);
-    }
 
-    private static boolean wet(Level level, int x, int y, int z) {
-        return !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty();
+        /** Out of date if the node has been reached more cheaply since. */
+        private record Step(Node node, double cost, double guess) {}
+
+        final BlockPos from;
+        final int toX, toZ;
+        private final Level level;
+        private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
+        private final PriorityQueue<Step> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
+        private int steps;
+
+        Search(Level level, BlockPos from, int toX, int toZ) {
+            this.level = level;
+            this.from = from;
+            this.toX = toX;
+            this.toZ = toZ;
+            Node start = new Node(level, from.getX(), from.getZ(), from.getY());
+            start.cost = 0;
+            nodes.put(key(start.x, start.z), start);
+            open.add(new Step(start, 0, 0));
+        }
+
+        /** The route, or null if there is more to do after {@code nanos}. */
+        Route look(long nanos) {
+            if (!Ground.loaded(level, toX, toZ)) return straight(level, from, toX, toZ, true);
+            long until = System.nanoTime() + nanos;
+            while (!open.isEmpty() && steps < MOST_STEPS) {
+                if (++steps % 16 == 0 && System.nanoTime() > until) return null;
+                Step s = open.poll();
+                Node n = s.node;
+                if (s.cost > n.cost) continue;
+                if (n.x == toX && n.z == toZ) return trace(n);
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) reach(n, dx, dz);
+            }
+            return straight(level, from, toX, toZ, false);
+        }
+
+        private void reach(Node n, int dx, int dz) {
+            int x = n.x + dx, z = n.z + dz;
+            Node to = nodes.get(key(x, z));
+            if (to == null) {
+                to = new Node(level, x, z, Ground.loaded(level, x, z) ? walkable(level, x, z) : Ground.NONE);
+                nodes.put(key(x, z), to);
+            }
+            if (to.height == Ground.NONE) return;
+            double cost = n.cost + (dx != 0 && dz != 0 ? 1.414 : 1) + Math.abs(to.height - n.height) * 3 + (to.wet ? 5 : 0);
+            if (cost >= to.cost) return;
+            to.cost = cost;
+            to.back = n;
+            open.add(new Step(to, cost, Math.hypot(toX - x, toZ - z)));
+        }
     }
 
     /** Ground, or the top of water, which they cross on lily pads. Trunks and builds block the way. */
@@ -95,9 +123,9 @@ public final class Route {
         return Ground.clear(level, x, y, z, 1) ? y : Ground.NONE;
     }
 
-    private static Route trace(Map<Long, Long> back, Map<Long, Integer> heights, long goal) {
+    private static Route trace(Search.Node goal) {
         List<Vec3> points = new ArrayList<>();
-        for (Long k = goal; k != null; k = back.get(k)) points.add(new Vec3((int) (k >> 32) + 0.5, heights.get(k), (int) (long) k + 0.5));
+        for (Search.Node n = goal; n != null; n = n.back) points.add(new Vec3(n.x + 0.5, n.height, n.z + 0.5));
         Collections.reverse(points);
         // Every other point is plenty, and halves the packet.
         List<Vec3> thin = new ArrayList<>();

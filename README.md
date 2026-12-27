@@ -77,6 +77,8 @@ cd mod
 ./gradlew runGameTest                 # tests inside a real server
 ./gradlew runGameTestPaused           # the same with the core missing
 ./gradlew runClientGameTest           # plays the real game and takes screenshots
+./gradlew duoTest                     # a dedicated server and two real players, about 2 minutes
+CLAYFOLK_BENCH=crowd ./gradlew bench  # server tick times with three cities; run nothing else meanwhile
 CLAYFOLK_SEEDS=a,b ./gradlew runClientGameTest   # the terrain part on seeds you choose
 ./gradlew build gametestJar && ./run-packaged.sh   # finished jar on a Fabric server
 ```
@@ -121,15 +123,24 @@ The slowest ticks are probably when every stray moves at once, four times a day.
 
 The target is 2,000 us (2 ms). This covers city and stray logic only. The next table covers the rest.
 
-**Inside Minecraft.** The mod's share of each server tick, with one player and one camp growing into a village over 7 skipped days:
+**Inside Minecraft.** Measured on a dedicated server with stand-in players, on a 4-core 2.1 GHz Xeon, one run each. The mod's share of each server tick, with one player and one camp growing into a village over 7 skipped days (`CLAYFOLK_BENCH=arrive`):
 
-| World seed | Mean | Slowest tick |
-|---|---|---|
-| clay (forest) | 1.0 ms | 37 ms |
-| hills (forest) | 0.5 ms | 12 ms |
-| river (mountain) | 0.9 ms | 34 ms |
+| World seed | Mean | 99% of ticks under | Slowest tick |
+|---|---|---|---|
+| clay (forest) | 0.9 ms | 7.6 ms | 15 ms |
+| hills (forest) | 0.8 ms | 8.2 ms | 15 ms |
+| river (mountain) | 1.1 ms | 9.0 ms | 20 ms |
 
-A whole tick is 50 ms, so the slowest ones could cause a small hitch. This does not include Minecraft's own handling of the soldiers sent to meet players. Several players at different cities have not been measured.
+Three cities of three factions, 346 soldiers and 31,542 pieces, with a player at each (`CLAYFOLK_BENCH=crowd`, seed clay):
+
+| | Mean | 99% of ticks under | Slowest tick |
+|---|---|---|---|
+| The mod, all three cities appearing at once | 1.9 ms | 10.8 ms | 17 ms |
+| The mod, once settled | 0.3 ms | 1.8 ms | 5 ms |
+| The whole server tick, once settled | 31.2 ms | 62.9 ms | 85 ms |
+| The whole server tick with the core missing | 28.4 ms | 55.4 ms | 65 ms |
+
+A whole tick is 50 ms. Most of it here is Minecraft itself, which has three separate places loaded on a slow machine. `/clayfolk` says what the slowest tick was mostly spent on.
 
 **Drawing.** The sample village is 265 blocks holding 3,247 pieces. It draws 4,859 faces instead of 19,482, because hidden faces are skipped and touching ones are merged. Working them all out takes 4 to 8 ms, and only happens when something changes.
 
