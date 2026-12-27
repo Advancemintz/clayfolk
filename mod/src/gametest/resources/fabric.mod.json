@@ -5,8 +5,8 @@
 	"entrypoints": {
 		"main": ["dev.clayfolk.test.DuoServer", "dev.clayfolk.test.BenchServer"],
 		"client": ["dev.clayfolk.test.DuoClient"],
-		"fabric-gametest": ["dev.clayfolk.test.CoreTests", "dev.clayfolk.test.MiniTests", "dev.clayfolk.test.FolkTests", "dev.clayfolk.test.LoadTests", "dev.clayfolk.test.GolemTests", "dev.clayfolk.city.WallTests", "dev.clayfolk.city.RoadTests", "dev.clayfolk.city.StatusTests", "dev.clayfolk.city.RepairTests", "dev.clayfolk.city.DistrictTests", "dev.clayfolk.city.TruceTests", "dev.clayfolk.city.EnvoyTests"],
-		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest", "dev.clayfolk.test.StartClientTest", "dev.clayfolk.test.WarClientTest", "dev.clayfolk.test.TwoClientTest", "dev.clayfolk.test.VisualsClientTest", "dev.clayfolk.test.WallClientTest", "dev.clayfolk.test.RoadClientTest", "dev.clayfolk.test.RepairClientTest", "dev.clayfolk.test.DistrictClientTest", "dev.clayfolk.test.EnvoyClientTest"]
+		"fabric-gametest": ["dev.clayfolk.test.CoreTests", "dev.clayfolk.test.MiniTests", "dev.clayfolk.test.FolkTests", "dev.clayfolk.test.LoadTests", "dev.clayfolk.test.GolemTests", "dev.clayfolk.city.WallTests", "dev.clayfolk.city.RoadTests", "dev.clayfolk.city.StatusTests", "dev.clayfolk.city.RepairTests", "dev.clayfolk.city.DistrictTests", "dev.clayfolk.city.TruceTests", "dev.clayfolk.city.EnvoyTests", "dev.clayfolk.city.TreeTests"],
+		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest", "dev.clayfolk.test.StartClientTest", "dev.clayfolk.test.WarClientTest", "dev.clayfolk.test.TwoClientTest", "dev.clayfolk.test.VisualsClientTest", "dev.clayfolk.test.WallClientTest", "dev.clayfolk.test.RoadClientTest", "dev.clayfolk.test.RepairClientTest", "dev.clayfolk.test.DistrictClientTest", "dev.clayfolk.test.EnvoyClientTest", "dev.clayfolk.city.TreeClientTest"]
 	},
 	"depends": { "clayfolk": "*" }
 }

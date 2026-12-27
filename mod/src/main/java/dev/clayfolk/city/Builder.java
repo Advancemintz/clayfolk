@@ -204,13 +204,24 @@ final class Builder {
             if (!loaded(level, fire, RADIUS)) return null;
             int i = site.planned++;
             String plan = ORDER[i < ORDER.length ? i : REPEAT + (i - ORDER.length) % (ORDER.length - REPEAT)];
-            Site.Building b = place(level, site, fire, quarter == 0 ? RADIUS - 4 : WIDE, plan, plan.equals("tent") ? 3.2 : 5);
+            double to = quarter == 0 ? RADIUS - 4 : WIDE;
+            Site.Building b = Trees.instead(level, site, fire, to, plan);
+            if (b == null) b = place(level, site, fire, to, plan, plan.equals("tent") ? 3.2 : 5);
             if (b != null) {
                 site.buildings.add(b);
                 return b;
             }
         }
         return null;
+    }
+
+    /** Makes a home in a tree at once. False if no tree near the fire will do. */
+    static boolean nest(ServerLevel level, Site site, TreeHome.Kind kind) {
+        Site.Building b = Trees.find(level, site, site.center, RADIUS - 4, List.of(kind));
+        if (b == null) return false;
+        site.buildings.add(b);
+        raise(level, site, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+        return true;
     }
 
     /** Puts up or changes the city's drawing of a giant, near the hearth. */
@@ -266,7 +277,7 @@ final class Builder {
     }
 
     /** What is around one fire, looked at once however many spots are tried. */
-    private static final class Lot {
+    static final class Lot {
         /** No building is wider than this. */
         private static final int SIDE = RADIUS + 14;
         private final ServerLevel level;
@@ -298,9 +309,20 @@ final class Builder {
             });
         }
 
+        private boolean apart(int x, int z, int w, int d) {
+            for (int[] b : taken) if (x < b[2] + 1 && b[0] < x + w + 1 && z < b[3] + 1 && b[1] < z + d + 1) return false;
+            return true;
+        }
+
+        /** Whether no building or wall is in the way. */
+        boolean open(int x, int z, int w, int d) {
+            for (Ring r : walls) if (r.covers(x - 1, z - 1, x + w, z + d)) return false;
+            return apart(x, z, w, d);
+        }
+
         /** The floor height for a building here, or NONE. */
         int fits(int x, int z, int w, int d, int height) {
-            for (int[] b : taken) if (x < b[2] + 1 && b[0] < x + w + 1 && z < b[3] + 1 && b[1] < z + d + 1) return Ground.NONE;
+            if (!apart(x, z, w, d)) return Ground.NONE;
             int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
             for (int dx = 0; dx < w; dx++) {
                 for (int dz = 0; dz < d; dz++) {
@@ -350,8 +372,8 @@ final class Builder {
     static boolean set(ServerLevel level, Site site, Site.Building b, int index, Map<BlockPos, PieceGrid> changed, boolean noisy) {
         Blueprint.Part part = b.blueprint().parts().get(index);
         Cell cell = cell(b, b.blueprint().turned(part, b.turns));
-        Block material = material(site, part.kind());
-        Shape shape = part.kind() == 'p' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
+        Block material = part.kind() == 't' ? TreeHome.of(b.plan).trunk() : material(site, part.kind());
+        Shape shape = part.kind() == 'p' || part.kind() == 'q' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
         if (!put(level, cell, new Piece(material, shape), changed)) return false;
         if (noisy) {
             var sound = material.defaultBlockState().getSounds(level);
@@ -389,6 +411,10 @@ final class Builder {
 
     /** Fills the gap under a floor on uneven ground. */
     static void footing(ServerLevel level, Site site, Site.Building b) {
+        if (TreeHome.is(b.plan)) {
+            Trees.clear(level, b);
+            return;
+        }
         Block material = site.folk().material('b');
         Piece[] full = new Piece[PieceGrid.CELLS];
         java.util.Arrays.fill(full, new Piece(material, Shape.CUBE));
@@ -444,6 +470,7 @@ final class Builder {
             Blueprint bp = b.blueprint();
             List<Blueprint.Part> up = new ArrayList<>(bp.parts().subList(0, Math.min(b.done, bp.parts().size())));
             for (Blueprint.Part p : up) {
+                if (p.kind() == 't') continue; // the tree still stands
                 float chance = 0.15f + 0.6f * p.y() / Math.max(1, bp.height());
                 if (random.nextFloat() < chance) remove(level, cell(b, bp.turned(p, b.turns)));
             }

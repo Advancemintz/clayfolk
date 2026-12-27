@@ -108,6 +108,11 @@ public final class Clayfolk implements ModInitializer {
             var grow = Commands.literal("grow").requires(admin).then(Commands.argument("districts", IntegerArgument.integer(0, 10)).executes(c ->
                     CITIES.grow(c.getSource().getPosition().x, c.getSource().getPosition().z, IntegerArgument.getInteger(c, "districts"))
                             ? say(c.getSource(), "The nearest camp is a city now, and builds its districts") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            var trees = Commands.literal("tree").requires(admin);
+            for (String w : List.of("hollow", "ladder", "stairs", "string", "lookout")) {
+                trees.then(Commands.literal(w).executes(c -> CITIES.nest(c.getSource().getPosition().x, c.getSource().getPosition().z, w)
+                        ? say(c.getSource(), "The nearest camp has a new home in a tree") : fail(c.getSource(), "There is no camp nearby, or no tree by its fire that would do")));
+            }
             var streets = Commands.literal("streets").requires(admin);
             for (String w : List.of("trail", "gravel", "stone")) {
                 int tier = List.of("trail", "gravel", "stone").indexOf(w) + 1;
@@ -128,7 +133,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp sends envoys to a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(giants)
                     .then(walls)
-                    .then(streets).then(grow)
+                    .then(streets)
+                    .then(trees).then(grow)
                     .then(attempts)
                     .then(Commands.literal("village").requires(admin).executes(c -> {
                         BlockPos at = BlockPos.containing(c.getSource().getPosition()).offset(2, 0, 2);

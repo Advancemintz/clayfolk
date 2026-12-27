@@ -75,6 +75,14 @@ Cities never stop growing. Once its great wall is up and its homes are nearly fu
 
 ![A great city](docs/images/great-city.png)
 
+Where trees grow near the fire, some homes go in them instead of on the ground, up to 6 around each fire:
+
+- A hollow trunk with a door, a porch and a loft.
+- A house in the lowest leaves, reached by a ladder, a spiral stair around the trunk, or a string.
+- A lookout with a tent and a flag on top of the tree, up a long string.
+
+People climb up one by one at dusk and come down in the morning, and a few stay up there by day to keep watch. They only use trees that grew by themselves, and cut away a few leaves. They leave a tree alone if you built on it or placed its leaves. A hollowed trunk stays standing if they move away.
+
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
 Every city keeps an eye on how it is doing. Its fire shows its health, made up of five scores: people, clay in store, clay it can still dig, homes, and safety since the last lost raid. Once a day it picks a plan from them:
@@ -124,6 +132,7 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk grow <districts>` | Makes the nearest camp a city with up to 10 more districts, and the people and clay for them |
+| `/clayfolk tree <kind>` | The nearest camp makes a home in a tree by its fire: `hollow`, `ladder`, `stairs`, `string` or `lookout` |
 | `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
 | `/clayfolk village` | Builds the sample village |
 

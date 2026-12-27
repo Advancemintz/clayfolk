@@ -123,7 +123,7 @@ public final class Cities {
     private CoreView ready() {
         Builder.ready();
         Soldier someone = new Soldier(0, 0, Soldier.REST, -1, 0, 0, 1);
-        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(Vec3.ZERO))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
+        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(new Scene.Door(Vec3.ZERO, List.of(), false)))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
         nowhere.pose(someone, 0);
         Packets.write(nowhere, List.of(someone));
         new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
@@ -579,10 +579,10 @@ public final class Cities {
     }
 
     public Scene scene(Site s, CoreView.City c) {
-        Map<BlockPos, List<Vec3>> doors = new HashMap<>();
+        Map<BlockPos, List<Scene.Door>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
             if (b.finished() && !b.plan.startsWith("mural") && !b.plan.equals("store") && !b.plan.equals("tower")) {
-                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(new Vec3(b.doorX(), b.corner.getY(), b.doorZ()));
+                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door());
             }
         }
         List<Scene.Home> homes = new ArrayList<>();
@@ -749,6 +749,14 @@ public final class Cities {
         if (at == null) return false;
         cityAct("expand", cityAt(at), "districts", districts);
         return true;
+    }
+
+    /** For trying things out: the nearest city makes a home in a tree at once, if there is one fit for it. */
+    public boolean nest(double x, double z, String kind) {
+        BlockPos at = nearestCamp(x, z, 200);
+        Site s = at == null ? null : site(cityAt(at));
+        if (s == null || s.ruin || !loaded(s.center, Builder.RADIUS)) return false;
+        return Builder.nest(level, s, TreeHome.Kind.valueOf(kind.toUpperCase(java.util.Locale.ROOT)));
     }
 
     /** For trying things out: the nearest city gets at least this kind of street. */
@@ -930,6 +938,7 @@ public final class Cities {
         if (p == null || p.act() == Scene.Act.HIDDEN) return null;
         int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
         if (!Ground.loaded(level, x, z)) return null;
+        if (p.act().aloft()) return new Vec3(p.x(), p.y(), p.z());
         double hint = Double.isNaN(p.y()) ? Math.max(Ground.top(level, x, z), level0 - 20) : p.y();
         return new Vec3(p.x(), Ground.feet(level, p.x(), p.z(), hint), p.z());
     }

@@ -52,6 +52,11 @@ public final class Site {
             return done >= blueprint().parts().size();
         }
 
+        Scene.Door door() {
+            List<net.minecraft.world.phys.Vec3> way = blueprint().way().stream().map(p -> blueprint().turned(p, turns).scale(0.25).add(corner.getX(), corner.getY(), corner.getZ())).toList();
+            return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
+        }
+
         /** Just outside the door. */
         double doorX() {
             double w = blueprint().blocksX(turns);

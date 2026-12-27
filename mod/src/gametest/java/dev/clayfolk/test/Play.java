@@ -26,12 +26,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** What the tests that play the game have in common. */
-abstract class Play implements FabricClientGameTest {
+public abstract class Play implements FabricClientGameTest {
     ClientGameTestContext game;
     TestSingleplayerContext world;
 
     /** Set CLAYFOLK_ONLY to a list of class names to run just those. */
-    static boolean wanted(Class<?> test) {
+    public static boolean wanted(Class<?> test) {
         String only = System.getenv("CLAYFOLK_ONLY");
         return only == null || only.isBlank() || java.util.List.of(only.split(",")).contains(test.getSimpleName());
     }
@@ -39,7 +39,7 @@ abstract class Play implements FabricClientGameTest {
     // ---- Helpers ----
 
     /** On a busy machine the first camps can take a moment to be known, and until then there is nowhere to go to. */
-    static void awaitCamps(ClientGameTestContext game, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
+    public static void awaitCamps(ClientGameTestContext game, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
         for (int i = 0; i < 200 && server.computeOnServer(s -> Clayfolk.cities().nearestCity(0, 0) == null); i++) game.waitTicks(5);
     }
 
