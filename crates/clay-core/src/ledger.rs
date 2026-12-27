@@ -7,6 +7,7 @@ pub struct Ledger {
     pub stock: i64,
     pub carried: i64,
     pub soldiers: i64,
+    /// Walls included.
     pub buildings: i64,
     /// Golems at home, and the clay set aside for one being shaped.
     pub golems: i64,

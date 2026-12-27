@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, List<Vec3> doors, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
+                    Vec3 work, Vec3 wall, List<Vec3> doors, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
     public enum Act { WALK, IDLE, DIG, BUILD, HIDDEN }
 
     public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS }
@@ -68,9 +68,12 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     private Pose build(Soldier s, long now, double t, double cx, double cy, double cz, double hx, double hz) {
-        double a = s.roll((int) s.since()) * Mth.TWO_PI, tx = work.x + Math.cos(a) * 0.6, tz = work.z + Math.sin(a) * 0.6;
+        double a = s.roll((int) s.since()) * Mth.TWO_PI;
+        // The core's numbers for the wall count down from -2.
+        Vec3 to = s.target() < -1 ? wall : work;
+        double tx = to.x + Math.cos(a) * 0.6, tz = to.z + Math.sin(a) * 0.6;
         double f = t < 0.25 ? t * 4 : t > 0.75 ? (1 - t) * 4 : 1;
-        return new Pose(Mth.lerp(f, cx + hx, tx), Mth.lerp(f, cy, work.y), Mth.lerp(f, cz + hz, tz), f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
+        return new Pose(Mth.lerp(f, cx + hx, tx), Mth.lerp(f, cy, to.y), Mth.lerp(f, cz + hz, tz), f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
     }
 
     private Pose rest(Soldier s, long now, double cx, double cy, double cz, double hx, double hz) {
@@ -121,6 +124,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         b.writeLong(hiddenUntil);
         b.writeBoolean(raining);
         vec(b, work);
+        vec(b, wall);
         b.writeVarInt(doors.size());
         doors.forEach(d -> vec(b, d));
         b.writeVarInt(routes.size());
@@ -141,13 +145,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         BlockPos center = b.readBlockPos();
         long from = b.readLong(), until = b.readLong();
         boolean raining = b.readBoolean();
-        Vec3 work = vec(b);
+        Vec3 work = vec(b), wall = vec(b);
         List<Vec3> doors = new ArrayList<>();
         for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) doors.add(vec(b));
         Map<Integer, Route> routes = new HashMap<>();
         for (int n = Math.min(b.readVarInt(), 64); n > 0; n--) routes.put(b.readVarInt(), Route.read(b));
         boolean march = b.readBoolean();
-        return new Scene(city, faction, stage, center, from, until, raining, work, doors, routes,
+        return new Scene(city, faction, stage, center, from, until, raining, work, wall, doors, routes,
                 march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0);
     }
 

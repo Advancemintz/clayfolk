@@ -4,10 +4,12 @@ mod giants;
 pub mod golems;
 mod growth;
 mod jobs;
+pub mod walls;
 mod war;
 
 pub use giants::CityView;
 use golems::{Force, Golem, Moulding};
+use walls::Wall;
 
 use crate::world::{Map, Pos, distance};
 use crate::{BALL, Config, Ledger, rng::Rng};
@@ -102,6 +104,8 @@ pub enum Msg {
     Stray { members: i64, stock: i64 },
     /// Looking for a fight within this distance.
     Rival { reach: i64 },
+    /// Looking for a friend within this distance to build a long wall to.
+    Ally { reach: i64 },
     Send { to: u32, kind: Kind },
 }
 
@@ -228,6 +232,8 @@ pub struct City {
     next_golem: u32,
     #[serde(default)]
     moulding: Option<Moulding>,
+    #[serde(default)]
+    wall: Wall,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -245,7 +251,7 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None,
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -393,6 +399,7 @@ impl City {
         match self.soldiers.job[i] {
             Job::Dig => self.holdings[t].dig_reserved -= load,
             Job::Haul => self.holdings[t].haul_reserved -= load,
+            Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_dropped(t, load),
             Job::Build => {
                 self.carried -= load;
                 self.stock += load;
@@ -464,7 +471,7 @@ impl City {
         l.stock += self.stock;
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
-        l.buildings += self.buildings + self.outposts;
+        l.buildings += self.buildings + self.outposts + self.wall.clay;
         l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
         l.used_upkeep += self.totals.upkeep;
@@ -497,6 +504,12 @@ impl City {
             add(g.health);
         }
         add(self.moulding.map_or(0, |m| m.until as i64));
+        if self.wall.tier > 0 {
+            for v in [self.wall.tier as i64, self.wall.pieces, self.wall.clay, self.wall.stone, self.wall.wood] {
+                add(v);
+            }
+            self.wall.links.iter().for_each(|l| add(l.pieces));
+        }
         for h in &self.holdings {
             add(h.dep as i64);
             add(h.ground);

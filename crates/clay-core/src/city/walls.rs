@@ -1,0 +1,201 @@
+//! City walls. The core counts how much of a wall is up; the game decides
+//! where it stands. A better stage brings a better wall, partly made from the
+//! old one. A city whose ring is finished builds on towards its friends.
+//!
+//! Walls are counted in visible pieces. One piece of clay makes several, since
+//! most of a wall is earth and stone from nearby. A donated piece makes one.
+use super::*;
+use crate::config::Walls;
+
+/// Visible pieces for each piece of clay.
+pub const PER_CLAY: i64 = 4;
+/// `target` for builders at the wall, by what they carry.
+pub(super) const CLAY: usize = u32::MAX as usize - 1;
+pub(super) const STONE: usize = u32::MAX as usize - 2;
+pub(super) const WOOD: usize = u32::MAX as usize - 3;
+
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+pub struct Wall {
+    /// The stage it was planned for, or 0 for none.
+    pub tier: usize,
+    /// Pieces up in the ring.
+    pub pieces: i64,
+    /// Clay in all of it, long walls included.
+    pub clay: i64,
+    /// Pieces builders are bringing now.
+    reserved: i64,
+    /// Donated pieces waiting to be used.
+    pub stone: i64,
+    pub wood: i64,
+    pub links: Vec<Link>,
+}
+
+/// A long wall towards another city of the same faction.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Link {
+    pub to: u32,
+    pub end: Pos,
+    pub pieces: i64,
+    pub total: i64,
+}
+
+impl Wall {
+    fn ring(&self, w: &Walls) -> i64 {
+        w.pieces[self.tier]
+    }
+    pub fn finished(&self, w: &Walls) -> bool {
+        self.pieces >= self.ring(w)
+    }
+    fn need(&self, w: &Walls) -> i64 {
+        (self.ring(w) - self.pieces).max(0) + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
+    }
+    /// How much harder it makes the city to take, in percent.
+    fn guard(&self, w: &Walls) -> i64 {
+        if self.tier == 0 { 0 } else { w.defense_percent[self.tier] * self.pieces.min(self.ring(w)) / self.ring(w) }
+    }
+}
+
+impl City {
+    pub fn wall(&self) -> &Wall {
+        &self.wall
+    }
+
+    /// Once a day: plans a better wall, or a longer one.
+    pub(super) fn consider_wall(&mut self, cfg: &Config) {
+        let w = &cfg.walls;
+        if !self.wall.finished(w) {
+            return;
+        }
+        if self.stage > self.wall.tier && w.pieces[self.stage] > 0 {
+            self.wall.tier = self.stage;
+        } else if self.stage == CITY && self.wall.tier == CITY && self.wall.links.len() < w.links
+            && self.wall.links.iter().all(|l| l.pieces >= l.total)
+        {
+            self.send(Msg::Ally { reach: w.link_reach });
+        }
+    }
+
+    pub(crate) fn link(&mut self, w: &Walls, to: u32, end: Pos) {
+        let total = distance(self.pos, end) * w.link_pieces;
+        self.wall.links.push(Link { to, end, pieces: 0, total });
+    }
+
+    /// Something to do at the wall: what to carry and how much. Donated
+    /// material goes first. Clay is used only when there is plenty.
+    pub(super) fn wall_work(&mut self, cfg: &Config) -> Option<(usize, i64)> {
+        let w = &cfg.walls;
+        let trip = cfg.work.build_pieces * PER_CLAY;
+        let need = self.wall.need(w).min(trip);
+        let crew = (self.pop * w.builders_percent / 100).max(1);
+        if self.wall.tier == 0 || need <= 0 || self.hungry_days > 0 || self.wall.reserved >= crew * trip {
+            return None;
+        }
+        // Early walls are mostly wood, later ones stone.
+        let (stone, wood) = ((STONE, self.wall.stone), (WOOD, self.wall.wood));
+        let order = if self.wall.tier <= VILLAGE { [wood, stone] } else { [stone, wood] };
+        if let Some((what, have)) = order.into_iter().find(|o| o.1 > 0) {
+            let load = need.min(have);
+            *self.donated(what) -= load;
+            self.wall.reserved += load;
+            return Some((what, load));
+        }
+        let load = (need + PER_CLAY - 1) / PER_CLAY;
+        let days = cfg.clay.lookahead_days[self.stage];
+        let plenty = self.stock * 100 / w.store_percent.max(1) >= self.storage(cfg)
+            && self.stock - load >= self.reserve(cfg)
+            && self.prospects(cfg, days) - load >= self.upkeep(cfg, self.pop, days);
+        if !plenty {
+            return None;
+        }
+        self.stock -= load;
+        self.carried += load;
+        self.wall.reserved += load * PER_CLAY;
+        Some((CLAY, load))
+    }
+
+    fn donated(&mut self, what: usize) -> &mut i64 {
+        if what == WOOD { &mut self.wall.wood } else { &mut self.wall.stone }
+    }
+
+    /// A load arrives at the wall.
+    pub(super) fn wall_built(&mut self, cfg: &Config, what: usize, load: i64) {
+        let pieces = if what == CLAY {
+            self.carried -= load;
+            self.wall.clay += load;
+            load * PER_CLAY
+        } else {
+            load
+        };
+        self.wall.reserved -= pieces;
+        self.raise_wall(cfg, pieces);
+    }
+
+    /// The ring comes first, then the long walls in order.
+    fn raise_wall(&mut self, cfg: &Config, mut pieces: i64) {
+        let gap = (self.wall.ring(&cfg.walls) - self.wall.pieces).max(0);
+        if gap > 0 && pieces >= gap {
+            self.news.push(News::Wall { city: self.id, tier: self.wall.tier });
+        }
+        self.wall.pieces += pieces.min(gap);
+        pieces -= pieces.min(gap);
+        for l in &mut self.wall.links {
+            let n = pieces.min(l.total - l.pieces);
+            l.pieces += n;
+            pieces -= n;
+        }
+    }
+
+    /// A builder never got there.
+    pub(super) fn wall_dropped(&mut self, what: usize, load: i64) {
+        if what == CLAY {
+            self.carried -= load;
+            self.stock += load;
+            self.wall.reserved -= load * PER_CLAY;
+        } else {
+            *self.donated(what) += load;
+            self.wall.reserved -= load;
+        }
+    }
+
+    /// Defenders' skill behind the wall. It holds back soldiers, but golems
+    /// step over it.
+    pub(super) fn walled(&self, cfg: &Config, skill: i64, them: &Force) -> i64 {
+        skill + skill * self.wall.guard(&cfg.walls) * them.soldiers / (100 * them.units(cfg).max(1))
+    }
+
+    /// Attackers who win leave a hole.
+    pub(super) fn breach(&mut self, cfg: &Config) {
+        let lost = self.wall.pieces * cfg.walls.breach_percent / 100;
+        if lost > 0 {
+            let long: i64 = self.wall.links.iter().map(|l| l.pieces).sum();
+            let clay = self.wall.clay * lost / (self.wall.pieces + long);
+            self.wall.pieces -= lost;
+            self.wall.clay -= clay;
+            self.totals.ruins += clay;
+        }
+    }
+
+    /// Everything is left behind. Returns the clay in it.
+    pub(super) fn leave_wall(&mut self) -> i64 {
+        std::mem::take(&mut self.wall).clay
+    }
+
+    // ---- What happens in the game ----
+
+    pub(crate) fn donate(&mut self, stone: i64, wood: i64) {
+        self.wall.stone += stone;
+        self.wall.wood += wood;
+    }
+
+    /// A finished wall from nowhere. Returns the clay it brought.
+    pub(crate) fn grant_wall(&mut self, cfg: &Config, tier: usize) -> i64 {
+        if cfg.walls.pieces[tier] > 0 {
+            self.wall.tier = self.wall.tier.max(tier);
+        }
+        let need = self.wall.need(&cfg.walls).max(0);
+        let clay = need / PER_CLAY;
+        self.wall.clay += clay;
+        self.raise_wall(cfg, need);
+        clay
+    }
+}

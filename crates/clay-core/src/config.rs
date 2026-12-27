@@ -14,7 +14,7 @@ section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
-    #[serde(default)] golems: Golems,
+    #[serde(default)] golems: Golems, #[serde(default)] walls: Walls,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -87,6 +87,29 @@ impl Default for Golems {
     }
 }
 
+// City walls, one entry per stage. Sizes are in visible pieces. This section may
+// be left out of the file too.
+section!(Walls {
+    pieces: [i64; 5], defense_percent: [i64; 5], breach_percent: i64, store_percent: i64,
+    builders_percent: i64, links: usize, link_reach: i64, link_pieces: i64,
+});
+
+impl Default for Walls {
+    fn default() -> Self {
+        Walls {
+            // Nothing, a stick fence, earth and logs, stone, a thick wall with a walkway.
+            pieces: [0, 600, 3200, 6400, 14_400],
+            defense_percent: [0, 5, 15, 30, 50], // when whole, against soldiers
+            breach_percent: 25,   // of the ring, lost with a battle
+            store_percent: 40,    // clay is spared only when the store is this full
+            builders_percent: 25, // of the soldiers, at most
+            links: 3,             // long walls per city
+            link_reach: 2500,     // blocks
+            link_pieces: 60,      // per block of length
+        }
+    }
+}
+
 impl Golems {
     /// Pieces of clay in a new one.
     pub fn cost(&self, kind: usize) -> i64 {
@@ -115,6 +138,8 @@ impl Config {
             (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
+            (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0, "wall sizes are wrong, or a camp has a wall"),
+            ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),

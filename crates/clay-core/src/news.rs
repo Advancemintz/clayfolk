@@ -18,6 +18,8 @@ pub enum News {
     },
     /// A golem of this kind was finished.
     Golem { city: u32, golem: usize },
+    /// A wall around the city was finished, for the first time or after repairs.
+    Wall { city: u32, tier: usize },
     /// A city changed how it deals with a giant.
     Turned { city: u32, player: String, from: crate::opinion::Approach, to: crate::opinion::Approach },
 }

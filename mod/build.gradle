@@ -67,6 +67,13 @@ loom.runs {
 	}
 }
 
+// Every run starts with a new world, so nothing left by the last one can matter.
+["runGameTest": "gameTest", "runGameTestPaused": "gameTestPaused"].each { name, dir ->
+	tasks.named(name) {
+		doFirst { delete layout.buildDirectory.dir("run/${dir}/world") }
+	}
+}
+
 // Drives the core from plain Java, without Minecraft.
 tasks.register("bridgeCheck", JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath

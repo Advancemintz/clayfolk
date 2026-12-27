@@ -14,11 +14,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Things several tests need to do. */
-final class Steps {
+public final class Steps {
     private Steps() {}
 
     /** Takes a pretend player to the nearest city, so that it becomes real. */
-    static void visit(GameTestHelper test, ServerPlayer p) {
+    public static void visit(GameTestHelper test, ServerPlayer p) {
         var level = test.getLevel();
         int[] tries = {0};
         boolean[] there = {false};
@@ -37,7 +37,7 @@ final class Steps {
     }
 
     /** A pretend player that can be fought. The usual one always says it is in creative mode. */
-    static ServerPlayer survivor(GameTestHelper test) {
+    public static ServerPlayer survivor(GameTestHelper test) {
         var level = test.getLevel();
         var server = level.getServer();
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-survivor"), false);
@@ -49,7 +49,7 @@ final class Steps {
         return p;
     }
 
-    static void leave(ServerPlayer p) {
+    public static void leave(ServerPlayer p) {
         p.level().getServer().getPlayerList().remove(p);
     }
 }

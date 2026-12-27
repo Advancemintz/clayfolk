@@ -75,6 +75,7 @@ public final class Cities {
     private boolean routed;
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
+    private final Walls walls = new Walls(this);
 
     // ---- Starting, stopping and saving ----
 
@@ -111,6 +112,7 @@ public final class Cities {
     public void store() {
         if (core == null) return;
         try {
+            walls.flush();
             insist(() -> flush() ? Boolean.TRUE : null);
             save.core = insist(core::save);
             save.setDirty();
@@ -148,6 +150,7 @@ public final class Cities {
         struck.clear();
         director.clear();
         wildlife.clear();
+        walls.clear();
         raining = false;
         ticks = spent = slowest = 0;
         lastDaytime = -1;
@@ -225,6 +228,7 @@ public final class Cities {
                 CoreView.City c = view.cities().get(s.city);
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
                 Builder.work(level, s, c);
+                walls.work(level, s, c, now);
                 if (now % 10 == 5) route(s, c);
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
@@ -233,6 +237,7 @@ public final class Cities {
             if (now % 20 == 11) director.think();
             director.tick();
             wildlife.tick(level);
+            walls.tick();
         } catch (IllegalStateException e) {
             pause(e.getMessage(), e);
         }
@@ -283,6 +288,7 @@ public final class Cities {
         for (JsonObject n : view.news()) tell(n);
         settle(players);
         dig();
+        walls.extend(level, save.longWalls, view.longWalls());
         weather();
         for (ServerPlayer p : players) send(p);
         sent.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
@@ -295,6 +301,7 @@ public final class Cities {
             CoreView.Brief b = s.city < view.all().size() ? view.all().get(s.city) : null;
             if (!s.ruin && b != null && b.alive() && b.x() == s.coreX && b.z() == s.coreZ) continue;
             s.ruin = true;
+            walls.forget(s);
             save.setDirty();
             if (loaded(s.center, Builder.RADIUS)) {
                 Builder.decay(level, s);
@@ -387,7 +394,7 @@ public final class Cities {
             }
         }
         Site.Building now = s.current();
-        Vec3 work = now == null ? Vec3.atBottomCenterOf(s.center) : new Vec3(now.doorX(), now.corner.getY(), now.doorZ());
+        Vec3 wall = Walls.post(s), work = now == null ? Vec3.atBottomCenterOf(s.center) : new Vec3(now.doorX(), now.corner.getY(), now.doorZ());
         long alarm = 0, met = 0;
         for (CoreView.Relation r : c.relations().values()) {
             if (r.alarmUntil() > alarm) {
@@ -400,7 +407,7 @@ public final class Cities {
             alarm = s.hiddenUntil;
         }
         CoreView.March m = c.march();
-        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, doors, Map.copyOf(s.routes),
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, doors, Map.copyOf(s.routes),
                 m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
     }
 
@@ -424,6 +431,7 @@ public final class Cities {
             case "raid" -> director.battle(s, n);
             case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
+            case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
     }
@@ -492,6 +500,25 @@ public final class Cities {
         return true;
     }
 
+    /** For trying things out: the nearest city gets a finished wall, and a long one to its nearest neighbour if {@code far}. */
+    public boolean wall(double x, double z, int tier, boolean far) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        int city = cityAt(at);
+        int to = -1;
+        CoreView.Brief me = view.all().get(city);
+        double least = Double.MAX_VALUE;
+        for (CoreView.Brief b : view.all()) {
+            double d = Math.hypot(b.x() - me.x(), b.z() - me.z());
+            if (!far || !b.alive() || b.id() == city || d >= least) continue;
+            least = d;
+            to = b.id();
+        }
+        if (to < 0) cityAct("wall", city, "tier", tier);
+        else cityAct("wall", city, "tier", tier, "to", to);
+        return true;
+    }
+
     public void gift(ServerPlayer player, int city, int pieces) {
         cityAct("give", city, "pieces", pieces);
         deed(player, city, "gift", Math.max(1, pieces / BLOCK));
@@ -524,6 +551,7 @@ public final class Cities {
             else cityAct("give", s.city, "pieces", pieces);
         } else if (stack.getItem() instanceof BlockItem b && useful(b.getBlock())) {
             s.donated.merge(b.getBlock(), n * BLOCK, Integer::sum);
+            cityAct("donate", s.city, Builder.wooden(b.getBlock()) ? "wood" : "stone", n * BLOCK);
             save.setDirty();
             if (giver != null) {
                 deed(giver, s.city, "gift", Math.max(1, n / 4));
@@ -588,7 +616,8 @@ public final class Cities {
             return;
         }
         for (Site s : sites()) {
-            if (!s.ruin && s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS && Math.abs(pos.getY() - s.center.getY()) < 10) {
+            boolean wall = s.ring() != null && s.ring().covers(pos.getX(), pos.getZ(), pos.getX(), pos.getZ());
+            if (!s.ruin && (wall || s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS) && Math.abs(pos.getY() - s.center.getY()) < 10) {
                 deed(player, s.city, "break", 1);
                 return;
             }
@@ -631,6 +660,17 @@ public final class Cities {
         if (!Ground.loaded(level, x, z)) return null;
         double hint = Double.isNaN(p.y()) ? Math.max(Ground.top(level, x, z), s.center.getY() - 20) : p.y();
         return new Vec3(p.x(), Ground.feet(level, p.x(), p.z(), hint), p.z());
+    }
+
+    /** A spot on the core's map. The height is not known. */
+    Vec3 place(long x, long z) {
+        return new Vec3(worldX(x) + 0.5, 0, worldZ(z) + 0.5);
+    }
+
+    /** Whether a living city is there that has not been given its place in the world yet. */
+    boolean waiting(int city, long x, long z) {
+        CoreView.Brief b = city < view.all().size() ? view.all().get(city) : null;
+        return b != null && b.alive() && b.x() == x && b.z() == z && !nowhere.contains(city);
     }
 
     /** Everyone who can be seen in a city right now. */
@@ -681,7 +721,8 @@ public final class Cities {
         CoreView.Relation r = c.relations().get(p.getStringUUID());
         ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
-                Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList()));
+                Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
+                c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most())));
     }
 
     public void wave(ServerPlayer p) {

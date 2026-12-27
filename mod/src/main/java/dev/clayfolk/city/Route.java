@@ -31,6 +31,18 @@ public final class Route {
         return points.getLast();
     }
 
+    /** Whether anyone on this path would walk over this spot. */
+    boolean passes(double x, double z) {
+        for (int i = 1; i < points.size(); i++) {
+            Vec3 a = points.get(i - 1), b = points.get(i);
+            if (Math.min(a.x, b.x) > x + 1 || Math.max(a.x, b.x) < x - 1 || Math.min(a.z, b.z) > z + 1 || Math.max(a.z, b.z) < z - 1) continue;
+            double dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
+            double t = len == 0 ? 0 : Math.clamp(((x - a.x) * dx + (z - a.z) * dz) / len, 0, 1);
+            if (Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < 0.8) return true;
+        }
+        return false;
+    }
+
     /** The place a fraction of the way along. */
     public Vec3 along(double f) {
         double want = Math.clamp(f, 0, 1) * at[at.length - 1];

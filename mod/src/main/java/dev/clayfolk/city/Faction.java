@@ -37,6 +37,7 @@ public enum Faction {
             case 'f', 'p', 's' -> block(materials[3]);
             case 'c' -> block(materials[4]);
             case 'b' -> block(materials[5]);
+            case 'e' -> block("coarse_dirt");
             case 'g' -> block("glass");
             case 'y' -> block("clay");
             case 'o' -> block("smooth_sandstone");

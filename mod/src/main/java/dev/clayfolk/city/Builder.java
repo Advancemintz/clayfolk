@@ -14,6 +14,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -59,7 +60,7 @@ final class Builder {
             }
         }
         if (best == null) return null; // all water: they stay out of sight
-        return new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of());
+        return new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of());
     }
 
     /** Adds what is missing. Slowly when watched, quickly when catching up. */
@@ -160,6 +161,7 @@ final class Builder {
                 return Ground.NONE;
             }
         }
+        for (Ring r : site.rings) if (r.covers(x - 1, z - 1, x + w, z + d)) return Ground.NONE;
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int dx = 0; dx < w; dx++) {
             for (int dz = 0; dz < d; dz++) {
@@ -205,13 +207,24 @@ final class Builder {
 
     /** Donated stone and wood goes into walls and floors first. */
     private static Block material(Site site, char kind) {
-        if ((kind == 'w' || kind == 'b' || kind == 'f') && !site.donated.isEmpty()) {
-            var e = site.donated.entrySet().iterator().next();
-            if (e.getValue() <= 1) site.donated.remove(e.getKey());
-            else e.setValue(e.getValue() - 1);
-            return e.getKey();
-        }
-        return site.folk().material(kind);
+        Block given = kind == 'w' || kind == 'b' || kind == 'f' ? given(site, false) : null;
+        return given != null ? given : site.folk().material(kind);
+    }
+
+    /** One donated piece, wood or stone by preference. Null if there are none left. */
+    static Block given(Site site, boolean wood) {
+        if (site.donated.isEmpty()) return null;
+        Map.Entry<Block, Integer> best = null;
+        for (var e : site.donated.entrySet()) if (best == null || wooden(e.getKey()) == wood && wooden(best.getKey()) != wood) best = e;
+        Block given = best.getKey();
+        if (best.getValue() <= 1) site.donated.remove(given);
+        else best.setValue(best.getValue() - 1);
+        return given;
+    }
+
+    static boolean wooden(Block b) {
+        BlockState s = b.defaultBlockState();
+        return s.is(BlockTags.LOGS) || s.is(BlockTags.PLANKS);
     }
 
     /** Fills the gap under a floor on uneven ground. */
@@ -274,6 +287,7 @@ final class Builder {
                 if (random.nextFloat() < chance) remove(level, cell(b, bp.turned(p, b.turns)));
             }
         }
+        Walls.decay(level, site, random);
         if (level.getBlockState(site.center).is(FolkContent.HEARTH)) level.removeBlock(site.center, false);
     }
 }

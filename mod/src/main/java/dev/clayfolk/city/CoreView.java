@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Map;
 
 /** What the core last told us. Places are in the core's own coordinates. */
-public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<JsonObject> news) {
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<JsonObject> news) {
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
     public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Map<String, Relation> relations) {}
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Map<String, Relation> relations) {}
 
     public record March(long fromX, long fromZ, long start, long end) {}
 
@@ -22,6 +22,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
     public record Golem(int id, int kind, int health, int most, int remains) {}
+
+    /** {@code tier} is 0 for none. {@code most} is the pieces in a whole one, and the last two are donations waiting. */
+    public record Wall(int tier, long pieces, long most, long stone, long wood) {}
+
+    /** A wall from one city to another. */
+    public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
@@ -31,7 +37,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -50,9 +56,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonArray a = e.getAsJsonArray();
             deposits.add(new Deposit(i(a, 0), l(a, 1), l(a, 2), l(a, 3), i(a, 4)));
         }
+        List<LongWall> walls = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("long_walls")) {
+            JsonArray a = e.getAsJsonArray();
+            walls.add(new LongWall(i(a, 0), i(a, 1), i(a, 2), l(a, 3), l(a, 4), l(a, 5), l(a, 6), l(a, 7), l(a, 8)));
+        }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, news);
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, news);
     }
 
     private static City city(JsonObject o) {
@@ -76,6 +87,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonArray a = e.getAsJsonArray();
             golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4)));
         }
+        JsonArray w = o.getAsJsonArray("wall");
         Map<String, Relation> relations = new HashMap<>();
         for (JsonElement e : o.getAsJsonArray("relations")) {
             JsonObject r = e.getAsJsonObject();
@@ -84,7 +96,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(),
-                o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems, relations);
+                o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4)), relations);
     }
 
     private static int i(JsonArray a, int i) {

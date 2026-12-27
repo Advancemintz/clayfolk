@@ -1,6 +1,6 @@
 # Handoff: Clayfolk (clay city mod)
 
-Version 3, updated 2026-12-27. **Stages 1 to 8, the first playable version, are built** and live in the private GitHub repo `Advancemintz/clayfolk`. The user asked Claude to make the remaining choices itself and come back with a working prototype. Those choices are in section 18. Nobody but Claude's automated tests has played it yet, so expect to tune it once the user has. Stage 9 has not been started, but the brute and golem from stage 11 are built (section 11).
+Version 3, updated 2026-12-27. **Stages 1 to 8, the first playable version, are built** and live in the private GitHub repo `Advancemintz/clayfolk`. The user asked Claude to make the remaining choices itself and come back with a working prototype. Those choices are in section 18. Nobody but Claude's automated tests has played it yet, so expect to tune it once the user has. Stage 9 has not been started, but the brute and golem from stage 11 are built (section 11), and so are city walls and long walls between cities (section 15).
 
 Labels used here:
 - **[User]**: the user asked for or decided this.
@@ -366,6 +366,8 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
+
+**Built:** `city/walls.rs` in the core counts how much of a wall is up and what it is made of. The mod decides where it stands: `Wall.java` (looks and pathfinding), `Ring.java` (one city's wall), `Walls.java` (building it) and `LongWall.java`. Long walls are built in 24-block legs, only near players. Heights are lower than proposed below: 1/2, 3/4, 1 1/4 and 1 1/2 blocks, about three soldiers tall at most. **Not built:** signal fires, patrols, tolls, closing gates, and siege tools other than giants. Balance numbers have defaults in `config.rs` until `[walls]` is added to `balance.toml`.
 
 | Stage | Wall | Height |
 |---|---|---|

@@ -65,7 +65,8 @@ public final class Site {
             Codec.BOOL.fieldOf("ruin").forGetter(s -> s.ruin),
             Codec.STRING.optionalFieldOf("mural", "").forGetter(s -> s.mural),
             Codec.unboundedMap(BuiltInRegistries.BLOCK.byNameCodec(), Codec.INT).fieldOf("donated").forGetter(s -> s.donated),
-            Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers))).apply(i, Site::new));
+            Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers)),
+            Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings)).apply(i, Site::new));
 
     public final int city;
     public final int faction;
@@ -82,6 +83,8 @@ public final class Site {
     final Map<Block, Integer> donated;
     /** Players someone has already offered to ride with. */
     final Set<String> volunteers;
+    /** The wall, last. Before it comes an older one still being taken down. */
+    public final List<Ring> rings;
 
     // Not saved.
     long hiddenFrom, hiddenUntil;
@@ -89,7 +92,7 @@ public final class Site {
     boolean raining;
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
-         String mural, Map<Block, Integer> donated, List<String> volunteers) {
+         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings) {
         this.city = city;
         this.faction = faction;
         this.center = center;
@@ -101,6 +104,7 @@ public final class Site {
         this.mural = mural;
         this.donated = new HashMap<>(donated);
         this.volunteers = new HashSet<>(volunteers);
+        this.rings = new ArrayList<>(rings);
     }
 
     public Faction folk() {
@@ -124,6 +128,11 @@ public final class Site {
             last = b;
         }
         return last;
+    }
+
+    /** The newest wall, or null. */
+    public Ring ring() {
+        return rings.isEmpty() ? null : rings.getLast();
     }
 
     double distanceTo(double x, double z) {

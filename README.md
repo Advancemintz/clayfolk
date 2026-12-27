@@ -46,6 +46,20 @@ Towns and cities raise clay giants when they can spare the clay. They stand guar
 
 A giant cracks as it is hurt, and a killed one simply dies, leaving half its clay behind.
 
+They also wall in their cities, at their own size. A better stage brings a better wall, partly made from the old one:
+
+| Stage | Wall | Height |
+|---|---|---|
+| Settlement | Stick fence | 1/2 block |
+| Village | Earth and logs | 3/4 block |
+| Town | Stone with towers | 1 1/4 blocks |
+| City | Thick wall with a walkway and towers | 1 1/2 blocks |
+
+- Walls have four gates, two blocks wide, and go around anything you built. They never replace your blocks.
+- Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
+- Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended.
+- A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
+
 | Command | What it does |
 |---|---|
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
@@ -54,6 +68,7 @@ A giant cracks as it is hurt, and a killed one simply dies, leaving half its cla
 | `/clayfolk raid` | Sends raiders to the nearest camp |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
+| `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk village` | Builds the sample village |
 
 All but the first need cheats.
@@ -110,22 +125,24 @@ cargo test --release
 
 Measured on a 4-core Intel Xeon at 2.10 GHz.
 
-**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 108 camps founded in each by strays:
+**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 110 camps founded in each by strays:
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 70 | 4 | 12 | 15 | 4 | 6 |
+| 74 | 5 | 10 | 14 | 4 | 7 |
 
-All 20 worlds had at least one city on day 200. Each world averaged 56 raids, 27 of them won, and 28 camps saw fighting.
+All 20 worlds had at least one city on day 200. Each world averaged 49 raids, 22 of them won, and 26 camps saw fighting.
 
-**Strays.** Average per world: 3,191 appeared and 638 left cities. 1,254 joined a city, 520 founded 108 camps and 1,593 died.
+**Strays.** Average per world: 3,207 appeared and 734 left cities. 1,240 joined a city, 533 founded 110 camps and 1,637 died.
+
+**Walls.** On day 200 of the same worlds, 114 of the 117 thick city walls were whole. 113 of 133 cities had begun a long wall to a friend. Of 253 long walls, 181 were finished, and they averaged 1,228 blocks.
 
 **Speed.** One thread, one tick at a time, over a full day, with up to 200 bands of strays:
 
 | Soldiers | Mean | 99% of ticks under | Slowest tick |
 |---|---|---|---|
-| 5,000 | 0.9 us | 1.8 us | 379 us |
-| 10,000 | 1.7 us | 3.4 us | 466 us |
+| 5,000 | 0.8 us | 1.8 us | 395 us |
+| 10,000 | 1.6 us | 3.4 us | 446 us |
 
 The slowest ticks are probably when every stray moves at once, four times a day. Spreading that out should remove the spike.
 
@@ -140,6 +157,8 @@ The target is 2,000 us (2 ms). This covers city and stray logic only. The next t
 | river (mountain) | 0.9 ms | 34 ms |
 
 A whole tick is 50 ms, so the slowest ones could cause a small hitch. This does not include Minecraft's own handling of the soldiers sent to meet players. Several players at different cities have not been measured.
+
+That was before walls and giants. On flat ground, planning and building a wall took 2 to 8 ms in its slowest tick, and most ticks took under 1 ms. Finished walls are ordinary blocks and cost nothing more.
 
 **Drawing.** The sample village is 265 blocks holding 3,247 pieces. It draws 4,859 faces instead of 19,482, because hidden faces are skipped and touching ones are merged. Working them all out takes 4 to 8 ms, and only happens when something changes.
 
@@ -175,6 +194,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Pieces come in three shapes. Stairs, windows and doors come later.
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
-- Only clay limits how much a camp can build. Stone and wood you give go into its next walls and floors, but it does not need any.
-- The chicken is the only mount. Taming, walls, boats and siege weapons come later.
+- Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
+- Raids are still shown near the fire, not at the wall. Nobody patrols, shuts or climbs walls yet.
+- The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only.
