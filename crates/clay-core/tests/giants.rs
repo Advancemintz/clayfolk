@@ -43,7 +43,8 @@ fn every_act_keeps_the_clay_books_straight() {
         Act::Join { city: 0, count: 3 },
         Act::Mine { deposit: dep, pieces: 64, player: Some("p".into()) },
         Act::Mine { deposit: 1_000_000, pieces: 64, player: None },
-        Act::Found { x: 5000, z: 5000, count: 4 },
+        Act::Found { x: 5000, z: 5000, count: 4, made: true },
+        Act::Found { x: 0, z: 9_999, count: 4, made: true }, // a corner of the map
         Act::Raid { from: 1, to: 2 },
         Act::Rain { cities: vec![0, 1, 999], raining: true },
         Act::Give { city: 999, pieces: 64 },

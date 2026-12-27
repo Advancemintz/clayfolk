@@ -16,7 +16,13 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.8.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.8.1.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+
+A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
+
+To start a camp of your own, craft clay soldiers (a clay ball above a clay block), then crouch and right-click the ground to set four of them down close together, at least 90 blocks from any other camp. After about 20 seconds they light a fire.
+
+There are pictures in [docs/visuals](docs/visuals/README.md), and a list of what has been tested in [docs/TESTING.md](docs/TESTING.md).
 
 The quickest look: make a new creative world with cheats, type `/clayfolk goto`, then `/clayfolk skip 5`.
 
@@ -30,6 +36,8 @@ The quickest look: make a new creative world with cheats, type `/clayfolk goto`,
 | Accept a trade | Right-click the mat with what the picture shows |
 | Pick up a companion | Right-click a volunteer or a naked stray with an empty hand |
 | Snatch a soldier from a camp | The same on any soldier. They will not like it |
+| Make a soldier | Craft a clay ball above a clay block |
+| Set one down to live its own life | Crouch and right-click the ground. Four together start a camp |
 | Throw your companion | Hold right-click, then let go |
 | Mend your companion | Hold a clay ball in the other hand and right-click |
 
@@ -80,6 +88,8 @@ cd mod
 CLAYFOLK_SEEDS=a,b ./gradlew runClientGameTest   # the terrain part on seeds you choose
 ./gradlew build gametestJar && ./run-packaged.sh   # finished jar on a Fabric server
 ```
+
+The longer play tests, the two-player test and the load test are described in [docs/TESTING.md](docs/TESTING.md).
 
 On a machine with no screen, run `runClientGameTest` under `xvfb-run` with `SDL_VIDEO_FORCE_EGL=1` and `SDL_VIDEO_X11_FORCE_EGL=1` set.
 
@@ -165,4 +175,6 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
 - Only clay limits how much a camp can build. Stone and wood you give go into its next walls and floors, but it does not need any.
 - The chicken is the only mount. Taming, giants, walls, boats and siege weapons come later.
-- Clay people live in the Overworld only.
+- Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
+- They cannot open doors.
+- If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is.

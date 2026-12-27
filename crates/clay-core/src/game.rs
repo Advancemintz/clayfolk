@@ -21,7 +21,7 @@ pub enum Act {
     /// They come home, or strays from the world join.
     Join { city: u32, count: i64 },
     /// Strays in the world start a camp.
-    Found { x: i64, z: i64, count: i64 },
+    Found { x: i64, z: i64, count: i64, #[serde(default)] made: bool },
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
@@ -130,12 +130,15 @@ impl World {
                     self.cities[c].welcome(&self.map.cfg, count);
                 }
             }
-            Act::Found { x, z, count } => {
+            Act::Found { x, z, count, made } => {
                 let size = cfg.world.size;
                 if (0..size).contains(&x) && (0..size).contains(&z) && (1..=50).contains(&count) {
                     let stock = cfg.strays.carry_pieces * count;
                     self.arrived += count * body + stock;
-                    self.found_camp((x, z), count, stock);
+                    let camp = self.found_camp((x, z), count, stock);
+                    if made {
+                        self.show_clay(camp);
+                    }
                 }
             }
             Act::Mine { deposit, pieces, player } => {

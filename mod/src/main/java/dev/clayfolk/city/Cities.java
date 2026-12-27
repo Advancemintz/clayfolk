@@ -193,6 +193,10 @@ public final class Cities {
 
     // ---- Every tick ----
 
+    private final StringBuilder marks = new StringBuilder();
+    private String step = "";
+    private long marked;
+
     public void tick() {
         if (core == null) return;
         long began = System.nanoTime();
@@ -201,6 +205,9 @@ public final class Cities {
         ticks++;
         spent += took;
         slowest = Math.max(slowest, took);
+        mark("");
+        if (took > 100_000_000L) Clayfolk.LOG.warn("A tick took {} ms:{}", took / 1_000_000, marks);
+        marks.setLength(0);
     }
 
     /** Milliseconds of the game's own time used since the world opened: average and slowest tick. */
@@ -208,18 +215,28 @@ public final class Cities {
         return new double[] {ticks == 0 ? 0 : spent / 1e6 / ticks, slowest / 1e6};
     }
 
+    private void mark(String next) {
+        long t = System.nanoTime();
+        if (!step.isEmpty() && t - marked > 5_000_000L) marks.append(' ').append(step).append(' ').append((t - marked) / 1_000_000).append(" ms;");
+        marked = t;
+        step = next;
+    }
+
     private void run() {
+        mark("the core");
         try {
             long daytime = level.getDefaultClockTime(), jumped = lastDaytime < 0 ? 1 : daytime - lastDaytime;
             lastDaytime = daytime;
             // Sleeping through the night passes the same time for them.
-            int steps = jumped > 1 && jumped <= DAY ? (int) jumped : 1;
+            int steps = jumped == 0 || jumped == 1 ? 1 : steps(jumped);
             advance(steps);
             if (core == null) return;
             flush();
+            mark("looking");
             long now = level.getGameTime();
             if (now % LOOK_EVERY == 0) look();
             routed = false;
+            mark("building and paths");
             for (Site s : sites()) {
                 CoreView.City c = view.cities().get(s.city);
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
@@ -227,13 +244,29 @@ public final class Cities {
                 if (now % 10 == 5) route(s, c);
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
+                if (now % 7 == 0) smoke(s);
             }
+            mark("soldiers and animals");
             if (now % 5 == 3) stomp();
             if (now % 20 == 11) director.think();
             director.tick();
             wildlife.tick(level);
         } catch (IllegalStateException e) {
             pause(e.getMessage(), e);
+        }
+    }
+
+    /** Turning the clock back, or forward by days, still leaves their mornings at Minecraft's mornings. */
+    private static int steps(long jumped) {
+        return jumped > 1 && jumped <= DAY ? (int) jumped : Math.max(1, (int) Math.floorMod(jumped, (long) DAY));
+    }
+
+    /** A thin column over the fire, so there is something to walk towards. */
+    private void smoke(Site s) {
+        for (ServerPlayer p : level.players()) {
+            if (s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
+            level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, true,
+                    s.center.getX() + 0.5, s.center.getY() + 0.5, s.center.getZ() + 0.5, 0, 0, 1, 0, 0.09);
         }
     }
 
@@ -349,7 +382,9 @@ public final class Cities {
             Pit pit = pit(h.deposit());
             int x = pit != null ? pit.center.getX() : worldX(h.x()), z = pit != null ? pit.center.getZ() : worldZ(h.z());
             boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
-            if (r != null && !moved && (r.complete || level.getGameTime() % 400 != 5)) continue;
+            long t = level.getGameTime();
+            boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level);
+            if (r != null && !moved && !blocked && (r.complete || t % 400 != 5)) continue;
             if (routed) return; // one a tick is plenty
             routed = true;
             s.routes.put(h.index(), Route.find(level, s.center, x, z));
@@ -740,14 +775,16 @@ public final class Cities {
         return s == null ? null : director.defend(s, against, count);
     }
 
-    /** Strays start a camp here if there is room for one. */
-    public boolean found(double x, double z, int count) {
+    /** Strays start a camp here if there is room for one. Those a player made settle for less. */
+    public boolean found(double x, double z, int count, boolean made) {
+        int apart = made ? 90 : 250;
         if (core == null) return false;
-        for (CoreView.Brief b : view.all()) if (b.alive() && Math.hypot(worldX(b.x()) - x, worldZ(b.z()) - z) < 250) return false;
+        for (CoreView.Brief b : view.all()) if (b.alive() && Math.hypot(worldX(b.x()) - x, worldZ(b.z()) - z) < apart) return false;
         JsonObject o = act("found");
         o.addProperty("x", (long) x - save.origin.getX() + size / 2);
         o.addProperty("z", (long) z - save.origin.getZ() + size / 2);
         o.addProperty("count", count);
+        o.addProperty("made", made);
         acts.add(o);
         return true;
     }
@@ -792,6 +829,31 @@ public final class Cities {
     /** For tests. Null while cities are paused. */
     public ClayCore.Status status() {
         return core == null ? null : core.status();
+    }
+
+    /** For tests: where the largest city of each of the {@code n} strongest factions is. */
+    public List<BlockPos> largest(int n) {
+        Map<Integer, CoreView.Brief> best = new HashMap<>();
+        for (CoreView.Brief b : view.all()) if (b.alive()) best.merge(b.faction(), b, (x, y) -> y.people() > x.people() ? y : x);
+        return best.values().stream().sorted((a, b) -> Long.compare(b.people(), a.people())).limit(n).map(b -> new BlockPos(worldX(b.x()), 0, worldZ(b.z()))).toList();
+    }
+
+    /** For tests: how the walked paths turned out. */
+    public String paths() {
+        int n = 0, straight = 0, waiting = 0, climbs = 0, lava = 0;
+        for (Site s : sites()) {
+            for (Route r : s.routes.values()) {
+                n++;
+                if (!r.found) {
+                    straight++;
+                    if (!r.complete) waiting++;
+                    Clayfolk.LOG.info("{} has no way from {} to {}", s.name(), s.center.toShortString(), BlockPos.containing(r.end()).toShortString());
+                }
+                if (r.found) climbs = Math.max(climbs, r.steepest());
+                lava += r.inLava(level);
+            }
+        }
+        return n + " paths, " + straight + " with no way through (" + waiting + " of them until more country is loaded), steepest step " + climbs + ", " + lava + " points in lava";
     }
 
     public List<Site> places() {

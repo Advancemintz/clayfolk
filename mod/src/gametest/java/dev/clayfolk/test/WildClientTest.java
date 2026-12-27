@@ -14,6 +14,7 @@ public final class WildClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext game) {
+        if (!Play.wanted(getClass())) return;
         for (String seed : SEEDS) {
             var builder = game.worldBuilder().setUseConsistentSettings(false).adjustSettings(w -> {
                 w.setSeed(seed);

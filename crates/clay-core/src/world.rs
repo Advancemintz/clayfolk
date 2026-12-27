@@ -264,6 +264,10 @@ impl World {
         got
     }
 
+    pub fn deposit_count(&self) -> usize {
+        self.map.deposits.len()
+    }
+
     pub fn starting_clay(&self) -> i64 {
         self.start
     }
