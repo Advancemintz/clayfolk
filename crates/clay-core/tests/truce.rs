@@ -186,6 +186,17 @@ fn one_survivor_is_enough_but_none_is_not() {
 }
 
 #[test]
+fn losses_at_home_do_not_reach_the_envoys() {
+    let mut w = rivals(0);
+    let (_, party, _) = send(&mut w);
+    let people = w.cities[0].population();
+    w.act(Act::Borrow { city: 0, count: people - 4 });
+    assert_eq!(w.cities[0].population(), 4);
+    let home = w.cities[0].pos;
+    assert_eq!(trips(&mut w, home)[0]["party"].as_array().unwrap().len(), party.len());
+}
+
+#[test]
 fn envoys_who_are_turned_away_come_home() {
     let mut w = rivals(100);
     w.map.cfg.diplomacy.least_percent = 0;

@@ -497,9 +497,11 @@ impl City {
 
     fn remove_random(&mut self) {
         debug_assert!(self.pop > 0);
+        // Envoys are far away from whatever happens here.
+        let others = self.pop > self.jobs[Job::Envoy as usize];
         loop {
             let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
-            if self.soldiers.job[i] != Job::Dead {
+            if self.soldiers.job[i] != Job::Dead && !(others && self.soldiers.job[i] == Job::Envoy) {
                 return self.remove_soldier(i);
             }
         }
