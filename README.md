@@ -171,7 +171,7 @@ The target is 2,000 us (2 ms). This covers city and stray logic only. The next t
 
 A whole tick is 50 ms, so the slowest ones could cause a small hitch. This does not include Minecraft's own handling of the soldiers sent to meet players. Several players at different cities have not been measured.
 
-That was before walls and giants. Two runs of the clay seed with a thick wall and a long one built as well gave a mean of 0.7 and 0.8 ms and a slowest tick of 15 and 33 ms, none of the slow ticks spent on walls. On flat ground, planning and building a wall took 2 to 11 ms in its slowest tick, and most ticks took under 1 ms. Finished walls are ordinary blocks and cost nothing more.
+That was before walls and giants. Two runs of the clay seed with a thick wall and a long one built as well gave a mean of 0.7 and 0.8 ms and a slowest tick of 15 and 33 ms, none of the slow ticks spent on walls. On flat ground, planning and building a wall took 2 to 11 ms in its slowest tick, and most ticks took under 1 ms. Finished walls are ordinary blocks and cost nothing more. With streets and roads as well, one run of the clay seed gave a mean of 1.0 ms and a slowest tick of 23 ms. Planning a leg of road took up to 18 ms there.
 
 **Drawing.** The sample village is 265 blocks holding 3,247 pieces. It draws 4,859 faces instead of 19,482, because hidden faces are skipped and touching ones are merged. Working them all out takes 4 to 8 ms, and only happens when something changes.
 

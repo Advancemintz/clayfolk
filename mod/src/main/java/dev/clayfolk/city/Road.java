@@ -48,7 +48,7 @@ public final class Road {
     /** The middle of it. Empty if there was no way through. */
     public final List<BlockPos> way;
     public int tier;
-    /** What it was before, and how many blocks have been changed since. */
+    /** What it was before, and how many blocks have been changed since: -1 once all have, so that nobody has to count again. */
     private int old, done;
     private List<Spot> spots;
     private double[][] line;
@@ -74,7 +74,7 @@ public final class Road {
     }
 
     public boolean finished() {
-        return done >= spots().size();
+        return done < 0 || done >= spots().size();
     }
 
     int left() {
@@ -93,7 +93,11 @@ public final class Road {
     boolean lay(ServerLevel level, Faction folk, boolean noisy) {
         Spot s = spots().get(done);
         if (!lay(level, folk, s, noisy)) return false;
-        done++;
+        if (++done >= spots().size()) {
+            done = -1;
+            spots = null;
+            line = null;
+        }
         return true;
     }
 

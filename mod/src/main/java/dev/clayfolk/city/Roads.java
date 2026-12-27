@@ -104,7 +104,7 @@ final class Roads {
         land.joins.add(Wall.key(s.center.getX(), s.center.getZ()));
         int x = (int) Math.floor(b.doorX()), z = (int) Math.floor(b.doorZ()), y = Ground.top(level, x, z);
         if (y == Ground.NONE) return List.of();
-        List<BlockPos> path = land.path(new BlockPos(x, y, z), s.center, 1500);
+        List<BlockPos> path = land.path(new BlockPos(x, y, z), s.center, 700);
         if (path == null) return List.of();
         int end = 1;
         while (end < path.size() - 1 && !streets.contains(Wall.key(path.get(end).getX(), path.get(end).getZ()))) end++;
