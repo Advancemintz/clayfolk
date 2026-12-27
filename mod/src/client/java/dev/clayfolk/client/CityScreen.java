@@ -12,9 +12,11 @@ import net.minecraft.world.item.Items;
 
 /** What you can tell about a city by crouching at its fire. */
 final class CityScreen extends Screen {
-    private static final int WIDTH = 232, HEIGHT = 194, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
+    private static final int WIDTH = 232, HEIGHT = 232, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
     private static final Item[] JOBS = {Items.CAMPFIRE, Items.STONE_SHOVEL, Items.CLAY_BALL, Items.BRICK, Items.SPYGLASS};
     private static final String[] JOB_NAMES = {"rest", "dig", "haul", "build", "scout"};
+
+    private static final String[] MEASURES = {"people", "food", "supply", "homes", "safety"};
 
     private final Packets.Card card;
 
@@ -51,6 +53,7 @@ final class CityScreen extends Screen {
         g.text(font, Component.translatable("screen.clayfolk.people", card.people()), x + 8, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.clay", card.clayBlocks()), x + 84, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.pieces", card.pieces()), x + 154, row, INK, false);
+        health(g, x + 8, y + 170);
         if (!card.golems().isEmpty()) {
             int golems = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.GOLEM.ordinal()).count();
             g.text(font, Component.translatable("screen.clayfolk.golems", card.golems().size() - golems, golems), x + 8, y + HEIGHT - 24, INK, false);
@@ -74,6 +77,25 @@ final class CityScreen extends Screen {
         bar(g, x + 10, y + 122);
         g.text(font, Component.translatable("screen.clayfolk.hint.1"), x + 8, y + 142, FAINT, false);
         g.text(font, Component.translatable("screen.clayfolk.hint.2"), x + 8, y + 153, FAINT, false);
+    }
+
+    /** How they are doing, and what they mean to do about it. */
+    private void health(GuiGraphicsExtractor g, int x, int y) {
+        g.fill(x, y - 3, x + WIDTH - 16, y - 2, 0xFFC9B89D);
+        int all = card.health().getFirst();
+        g.text(font, Component.translatable("screen.clayfolk.health", all), x, y + 3, shade(all), false);
+        Component plan = Component.translatable("plan.clayfolk." + card.plan());
+        g.text(font, plan, x + WIDTH - 16 - font.width(plan), y + 3, INK, false);
+        for (int i = 0; i < MEASURES.length; i++) {
+            int cx = x + i * 44, v = card.health().get(i + 1);
+            g.text(font, Component.translatable("screen.clayfolk.health." + MEASURES[i]), cx, y + 16, FAINT, false);
+            g.fill(cx, y + 27, cx + 38, y + 33, 0xFFC9B89D);
+            g.fill(cx, y + 28, cx + 38 * v / 100, y + 32, shade(v));
+        }
+    }
+
+    private static int shade(int v) {
+        return v < 35 ? 0xFFB5442E : v < 70 ? 0xFFB07A1E : 0xFF4B8236;
     }
 
     /** Trust, from fear on the left to friendship on the right. */

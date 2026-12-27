@@ -28,6 +28,7 @@ pub struct CityView<'a> {
     moulding: Option<(usize, u64, u64)>,
     /// stage it is for, pieces up, pieces in all, donated stone and wood waiting
     wall: (usize, i64, i64, i64, i64),
+    status: super::status::Status,
     relations: &'a [Relation],
 }
 
@@ -47,6 +48,7 @@ impl City {
             golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, map.cfg.walls.pieces[self.wall.tier], self.wall.stone, self.wall.wood),
+            status: self.status(&map.cfg),
             relations: &self.relations,
         }
     }

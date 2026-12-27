@@ -197,7 +197,7 @@ impl City {
         if self.active_holdings() == 0 {
             (self.pop / 2).max(1) // a desperate search
         } else if self.wants_clay(cfg) {
-            1 + self.pop / 20
+            (1 + self.pop / 20) * (1 + (self.plan == Plan::Gather) as i64)
         } else {
             0
         }

@@ -15,6 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls,
+    #[serde(default)] status: StatusCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -111,6 +112,29 @@ impl Default for Walls {
     }
 }
 
+// How cities judge themselves. This section may be left out of the file too.
+section!(StatusCfg {
+    weights: [i64; 5], food_days: i64, raid_days: i64, good: i64, low: i64, poor: i64,
+    patience_days: i64, host_health: i64, reach: i64, camp_gap: i64,
+});
+
+impl Default for StatusCfg {
+    fn default() -> Self {
+        StatusCfg {
+            weights: [25, 30, 25, 10, 10], // people, food, supply, homes, safety
+            food_days: 10,     // clay in store for this long is a full score
+            raid_days: 10,     // to feel safe again after losing a fight at home
+            good: 70,          // health to spare clay for wars of choice
+            low: 50,           // food or supply below this comes before anything else
+            poor: 35,          // health at which they look for a friend to join
+            patience_days: 2,  // this long in a row, or at once after a lost fight
+            host_health: 50,   // friends worse off than this cannot take anyone in
+            reach: 2500,       // blocks they will walk
+            camp_gap: 90,      // where they camp if they cannot move in after all
+        }
+    }
+}
+
 impl Golems {
     /// Pieces of clay in a new one.
     pub fn cost(&self, kind: usize) -> i64 {
@@ -141,6 +165,7 @@ impl Config {
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
+            (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),

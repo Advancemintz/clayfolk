@@ -4,11 +4,13 @@ mod giants;
 pub mod golems;
 mod growth;
 mod jobs;
+pub mod status;
 pub mod walls;
 mod war;
 
 pub use giants::CityView;
 use golems::{Force, Golem, Moulding};
+use status::{Plan, Refugees};
 use walls::Wall;
 
 use crate::world::{Map, Pos, distance};
@@ -45,6 +47,9 @@ pub enum Kind {
     Rival { owner: u32, dep: u32 },
     Join { members: i64, stock: i64 },
     Ambush { members: i64, stock: i64 },
+    /// A friend who will take them in.
+    Refuge { to: u32, pos: Pos },
+    Refugees(Box<Refugees>),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -106,6 +111,10 @@ pub enum Msg {
     Rival { reach: i64 },
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
+    /// Looking for a friend within this distance to move in with.
+    Refuge { reach: i64 },
+    /// Arrived at that friend's city, all of them.
+    Merge { to: u32 },
     Send { to: u32, kind: Kind },
 }
 
@@ -175,6 +184,12 @@ pub struct Totals {
     pub golems: u32,
     #[serde(default)]
     pub golems_fallen: u32,
+    /// Gave up their city to live with friends.
+    #[serde(default)]
+    pub merged: u32,
+    /// Soldiers taken in from friends who did.
+    #[serde(default)]
+    pub sheltered: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -234,6 +249,19 @@ pub struct City {
     moulding: Option<Moulding>,
     #[serde(default)]
     wall: Wall,
+    #[serde(default)]
+    plan: Plan,
+    /// Days in a row that things have looked hopeless.
+    #[serde(default)]
+    failing_days: i64,
+    /// When raiders last won here.
+    #[serde(default)]
+    beaten_at: Option<u64>,
+    /// Waiting to hear of a friend to join.
+    #[serde(default)]
+    seeking: bool,
+    #[serde(default)]
+    bound_for: Option<u32>,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -252,6 +280,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None,
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -349,6 +378,8 @@ impl City {
                 Kind::Ambush { members, stock } => self.ambushed(&map.cfg, members, stock),
                 Kind::Raid(r) => self.defend(map, *r),
                 Kind::RaidBack(r) => self.raid_back(map, *r),
+                Kind::Refuge { to, pos } => self.refuge(map, to, pos),
+                Kind::Refugees(r) => self.take_in(&map.cfg, *r),
                 Kind::Moulded => self.moulded(&map.cfg),
                 Kind::Rival { owner, dep } => {
                     self.war_target.get_or_insert((owner, dep));
@@ -482,6 +513,7 @@ impl City {
                 Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } => *pieces,
                 Kind::Raid(r) => r.party * body + clay(&r.golems),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
+                Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + clay(&r.golems),
                 _ => 0,
             };
@@ -509,6 +541,9 @@ impl City {
                 add(v);
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
+        }
+        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from)] {
+            add(v);
         }
         for h in &self.holdings {
             add(h.dep as i64);

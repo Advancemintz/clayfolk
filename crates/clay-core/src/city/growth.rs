@@ -4,11 +4,19 @@ use super::*;
 impl City {
     pub(super) fn daily(&mut self, map: &Map) {
         let cfg = &map.cfg;
+        if self.collapsed_at.is_some() {
+            return; // moved in with friends since
+        }
         self.eaten_today = 0;
         self.night_hunt(cfg);
         self.pay_upkeep(cfg);
         let too_few = self.population() + self.births < cfg.predators.give_up_below;
-        if self.stage == 0 && too_few && self.away == 0 && self.births == 0 {
+        // Too few to hold a camp. They ask their friends first, and wait a day
+        // for an answer before they scatter.
+        let unheard = std::mem::take(&mut self.seeking);
+        if self.stage == 0 && too_few && self.away == 0 && self.births == 0 && self.bound_for.is_none()
+            && (unheard || !self.seek_refuge(cfg))
+        {
             self.dismiss(self.pop);
         }
         if self.pop == 0 && self.births == 0 && self.away == 0 {
@@ -16,13 +24,24 @@ impl City {
         }
         self.at(self.now + cfg.world.day_ticks, Kind::Daily);
         self.update_stage(cfg);
+        self.decide(cfg);
         self.consider_birth(cfg);
         self.mend_golems(cfg);
-        self.consider_golem(cfg);
+        if !matches!(self.plan, Plan::Gather | Plan::Join) {
+            self.consider_golem(cfg);
+        }
         self.consider_claim(map);
+        // Clay of their own is better, if they know where to find it.
+        if self.plan == Plan::Join {
+            self.seek_refuge(cfg);
+        }
         if !self.marching {
-            self.consider_raid(map);
-            self.consider_war(cfg);
+            if self.plan != Plan::Recover {
+                self.consider_raid(map);
+            }
+            if self.plan == Plan::Grow {
+                self.consider_war(cfg);
+            }
             self.consider_wall(cfg);
         }
     }
@@ -82,8 +101,14 @@ impl City {
     }
 
     fn collapse(&mut self) {
-        self.collapsed_at = Some(self.now);
         self.news.push(News::Fell { city: self.id });
+        self.end();
+    }
+
+    /// Nobody lives here any more.
+    pub(super) fn end(&mut self) {
+        self.collapsed_at = Some(self.now);
+        self.bound_for = None;
         self.stage = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
@@ -205,12 +230,16 @@ impl City {
             return self.send(Msg::Release { dep, pieces });
         }
         if moving {
-            self.depart(map, dep);
+            // Settle a short walk from the clay, on the side they came from.
+            self.depart(map, map.deposits[dep as usize].pos, 40);
+            self.totals.moves += 1;
+            self.news.push(News::Moved { city: self.id });
         }
         self.add_holding(map, dep, pieces);
     }
 
-    fn depart(&mut self, map: &Map, dep: u32) {
+    /// Packs up and marches to within `gap` of a place.
+    pub(super) fn depart(&mut self, map: &Map, to: Pos, gap: i64) {
         let m = &map.cfg.moving;
         for i in 0..self.soldiers.job.len() {
             if self.soldiers.job[i] != Job::Dead {
@@ -225,11 +254,9 @@ impl City {
             + self.leave_wall() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.marching = true;
-        self.totals.moves += 1;
 
-        // Settle a short walk from the clay, on the side they came from.
-        let (to, dist) = (map.deposits[dep as usize].pos, distance(self.pos, map.deposits[dep as usize].pos));
-        let gap = dist.min(40);
+        let dist = distance(self.pos, to);
+        let gap = dist.min(gap);
         let from = self.pos;
         let d = dist.max(1);
         self.pos = (to.0 + (self.pos.0 - to.0) * gap / d, to.1 + (self.pos.1 - to.1) * gap / d);
@@ -237,7 +264,6 @@ impl City {
         let arrive = self.now + ticks.max(1) as u64;
         self.at(arrive, Kind::Arrive);
         self.march = Some((from, self.now, arrive));
-        self.news.push(News::Moved { city: self.id });
         self.stage = 0;
         self.wildness = self.rng.below(201);
         self.war_target = None;
@@ -254,5 +280,9 @@ impl City {
             }
         }
         self.update_stage(cfg);
+        // If the friends are gone by now, this is a camp like any other.
+        if let Some(to) = self.bound_for.take() && self.collapsed_at.is_none() {
+            self.send(Msg::Merge { to });
+        }
     }
 }

@@ -368,6 +368,27 @@ impl World {
                         self.cities[from as usize].link(&self.map.cfg.walls, to, end);
                     }
                 }
+                Msg::Refuge { reach } => {
+                    let a = &self.cities[from as usize];
+                    let cfg = &self.map.cfg;
+                    // The nearest friend who is doing well and has beds for all.
+                    let best = self.cities.iter()
+                        .filter(|c| c.id != from && c.faction == a.faction && c.collapsed_at.is_none())
+                        .map(|c| (distance(a.pos, c.pos), c.id)).filter(|c| c.0 <= reach)
+                        .filter(|c| self.cities[c.1 as usize].has_room(cfg, a.population())).min();
+                    if let Some((_, to)) = best {
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Refuge { to, pos });
+                    }
+                }
+                Msg::Merge { to } => {
+                    let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
+                    if b.has_room(&self.map.cfg, a.population()) && distance(a.pos, b.pos) <= self.map.cfg.status.camp_gap + 3
+                        && let Some(guests) = self.cities[from as usize].merge()
+                    {
+                        self.post(to, self.now, Kind::Refugees(Box::new(guests)));
+                    }
+                }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
                 Msg::Stray { members, stock } => {
                     let pos = self.cities[from as usize].pos;

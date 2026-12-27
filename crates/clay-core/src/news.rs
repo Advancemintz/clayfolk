@@ -10,6 +10,10 @@ pub enum News {
     Stage { city: u32, stage: usize },
     Moved { city: u32 },
     Fell { city: u32 },
+    /// Set out to live with a friend.
+    Leaving { city: u32, to: u32 },
+    /// Friends moved in.
+    Joined { city: u32, from: u32, people: i64 },
     /// `from` is empty when the attackers were strays. The last two list the
     /// kinds of golem on each side at the start.
     Raid {

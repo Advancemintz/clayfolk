@@ -363,6 +363,12 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 - Servers can disable theft and roping. Thieves never take named or enchanted gear.
 - Other structures: kiln, snail-mail post, rail lines and one wonder per city (lighthouse, library or colosseum).
 
+## 14b. City status
+
+**[User]** Each city counts its people, resources, buildings and so on to judge its overall health, and uses that to decide what to do. One that was just raided or has no new supplies tries to travel to another city of its faction and join it.
+
+**Built:** `city/status.rs` in the core. `City::status` gives the scores, `decide` picks the plan each day, and `Msg::Refuge` and `Msg::Merge` in `world.rs` find the friend and move everyone in. The game reads it from the city view. Numbers have defaults in `config.rs` (`StatusCfg`) until `[status]` is added to `balance.toml`.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.

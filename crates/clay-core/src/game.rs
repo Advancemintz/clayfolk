@@ -59,6 +59,7 @@ pub struct View<'a> {
     /// number, x, z, pieces left in the ground, owner or -1
     deposits: Vec<(u32, i64, i64, i64, i64)>,
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
+    #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
     news: Vec<News>,
 }

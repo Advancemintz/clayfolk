@@ -28,7 +28,7 @@ The quickest look: make a new creative world with cheats, type `/clayfolk goto`,
 
 | To do this | Do this |
 |---|---|
-| See a camp's people, clay and opinion of you | Right-click its fire with an empty hand |
+| See a camp's people, clay, health and opinion of you | Right-click its fire with an empty hand |
 | Give it something | Right-click the fire with clay, stone or wood. Stone and wood show up in its next walls |
 | Send a companion to live there | Right-click the fire with it |
 | Greet them | Crouch twice, quickly |
@@ -68,6 +68,18 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
 - Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
+
+Every city keeps an eye on how it is doing. Its fire shows its health, made up of five scores: people, clay in store, clay it can still dig, homes, and safety since the last lost raid. Once a day it picks a plan from them:
+
+| Plan | When | What changes |
+|---|---|---|
+| Growing | It is healthy | It may start wars of its own |
+| Getting by | Nothing is wrong | Nothing special |
+| Looking for clay | Its store or supply is low | More scouts, and no new giants |
+| Recovering | It lost a raid in the last 5 days | It stays home and mends its walls faster |
+| Looking for friends | It is failing, for 2 days or right after a lost raid | It moves in with the nearest healthy city of its faction with room |
+
+A camp that knows of better clay goes there first. Movers take their giants and what clay they can carry. If their friends are gone or full when they arrive, they camp nearby.
 
 They wear paths into the ground, from the fire to every door and out to their clay pits:
 
