@@ -80,7 +80,7 @@ public final class LoadTests {
                 .thenExecute(() -> {
                     double mean = report("three cities, each with a war party out");
                     describe(cities);
-                    Clayfolk.LOG.info(String.format(java.util.Locale.ROOT, "Audit load: Clayfolk's own part: %.2f ms on average, %.1f ms at most", cities.pace()[0], cities.pace()[1]));
+                    Clayfolk.LOG.info(String.format(java.util.Locale.ROOT, "Audit load: Clayfolk's own part: %.2f ms on average, %.1f ms at most (mostly %s)", cities.pace().mean(), cities.pace().slowest(), cities.pace().blame()));
                     int people = people(cities);
                     long factions = cities.seen().cities().values().stream().filter(CoreView.City::alive).map(CoreView.City::faction).distinct().count();
                     test.assertTrue(people >= 200, "only " + people + " people were in view");

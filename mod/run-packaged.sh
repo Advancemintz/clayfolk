@@ -9,13 +9,11 @@ dir=build/run/packaged
 rm -rf "$dir/mods" "$dir/world" "$dir/gametestworld"
 mkdir -p "$dir/mods" "$dir/.fabric/server"
 get() { [ -f "$2" ] || { curl -fsSL -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
-server=$(python3 - "$mc" <<'P'
-import json, sys, urllib.request as u
-get = lambda x: json.load(u.urlopen(x))
-versions = get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")["versions"]
-print(get(next(v["url"] for v in versions if v["id"] == sys.argv[1]))["downloads"]["server"]["url"])
-P
-)
+python=$(command -v python3 || command -v python)
+# Reads the answer to $1 as JSON and prints the expression $2 about it.
+json() { curl -fsSL "$1" | "$python" -c "import json, sys; d = json.load(sys.stdin); print($2)" | tr -d '\r'; }
+version=$(json https://piston-meta.mojang.com/mc/game/version_manifest_v2.json "next(v['url'] for v in d['versions'] if v['id'] == '$mc')")
+server=$(json "$version" "d['downloads']['server']['url']")
 get "$server" "$dir/.fabric/server/$mc-server.jar"
 get "https://meta.fabricmc.net/v2/versions/loader/$mc/$loader/2.0.1/server/jar" "$dir/launch.jar"
 get "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$api/fabric-api-$api.jar" "$dir/fabric-api.jar"

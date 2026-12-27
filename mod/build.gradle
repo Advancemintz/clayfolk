@@ -88,6 +88,87 @@ loom.runs {
 	}
 }
 
+// A dedicated server and two real clients at the same camp, as three processes.
+loom.runs {
+	def duo = { run, dir ->
+		run.source sourceSets.gametest
+		run.runDir "build/run/$dir"
+		run.vmArgs "-Dclayfolk.duo=true", "-Dclayfolk.duo.server=localhost:25599", "-Xmx2G"
+		run.ideConfigGenerated false
+	}
+	duoServer {
+		server()
+		duo(it, "duoServer")
+		programArgs "--nogui"
+	}
+	bench {
+		server()
+		source sourceSets.gametest
+		runDir "build/run/bench"
+		ideConfigGenerated false
+		vmArgs "-Dclayfolk.bench=" + (System.getenv("CLAYFOLK_BENCH") ?: "crowd"), "-Xmx4G"
+		if (System.getenv("CLAYFOLK_AT")) vmArgs "-Dclayfolk.core=/missing/core", "-Dclayfolk.bench.at=" + System.getenv("CLAYFOLK_AT")
+		programArgs "--nogui"
+	}
+	["Ana", "Ben"].each { who ->
+		create("duo$who") {
+			client()
+			duo(it, "duo$who")
+			programArgs "--username", who, "--width", "640", "--height", "360"
+		}
+	}
+}
+// What a run task would start, for starting several at once.
+def command(run) {
+	run.writeArgFile() // loom keeps its own options there
+	def java = run.javaLauncher.present ? run.javaLauncher.get().executablePath.asFile : new File(System.getProperty("java.home"), "bin/java")
+	return ([java] + run.allJvmArgs + ["-cp", run.classpath.asPath, run.mainClass.get()] + run.args + run.argumentProviders.collectMany { it.asArguments() }).collect { it.toString() }
+}
+// Real dedicated servers need Minecraft's EULA accepted, which only the person running them can do.
+def accepted(dir) {
+	if (System.getenv("CLAYFOLK_EULA") != "true") throw new GradleException("This starts a real Minecraft server. If you accept Minecraft's EULA (https://aka.ms/MinecraftEULA), set CLAYFOLK_EULA=true")
+	file("$dir/eula.txt").text = "eula=true\n"
+}
+tasks.register("duoTest") {
+	// Whatever loom does before a game, but not the games themselves.
+	dependsOn { ["runDuoServer", "runDuoAna", "runDuoBen"].collectMany { tasks.getByName(it).taskDependencies.getDependencies(null) } }
+	doLast {
+		def games = ["duoServer", "duoAna", "duoBen"].collect { name ->
+			def run = tasks.getByName("run" + name.capitalize())
+			def dir = file("build/run/$name")
+			delete "$dir/world"
+			mkdir dir
+			if (name == "duoServer") {
+				accepted(dir)
+				file("$dir/server.properties").text = "online-mode=false\nwhite-list=false\nenforce-whitelist=false\nserver-port=25599\nserver-ip=127.0.0.1\nlevel-seed=clay\nview-distance=8\nsimulation-distance=8\nspawn-protection=0\nallow-flight=true\nmax-tick-time=-1\n"
+			} else {
+				file("$dir/options.txt").text = "onboardAccessibility:false\nskipMultiplayerWarning:true\ntutorialStep:none\nrenderDistance:8\nmaxFps:10\nsoundCategory_master:0.0\npauseOnLostFocus:false\n"
+			}
+			new ProcessBuilder(command(run)).directory(dir).redirectErrorStream(true).redirectOutput(file("$dir/output.txt")).start()
+		}
+		try {
+			if (!games[0].waitFor(6, java.util.concurrent.TimeUnit.MINUTES)) throw new GradleException("The two-player test took too long")
+		} finally {
+			games.each { it.destroy() }
+		}
+		def said = file("build/run/duoServer/output.txt").readLines().findAll { it.contains("DUO") }
+		said.each { println it }
+		if (!said.any { it.contains("DUO PASSED") }) throw new GradleException("The two-player test failed: see build/run/duo*/output.txt")
+	}
+}
+
+// Tick times on a fresh dedicated server, with stand-in players.
+tasks.named("runBench") {
+	doFirst {
+		def dir = file("build/run/bench")
+		delete "$dir/world"
+		mkdir dir
+		accepted(dir)
+		file("$dir/server.properties").text = "online-mode=false\nserver-port=25598\nserver-ip=127.0.0.1\nlevel-seed=" + (System.getenv("CLAYFOLK_SEEDS") ?: "clay") + "\nview-distance=10\nsimulation-distance=10\nmax-tick-time=-1\npause-when-empty-seconds=-1\n"
+	}
+}
+tasks.register("bench") { dependsOn "runBench" }
+
 // Drives the core from plain Java, without Minecraft.
 tasks.register("bridgeCheck", JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath

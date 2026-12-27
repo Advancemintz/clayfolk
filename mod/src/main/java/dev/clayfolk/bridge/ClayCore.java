@@ -14,6 +14,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
@@ -57,7 +58,11 @@ public final class ClayCore implements AutoCloseable {
      */
     public static ClayCore start(String config, String how, byte[] saved) throws IOException {
         String file = System.getProperty("clayfolk.core");
-        return start(load(file == null ? null : Path.of(file)), config, how, saved);
+        try {
+            return start(load(file == null ? null : Path.of(file)), config, how, saved);
+        } catch (InvalidPathException e) {
+            throw new IOException("-Dclayfolk.core is not a file name: " + file, e);
+        }
     }
 
     /** How to start a new world. {@code land} is a square of '1' for dry and '0' for wet, or empty. */
@@ -96,8 +101,7 @@ public final class ClayCore implements AutoCloseable {
     private static synchronized Library load(Path file) throws IOException {
         if (library != null) return library;
         try {
-            Path path = file != null ? file : NativeFiles.unpack();
-            SymbolLookup symbols = SymbolLookup.libraryLookup(path, Arena.global());
+            SymbolLookup symbols = file != null ? open(file) : openBundled();
             Linker linker = Linker.nativeLinker();
             int version = (int) bind(linker, symbols, "clay_version", FunctionDescriptor.of(JAVA_INT)).invokeExact();
             if (version != VERSION) {
@@ -114,8 +118,37 @@ public final class ClayCore implements AutoCloseable {
         } catch (IOException e) {
             throw e;
         } catch (Throwable t) {
-            throw new IOException("Could not load the Clayfolk core", t);
+            throw new IOException("Could not load the Clayfolk core on " + machine() + ": " + reason(t), t);
         }
+    }
+
+    private static SymbolLookup openBundled() throws IOException {
+        IOException failed = null;
+        for (Path place : NativeFiles.places()) {
+            try {
+                return open(NativeFiles.unpack(place));
+            } catch (IOException e) {
+                if (failed == null) failed = e;
+                else failed.addSuppressed(e);
+            }
+        }
+        throw failed;
+    }
+
+    private static SymbolLookup open(Path path) throws IOException {
+        try {
+            return SymbolLookup.libraryLookup(path, Arena.global());
+        } catch (IllegalArgumentException e) { // what Java throws for a library the system refuses
+            throw new IOException("Could not load the Clayfolk core on " + machine() + ": the system refused " + path, e);
+        }
+    }
+
+    private static String machine() {
+        return System.getProperty("os.name") + " (" + System.getProperty("os.arch") + ")";
+    }
+
+    private static String reason(Throwable t) {
+        return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
     }
 
     private static MethodHandle bind(Linker linker, SymbolLookup symbols, String name, FunctionDescriptor type) throws IOException {

@@ -9,6 +9,8 @@ import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.TradeMatEntity;
+import dev.clayfolk.mini.MiniBlockEntity;
+import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.net.Packets;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,6 +36,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
@@ -53,6 +57,8 @@ public final class Cities {
     /** How far from a player a city becomes real, and how far it is still sent. */
     private static final int NEAR = 112, SENT = 160;
     private static final int LAND_CELLS = 100, LOOK_EVERY = 10, DAY = 24_000;
+    /** The most time a tick may spend on catching up with buildings, and on one of the {@link #bigJobs}. */
+    private static final long BUILD_NANOS = 1_500_000, SLICE_NANOS = 1_000_000;
     private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
 
     private ClayCore core;
@@ -65,13 +71,19 @@ public final class Cities {
     private long clock;
     private long lastDaytime = -1;
     private JsonArray acts = new JsonArray();
-    private final Map<UUID, Map<Integer, byte[]>> sent = new HashMap<>();
+    /** The last each player was told about each city. */
+    private final Map<UUID, Map<Integer, Packets.City>> sent = new HashMap<>();
     /** Places that were all water, and soldiers already struck this moment. */
     private final Set<Integer> nowhere = new HashSet<>();
     private final Set<Long> struck = new HashSet<>();
     private boolean raining;
-    private long ticks, spent, slowest;
-    private boolean routed;
+    private final Pace pace = new Pace();
+    /** The path being looked for, and who it is for. */
+    private Route.Search search;
+    private Site searcher;
+    private int searchedHolding;
+    private Builder.Survey survey;
+    private Pit.Opening opening;
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
 
@@ -89,6 +101,7 @@ public final class Cities {
             boolean fresh = save.core.length == 0;
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
+            view = ready();
             // Their mornings are Minecraft's mornings.
             if (fresh) core.tick((int) Math.floorMod(level.getDefaultClockTime(), (long) DAY));
             clock = core.status().wantedTick();
@@ -96,6 +109,20 @@ public final class Cities {
         } catch (IOException | IllegalStateException e) {
             pause(e.getMessage(), e);
         }
+    }
+
+    /** Does everything once before anyone is playing, because the first time is slow while Java gets going. */
+    private CoreView ready() {
+        Builder.ready();
+        Soldier someone = new Soldier(0, 0, Soldier.REST, -1, 0, 0, 1);
+        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, List.of(Vec3.ZERO), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
+        nowhere.pose(someone, 0);
+        Packets.write(nowhere, List.of(someone));
+        new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
+        // Made, but never put in the world.
+        FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);
+        EntityTypes.FOX.create(level, EntitySpawnReason.LOAD);
+        return CoreView.parse(insist(() -> core.view("{\"cities\":[0],\"spots\":[],\"range\":0}")));
     }
 
     public void stop() {
@@ -123,12 +150,12 @@ public final class Cities {
         while (true) {
             T answer = ask.get();
             if (answer != null) return answer;
-            if (System.nanoTime() > limit) throw new IllegalStateException("the simulation did not answer in time to be saved");
+            if (System.nanoTime() > limit) throw new IllegalStateException("the simulation did not answer in time");
             try {
                 Thread.sleep(1);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new IllegalStateException("interrupted while saving");
+                throw new IllegalStateException("interrupted while waiting for the simulation");
             }
         }
     }
@@ -139,7 +166,19 @@ public final class Cities {
         Clayfolk.LOG.error("Clayfolk cities are paused: {}", reason, cause);
     }
 
+    /** Takes down what clients still show, or paused cities would stand there frozen. */
+    private void forget() {
+        sent.forEach(this::forget);
+    }
+
+    private void forget(UUID id, Map<Integer, Packets.City> had) {
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+        if (p == null || !ServerPlayNetworking.canSend(p, Packets.Gone.TYPE)) return;
+        for (int city : had.keySet()) ServerPlayNetworking.send(p, new Packets.Gone(city));
+    }
+
     private void close() {
+        forget();
         view = CoreView.EMPTY;
         acts = new JsonArray();
         sent.clear();
@@ -148,7 +187,11 @@ public final class Cities {
         director.clear();
         wildlife.clear();
         raining = false;
-        ticks = spent = slowest = 0;
+        search = null;
+        searcher = null;
+        survey = null;
+        opening = null;
+        pace.clear();
         lastDaytime = -1;
         if (core == null) return;
         ClayCore c = core;
@@ -193,37 +236,20 @@ public final class Cities {
 
     // ---- Every tick ----
 
-    private final StringBuilder marks = new StringBuilder();
-    private String step = "";
-    private long marked;
-
     public void tick() {
         if (core == null) return;
-        long began = System.nanoTime();
+        pace.begin();
         run();
-        long took = System.nanoTime() - began;
-        ticks++;
-        spent += took;
-        slowest = Math.max(slowest, took);
-        mark("");
-        if (took > 100_000_000L) Clayfolk.LOG.warn("A tick took {} ms:{}", took / 1_000_000, marks);
-        marks.setLength(0);
+        pace.end();
+        if (pace.last() > 100) Clayfolk.LOG.warn("A tick took {} ms:{}", Math.round(pace.last()), pace.parts());
     }
 
-    /** Milliseconds of the game's own time used since the world opened: average and slowest tick. */
-    public double[] pace() {
-        return new double[] {ticks == 0 ? 0 : spent / 1e6 / ticks, slowest / 1e6};
-    }
-
-    private void mark(String next) {
-        long t = System.nanoTime();
-        if (!step.isEmpty() && t - marked > 5_000_000L) marks.append(' ').append(step).append(' ').append((t - marked) / 1_000_000).append(" ms;");
-        marked = t;
-        step = next;
+    /** How much of the game's own time this has used since the world opened. */
+    public Pace pace() {
+        return pace;
     }
 
     private void run() {
-        mark("the core");
         try {
             long daytime = level.getDefaultClockTime(), jumped = lastDaytime < 0 ? 1 : daytime - lastDaytime;
             lastDaytime = daytime;
@@ -232,25 +258,30 @@ public final class Cities {
             advance(steps);
             if (core == null) return;
             flush();
-            mark("looking");
+            pace.lap("passing messages on");
             long now = level.getGameTime();
             if (now % LOOK_EVERY == 0) look();
-            routed = false;
-            mark("building and paths");
+            bigJobs();
+            long until = System.nanoTime() + BUILD_NANOS;
             for (Site s : sites()) {
                 CoreView.City c = view.cities().get(s.city);
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
-                Builder.work(level, s, c);
+                Builder.work(level, s, c, until);
+                pace.lap("building");
                 if (now % 10 == 5) route(s, c);
+                pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 if (now % 7 == 0) smoke(s);
+                pace.lap("gifts and drawings");
             }
-            mark("soldiers and animals");
             if (now % 5 == 3) stomp();
+            pace.lap("feet");
             if (now % 20 == 11) director.think();
             director.tick();
+            pace.lap("dealing with players");
             wildlife.tick(level);
+            pace.lap("wildlife");
         } catch (IllegalStateException e) {
             pause(e.getMessage(), e);
         }
@@ -309,15 +340,27 @@ public final class Cities {
         ask.add("spots", spots);
         ask.addProperty("range", SENT + 40);
         String answer = core.view(ask.toString());
+        pace.lap("asking the core");
         if (answer == null) return; // still busy: look again in a moment
         view = CoreView.parse(answer);
+        pace.lap("reading the answer");
         struck.clear();
         for (JsonObject n : view.news()) tell(n);
+        pace.lap("news");
         settle(players);
+        pace.lap("placing a city");
         dig();
+        pace.lap("clay pits");
         weather();
-        for (ServerPlayer p : players) send(p);
-        sent.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
+        Map<Integer, byte[]> bodies = new HashMap<>();
+        for (ServerPlayer p : players) send(p, bodies);
+        pace.lap("telling clients");
+        // Off to another dimension, or gone. A city can fall before they are back.
+        sent.entrySet().removeIf(e -> {
+            if (level.getPlayerByUUID(e.getKey()) != null) return false;
+            forget(e.getKey(), e.getValue());
+            return true;
+        });
     }
 
     /** Gives cities near players a place in the world, and clears up after ones that left. */
@@ -336,29 +379,63 @@ public final class Cities {
         for (CoreView.City c : view.cities().values()) {
             if (!c.alive() || site(c.id()) != null || nowhere.contains(c.id())) continue;
             BlockPos at = new BlockPos(worldX(c.x()), 0, worldZ(c.z()));
-            if (players.stream().noneMatch(p -> Math.hypot(p.getX() - at.getX(), p.getZ() - at.getZ()) < NEAR) || !loaded(at, 44)) continue;
-            Site s = Builder.settle(level, c, at.getX(), at.getZ());
+            if (players.stream().noneMatch(p -> Math.hypot(p.getX() - at.getX(), p.getZ() - at.getZ()) < NEAR) || !loaded(at, Builder.Survey.REACH)) continue;
+            if (survey == null) survey = new Builder.Survey(level, c, at); // one at a time
+        }
+    }
+
+    private void surveyOn() {
+        // They may have died out, moved, or been left behind meanwhile.
+        CoreView.City c = view.cities().get(survey.city.id());
+        boolean going = c != null && c.alive() && c.x() == survey.city.x() && c.z() == survey.city.z() && loaded(survey.near, Builder.Survey.REACH);
+        if (going && !survey.look(SLICE_NANOS)) return;
+        if (going) {
+            Site s = survey.site();
             if (s == null) {
                 nowhere.add(c.id());
-                continue;
+            } else {
+                save.sites.add(s);
+                save.setDirty();
             }
-            save.sites.add(s);
-            save.setDirty();
         }
+        survey = null;
     }
 
     private void dig() {
         for (CoreView.Deposit d : view.deposits()) {
             Pit pit = pit(d.id());
-            BlockPos at = pit != null ? pit.center : new BlockPos(worldX(d.x()), 0, worldZ(d.z()));
-            if (!loaded(at, 12)) continue;
-            if (pit == null) {
-                pit = Pit.open(level, d.id(), at.getX(), at.getZ(), d.pieces());
-                save.pits.add(pit);
-                save.setDirty();
-            } else {
-                pit.dig(level, d.pieces());
+            if (pit != null) {
+                if (loaded(pit.center, 12)) pit.dig(level, d.pieces());
+                continue;
             }
+            BlockPos at = new BlockPos(worldX(d.x()), 0, worldZ(d.z()));
+            if (opening == null && loaded(at, Math.max(12, Pit.reach(d.pieces())))) opening = new Pit.Opening(level, d.id(), at, d.pieces()); // one at a time
+        }
+    }
+
+    private void openOn() {
+        if (!loaded(opening.near, opening.reach)) {
+            opening = null;
+            return;
+        }
+        Pit pit = opening.look(SLICE_NANOS);
+        if (pit == null) return;
+        save.pits.add(pit);
+        save.setDirty();
+        opening = null;
+    }
+
+    /** Jobs that take many times longer than a tick. Each tick does a little of one. */
+    private void bigJobs() {
+        if (survey != null) {
+            surveyOn();
+            pace.lap("placing a city");
+        } else if (opening != null) {
+            openOn();
+            pace.lap("clay pits");
+        } else if (search != null) {
+            searchOn();
+            pace.lap("finding paths");
         }
     }
 
@@ -384,26 +461,40 @@ public final class Cities {
             boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
             long t = level.getGameTime();
             boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level);
-            if (r != null && !moved && !blocked && (r.complete || t % 400 != 5)) continue;
-            if (routed) return; // one a tick is plenty
-            routed = true;
-            s.routes.put(h.index(), Route.find(level, s.center, x, z));
+            if (r != null && !moved && !blocked && (r.complete || t - r.when < 400)) continue;
+            if (search != null) return; // one at a time
+            search = new Route.Search(level, s.center, x, z);
+            searcher = s;
+            searchedHolding = h.index();
         }
+    }
+
+    private void searchOn() {
+        Route found = searcher.ruin ? null : search.look(SLICE_NANOS);
+        if (found == null && !searcher.ruin) return;
+        if (found != null) {
+            found.when = level.getGameTime();
+            searcher.routes.put(searchedHolding, found);
+        }
+        search = null;
+        searcher = null;
     }
 
     // ---- Telling clients ----
 
-    private void send(ServerPlayer p) {
-        Map<Integer, byte[]> had = sent.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+    /** {@code bodies} holds what has been written already, as it is the same for everyone. */
+    private void send(ServerPlayer p, Map<Integer, byte[]> bodies) {
+        Map<Integer, Packets.City> had = sent.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         Set<Integer> still = new HashSet<>();
         for (CoreView.City c : view.cities().values()) {
             Site s = site(c.id());
             if (s == null || s.ruin || !c.alive() || s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
             still.add(c.id());
-            byte[] body = Packets.write(scene(s, c), c.soldiers());
-            if (Arrays.equals(body, had.get(c.id()))) continue;
-            had.put(c.id(), body);
-            if (ServerPlayNetworking.canSend(p, Packets.City.TYPE)) ServerPlayNetworking.send(p, new Packets.City(clock - level.getGameTime(), body));
+            Packets.City now = new Packets.City(clock - level.getGameTime(), bodies.computeIfAbsent(c.id(), k -> Packets.write(scene(s, c), c.soldiers()))), last = had.get(c.id());
+            // Time can jump without anyone's orders changing, and clients must follow.
+            if (last != null && last.ahead() == now.ahead() && Arrays.equals(last.body(), now.body())) continue;
+            had.put(c.id(), now);
+            if (ServerPlayNetworking.canSend(p, Packets.City.TYPE)) ServerPlayNetworking.send(p, now);
         }
         for (Iterator<Integer> it = had.keySet().iterator(); it.hasNext(); ) {
             int id = it.next();
@@ -746,8 +837,8 @@ public final class Cities {
     }
 
     boolean loaded(BlockPos p, int r) {
-        for (int dx = -r; dx <= r; dx += Math.max(1, Math.min(r, 16))) {
-            for (int dz = -r; dz <= r; dz += Math.max(1, Math.min(r, 16))) if (!Ground.loaded(level, p.getX() + dx, p.getZ() + dz)) return false;
+        for (int x = p.getX() - r >> 4; x <= p.getX() + r >> 4; x++) {
+            for (int z = p.getZ() - r >> 4; z <= p.getZ() + r >> 4; z++) if (!Ground.loaded(level, x << 4, z << 4)) return false;
         }
         return true;
     }
@@ -804,6 +895,12 @@ public final class Cities {
         }).min((a, b) -> Double.compare(Math.hypot(a.getX() - x, a.getZ() - z), Math.hypot(b.getX() - x, b.getZ() - z))).orElse(null);
     }
 
+    /** Where a city is or would be, for tests. */
+    public BlockPos where(int city) {
+        CoreView.Brief b = view.all().get(city);
+        return new BlockPos(worldX(b.x()), 0, worldZ(b.z()));
+    }
+
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
     public boolean raid(ServerPlayer p) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
@@ -824,6 +921,10 @@ public final class Cities {
     public boolean attempt(ServerPlayer p, String approach) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 64);
         return at != null && director.begin(siteAt(at), p, approach);
+    }
+
+    public boolean paused() {
+        return core == null;
     }
 
     /** For tests. Null while cities are paused. */
@@ -860,12 +961,22 @@ public final class Cities {
         return List.copyOf(sites());
     }
 
+    /** What clients near each city should have, for tests. */
+    public List<byte[]> shared() {
+        List<byte[]> out = new ArrayList<>();
+        for (CoreView.City c : view.cities().values()) {
+            Site s = site(c.id());
+            if (s != null && c.alive()) out.add(Packets.write(scene(s, c), c.soldiers()));
+        }
+        return out;
+    }
+
     public CoreView seen() {
         return view;
     }
 
     public String describe() {
-        if (core == null) return "Clayfolk cities are paused: " + paused;
+        if (core == null) return "Clayfolk cities are paused: " + paused + ". The rest of the game is not affected, and saved cities are kept.";
         ClayCore.Status s = core.status();
         StringBuilder out = new StringBuilder("Clayfolk day " + s.tick() / DAY + ": " + s.cities() + " camps and cities, " + s.people() + " people, " + s.strays() + " strays");
         for (Site site : sites()) {
@@ -874,8 +985,7 @@ public final class Cities {
             out.append("\n").append(site.name()).append(" (").append(site.folk().title).append(") at ").append(site.center.toShortString())
                     .append(": ").append(c.people()).append(" people, ").append(site.piecesUp()).append(" pieces built");
         }
-        double[] pace = pace();
-        out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most", pace[0], pace[1]));
+        out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most (mostly %s)", pace.mean(), pace.slowest(), pace.blame()));
         return out.toString();
     }
 }
