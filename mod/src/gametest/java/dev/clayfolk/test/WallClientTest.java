@@ -1,0 +1,92 @@
+package dev.clayfolk.test;
+
+import dev.clayfolk.Clayfolk;
+import dev.clayfolk.city.Ring;
+import dev.clayfolk.city.Site;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+/** Takes pictures of each kind of wall and of the clay giants, on open ground. */
+public final class WallClientTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext game) {
+        try (TestSingleplayerContext world = game.worldBuilder().create()) {
+            game.getInput().resizeWindow(1600, 900);
+            var server = world.getServer();
+            server.runCommand("time set 1000");
+            server.runCommand("execute as @p run clayfolk goto");
+            for (int i = 0; server.computeOnServer(s -> Clayfolk.cities().places().isEmpty()); i++) {
+                if (i > 200) throw new AssertionError("no camp: " + server.computeOnServer(s -> Clayfolk.cities().describe()));
+                game.waitTicks(5);
+            }
+            Site site = server.computeOnServer(s -> Clayfolk.cities().places().getFirst());
+            BlockPos c = site.center;
+            server.runCommand("gamemode spectator @a");
+            for (String kind : new String[] {"fence", "earth", "stone", "great"}) {
+                server.runCommand("execute as @p at @s run clayfolk wall " + kind);
+                int tier = java.util.List.of("fence", "earth", "stone", "great").indexOf(kind) + 1;
+                for (int i = 0; !server.computeOnServer(s -> done(site, tier)); i++) {
+                    if (i > 200) throw new AssertionError("the " + kind + " wall never got finished: " + server.computeOnServer(s -> state(site)));
+                    game.waitTicks(5);
+                }
+                Clayfolk.LOG.info("Photographing the {} wall of {}", kind, site.name());
+                double out = site.ring().radius;
+                shoot(game, world, c, out + 8, 12, 0.9, new Vec3(0, 0, 0), "wall-" + kind);
+                shoot(game, world, c, out + 5, 2.5, 0.2, new Vec3(out, 0.5, 0), "wall-" + kind + "-gate");
+            }
+            // Giants are only at home to someone they can see.
+            server.runCommand("gamemode creative @a");
+            server.runCommand("execute as @p at @s run clayfolk giant golem");
+            server.runCommand("execute as @p at @s run clayfolk giant brute");
+            game.waitTicks(60);
+            shoot(game, world, c, 9, 0, 0.6, new Vec3(0, 1, 0), "giants");
+            server.runCommand("clayfolk skip 6");
+            server.runCommand("execute as @p at @s run clayfolk wall long");
+            game.waitTicks(200);
+            server.runCommand("gamemode spectator @a");
+            // Look along whichever long wall there is.
+            double way = server.computeOnServer(s -> {
+                var w = Clayfolk.cities().seen().longWalls();
+                if (w.isEmpty()) throw new AssertionError("no long wall");
+                return Math.atan2(w.getFirst().z1() - w.getFirst().z0(), w.getFirst().x1() - w.getFirst().x0());
+            });
+            Vec3 along = new Vec3(Math.cos(way), 0, Math.sin(way));
+            shoot(game, world, c, 12, 24, way + Math.PI, along.scale(50), "wall-long");
+            String said = server.computeOnServer(s -> Clayfolk.cities().describe());
+            Clayfolk.LOG.info("Walls: {}", said);
+        }
+        Clayfolk.LOG.info("Wall client test passed");
+    }
+
+    private static String state(Site s) {
+        Ring r = s.ring();
+        var c = Clayfolk.cities().seen().cities().get(s.city);
+        return (r == null ? "no ring" : "ring " + r.tier + ", " + r.standing() + " of " + r.columns.size()) + ", ruin " + s.ruin + ", core " + (c == null ? "silent" : c.wall());
+    }
+
+    private static boolean done(Site s, int tier) {
+        Ring r = s.ring();
+        return r != null && r.tier == tier && r.finished() && s.rings.size() == 1;
+    }
+
+    /** From {@code away} blocks out in direction {@code way}, above the ground there, looking at a point near the fire. */
+    private static void shoot(ClientGameTestContext game, TestSingleplayerContext world, BlockPos c, double away, double up, double way, Vec3 at, String name) {
+        Vec3 look = Vec3.atBottomCenterOf(c).add(at);
+        double x = c.getX() + 0.5 + Math.cos(way) * away, z = c.getZ() + 0.5 + Math.sin(way) * away;
+        double y = world.getServer().computeOnServer(s -> Math.max(c.getY(), s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) x, (int) z)) + up);
+        Vec3 d = look.subtract(x, y, z);
+        double yaw = Math.toDegrees(Math.atan2(d.z, d.x)) - 90, pitch = -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f %.1f %.1f", x, up == 0 ? y : y - 1.62, z, yaw, pitch));
+        game.waitTicks(40);
+        world.getConnection().waitForChunksRender();
+        game.getInput().pressKey(o -> o.keyToggleGui);
+        game.waitTicks(2);
+        game.takeScreenshot(name);
+        game.getInput().pressKey(o -> o.keyToggleGui);
+        game.waitTicks(1);
+    }
+}

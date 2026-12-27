@@ -302,6 +302,24 @@ public final class Wall {
         return (long) x << 32 | z & 0xFFFFFFFFL;
     }
 
+    /** Cuts out detours that come back right beside where they left. */
+    static List<BlockPos> straighten(List<BlockPos> path) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int i = 0; i < path.size(); i++) {
+            BlockPos p = path.get(i);
+            out.add(p);
+            // Never far enough to cut off a side of a whole ring.
+            for (int j = Math.min(i + 24, path.size() - 1); j > i + 1; j--) {
+                BlockPos q = path.get(j);
+                boolean beside = Math.abs(q.getX() - p.getX()) + Math.abs(q.getZ() - p.getZ()) == 1 && Math.abs(q.getY() - p.getY()) <= 2;
+                if (!beside) continue;
+                i = j - 1;
+                break;
+            }
+        }
+        return out;
+    }
+
     /** Joins neighbours up. {@code round} also joins the last to the first. */
     static List<Column> join(List<BlockPos> path, boolean round) {
         List<Column> out = new ArrayList<>();

@@ -127,7 +127,7 @@ final class Walls {
         private final Site site;
         private final Wall.Surveyor land;
         private final List<BlockPos> path = new ArrayList<>();
-        private final List<Integer> corners = new ArrayList<>();
+        private final List<BlockPos> corners = new ArrayList<>();
         private BlockPos first, last;
         private int next;
 
@@ -174,7 +174,7 @@ final class Walls {
                 else if (k < CORNERS) add(to);
             }
             last = to;
-            if (k < CORNERS) corners.add(path.size() - 1);
+            if (k < CORNERS) corners.add(to);
             return false;
         }
 
@@ -185,10 +185,17 @@ final class Walls {
 
         /** Gates on four sides, and towers between them on the better walls. */
         List<Wall.Column> finish() {
-            List<Wall.Column> wall = Wall.join(path, true);
-            for (int i = 1; i < corners.size(); i += 2) Wall.tower(wall, corners.get(i));
-            for (int i = 0; i < corners.size(); i += 4) Wall.gate(wall, corners.get(i));
+            List<BlockPos> way = Wall.straighten(path);
+            List<Wall.Column> wall = Wall.join(way, true);
+            for (int i = 1; i < corners.size(); i += 2) Wall.tower(wall, closest(way, corners.get(i)));
+            for (int i = 0; i < corners.size(); i += 4) Wall.gate(wall, closest(way, corners.get(i)));
             return wall;
+        }
+
+        private static int closest(List<BlockPos> way, BlockPos to) {
+            int best = 0;
+            for (int i = 1; i < way.size(); i++) if (way.get(i).distManhattan(to) < way.get(best).distManhattan(to)) best = i;
+            return best;
         }
     }
 
@@ -251,13 +258,15 @@ final class Walls {
         mine.done.add(i);
         boolean inside = start[0] || start[1], arriving = end[0] || end[1];
         if (inside && arriving) return true;
+        Vec3 way = to.subtract(from).normalize();
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> {
             for (Site s : cities.sites()) {
                 double d = s.distanceTo(x + 0.5, z + 0.5);
                 boolean own = s == ends[0] || s == ends[1];
                 if (d < (own ? s.ring() == null ? BERTH : s.ring().radius - 3 : BERTH)) return -1;
             }
-            return 0;
+            // Hug the straight line, so that it does not wander where the ground is open.
+            return Math.abs((x + 0.5 - from.x) * way.z - (z + 0.5 - from.z) * way.x) * 0.05;
         });
         for (Site s : ends) if (s != null && s.ring() != null) for (Wall.Column c : s.ring().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));

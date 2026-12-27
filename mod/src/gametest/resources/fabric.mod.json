@@ -4,7 +4,7 @@
 	"version": "1.0.0",
 	"entrypoints": {
 		"fabric-gametest": ["dev.clayfolk.test.CoreTests", "dev.clayfolk.test.MiniTests", "dev.clayfolk.test.FolkTests", "dev.clayfolk.test.GolemTests", "dev.clayfolk.city.WallTests"],
-		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest"]
+		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest", "dev.clayfolk.test.WallClientTest"]
 	},
 	"depends": { "clayfolk": "*" }
 }
