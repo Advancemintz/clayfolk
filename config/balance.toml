@@ -1,0 +1,132 @@
+# Clayfolk balance numbers. Clay is counted in pieces:
+# 16 pieces = 1 clay ball, 64 pieces = 1 clay block.
+
+[world]
+size = 10000                 # map is size x size blocks
+starting_camps = 3           # present when the world is new
+max_camps = 100              # no new camps while this many are alive
+camp_spacing = 250           # minimum blocks from other living camps
+# Camps and strays appear only where players have been: a square around the
+# middle of the map, this far to each side.
+explored_start = 1000
+explored_per_day = 15
+camp_clay_max = 500          # camps need unclaimed clay within this distance
+camp_soldiers = 5
+starter_pieces = 128
+deposits = 650
+deposit_min_blocks = 10      # sizes are skewed toward the small end
+deposit_max_blocks = 200
+window_ticks = 100           # how often cities exchange messages
+day_ticks = 24000
+work_ticks = 12000           # new trips only start in daytime
+
+# One entry per stage: camp, settlement, village, town, city
+[stages]
+soldiers = [5, 12, 30, 60, 120]
+total_blocks = [5, 15, 50, 105, 220]   # soldiers plus buildings
+max_population = 160
+storage_blocks = [10, 20, 50, 120, 250]
+max_holdings = [1, 2, 3, 5, 8]
+reach = [200, 300, 450, 700, 1200]     # how far away a deposit can be worked
+town_deposits = 3            # deposits ever claimed before becoming a town
+city_outposts = 2            # outposts ever built before becoming a city
+demote_percent = 50          # drop a stage below this share of its soldiers
+
+[clay]
+soldier_pieces = 64
+fallen_pieces = 32           # recovered from a soldier killed in battle
+upkeep_days = 8              # days for one soldier to use one ball
+crack_days = 5               # days without upkeep before soldiers leave
+leave_percent = 10           # share leaving each day after that
+reserve_days = 6             # upkeep kept back before spending on growth
+# Grow only if known clay lasts this many days. Small camps take more risks.
+lookahead_days = [30, 100, 150, 150, 150]
+renew_pieces = 16            # clay a town worker makes from mud per job
+renew_ticks = 4000
+renew_worker_percent = 10
+
+[work]
+ticks_per_block = 10
+dig_pieces = 64
+dig_ticks_per_piece = 25
+haul_pieces = 8
+build_pieces = 8
+build_ticks = 600
+birth_ticks = 2400
+idle_ticks = 1200
+hungry_slow_percent = 150    # trip time while unpaid
+
+[scouting]
+min_distance = 100
+max_distance = 900
+vision = 60
+
+[outposts]
+distance = 300               # deposits beyond this need an outpost first
+pieces = 128
+
+[moving]
+max_distance = 2500
+stock_days = 10              # consider moving when stock lasts less than this
+carry_pieces = 32            # clay each soldier can carry on the march
+slow_percent = 200
+
+[predators]
+trip_ppm = 150               # deaths per million trips
+per_100_blocks_ppm = 150
+max_per_day = 2
+min_population = 1           # never hunted at or below this
+# Risk by stage: open camps suffer most, walls and guards help later.
+stage_percent = [600, 200, 100, 75, 50]
+# Chance each night, by stage, that a hunter takes 1 or 2 sleeping soldiers.
+# Scaled by how wild the spot is, from 0 to double.
+night_percent = [35, 12, 4, 2, 1]
+give_up_below = 3            # a camp with fewer soldiers than this disbands
+
+[strays]                     # soldiers who belong to no city
+packs_per_day = 8            # new packs across all explored land
+pack_max = 3                 # 1 to this many soldiers each
+max_bands = 200
+carry_pieces = 24
+step_ticks = 6000            # how often they move and decide
+walk = 150                   # blocks per step
+notice = 200                 # how far off they see cities and each other
+hunted_percent = 8           # chance per step of losing one to a predator
+patience_steps = 40          # then they crumble one by one
+fight_percent = 30           # otherwise they try to join
+bold_ratio = 2               # attack only cities up to this many times their size
+attack = 70
+founders = 4                 # needed to start a camp
+found_percent = 50
+
+[war]
+min_population = 10
+party_percent = 60
+defend_percent = 40
+retreat_percent = 40         # a side breaks at this share of its start
+cooldown_days = 8
+loot_pieces = 16             # per surviving raider
+
+[[factions]]
+name = "Brick"
+raid_percent = 25
+attack = 90
+defense = 135
+
+[[factions]]
+name = "Terracotta"
+raid_percent = 35
+attack = 95
+defense = 100
+
+[[factions]]
+name = "Mud"
+raid_percent = 90
+attack = 115
+defense = 90
+
+[[factions]]
+name = "Porcelain"
+raid_percent = 15
+attack = 80
+defense = 100

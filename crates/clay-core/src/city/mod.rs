@@ -1,0 +1,441 @@
+//! One city: its soldiers, clay and plans. Runs on one thread at a time and
+//! affects others only through messages.
+mod growth;
+mod jobs;
+mod war;
+
+use crate::world::{Map, Pos, distance};
+use crate::{BALL, Config, Ledger, rng::Rng};
+use std::cmp::{Ordering, Reverse};
+use std::collections::BinaryHeap;
+
+pub const STAGES: [&str; 5] = ["camp", "settlement", "village", "town", "city"];
+const VILLAGE: usize = 2;
+const TOWN: usize = 3;
+const CITY: usize = 4;
+
+/// Something that happens to a city at a set time.
+pub enum Kind {
+    Soldier { i: u32, generation: u32 },
+    Daily,
+    Born,
+    Arrive,
+    Claimed { dep: u32, pieces: i64 },
+    Contested { dep: u32, owner: u32, faction: usize },
+    Empty { dep: u32 },
+    ShareAsk { from: u32, dep: u32 },
+    ShareGive { dep: u32, pieces: i64 },
+    Raid { from: u32, party: i64, dep: u32, attack: i64 },
+    RaidBack { survivors: i64, loot: i64, dep: u32, pieces: i64, won: bool },
+    Join { members: i64, stock: i64 },
+    Ambush { members: i64, stock: i64 },
+}
+
+pub struct Event {
+    pub at: u64,
+    pub src: u32,
+    pub seq: u64,
+    pub kind: Kind,
+}
+impl Event {
+    fn key(&self) -> (u64, u32, u64) {
+        (self.at, self.src, self.seq)
+    }
+}
+impl PartialEq for Event {
+    fn eq(&self, o: &Self) -> bool {
+        self.key() == o.key()
+    }
+}
+impl Eq for Event {}
+impl PartialOrd for Event {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Event {
+    fn cmp(&self, o: &Self) -> Ordering {
+        self.key().cmp(&o.key())
+    }
+}
+
+pub enum Msg {
+    Claim(u32),
+    Release { dep: u32, pieces: i64 },
+    Transfer { dep: u32, to: u32 },
+    Stray { members: i64, stock: i64 },
+    Send { to: u32, kind: Kind },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Job {
+    Dead,
+    Rest,
+    March,
+    Scout,
+    Dig,
+    Haul,
+    Build,
+    Renew,
+}
+
+/// Soldiers in packed arrays. `target` is a holding number and `load` is
+/// pieces reserved, or distance for scouts.
+#[derive(Default)]
+struct Soldiers {
+    job: Vec<Job>,
+    generation: Vec<u32>,
+    target: Vec<u32>,
+    load: Vec<i64>,
+    free: Vec<u32>,
+}
+
+/// A deposit this city is working.
+struct Holding {
+    dep: u32,
+    active: bool,
+    ground: i64,
+    pile: i64,
+    /// Promised to diggers and haulers already on the way.
+    dig_reserved: i64,
+    haul_reserved: i64,
+    dist: i64,
+    /// Outpost clay still needed before work can start.
+    outpost: i64,
+    outpost_reserved: i64,
+}
+
+struct Known {
+    dep: u32,
+    blocked_until: u64,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Totals {
+    pub upkeep: i64,
+    pub fallen: i64,
+    pub left: u32,
+    pub joined: u32,
+    pub made: i64,
+    pub ruins: i64,
+    pub births: u32,
+    pub eaten: u32,
+    pub moves: u32,
+    pub raids_sent: u32,
+    pub raids_won: u32,
+    pub raids_suffered: u32,
+}
+
+pub struct City {
+    pub id: u32,
+    pub faction: usize,
+    pub pos: Pos,
+    pub stage: usize,
+    pub peak_stage: usize,
+    pub peak_at: u64,
+    /// When each stage was first reached.
+    pub reached: [Option<u64>; 5],
+    pub founded_at: u64,
+    pub collapsed_at: Option<u64>,
+    pub totals: Totals,
+    pub outbox: Vec<(u64, Msg)>,
+    pub handled: u64,
+    rng: Rng,
+    queue: BinaryHeap<Reverse<Event>>,
+    seq: u64,
+    now: u64,
+    soldiers: Soldiers,
+    pop: i64,
+    births: i64,
+    away: i64,
+    jobs: [i64; 8],
+    stock: i64,
+    carried: i64,
+    buildings: i64,
+    outposts: i64,
+    build_reserved: i64,
+    holdings: Vec<Holding>,
+    known: Vec<Known>,
+    claiming: bool,
+    move_target: Option<u32>,
+    marching: bool,
+    war_target: Option<(u32, u32)>,
+    raid_ready_at: u64,
+    upkeep_due: i64,
+    hungry_days: i64,
+    eaten_today: i64,
+    /// How dangerous this spot is at night, 0 to 200 percent.
+    wildness: i64,
+    deposits_claimed: u32,
+    outposts_built: u32,
+}
+
+impl City {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(map: &Map, id: u32, faction: usize, pos: Pos, now: u64, soldiers: i64, stock: i64, rng: Rng) -> Self {
+        let mut c = City {
+            id, faction, pos, stage: 0, peak_stage: 0, peak_at: now, founded_at: now, reached: [Some(now), None, None, None, None], collapsed_at: None,
+            totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
+            queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
+            pop: 0, births: 0, away: 0, jobs: [0; 8], stock,
+            carried: 0, buildings: 0, outposts: 0, build_reserved: 0, holdings: Vec::new(),
+            known: Vec::new(), claiming: false, move_target: None, marching: false,
+            war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
+            deposits_claimed: 0, outposts_built: 0,
+        };
+        c.wildness = c.rng.below(201);
+        for _ in 0..soldiers {
+            c.add_soldier();
+        }
+        let day = map.cfg.world.day_ticks;
+        c.at((now / day + 1) * day, Kind::Daily);
+        c
+    }
+
+    pub(crate) fn make_stress_city(&mut self) {
+        self.stage = CITY;
+        self.peak_stage = CITY;
+        self.buildings = 1_000_000;
+        for dist in [50, 90, 140] {
+            self.holdings.push(Holding {
+                dep: 0, active: true, ground: 1 << 40, pile: 0, dig_reserved: 0,
+                haul_reserved: 0, dist, outpost: 0, outpost_reserved: 0,
+            });
+        }
+    }
+
+    pub fn next_event(&self) -> Option<u64> {
+        self.queue.peek().map(|e| e.0.at)
+    }
+    pub fn receive(&mut self, e: Event) {
+        self.queue.push(Reverse(e));
+    }
+    /// Sends soldiers off to fend for themselves.
+    fn turn_out(&mut self, members: i64, stock: i64) {
+        if members > 0 {
+            self.send(Msg::Stray { members, stock });
+        }
+    }
+    /// Soldiers belonging to this city, including raiders who are out.
+    pub fn population(&self) -> i64 {
+        self.pop + self.away
+    }
+    pub fn working(&self) -> i64 {
+        self.jobs[Job::Scout as usize..].iter().sum()
+    }
+
+    fn at(&mut self, at: u64, kind: Kind) {
+        self.seq += 1;
+        self.queue.push(Reverse(Event { at, src: self.id, seq: self.seq, kind }));
+    }
+    fn send(&mut self, msg: Msg) {
+        self.outbox.push((self.now, msg));
+    }
+    fn send_at(&mut self, at: u64, to: u32, kind: Kind) {
+        self.outbox.push((at, Msg::Send { to, kind }));
+    }
+
+    pub fn run(&mut self, map: &Map, end: u64) {
+        while self.next_event().is_some_and(|t| t < end) {
+            let e = self.queue.pop().unwrap().0;
+            self.now = e.at;
+            self.handled += 1;
+            match e.kind {
+                Kind::Soldier { i, generation } => {
+                    if self.soldiers.generation[i as usize] == generation {
+                        self.finish_job(map, i as usize);
+                    }
+                }
+                Kind::Daily => self.daily(map),
+                Kind::Born => {
+                    self.births -= 1;
+                    self.totals.births += 1;
+                    self.add_soldier();
+                    self.update_stage(&map.cfg);
+                }
+                Kind::Arrive => self.arrive(&map.cfg),
+                Kind::Claimed { dep, pieces } => self.claimed(map, dep, pieces),
+                Kind::Contested { dep, owner, faction } => self.contested(&map.cfg, dep, owner, faction),
+                Kind::Empty { dep } => {
+                    self.claiming = false;
+                    self.move_target = None;
+                    self.known.retain(|k| k.dep != dep);
+                }
+                Kind::ShareAsk { from, dep } => self.share(from, dep),
+                Kind::ShareGive { dep, pieces } => {
+                    if self.pop == 0 {
+                        self.send(Msg::Release { dep, pieces });
+                    } else {
+                        self.add_holding(map, dep, pieces);
+                    }
+                }
+                Kind::Join { members, stock } => self.join(&map.cfg, members, stock),
+                Kind::Ambush { members, stock } => self.ambushed(&map.cfg, members, stock),
+                Kind::Raid { from, party, dep, attack } => self.defend(map, from, party, dep, attack),
+                Kind::RaidBack { survivors, loot, dep, pieces, won } => {
+                    self.raid_back(map, survivors, loot, dep, pieces, won)
+                }
+            }
+        }
+    }
+
+    fn add_soldier(&mut self) {
+        let s = &mut self.soldiers;
+        let i = s.free.pop().unwrap_or_else(|| {
+            s.job.push(Job::Dead);
+            s.generation.push(0);
+            s.target.push(0);
+            s.load.push(0);
+            s.job.len() as u32 - 1
+        });
+        self.pop += 1;
+        if self.marching {
+            s.job[i as usize] = Job::March;
+            self.jobs[Job::March as usize] += 1;
+        } else {
+            s.job[i as usize] = Job::Rest;
+            self.jobs[Job::Rest as usize] += 1;
+            let wait = self.rng.below(200) as u64;
+            self.wake(i as usize, self.now + wait);
+        }
+    }
+
+    fn wake(&mut self, i: usize, at: u64) {
+        self.at(at, Kind::Soldier { i: i as u32, generation: self.soldiers.generation[i] });
+    }
+
+    fn set_job(&mut self, i: usize, job: Job) {
+        self.jobs[self.soldiers.job[i] as usize] -= 1;
+        self.jobs[job as usize] += 1;
+        self.soldiers.job[i] = job;
+    }
+
+    /// Hands back whatever a soldier had promised to do, so nobody who dies or
+    /// is called away can block work.
+    fn cancel_job(&mut self, i: usize) {
+        let (t, load) = (self.soldiers.target[i] as usize, self.soldiers.load[i]);
+        match self.soldiers.job[i] {
+            Job::Dig => self.holdings[t].dig_reserved -= load,
+            Job::Haul => self.holdings[t].haul_reserved -= load,
+            Job::Build => {
+                self.carried -= load;
+                self.stock += load;
+                match self.holdings.get_mut(t) {
+                    Some(h) => h.outpost_reserved -= load,
+                    None => self.build_reserved -= load,
+                }
+            }
+            _ => {}
+        }
+        self.soldiers.generation[i] = self.soldiers.generation[i].wrapping_add(1);
+    }
+
+    /// Takes a soldier off the books. The caller accounts for the clay.
+    fn remove_soldier(&mut self, i: usize) {
+        self.cancel_job(i);
+        self.jobs[self.soldiers.job[i] as usize] -= 1;
+        self.soldiers.job[i] = Job::Dead;
+        self.soldiers.free.push(i as u32);
+        self.pop -= 1;
+    }
+
+    fn remove_random(&mut self) {
+        debug_assert!(self.pop > 0);
+        loop {
+            let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
+            if self.soldiers.job[i] != Job::Dead {
+                return self.remove_soldier(i);
+            }
+        }
+    }
+
+    fn add_holding(&mut self, map: &Map, dep: u32, pieces: i64) {
+        let dist = distance(self.pos, map.deposits[dep as usize].pos);
+        if let Some(h) = self.holdings.iter_mut().find(|h| h.active && h.dep == dep) {
+            h.ground += pieces;
+            return;
+        }
+        let far = dist > map.cfg.outposts.distance;
+        self.holdings.push(Holding {
+            dep, active: true, ground: pieces, pile: 0, dig_reserved: 0, haul_reserved: 0, dist,
+            outpost: if far { map.cfg.outposts.pieces } else { 0 }, outpost_reserved: 0,
+        });
+        self.deposits_claimed += 1;
+        self.known.retain(|k| k.dep != dep);
+    }
+
+    /// Stops working a holding and returns the clay left in it.
+    fn close_holding(&mut self, h: usize) -> i64 {
+        let h = &mut self.holdings[h];
+        h.active = false;
+        std::mem::take(&mut h.ground) + std::mem::take(&mut h.pile)
+    }
+
+    fn release_all(&mut self) {
+        for h in 0..self.holdings.len() {
+            if self.holdings[h].active {
+                let dep = self.holdings[h].dep;
+                let pieces = self.close_holding(h);
+                self.send(Msg::Release { dep, pieces });
+            }
+        }
+    }
+
+    pub fn add_to_ledger(&self, cfg: &Config, l: &mut Ledger) {
+        let body = cfg.clay.soldier_pieces;
+        l.held += self.holdings.iter().map(|h| h.ground + h.pile).sum::<i64>();
+        l.stock += self.stock;
+        l.carried += self.carried;
+        l.soldiers += (self.pop + self.births) * body;
+        l.buildings += self.buildings + self.outposts;
+        l.ruins += self.totals.ruins;
+        l.used_upkeep += self.totals.upkeep;
+        l.used_fallen += self.totals.fallen;
+        l.made += self.totals.made;
+        for e in &self.queue {
+            l.transit += match e.0.kind {
+                Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } => pieces,
+                Kind::Raid { party, .. } => party * body,
+                Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
+                Kind::RaidBack { survivors, loot, pieces, .. } => survivors * body + loot + pieces,
+                _ => 0,
+            };
+        }
+    }
+
+    pub fn feed(&self, add: &mut impl FnMut(i64)) {
+        for v in [self.pos.0, self.pos.1, self.stage as i64, self.pop, self.away, self.births,
+            self.stock, self.carried, self.buildings, self.outposts, self.upkeep_due,
+            self.hungry_days, self.totals.upkeep, self.totals.fallen, self.totals.joined as i64,
+            self.totals.made, self.totals.ruins, self.seq as i64, self.now as i64,
+            self.rng.clone().draw() as i64] {
+            add(v);
+        }
+        for h in &self.holdings {
+            add(h.dep as i64);
+            add(h.ground);
+            add(h.pile);
+        }
+        for i in 0..self.soldiers.job.len() {
+            add(self.soldiers.job[i] as i64);
+            add(self.soldiers.load[i]);
+        }
+    }
+
+    /// Upkeep for this many soldiers over this many days, in pieces.
+    fn upkeep(&self, cfg: &Config, soldiers: i64, days: i64) -> i64 {
+        soldiers * BALL * days / cfg.clay.upkeep_days
+    }
+    fn reserve(&self, cfg: &Config) -> i64 {
+        self.upkeep(cfg, self.pop, cfg.clay.reserve_days)
+    }
+    fn held_clay(&self) -> i64 {
+        self.holdings.iter().map(|h| h.ground + h.pile).sum()
+    }
+    fn active_holdings(&self) -> usize {
+        self.holdings.iter().filter(|h| h.active).count()
+    }
+    fn storage(&self, cfg: &Config) -> i64 {
+        cfg.stages.storage_blocks[self.stage] * 64
+    }
+}

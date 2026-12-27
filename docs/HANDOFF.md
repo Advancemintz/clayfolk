@@ -1,0 +1,562 @@
+# Handoff: Clayfolk (clay city mod)
+
+Version 2, updated 2026-12-27 after a second planning chat. **Code for stages 1 and 2 exists in the `clayfolk` project; there is no repo.** The user first stopped an early start on the simulator with "Don't build anything yet we are still planning". The user later approved stage 1 (the simulator) and stage 2 (a bare Fabric mod that runs it), and both are done. Do not start stage 3 (mini blocks) until the user says so.
+
+Labels used here:
+- **[User]**: the user asked for or decided this.
+- **[Agreed]**: Claude suggested it in the second chat and the user approved it. Exact numbers are still adjustable.
+- **[Proposed]**: Claude suggested it. The user said "I like the ideas so far" about the early ideas and did not object to the later ones, but has not approved each detail. Safe to change.
+
+## 1. Goal
+
+Build a new Minecraft mod inspired by Clay Soldiers Reborn. Tiny clay people form factions, search for clay, build miniature villages that grow into cities, fight each other and try to work out what the player is: a mysterious, unexplained giant. The simulation must be very efficient on the server.
+
+## 2. What the user decided
+
+1. Clay people build small villages together in factions and develop their own cities.
+2. It must run very efficiently on the server. The user first asked for something that could run on a low-cost server, then said to assume servers have multiple threads.
+3. **Write the core in Rust**, even if the performance gain is tiny, because more features will be added later. This overrides Claude's suggestion to start in plain Java.
+4. Worlds must not start with thousands of soldiers. Clay is the key resource they search for to grow their empires.
+5. Their buildings must not be made only of full-size blocks, because that would not fit tiny people.
+6. Advanced factions can make bigger clay soldiers that cost a lot of clay and fight each other or players.
+7. **Giants do not break apart. They just die.** No breakable limbs.
+8. They need ways to cross water. The user suggested a cannon that shoots them across the world to explore, and riding a rocket.
+9. A soldier can ride in the player's hand, be thrown and be helped around.
+10. Some fighters are suicide bombers used against other factions.
+11. There are normal clay archers.
+12. Cities can eventually build something like a Great Wall.
+13. Donated full-size blocks are broken down into smaller materials.
+14. **Players are a mystery to the clay people, not gods.** They treat a player the way you would treat an unknown giant.
+15. Relationships with players are complex. Factions may try to trade with, kill or otherwise deal with a player depending on their disposition, and **can be swayed if their efforts prove futile**.
+16. Clay people tame and ride the small creatures that prey on them. **Any city can tame anything, and factions are just better with their favorites.**
+17. The name stays "Clayfolk" for now.
+18. **Camps spawn over time while the world is active, and only some survive long enough to build cities.**
+19. **Naked clay soldiers (strays) spawn like normal mobs.** They can join or fight other groups, start their own, or die out.
+20. There should be more war between cities.
+
+The user also agreed to have a plan written after Claude recommended a fresh Fabric mod on Minecraft 26.4, so treat that as the working platform.
+
+## 3. Platform and versions
+
+Found by web search on 2026-12-27. Recheck before pinning.
+
+| Item | Version |
+|---|---|
+| Minecraft Java | 26.4 (26.4.1 is out) |
+| Java | 25 |
+| Fabric Loader | 0.20.1 |
+| Fabric API | 0.170.0+26.4.1 |
+| Loom / Gradle | Loom 1.19 and Gradle 9.8.0 in Fabric's 26.4 post. One project used Loom 1.20.1 with Gradle 9.9.4 |
+| Data / resource pack format | 129 / 104 |
+| Lithium | 0.27.1 (optional, recommended on servers) |
+| Sodium | 0.9.4 (optional, client) |
+| GeckoLib | 5.6 for Fabric 26.4.1 (optional, for animated models) |
+
+Porting notes reported by other projects:
+- Minecraft 26.x is not obfuscated. One project used the non-remapping `net.fabricmc.fabric-loom` plugin.
+- Loom 1.16.3 and 1.17.11 failed on 26.4 with `NumberFormatException: "3-mojang"`.
+- Fabric removed `EntityRendererRegistry` and `BlockEntityRendererRegistry`. Block entity renderers now use `Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, id, provider)`.
+- `Mth.clamp` is gone. Use `Math.clamp`.
+
+Players and servers both need the mod installed.
+
+## 4. Existing projects
+
+- **Clay Soldiers Reborn** (slainlight): MIT, source at github.com/matthewperiut/clay-soldiers. Listed Minecraft versions go up to about 1.20.6. It has dyeable soldiers, horses, a disruptor, and stick, flint, glowstone, leather and wool upgrades. Plan: start fresh and use it as reference. Keep the MIT notice if any code is copied.
+- **Clay Soldiers World**: the closest competitor (Forge 1.20.1). It already has kingdoms, jobs, trade, war and 20 miniature building models. License is CC BY-NC-SA 4.0, so **do not copy its code or art** into an MIT project. Stand out through visible piece-by-piece building, faction personality, player relationships and scale.
+- **Calcite**: a separate Minecraft server written in Calx, not a mod. Fabric mods do not run on it, and all its entities tick on one thread.
+- **Pumpkin**: a Rust server with its own plugins, before 1.0, with mobs unfinished.
+- **Mimic Engine**: a Fabric launcher for a separate native Windows game. No documented mod API, all rights reserved. Not usable as a base.
+- **Rust Engine**: a NeoForge mod that copies plain data to Rust and applies results on the game thread. Useful pattern.
+- **mcrs-accel**: a Fabric mod calling Rust through JNI, with one jar holding Linux x86_64/ARM64, Windows x86_64 and macOS libraries. Useful packaging example.
+
+## 5. Architecture [Proposed, except that the core is Rust]
+
+### Main rule: send orders, not movement
+Ordinary soldiers are **not** Minecraft entities. The server sends something like "soldier 12 takes route 4, starting at tick T". The client animates it. The server calculates a position from time only when it needs one. Soldiers use no server time between task events.
+
+Full entities are used only for:
+- giants
+- the player's hand companion
+- wild predators, which are normal Minecraft mobs until tamed (section 21)
+- projectiles aimed at players
+
+Trade-off: other mods will not see ordinary soldiers as mobs.
+
+### Split
+
+| Rust core | Java/Fabric layer |
+|---|---|
+| Soldiers, jobs, battles | Blocks, items, screens |
+| Routes and direction maps | Reading and changing the world |
+| City planning, trade, diplomacy | Packets to players |
+| Building and save data | Saving and loading with the world |
+
+The Rust core must know nothing about Minecraft, so it can run and be tested alone.
+
+### Tick flow
+1. Java writes world changes and player actions to a shared buffer.
+2. Java makes one Rust call per tick, then carries on.
+3. Rust spreads cities across a worker pool. Only one thread owns a city at a time, so cities need no locks.
+4. Cities talk through messages delivered next tick (trade, armies, diplomacy).
+5. Java collects finished results a tick later and applies them on the main thread within a time budget.
+
+If Rust runs late, cities lag slightly. The server never waits.
+
+### Technical rules
+- Use Java's Foreign Function and Memory API. One benchmark measured about 10 ns per call. Batch data and keep soldier state only in Rust.
+- Catch Rust panics at the border and keep unsafe code tiny. A native crash takes down the whole server.
+- Bundle Windows, Linux x86, Linux ARM and macOS builds in one jar. If the library cannot load, pause cities safely.
+- Results must be identical with 1, 4 or 8 threads. Give each city its own random stream and process messages in a fixed order.
+- Use one shared direction map (flow field) per destination and rebuild it only when nearby blocks change.
+- Unloaded cities stop, then catch up mathematically when someone returns.
+- Split very large cities' route and battle work into smaller jobs.
+- Save only changes, together with normal world saves.
+- Store soldiers in packed arrays and stockpiles as counts.
+- Use a task board. Claims expire so a dead or stuck soldier cannot block work.
+- Decide soldier-versus-soldier arrow hits when fired. The visible arrow is only an effect.
+- Long flights are just launch time, route and landing time. Do not load the land between.
+
+### Targets (not measured)
+
+| Test | Target |
+|---|---|
+| Default world soldier limit | 5,000, adjustable |
+| Stress test | 10,000 |
+| Work on Minecraft's main thread | Under 1 ms per tick |
+| Combined city budget | 2 ms per tick |
+| Soldier traffic per player | Under 5 KB/s |
+| City memory | Under 50 MB |
+| 100 unloaded cities | Almost 0 ms |
+
+Reference low-cost server: 2 vCPU, 4 GB RAM, 2.5-3 GB heap, G1, compact object headers on, Lithium, pre-generated world, simulation distance 5-6.
+
+## 6. Mini building system
+
+**[User]** Structures must suit tiny people. The details are **[Proposed]**.
+
+- One normal block holds a 4x4x4 grid of pieces, so 64 pieces, each 1/4 block wide.
+- A soldier is about 0.4 blocks tall, or 1.6 pieces.
+- Piece shapes: cube, stair, slab, fence, window, door.
+- A 16-entry palette per block needs 32 bytes of index data. **Watch out:** each material and shape combination needs a palette entry, so allow more than 16 or a wider index.
+- Merge a block's pieces into one model and rebuild it only on change.
+- Buildings have real interiors. Soldiers place pieces one at a time. Blueprints are data files listing pieces in build order.
+- Players get a chisel for single pieces. Normal tools break the whole section.
+- Cities build only inside their border and never break player blocks.
+
+| Structure | Size in normal blocks |
+|---|---|
+| Doorway | 0.5 tall |
+| Hut | 2x2, 1.5 tall |
+| Barracks | 4x3, 2 tall |
+| Watchtower | 1.5x1.5, 4 tall |
+| Village of 30 | About 12x12 |
+| City of 120 | About 30x30, keep 6-8 tall |
+
+Existing full-size objects can become landmarks: pumpkin homes, hollow stumps, an abandoned chest as a town hall.
+
+## 7. Materials
+
+**[User]** Donated blocks are broken down. The conversions are **[Proposed]**.
+
+| Given | Becomes | Use |
+|---|---|---|
+| 1 cobblestone | 64 stone pieces | Walls, towers, roads |
+| 1 log | 256 plank pieces (4 planks x 64) | Houses, ships, siege machines |
+| 1 dirt | 64 dirt pieces | Early walls, farms |
+| 1 glass | 64 window pieces | Windows, lighthouse |
+| 1 wool | 64 cloth pieces | Beds, banners, sails |
+| 1 clay block | 4 clay balls (16 pieces per ball) | Soldiers, repairs, building |
+| 1 iron ingot | 9 nuggets | 9 pikes, tools, gates |
+
+- Workers chip the block apart, and haulers carry about 8 pieces per trip.
+- 64 matching pieces turn back into 1 block. There must be no duplication.
+- Donated fancy blocks keep their look. Obsidian needs iron tools and takes days.
+- Diamonds, music discs and mob heads stay whole as treasures.
+
+## 8. Clay economy and population
+
+**[User]** Start small, with clay as the growth resource. The numbers are **[Proposed]** guesses for the simulation to correct.
+
+| Stage | Soldiers | Total clay blocks | Driver |
+|---|---|---|---|
+| Camp | 5 | Starter supply | Find the first deposit |
+| Settlement | 12 | 15 | Steady digging |
+| Village | 30 | 50 | Storage and haulers |
+| Town | 60 | 105 | Second deposit |
+| City | 120 | 220 | Outposts, trade, war |
+
+- A new soldier costs 4 balls (1 clay block).
+- Upkeep is 1 ball per soldier every 4 in-game days. A village of 30 uses about 2 blocks a day. **Probably too high:** 12 soldiers would use about 150 blocks in 200 days but cost only 15 to establish. Start the simulator at about half this rate and tune.
+- A hauler carrying 8 pieces moves only half a clay ball per trip. Decide whether that is intended.
+- A fallen soldier leaves 2 balls. Fusers leave none.
+- With no clay, growth stops first. Then soldiers crack and slow down, and the city considers moving (below).
+- **Tested in the simulator:** see `README.md` and `config/balance.toml`. Those numbers replace the ones here where they differ.
+- Camps can be as close as 250 blocks, so they compete for clay. After the first 3, all are founded by strays.
+- New world: 1-3 camps nearby, 5-15 soldiers. Typical server: about 25 sites and 600 soldiers. Old server: about 100 sites and 3,000 soldiers.
+- Most camps should stall at settlement or village. Cities are rare.
+
+Finding clay: scouts search rivers, swamps and lush caves. Cities know only what scouts found. They rate deposits by size, distance and danger, then build outposts and roads. Factions finding the same deposit share, trade or fight. Late towns make renewable clay from mud and dripstone.
+
+Digging removes real clay blocks, but never inside player builds or claims. A server option can use virtual deposits instead.
+
+### Moving when clay runs out
+**[Agreed]** Camps that run out of clay pack up and move, leaving ruins. The details are **[Proposed]**.
+
+1. **Warning signs:** digging slows, soldiers crack, scouts go out more often.
+2. **Decision:** move if scouts know a better deposit. Otherwise search again, raid a neighbor or ask the player for help.
+3. **March:** a slow, exposed caravan carries clay, banners and treasures. Players can guard, rob or carry it.
+4. **Ruins:** empty huts, belongings and perhaps soldiers who refused to leave. Another faction can move in.
+
+Camps and settlements move easily. Villages move only as a last resort. Towns stay, because they can make renewable clay.
+
+### Strays
+**[User]** Soldiers with no faction spawn like mobs and may join, fight, found a camp or die out. **[Proposed]** details, all in the simulator:
+- They appear only in land players have explored, in packs of 1 to 3.
+- They ask to join a nearby city, or attack it if it is small. Hungry or full cities turn them away.
+- Bands that meet either merge or brawl. Four together near unclaimed clay can found a camp.
+- They die to predators, or crumble after about 10 days alone.
+- Deserters and people from failed camps become strays.
+- In Minecraft, wandering strays near players could be real mobs that join the simulation when they join a city. Decide this in stage 2.
+
+## 9. Factions [Proposed]
+
+How each one treats players is in section 14. Favorite mounts are in section 21.
+
+- **Brick:** defensive builders, blast walls against Fusers
+- **Terracotta:** desert traders
+- **Mud:** swamp raiders who love Fusers
+- **Porcelain:** wealthy, fragile, diplomatic, refuses Fusers
+
+They can ally, trade, fight over clay, split in civil wars and leave ruins. First jobs: gatherer, hauler, builder. Later: scout, guard, farmer.
+
+## 10. Units and weapons
+
+**Archers [User]; details [Proposed]:** available from settlement stage. Stick and string bow; 1 flint makes about 16 shots; range 8 blocks, or 12 from a tower. A shot at a player does about a quarter heart. Special arrows: fire, slime, glowstone, water. Upgrades: crossbow, longbow, mounted archer, volley captain.
+
+**Suicide bombers [User]; name "Fusers" and details [Proposed]:** creeper mask and gunpowder barrel. Cost 4 clay balls plus 1 gunpowder. They damage groups and mini buildings, but not normal blocks by default. About 1 heart and strong knockback to players. Variants: slime, dye, firework, honey (heals allies) and dud. Countered by archers, water, cats and shields.
+
+| Type | Good against | Weak against |
+|---|---|---|
+| Archer | Fusers, pikes, fliers | Shields, cavalry |
+| Shield bearer | Archers, Fusers | Crossbows, slime |
+| Pike | Cavalry | Archers |
+| Cavalry (mounts in section 21) | Archers | Pikes |
+| Fuser | Tight groups, walls | Archers, water |
+
+**Other weapons [Proposed]:** needle pike (iron nugget), cactus club, bee lancer, slime flail, ender sling (swaps places), echo horn (stuns).
+
+**Siege [Proposed]:** spoon catapult, dispenser fortress, pufferfish mine, armor-stand titan crewed by 30 soldiers, tower ballistae.
+
+## 11. Giants
+
+**[User]** Bigger soldiers that cost a lot of clay, fight each other and players, and simply die. Stats are **[Proposed]**.
+
+| Giant | Height | Clay blocks | Health | Role |
+|---|---|---|---|---|
+| Brute | 1 block | 8 | 40 | Breaks lines, hauls |
+| Golem | 3 blocks | 40 | 150 | Smashes walls, fights players |
+| Colossus | 8 blocks | 150 | 400 | Siege and roaming boss |
+
+- One health bar, one normal boss-style mob, no separate hit zones. Cracks spread as health drops.
+- On death it hardens and collapses into a clay pile. It drops half its clay and its heart.
+- Hearts set powers: blaze rod (fire), echo shard (sonic), heart of the sea (water).
+- Water weakens raw clay. Fired clay resists it.
+- Riders are part of the giant's attacks, not separate fighters.
+- Giants punch, grab and throw. The winner heals by absorbing clay.
+- One colossus per city, built visibly in a pit that can be sabotaged.
+- Golems hunt only serious enemies. A colossus gives warnings: drums, scouts, then a tribute demand.
+- By default a colossus does not attack offline players or break their builds.
+- A city that trusts or worships a player may build one in the player's likeness and let them pilot it once.
+- Build the golem first and reuse its code.
+
+## 12. Water, exploration and flight
+
+**[User]** Water crossing, exploration cannon and rocket riding. The rest is **[Proposed]**.
+
+- **Water:** shallow wading with slow damage, lily pads and leaf rafts, bridges, honeycomb waterproofing, glass-bottle diving bell, ships, turtle ferry. Much good clay is underwater, so this is an early technology race.
+- **Explorer cannon:** fires a scout in a padded clay ball, 200-2,000 blocks depending on gunpowder. Scouts can miss or splash down. Survivors map clay and lead to outposts. If the landing area has not been generated, the report waits. It can also launch raiders.
+- **Flight:** firework rocket (fast, no steering), feather parachute, glider, bees, hot-air balloon, phantom-skin airship.
+
+## 13. Hand companion
+
+**[User]** Rides in the hand, can be thrown and helped around. Details are **[Proposed]**.
+
+- One named companion at a time. He can also sit on a shoulder or hat, warns of mobs and points toward clay, ores or home.
+- Hold to aim, release to throw. He walks back or answers a whistle. Bad landings knock him out instead of killing him, and a clay ball heals him.
+
+| Gear | Throw effect |
+|---|---|
+| None | Distracts a mob |
+| Needle pike | Sticks and stabs |
+| Slime boots | Bounces between enemies |
+| String | Grapples light items |
+| Feather | Glides and scouts |
+| Gunpowder pack | Drops a bomb and runs |
+
+- He can pass through small gaps, pull levers, fetch items, act as a diplomat or spy, and found a city at a new deposit.
+- He is the first one brave enough to approach you. His city may call him a hero, a madman or a kidnapping victim. He can later act as a biased interpreter.
+- He gains skills from how you treat him. He never becomes a Fuser.
+- Later: a pouch of five soldiers.
+- He is in the first playable version (section 18).
+
+## 14. Player relationships
+
+**[User]** The player is an unknown giant. Factions act on their disposition and change course when their efforts are futile. The details below were well received but are mostly **[Proposed]**.
+
+### First meeting
+1. **Alarm:** horns sound and everyone hides. Archers watch but hold fire.
+2. **Watching:** scouts trail the player and scatter if noticed.
+3. **Testing:** they leave something small, or a brave one pokes the player's boot and flees.
+4. **A theory:** the city settles on an explanation and acts on it.
+
+### Theories
+
+| What they saw | What they decide | How they act |
+|---|---|---|
+| Player left clay or blocks | It feeds us | Leave out empty bowls, follow the player |
+| Player stepped on someone | It's a disaster | Watchtowers, drills, evacuations |
+| Player fought off a monster | It guards this land | Build closer to the player's home |
+| Player took their clay | It's a thief | Hide stockpiles, set traps |
+| Player ignored them | It's like weather | Carry on, keep a lookout |
+
+Theories can be wrong, and cities can disagree. The player is never fully explained.
+
+### Approaches
+
+| Approach | What it looks like | It's working if |
+|---|---|---|
+| Avoid | Hide, camouflage, move away | The player stops finding them |
+| Study | Trail, test, take notes | They learn something new |
+| Trade | Lay out goods for a swap | The player leaves something fair |
+| Recruit | Lead the player to an enemy or deposit | The player helps |
+| Exploit | Steal, or trick the player into work | They profit and are not caught |
+| Drive off | Warning shots, traps, blocked paths | The player leaves |
+| Kill | Ambushes, siege weapons, golems | The player dies or stays away |
+
+| Faction | Tries first | Then |
+|---|---|---|
+| Brick | Avoid | Drive off if the player comes too close |
+| Terracotta | Trade | Exploit a careless player |
+| Mud | Kill | Bigger weapons, then tribute, hiding or recruiting |
+| Porcelain | Study | Recruit |
+
+### Being swayed
+- Each city keeps a confidence score per approach for each player. Each attempt changes it, weighted by what it cost.
+- When confidence runs out, the city switches to the next approach that suits its faction. Success makes it bolder.
+- Stubbornness varies: Mud needs many failures, Porcelain needs one.
+- Changes are visible, such as a white flag or dismantled siege weapons.
+- Grudges fade slowly. A divided city can split. Other cities can learn from the news.
+- Scores update only on events and are stored per city, not per soldier, so this stays cheap.
+
+### Danger [Agreed]
+A village is a nuisance. A town is a threat to a careless player. A city with golems can kill a well-geared player.
+
+### Other ideas kept from the first plan
+- Titles such as The Rain Bringer, The Foot and The Clay Thief.
+- Observation posts, warning signs, footprint museums and bad drawings of the player replace prayers and shrines. Worship is only a rare, strange theory.
+- Bidding for help in battles, statues, a trophy museum and a library that records real world events.
+- Friendly house guests, thieves who leave ransom notes, and roping down hated players (always escapable).
+- A rare shrinking potion for walking their streets.
+- Servers can disable theft and roping. Thieves never take named or enchanted gear.
+- Other structures: kiln, snail-mail post, rail lines and one wonder per city (lighthouse, library or colosseum).
+
+## 15. Walls
+
+**[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
+
+| Stage | Wall | Height |
+|---|---|---|
+| Settlement | Stick fence | 0.5 block |
+| Village | Dirt and logs | 1 |
+| Town | Stone, gates, towers | 2 |
+| City | Thick wall with walkway | 3 |
+| Empire | The Great Wall, linking several cities | 3-4 |
+
+- A city wall needs about 250 blocks, mostly dirt and stone. Clay is only for gates, towers and repairs.
+- Signal fires, patrols, tolls and night closing. Old inner walls are reused, and abandoned ones decay.
+- Walls go around player builds, never through them.
+- Attackers use ladders, siege towers, tunnels, Fusers, catapults, drains, bribes or golems.
+- Finished sections have no ongoing server cost.
+
+## 16. Ideas that were replaced
+
+Do not follow these if they turn up in old notes:
+- Plain Java core first: replaced by Rust.
+- 50,000-soldier target: replaced by a 5,000 limit and 10,000 stress test.
+- Ordinary soldiers as real entities near players: replaced by orders sent to clients.
+- Giants with breakable limbs and pull-out hearts: replaced by one health bar.
+- Players as gods, with prayers and shrines as the normal relationship: replaced by the unknown giant.
+- A camp becoming a village within 30 minutes: replaced by the pacing in section 18.
+- Prototype starting with 10 soldiers and reaching village at 20: replaced by the growth table in section 8.
+
+## 17. Unfinished and open
+
+The simulator is built and tested, and runs inside Minecraft 26.4.1 on Linux. Nothing is visible in the world yet, and cities are not saved.
+
+Still to decide:
+1. The first-version scope in section 18. The user was shown it and raised no changes, but did not explicitly approve it.
+2. Combat feel, art style and server settings. Claude suggested leaving these until there is something to look at.
+
+To settle by testing:
+- Whether the clay costs and upkeep produce the intended mix of stalled, growing and collapsed camps.
+- How long a camp takes to become a village. The aim is several in-game days.
+- Whether moving camps prevents mass starvation without making cities common.
+- Whether predator losses slow small camps without wiping them out.
+- How players select and hit soldiers that are not entities. The server should check hits against the calculated position.
+- Drawing speed with thousands of mini pieces.
+- Native library loading on real game hosts, and Java 25's native-access settings.
+
+## 18. First playable version and build order [Proposed]
+
+The first version is one small story: *you find a camp, they notice you, and what you do changes how they treat you.*
+
+| Include | Save for later |
+|---|---|
+| One camp that can grow into a village | Towns, cities and the Great Wall |
+| Finding, digging and hauling clay | Outposts and trade between cities |
+| Huts built piece by piece | Large buildings and wonders |
+| Terracotta and Mud | Brick and Porcelain |
+| Avoid, study, trade and kill | Recruit, exploit and drive off |
+| Gestures, picture signs, trade mats | Interpreters, letters and rumors |
+| Basic soldiers and archers | Fusers, siege weapons and giants |
+| Hand companion, with throwing | His gear and skills |
+| Foxes, cats and rain as dangers | Other predators |
+| Chicken as the only mount | Other mounts |
+
+| Time | First session |
+|---|---|
+| 0-10 min | Player finds footprints, a dug-out clay patch or a small fire |
+| 10-20 min | Player finds the camp, and they panic and hide |
+| 20-40 min | First hut goes up. A trade mat or an arrow appears |
+| 1-2 hours | They settle on a theory. One may climb into the player's hand |
+| Several in-game days | It becomes a village, or packs up and leaves |
+
+### Build order
+
+1. Rust core and balance simulation, without Minecraft.
+2. Java-to-Rust bridge in a Fabric 26.4 mod.
+3. Mini block prototype: place, break, save, render. This is a high-risk part, so test it early.
+4. One soldier shown on the client from server orders, plus the hand companion.
+5. One full loop: find clay, dig, haul, build a hut.
+6. Growth from camp to village, moving camps, city screen and donations.
+7. Player theories and approaches, gestures, picture signs and trade mats.
+8. Archers, basic faction fights, foxes, cats, rain and the chicken mount. **First playable version ends here.**
+9. Shields, pikes, more predators and mounts.
+10. Rafts, bridges and the explorer cannon.
+11. Fusers, catapult and golem.
+12. Diplomacy, letters and rumors, walls, wonders, rockets and the colossus.
+
+## 19. Stage 1: the simulator (done)
+
+This was the original brief. Results are in `README.md`. Stage 2, the Java-to-Rust bridge, is also done. Next is stage 3, the mini block prototype.
+
+Create a Rust workspace with a Minecraft-free core library and a command-line simulator. Suggested names: `clay-core` and `clay-sim`.
+
+The simulator should:
+- Place 100 camps of 5 soldiers across a 10,000x10,000 block map with random clay deposits.
+- Run 200 in-game days (24,000 ticks each), driven by events rather than by updating every soldier each tick.
+- Model scouting, digging, hauling, births, upkeep, building, outposts, moving camps, a simple predator loss rate and simple clay wars.
+- Read every number in section 8 from a config file.
+- Take a random seed and thread count.
+- Report how many camps stalled, grew, moved, fought or collapsed, plus population over time and clay use.
+- Time 5,000 and 10,000 active soldiers separately.
+
+Done when:
+- The same seed gives identical results with 1, 4 and 8 threads.
+- Clay is conserved: starting clay equals clay in the ground, stock, soldiers and buildings, plus clay used up. Count any renewable clay as added.
+- Most camps finish as settlements or villages, and cities are rare.
+- Results are reported as measured, with the machine's CPU and core count.
+
+Tune the balance numbers from those results before starting the Fabric mod.
+
+## 20. Communication [Agreed]
+
+**With each other:** news travels physically, so players can see it, stop it or carry it.
+
+| Method | Range | Used for |
+|---|---|---|
+| Chatter and gestures | Same street | Gossip, warnings |
+| Horns and drums | Whole city | Alarms, musters |
+| Signal fires | City to city | Giant, attack, help |
+| Runners and snail mail | Any distance, slow | Trade offers, treaties, rumors |
+
+Rumors drift as they spread. "The giant took a clay block" can become "the giant eats houses".
+
+**With players:**
+- Body language: cowering, waving, pointing, shaking spears, a white flag.
+- Picture signs over heads or on boards.
+- Arranged objects: goods on a mat are an offer, a line of sticks means "don't cross", a broken clay figure of the player is a threat.
+- Mumbling voices with different tones for fear, anger and curiosity.
+
+**Players answer with normal actions, not a dialogue menu:** placing or taking items, crouching, putting a weapon away, holding out an open hand. Clay people can misread them.
+
+**Learning:** signs start out strange and become understandable with contact. A trusted city may train an interpreter who writes short, broken notes ("Giant. Bring clay. We give shiny."). That is the limit: no fluent conversation.
+
+Each message is one small server event. The client draws signs and plays sounds.
+
+## 21. Predators and mounts
+
+### Predators [Proposed]
+
+| Predator | What it does | How they cope |
+|---|---|---|
+| Cat, ocelot | Stalks lone soldiers | Groups, fish as a bribe |
+| Fox | Snatches one and runs | Night watch, rescue parties |
+| Chicken | Pecks and scatters supplies | Fences, taming |
+| Spider | Climbs walls at night | Torches, tower archers |
+| Frog | Swallows scouts near swamps | Decoys, longer routes |
+| Axolotl | Hunts in water | Rafts, bridges |
+| Silverfish | Tunnels into stores | Stone floors, guards |
+
+- Rain softens unfired clay and floods can wreck a camp.
+- A predator takes one or two soldiers and leaves. It should not wipe out a camp alone.
+- In unloaded areas, attacks are only a small loss rate. Nearby, only a few real animals hunt at once.
+- Players can earn trust by chasing predators off, or cause disaster by bringing a cat. Persistent predators get names, warning signs and bounties.
+- Mud hunts them for trophies, Terracotta pays players to remove them, Brick walls them out, Porcelain befriends them.
+
+### Mounts
+**[User]** Clay people ride tamed small creatures. Any city can tame anything, and factions are better with their favorites. The details are **[Proposed]**.
+
+| Mount | Good at | Drawback |
+|---|---|---|
+| Chicken | Cheap, flutters down from heights | Panics |
+| Rabbit | Fast scouting and messages | Hard to steer, carries little |
+| Fox | Night raids, stealing | May wander off with loot |
+| Cat | Elite cavalry, scares creepers | Obeys when it feels like it |
+| Frog | Swamps, leaping walls | Slow on dry land |
+| Axolotl | Underwater clay digging | Useless on land |
+| Spider | Climbing city walls | Hard to control in daylight |
+| Silverfish | Tunneling under walls | May attract more |
+| Bee | Flying scouts and lancers | Dies after one sting |
+
+| Faction | Favorites | Special move |
+|---|---|---|
+| Mud | Frog, spider | Tongue grab, dropping from ceilings |
+| Terracotta | Rabbit, chicken | Long caravans, gliding deliveries |
+| Brick | Cat, silverfish | Guard patrols, tunnels under attackers |
+| Porcelain | Bee, axolotl | Aerial scouting, underwater digging |
+
+- Foxes are nobody's favorite.
+- Taming steps: study it, catch it with bait and a pit, break it in, then keep it in a stable with food. Riders bond with mounts and get names.
+- Favorites take fewer attempts, injure fewer riders and eat less. Only that faction gets the special move.
+- Local animals limit what a city can tame, so mounts can be traded, stolen or fought over. Skills can spread through riders who join or are captured.
+- Players can gift or free animals. Clay people may try to tame the player's cat, or the player.
+- **Technical rule:** a wild animal is a normal mob. A tamed one becomes part of the simulation, like soldiers, and can turn wild again if its rider dies. Never permanently take pets or named animals.
+
+## 22. Sources
+
+- https://www.curseforge.com/minecraft/mc-mods/clay-soldiers-reborn
+- https://www.curseforge.com/minecraft/mc-mods/clay-soldiers-world
+- https://fabricmc.net/2026/12/08/264.html
+- https://www.linenide.com/docs/guides/minecraft-26-4-for-modders
+- https://www.linenide.com/docs/porting/26-3-to-26-4
+- https://github.com/ellipog/calcite/releases/tag/v1.0.0
+- https://github.com/Pumpkin-MC/Pumpkin
+- https://github.com/harryoconnor/mimic-engine
+- https://www.curseforge.com/minecraft/mc-mods/rust-engine
+- https://github.com/riyadmondol2006/minecraft-server-rust-rewrite (mcrs-accel)
+- https://modrinth.com/mod/pathweaver (async pathfinding results)
+- https://github.com/unknown-wq/minecolonies (colony scaling: 8x citizens cost 11.5x tick time)
+- https://www.redblobgames.com/blog/2024-04-27-flow-field-pathfinding/
+- https://www.javacodegeeks.com/2026/12/foreign-function-and-memory-api-vs-jni-vs-jextract-safety-speed-and-a-real-example.html

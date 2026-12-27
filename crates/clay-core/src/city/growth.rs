@@ -1,0 +1,237 @@
+//! Daily upkeep, births, stages, claiming deposits and moving the city.
+use super::*;
+
+impl City {
+    pub(super) fn daily(&mut self, map: &Map) {
+        let cfg = &map.cfg;
+        self.eaten_today = 0;
+        self.night_hunt(cfg);
+        self.pay_upkeep(cfg);
+        let too_few = self.population() + self.births < cfg.predators.give_up_below;
+        if self.stage == 0 && too_few && self.away == 0 && self.births == 0 {
+            self.dismiss(self.pop);
+        }
+        if self.pop == 0 && self.births == 0 && self.away == 0 {
+            return self.collapse();
+        }
+        self.at(self.now + cfg.world.day_ticks, Kind::Daily);
+        self.update_stage(cfg);
+        self.consider_birth(cfg);
+        self.consider_claim(map);
+        if !self.marching {
+            self.consider_raid(map);
+        }
+    }
+
+    /// Foxes and cats visit in the dark. Marching bands are just as exposed.
+    fn night_hunt(&mut self, cfg: &Config) {
+        let p = &cfg.predators;
+        if self.rng.below(10_000) < p.night_percent[self.stage] * self.wildness {
+            for _ in 0..(1 + self.rng.below(2)).min(self.pop - p.min_population) {
+                self.remove_random();
+                self.totals.fallen += cfg.clay.soldier_pieces;
+                self.totals.eaten += 1;
+            }
+        }
+    }
+
+    fn pay_upkeep(&mut self, cfg: &Config) {
+        self.upkeep_due += self.pop * BALL;
+        let owed = self.upkeep_due / cfg.clay.upkeep_days;
+        self.upkeep_due %= cfg.clay.upkeep_days;
+        let paid = owed.min(self.stock);
+        self.stock -= paid;
+        self.totals.upkeep += paid;
+        self.hungry_days = if paid < owed { self.hungry_days + 1 } else { 0 };
+        if self.hungry_days > cfg.clay.crack_days {
+            let leaving = (self.pop * cfg.clay.leave_percent + 99) / 100;
+            self.dismiss(leaving);
+        }
+    }
+
+    /// These soldiers walk out and become strays.
+    fn dismiss(&mut self, n: i64) {
+        for _ in 0..n {
+            self.remove_random();
+        }
+        self.totals.left += n as u32;
+        self.turn_out(n, 0);
+    }
+
+    /// Strays ask to join. Hungry or fallen cities turn them away.
+    pub(super) fn join(&mut self, cfg: &Config, members: i64, stock: i64) {
+        if self.collapsed_at.is_some() || self.hungry_days > 0 {
+            return self.turn_out(members, stock);
+        }
+        let room = (cfg.population_cap(self.stage) - self.population() - self.births).clamp(0, members);
+        if room == 0 {
+            return self.turn_out(members, stock);
+        }
+        for _ in 0..room {
+            self.add_soldier();
+        }
+        self.stock += stock;
+        self.totals.joined += room as u32;
+        self.turn_out(members - room, 0);
+        self.update_stage(cfg);
+    }
+
+    fn collapse(&mut self) {
+        self.collapsed_at = Some(self.now);
+        self.stage = 0;
+        self.release_all();
+        self.totals.ruins += std::mem::take(&mut self.stock)
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts);
+    }
+
+    pub(super) fn update_stage(&mut self, cfg: &Config) {
+        let s = &cfg.stages;
+        while self.stage < CITY {
+            let next = self.stage + 1;
+            let ready = self.pop >= s.soldiers[next]
+                && self.buildings >= cfg.buildings_needed(next)
+                && (next < TOWN || self.deposits_claimed >= s.town_deposits)
+                && (next < CITY || self.outposts_built >= s.city_outposts);
+            if !ready {
+                break;
+            }
+            self.stage = next;
+            self.reached[next].get_or_insert(self.now);
+        }
+        while self.stage > 0 && self.population() * 100 < s.soldiers[self.stage] * s.demote_percent {
+            self.stage -= 1;
+        }
+        if self.stage > self.peak_stage {
+            self.peak_stage = self.stage;
+            self.peak_at = self.now;
+        }
+    }
+
+    /// Clay this city can count on over the next `days`.
+    fn prospects(&self, cfg: &Config, days: i64) -> i64 {
+        let mut clay = self.stock + self.held_clay();
+        if self.stage >= TOWN {
+            let makers = self.pop * cfg.clay.renew_worker_percent / 100;
+            clay += makers * (cfg.world.work_ticks as i64 / cfg.clay.renew_ticks) * cfg.clay.renew_pieces * days;
+        }
+        clay
+    }
+
+    pub(super) fn consider_birth(&mut self, cfg: &Config) {
+        let body = cfg.clay.soldier_pieces;
+        while !self.marching
+            && self.hungry_days == 0
+            && self.pop > 0
+            && self.births < 1 + self.pop / 20
+            && self.population() + self.births < cfg.population_cap(self.stage)
+            && self.stock >= body + self.reserve(cfg)
+            && self.prospects(cfg, cfg.clay.lookahead_days[self.stage]) - body
+                >= self.upkeep(cfg, self.pop + self.births + 1, cfg.clay.lookahead_days[self.stage])
+        {
+            self.stock -= body;
+            self.births += 1;
+            self.at(self.now + cfg.work.birth_ticks, Kind::Born);
+        }
+    }
+
+    /// Clay still needed in buildings. They build once homes are full.
+    pub(super) fn building_wanted(&self, cfg: &Config) -> i64 {
+        if self.stage == CITY || self.population() + self.births < cfg.population_cap(self.stage) {
+            return 0;
+        }
+        (cfg.buildings_needed(self.stage + 1) - self.buildings).max(0)
+    }
+
+    pub(super) fn wants_clay(&self, cfg: &Config) -> bool {
+        let days = cfg.clay.lookahead_days[self.stage];
+        let cap = cfg.population_cap(self.stage);
+        let growth = (cap - self.pop).max(0) * cfg.clay.soldier_pieces + self.building_wanted(cfg);
+        self.active_holdings() < cfg.stages.max_holdings[self.stage]
+            && self.prospects(cfg, days) < self.upkeep(cfg, cap, days) + growth
+    }
+
+    pub(super) fn consider_claim(&mut self, map: &Map) {
+        let cfg = &map.cfg;
+        if self.claiming || self.marching || self.pop == 0 || !self.wants_clay(cfg) {
+            return;
+        }
+        let reach = cfg.stages.reach[self.stage];
+        if let Some(dep) = self.best_known(map, 0, reach) {
+            self.claiming = true;
+            return self.send(Msg::Claim(dep));
+        }
+        // Nothing left nearby: a small city packs up if it knows somewhere better.
+        let short = self.stock < self.upkeep(cfg, self.pop, cfg.moving.stock_days);
+        if self.stage <= VILLAGE && self.active_holdings() == 0 && short && self.away == 0
+            && let Some(dep) = self.best_known(map, reach, cfg.moving.max_distance)
+        {
+            self.claiming = true;
+            self.move_target = Some(dep);
+            self.send(Msg::Claim(dep));
+        }
+    }
+
+    /// Best remembered deposit by size, distance and danger.
+    fn best_known(&self, map: &Map, from: i64, to: i64) -> Option<u32> {
+        self.known.iter().filter(|k| k.blocked_until <= self.now)
+            .filter_map(|k| {
+                let d = &map.deposits[k.dep as usize];
+                let dist = distance(self.pos, d.pos);
+                (dist >= from && dist <= to)
+                    .then(|| (d.pieces * (200 - d.danger) / (dist + 100), Reverse(k.dep)))
+            })
+            .max().map(|b| b.1.0)
+    }
+
+    pub(super) fn claimed(&mut self, map: &Map, dep: u32, pieces: i64) {
+        self.claiming = false;
+        let moving = self.move_target.take() == Some(dep);
+        if self.pop == 0 {
+            return self.send(Msg::Release { dep, pieces });
+        }
+        if moving {
+            self.depart(map, dep);
+        }
+        self.add_holding(map, dep, pieces);
+    }
+
+    fn depart(&mut self, map: &Map, dep: u32) {
+        let m = &map.cfg.moving;
+        for i in 0..self.soldiers.job.len() {
+            if self.soldiers.job[i] != Job::Dead {
+                self.cancel_job(i);
+                self.set_job(i, Job::March);
+            }
+        }
+        self.release_all();
+        let kept = self.stock.min(self.pop * m.carry_pieces);
+        self.totals.ruins += self.stock - kept
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts);
+        self.stock = kept;
+        self.marching = true;
+        self.totals.moves += 1;
+
+        // Settle a short walk from the clay, on the side they came from.
+        let (to, dist) = (map.deposits[dep as usize].pos, distance(self.pos, map.deposits[dep as usize].pos));
+        let gap = dist.min(40);
+        let d = dist.max(1);
+        self.pos = (to.0 + (self.pos.0 - to.0) * gap / d, to.1 + (self.pos.1 - to.1) * gap / d);
+        let ticks = dist * map.cfg.work.ticks_per_block * m.slow_percent / 100;
+        self.at(self.now + ticks.max(1) as u64, Kind::Arrive);
+        self.stage = 0;
+        self.wildness = self.rng.below(201);
+        self.war_target = None;
+    }
+
+    pub(super) fn arrive(&mut self, cfg: &Config) {
+        self.marching = false;
+        for i in 0..self.soldiers.job.len() {
+            if self.soldiers.job[i] == Job::March {
+                self.set_job(i, Job::Rest);
+                let wait = self.rng.below(200) as u64;
+                self.wake(i, self.now + wait);
+            }
+        }
+        self.update_stage(cfg);
+    }
+}

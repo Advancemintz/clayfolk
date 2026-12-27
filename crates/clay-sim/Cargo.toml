@@ -1,0 +1,7 @@
+[package]
+name = "clay-sim"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+clay-core = { path = "../clay-core" }

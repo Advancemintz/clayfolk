@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "clayfolk",
+	"version": "${version}",
+	"name": "Clayfolk",
+	"description": "Tiny clay people build cities and try to work out what you are.",
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.clayfolk.Clayfolk"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

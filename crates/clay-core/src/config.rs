@@ -1,0 +1,94 @@
+//! Balance numbers, loaded from `config/balance.toml`.
+use serde::Deserialize;
+
+macro_rules! section {
+    ($name:ident { $($f:ident : $t:ty),* $(,)? }) => {
+        #[derive(Clone, Debug, Deserialize)]
+        #[serde(deny_unknown_fields)]
+        pub struct $name { $(pub $f: $t),* }
+    };
+}
+
+section!(Config {
+    world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
+    outposts: Outposts, moving: Moving, predators: Predators, war: War,
+    strays: StrayCfg,
+    factions: Vec<Faction>,
+});
+section!(WorldCfg {
+    size: i64, starting_camps: usize, max_camps: usize, camp_spacing: i64,
+    camp_clay_max: i64, explored_start: i64, explored_per_day: i64, camp_soldiers: i64, starter_pieces: i64,
+    deposits: usize, deposit_min_blocks: i64, deposit_max_blocks: i64,
+    window_ticks: u64, day_ticks: u64, work_ticks: u64,
+});
+section!(Stages {
+    soldiers: [i64; 5], total_blocks: [i64; 5], max_population: i64,
+    storage_blocks: [i64; 5], max_holdings: [usize; 5], reach: [i64; 5],
+    town_deposits: u32, city_outposts: u32, demote_percent: i64,
+});
+section!(Clay {
+    soldier_pieces: i64, fallen_pieces: i64, upkeep_days: i64, crack_days: i64,
+    leave_percent: i64, reserve_days: i64, lookahead_days: [i64; 5], renew_pieces: i64,
+    renew_ticks: i64, renew_worker_percent: i64,
+});
+section!(Work {
+    ticks_per_block: i64, dig_pieces: i64, dig_ticks_per_piece: i64, haul_pieces: i64,
+    build_pieces: i64, build_ticks: i64, birth_ticks: u64, idle_ticks: i64,
+    hungry_slow_percent: i64,
+});
+section!(Scouting { min_distance: i64, max_distance: i64, vision: i64 });
+section!(Outposts { distance: i64, pieces: i64 });
+section!(Moving { max_distance: i64, stock_days: i64, carry_pieces: i64, slow_percent: i64 });
+section!(Predators { trip_ppm: i64, per_100_blocks_ppm: i64, max_per_day: i64, min_population: i64, stage_percent: [i64; 5], night_percent: [i64; 5], give_up_below: i64 });
+section!(StrayCfg {
+    packs_per_day: i64, pack_max: i64, max_bands: usize, carry_pieces: i64, step_ticks: u64,
+    walk: i64, notice: i64, hunted_percent: i64, patience_steps: i64, fight_percent: i64,
+    bold_ratio: i64, attack: i64, founders: i64, found_percent: i64,
+});
+section!(War {
+    min_population: i64, party_percent: i64, defend_percent: i64, retreat_percent: i64,
+    cooldown_days: i64, loot_pieces: i64,
+});
+section!(Faction { name: String, raid_percent: i64, attack: i64, defense: i64 });
+
+impl Config {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        c.check()?;
+        Ok(c)
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        let w = &self.world;
+        let rules = [
+            (w.window_ticks > 0 && w.day_ticks.is_multiple_of(w.window_ticks.max(1)), "day_ticks must be a multiple of window_ticks"),
+            (w.work_ticks > 0 && w.work_ticks < w.day_ticks, "work_ticks must be shorter than a day"),
+            (w.size > 0 && w.max_camps > 0 && w.deposits > 0 && w.camp_soldiers > 0, "the world needs size, camps, soldiers and deposits"),
+            (0 < w.deposit_min_blocks && w.deposit_min_blocks <= w.deposit_max_blocks, "deposit sizes are out of order"),
+            (w.camp_clay_max > 0 && w.explored_start > 0, "camps need explored land and clay in range"),
+            (self.strays.pack_max > 0 && self.strays.step_ticks > 0 && w.day_ticks.is_multiple_of(self.strays.step_ticks.max(1)), "strays need a pack size and a step that divides the day"),
+            (!self.factions.is_empty(), "at least one faction is needed"),
+            (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
+            (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
+            (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),
+            ((0..5).all(|s| self.stages.total_blocks[s] * 64 >= self.stages.soldiers[s] * self.clay.soldier_pieces), "total_blocks must cover the stage's soldiers"),
+            (self.stages.max_population >= self.stages.soldiers[4], "max_population is below the city stage"),
+            (self.work.idle_ticks > 0 && self.work.ticks_per_block > 0 && self.work.birth_ticks > 0, "work times must be positive"),
+            (self.work.dig_pieces > 0 && self.work.haul_pieces > 0 && self.work.build_pieces > 0, "work loads must be positive"),
+            (self.scouting.vision > 0 && self.scouting.max_distance > self.scouting.min_distance, "scouting distances are out of order"),
+        ];
+        match rules.iter().find(|r| !r.0) {
+            Some(r) => Err(r.1.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    /// Clay that must be in buildings to hold a stage.
+    pub fn buildings_needed(&self, stage: usize) -> i64 {
+        self.stages.total_blocks[stage] * 64 - self.stages.soldiers[stage] * self.clay.soldier_pieces
+    }
+    /// Population limit while at a stage.
+    pub fn population_cap(&self, stage: usize) -> i64 {
+        if stage == 4 { self.stages.max_population } else { self.stages.soldiers[stage + 1] }
+    }
+}

@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"id": "clayfolk-test",
+	"version": "1.0.0",
+	"entrypoints": {
+		"fabric-gametest": ["dev.clayfolk.test.CoreTests"]
+	},
+	"depends": { "clayfolk": "*" }
+}
