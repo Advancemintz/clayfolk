@@ -14,6 +14,8 @@ pub struct CityView<'a> {
     pop: i64,
     stock: i64,
     buildings: i64,
+    /// Clay knocked out of them and not yet put back.
+    damage: i64,
     hungry: i64,
     known: usize,
     alive: bool,
@@ -37,7 +39,7 @@ impl City {
         let s = &self.soldiers;
         CityView {
             id: self.id, faction: self.faction, x: self.pos.0, z: self.pos.1, stage: self.stage, pop: self.pop,
-            stock: self.stock, buildings: self.buildings, hungry: self.hungry_days, known: self.known.len(),
+            stock: self.stock, buildings: self.buildings, damage: self.damage, hungry: self.hungry_days, known: self.known.len(),
             alive: self.collapsed_at.is_none(), march: self.march,
             soldiers: (0..s.job.len()).filter(|&i| s.job[i] != Job::Dead)
                 .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i])).collect(),

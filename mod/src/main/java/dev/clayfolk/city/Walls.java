@@ -73,6 +73,11 @@ final class Walls {
                 ring.done++;
             }
         }
+        // Someone made a hole. It is only earth and stone from nearby, so they just fill it.
+        if (now % 5 == 0 && ring.done > ring.from) {
+            Wall.Column c0 = ring.columns.get(ring.from + ring.looked++ % ring.standing());
+            if (Wall.holed(level, ring.tier, c0) && !crossed(level, c0)) Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier));
+        }
         // The old one is taken down as the new one goes up.
         if (s.rings.size() > 1) strip(level, s, all == 0 ? Integer.MAX_VALUE : s.rings.getFirst().columns.size() * ring.done / all);
     }

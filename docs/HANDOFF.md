@@ -373,7 +373,7 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **[User]** Rivals may make truces, and only then share a road. There should still be more war between cities, not less. The rest is **[Proposed]**.
 
-**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys, who take as long as the walk does. Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about a tenth of all raids, so `war_percent` for giants went from 8 to 16 to make up for it.
+**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys, who take as long as the walk does. Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
 
 **Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages. Envoys cannot be seen walking yet.
 
@@ -437,6 +437,7 @@ Choices Claude made while building stages 4 to 8:
 - A companion comes from a volunteer or a naked stray. A snatched soldier also works but costs trust.
 - A city's theory about a player appears as a large drawing in the village.
 - Chickens carry patrols from village size up. Players cannot tame mounts yet.
+- Broken homes are mended from the camp's own clay (`Repair.java` in the mod, `damage` in the core), and won raids wreck homes. The user asked for this and for faster towns and wars, so camps look 60 to 90 days ahead for clay instead of 100 to 150, rest 3 days between raids, and villages start wars without needing clay.
 
 The first version is one small story: *you find a camp, they notice you, and what you do changes how they treat you.*
 

@@ -56,6 +56,7 @@ impl City {
                 if t == HOME {
                     self.build_reserved -= load;
                     self.buildings += load;
+                    self.damage -= load.min(self.damage);
                     self.update_stage(cfg);
                 } else {
                     let h = &mut self.holdings[t];

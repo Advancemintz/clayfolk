@@ -13,7 +13,7 @@ import java.util.Map;
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<JsonObject> news) {
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
-    public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, int hungry, int known,
+    public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, long damage, int hungry, int known,
                        boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations) {}
 
     /** How a city is doing, each from 0 to 100, and what it has decided to do: grow, hold, gather, recover or join. */
@@ -113,7 +113,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                     r.get("trust").getAsInt(), r.get("met_at").getAsLong(), r.get("alarm_until").getAsLong()));
         }
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
-                o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(),
+                o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4)), status, relations);
     }

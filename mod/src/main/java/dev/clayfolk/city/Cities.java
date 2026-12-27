@@ -273,6 +273,8 @@ public final class Cities {
             for (Site s : sites()) {
                 CoreView.City c = view.cities().get(s.city);
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
+                int lost = Repair.work(level, s, c.damage(), now);
+                if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 Builder.work(level, s, c, until);
                 pace.lap("building");
                 walls.work(level, s, c, now);
@@ -574,7 +576,10 @@ public final class Cities {
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "eaten" -> wildlife.ate(level, s);
-            case "raid" -> director.battle(s, n);
+            case "raid" -> {
+                s.razed += n.get("razed").getAsInt() * Builder.PIECES_PER_CLAY;
+                director.battle(s, n);
+            }
             case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
@@ -779,6 +784,8 @@ public final class Cities {
             boolean wall = s.ring() != null && s.ring().covers(pos.getX(), pos.getZ(), pos.getX(), pos.getZ());
             if (!s.ruin && (wall || s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS) && Math.abs(pos.getY() - s.center.getY()) < 10) {
                 deed(player, s.city, "break", 1);
+                int lost = Repair.broken(level, s, pos);
+                if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 return;
             }
         }
