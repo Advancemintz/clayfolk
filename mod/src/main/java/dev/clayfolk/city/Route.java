@@ -47,10 +47,6 @@ public final class Route {
         return (int) points.stream().filter(p -> level.getFluidState(BlockPos.containing(p.x, p.y - 0.5, p.z)).is(net.minecraft.tags.FluidTags.LAVA)).count();
     }
 
-    double length() {
-        return at[at.length - 1];
-    }
-
     public Vec3 end() {
         return points.getLast();
     }
@@ -65,6 +61,10 @@ public final class Route {
             if (Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < 0.8) return true;
         }
         return false;
+    }
+
+    double length() {
+        return at[at.length - 1];
     }
 
     /** The place a fraction of the way along. */

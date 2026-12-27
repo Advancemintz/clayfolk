@@ -12,7 +12,7 @@ mod war;
 pub use giants::CityView;
 use golems::{Force, Golem, Moulding};
 use status::{Plan, Refugees};
-use truce::Dealing;
+use truce::{Dealing, Mission};
 use walls::Wall;
 
 use crate::world::{Map, Pos, distance};
@@ -54,8 +54,12 @@ pub enum Kind {
     Refugees(Box<Refugees>),
     /// A rival wants to talk peace.
     Envoy { from: u32, walk: u64 },
-    /// Envoys are back with good news.
+    /// A rival's answer to our envoys. `until` is 0 for no.
     Truce { with: u32, until: u64 },
+    /// A rival is still there to talk to, at this place.
+    Talk { to: u32, pos: Pos },
+    /// The envoys who left then have arrived, there or back.
+    Mission { left: u64 },
     Betrayed { by: u32 },
 }
 
@@ -138,6 +142,7 @@ pub enum Job {
     Haul,
     Build,
     Renew,
+    Envoy,
 }
 
 /// Soldiers in packed arrays. `target` is a holding number and `load` is
@@ -152,6 +157,13 @@ struct Soldiers {
     since: Vec<u64>,
     until: Vec<u64>,
     free: Vec<u32>,
+}
+
+/// Older saves knew fewer jobs.
+fn tally<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[i64; 9], D::Error> {
+    let mut v = Vec::<i64>::deserialize(d)?;
+    v.resize(9, 0);
+    Ok(v.try_into().expect("nine of them"))
 }
 
 /// A deposit this city is working.
@@ -231,7 +243,8 @@ pub struct City {
     pop: i64,
     births: i64,
     away: i64,
-    jobs: [i64; 8],
+    #[serde(deserialize_with = "tally")]
+    jobs: [i64; 9],
     stock: i64,
     carried: i64,
     buildings: i64,
@@ -291,6 +304,8 @@ pub struct City {
     bound_for: Option<u32>,
     #[serde(default)]
     dealings: Vec<Dealing>,
+    #[serde(default)]
+    mission: Option<Mission>,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -304,12 +319,12 @@ impl City {
             id, faction, pos, stage: 0, peak_stage: 0, peak_at: now, founded_at: now, reached: [Some(now), None, None, None, None], collapsed_at: None,
             totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
-            pop: 0, births: 0, away: 0, jobs: [0; 8], stock,
+            pop: 0, births: 0, away: 0, jobs: [0; 9], stock,
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
-            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None, dealings: Vec::new(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None, dealings: Vec::new(), mission: None,
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -350,7 +365,7 @@ impl City {
         self.pop + self.away
     }
     pub fn working(&self) -> i64 {
-        self.jobs[Job::Scout as usize..].iter().sum()
+        self.jobs[Job::Scout as usize..=Job::Renew as usize].iter().sum()
     }
 
     /// Brings an idle city's clock up to date before it acts on something new.
@@ -416,7 +431,9 @@ impl City {
                     }
                 }
                 Kind::Envoy { from, walk } => self.envoy(&map.cfg, from, walk),
-                Kind::Truce { with, until } => self.agree(with, until),
+                Kind::Truce { with, until } => self.answered(with, until),
+                Kind::Talk { to, pos } => self.set_out(&map.cfg, to, pos),
+                Kind::Mission { left } => self.mission_due(left),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
             }
         }
@@ -489,9 +506,11 @@ impl City {
 
     fn remove_random(&mut self) {
         debug_assert!(self.pop > 0);
+        // Envoys are far away from whatever happens here.
+        let others = self.pop > self.jobs[Job::Envoy as usize];
         loop {
             let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
-            if self.soldiers.job[i] != Job::Dead {
+            if self.soldiers.job[i] != Job::Dead && !(others && self.soldiers.job[i] == Job::Envoy) {
                 return self.remove_soldier(i);
             }
         }

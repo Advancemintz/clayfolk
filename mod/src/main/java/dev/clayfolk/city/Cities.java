@@ -92,6 +92,8 @@ public final class Cities {
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Roads roads = new Roads(this);
+    private final Envoys envoys = new Envoys(this);
+    private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
 
     // ---- Starting, stopping and saving ----
 
@@ -176,6 +178,11 @@ public final class Cities {
     /** Takes down what clients still show, or paused cities would stand there frozen. */
     private void forget() {
         sent.forEach(this::forget);
+        for (UUID id : toldOfEnvoys.keySet()) {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+            if (p != null && ServerPlayNetworking.canSend(p, Packets.Envoys.TYPE)) ServerPlayNetworking.send(p, new Packets.Envoys(0, Trip.write(List.of())));
+        }
+        toldOfEnvoys.clear();
     }
 
     private void forget(UUID id, Map<Integer, Packets.City> had) {
@@ -195,6 +202,7 @@ public final class Cities {
         wildlife.clear();
         walls.clear();
         roads.clear();
+        envoys.clear();
         raining = false;
         search = null;
         searcher = null;
@@ -332,6 +340,11 @@ public final class Cities {
         return core != null;
     }
 
+    /** Lets time pass until a tick of {@link #clock}, for tests. */
+    public void skipTo(long when) {
+        if (core != null && when > clock) advance((int) (when - clock));
+    }
+
     private boolean flush() {
         if (acts.isEmpty()) return true;
         if (!core.act(acts.toString())) return false;
@@ -375,8 +388,14 @@ public final class Cities {
         roads.extend(level, save.roads, view.all(), view.truces());
         pace.lap("roads");
         weather();
+        envoys.look(level, view.envoys(), save.roads, clock);
+        pace.lap("envoys");
         Map<Integer, byte[]> bodies = new HashMap<>();
-        for (ServerPlayer p : players) send(p, bodies);
+        for (ServerPlayer p : players) {
+            send(p, bodies);
+            sendEnvoys(p);
+        }
+        toldOfEnvoys.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
         pace.lap("telling clients");
         // Off to another dimension, or gone. A city can fall before they are back.
         sent.entrySet().removeIf(e -> {
@@ -460,6 +479,9 @@ public final class Cities {
         } else if (search != null) {
             searchOn();
             pace.lap("finding paths");
+        } else if (envoys.busy()) {
+            envoys.step(SLICE_NANOS);
+            pace.lap("envoys");
         }
     }
 
@@ -528,6 +550,34 @@ public final class Cities {
         }
     }
 
+    private void sendEnvoys(ServerPlayer p) {
+        List<Trip> near = envoys.near(p, SENT, clock);
+        Packets.Envoys last = toldOfEnvoys.get(p.getUUID());
+        if (near.isEmpty() && last == null) return;
+        Packets.Envoys now = new Packets.Envoys(clock - level.getGameTime(), Trip.write(near));
+        if (last != null && last.ahead() == now.ahead() && Arrays.equals(last.body(), now.body())) return;
+        if (near.isEmpty()) toldOfEnvoys.remove(p.getUUID());
+        else toldOfEnvoys.put(p.getUUID(), now);
+        if (ServerPlayNetworking.canSend(p, Packets.Envoys.TYPE)) ServerPlayNetworking.send(p, now);
+    }
+
+    /** Envoys near players, for tests. */
+    public List<Trip> trips() {
+        return envoys.trips();
+    }
+
+    /** The same by where each of them is, for tests. */
+    public Map<Vec3, Trip> envoys() {
+        Map<Vec3, Trip> out = new HashMap<>();
+        for (Trip t : envoys.trips()) {
+            for (int i = 0; i < t.party().size(); i++) {
+                Vec3 at = place(t.pose(i, clock), 64);
+                if (at != null) out.put(at, t);
+            }
+        }
+        return out;
+    }
+
     public Scene scene(Site s, CoreView.City c) {
         Map<BlockPos, List<Vec3>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
@@ -587,6 +637,7 @@ public final class Cities {
             case "moved" -> near(s, 128, Component.translatable("message.clayfolk.moved", s.name()));
             case "leaving" -> near(s, 128, Component.translatable("message.clayfolk.leaving", s.name(), name(n.get("to").getAsInt())));
             case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
+            case "envoys" -> near(s, 128, Component.translatable("message.clayfolk.envoys", s.name(), name(n.get("to").getAsInt())));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
@@ -819,7 +870,7 @@ public final class Cities {
 
     /** A player hit or picked up one of the pictures. */
     public void touch(ServerPlayer player, Packets.Touch t) {
-        if (core == null || player.level() != level || player.isSpectator()) return;
+        if (core == null || player.level() != level || player.isSpectator() || touchEnvoy(player, t)) return;
         CoreView.City c = view.cities().get(t.city());
         Site s = site(t.city());
         if (c == null || s == null) return;
@@ -829,18 +880,42 @@ public final class Cities {
         // A little slack for lag, on top of normal reach.
         if (at == null || player.getEyePosition().distanceTo(at) > player.entityInteractionRange() + 3) return;
         if (t.hit()) {
-            if (slay(s, it, at)) deed(player, t.city(), "kill", 1);
-        } else if (player.getMainHandItem().isEmpty() && struck.add(it.key())) {
-            cityAct("grab", t.city(), "soldier", it.index(), "generation", it.generation());
-            deed(player, t.city(), "grab", 1);
-            player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), c.faction(), c.id(), Rider.MAX_HEALTH)));
+            if (slay(s.city, it, at)) deed(player, t.city(), "kill", 1);
+        } else {
+            grab(player, it, c.id(), c.faction());
         }
     }
 
+    private void grab(ServerPlayer player, Soldier it, int city, int faction) {
+        if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return;
+        cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
+        deed(player, city, "grab", 1);
+        player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
+    }
+
+    /** Envoys can be hit or picked up far from their own city. True if it was one. */
+    private boolean touchEnvoy(ServerPlayer player, Packets.Touch touch) {
+        Soldier it = envoy(touch.soldier(), touch.generation());
+        for (Trip t : envoys.trips()) {
+            int who = t.city() == touch.city() ? t.party().indexOf(it.key()) : -1;
+            if (who < 0) continue;
+            Vec3 at = place(t.pose(who, clock), player.getY());
+            if (at == null || player.getEyePosition().distanceTo(at) > player.entityInteractionRange() + 3) return true;
+            if (!touch.hit()) grab(player, it, t.city(), t.faction());
+            else if (slay(t.city(), it, at)) deed(player, t.city(), "kill", 1);
+            return true;
+        }
+        return false;
+    }
+
+    private static Soldier envoy(int index, int generation) {
+        return new Soldier(index, generation, Soldier.ENVOY, -1, 0, 0, 0);
+    }
+
     /** Kills a picture for real. False if it already happened. */
-    boolean slay(Site s, Soldier it, Vec3 at) {
+    boolean slay(int city, Soldier it, Vec3 at) {
         if (!struck.add(it.key())) return false;
-        cityAct("slay", s.city, "soldier", it.index(), "generation", it.generation());
+        cityAct("slay", city, "soldier", it.index(), "generation", it.generation());
         SoldierMob.crumble(level, at);
         level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
         return true;
@@ -848,10 +923,14 @@ public final class Cities {
 
     /** Where a pose really is, or null if hidden. */
     Vec3 place(Scene.Pose p, Site s) {
-        if (p.act() == Scene.Act.HIDDEN) return null;
+        return place(p, s.center.getY());
+    }
+
+    private Vec3 place(Scene.Pose p, double level0) {
+        if (p == null || p.act() == Scene.Act.HIDDEN) return null;
         int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
         if (!Ground.loaded(level, x, z)) return null;
-        double hint = Double.isNaN(p.y()) ? Math.max(Ground.top(level, x, z), s.center.getY() - 20) : p.y();
+        double hint = Double.isNaN(p.y()) ? Math.max(Ground.top(level, x, z), level0 - 20) : p.y();
         return new Vec3(p.x(), Ground.feet(level, p.x(), p.z(), hint), p.z());
     }
 
@@ -888,7 +967,15 @@ public final class Cities {
                 if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > 80) continue;
                 for (var e : visible(s).entrySet()) {
                     if (e.getValue().distanceToSqr(p.position()) > 0.16 || level.getRandom().nextInt(4) != 0) continue;
-                    if (slay(s, e.getKey(), e.getValue())) deed(p, s.city, "stomp", 1);
+                    if (slay(s.city, e.getKey(), e.getValue())) deed(p, s.city, "stomp", 1);
+                }
+            }
+            for (Trip t : envoys.near(p, 8, clock)) {
+                for (int i = 0; i < t.party().size(); i++) {
+                    Vec3 at = place(t.pose(i, clock), p.getY());
+                    if (at == null || at.distanceToSqr(p.position()) > 0.16 || level.getRandom().nextInt(4) != 0) continue;
+                    long key = t.party().get(i);
+                    if (slay(t.city(), envoy((int) (key >> 32), (int) key), at)) deed(p, t.city(), "stomp", 1);
                 }
             }
         }
@@ -907,7 +994,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY -> 4;
                 default -> 0;
             }]++;
         }
@@ -1038,6 +1125,15 @@ public final class Cities {
 
     /** For trying things out: the nearest city to {@code p} makes a truce with the nearest rival past a camp, or any rival. */
     public boolean truce(ServerPlayer p) {
+        return deal(p, "truce", "a", "b");
+    }
+
+    /** For trying things out: the same, but sends envoys, who may be turned away. */
+    public boolean envoys(ServerPlayer p) {
+        return deal(p, "envoys", "from", "to");
+    }
+
+    private boolean deal(ServerPlayer p, String kind, String us, String them) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         Site s = siteAt(at);
@@ -1045,9 +1141,9 @@ public final class Cities {
         CoreView.Brief rival = view.all().stream().filter(b -> b.alive() && b.faction() != me.faction())
                 .min(Comparator.comparing((CoreView.Brief b) -> b.stage() == 0).thenComparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(null);
         if (rival == null) return false;
-        JsonObject o = act("truce");
-        o.addProperty("a", s.city);
-        o.addProperty("b", rival.id());
+        JsonObject o = act(kind);
+        o.addProperty(us, s.city);
+        o.addProperty(them, rival.id());
         acts.add(o);
         return true;
     }

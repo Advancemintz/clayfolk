@@ -18,6 +18,7 @@ public final class Packets {
 
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().registerLarge(City.TYPE, City.CODEC, LARGEST);
+        PayloadTypeRegistry.clientboundPlay().registerLarge(Envoys.TYPE, Envoys.CODEC, LARGEST);
         PayloadTypeRegistry.clientboundPlay().register(Gone.TYPE, Gone.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Card.TYPE, Card.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Touch.TYPE, Touch.CODEC);
@@ -36,6 +37,20 @@ public final class Packets {
 
         @Override
         public Type<City> type() {
+            return TYPE;
+        }
+    }
+
+    /** Every envoy near the player, as written by {@link dev.clayfolk.city.Trip}. Replaces the last one. */
+    public record Envoys(long ahead, byte[] body) implements CustomPacketPayload {
+        public static final Type<Envoys> TYPE = new Type<>(MiniContent.id("envoys"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Envoys> CODEC = StreamCodec.of((b, p) -> {
+            b.writeLong(p.ahead);
+            b.writeByteArray(p.body);
+        }, b -> new Envoys(b.readLong(), b.readByteArray(LARGEST)));
+
+        @Override
+        public Type<Envoys> type() {
             return TYPE;
         }
     }

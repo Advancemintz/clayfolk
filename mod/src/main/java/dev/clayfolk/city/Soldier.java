@@ -5,10 +5,14 @@ import net.minecraft.network.FriendlyByteBuf;
 /** One soldier's current order: do this job, from tick {@code since} to {@code until}. */
 public record Soldier(int index, int generation, int job, int target, int load, long since, long until) {
     // The order of Job in clay-core.
-    public static final int REST = 1, MARCH = 2, SCOUT = 3, DIG = 4, HAUL = 5, BUILD = 6, RENEW = 7;
+    public static final int REST = 1, MARCH = 2, SCOUT = 3, DIG = 4, HAUL = 5, BUILD = 6, RENEW = 7, ENVOY = 8;
 
     /** Stays the same for as long as this soldier lives. */
     public long key() {
+        return key(index, generation);
+    }
+
+    static long key(int index, int generation) {
         return (long) index << 32 | generation & 0xFFFFFFFFL;
     }
 

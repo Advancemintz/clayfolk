@@ -46,6 +46,10 @@ impl City {
     pub(super) fn consider_raid(&mut self, map: &Map) {
         let w = &map.cfg.war;
         let Some((owner, dep)) = self.war_target.take() else { return };
+        // Not while their own envoys are there.
+        if self.mission.as_ref().is_some_and(|m| m.to == owner) {
+            return;
+        }
         if self.pop >= w.min_population {
             self.march_on(map, owner, dep);
         }

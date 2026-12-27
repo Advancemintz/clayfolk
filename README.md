@@ -71,7 +71,7 @@ They also wall in their cities, at their own size. A better stage brings a bette
 
 Cities never stop growing. Once its great wall is up and its homes are nearly full, a city opens a new district about 48 blocks away, with its own fire, homes and streets, and an avenue to the old middle. Each costs a third more clay than the last. People move there and still go to work from it.
 
-**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 37 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
+**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 38 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
 
 ![A great city](docs/images/great-city.png)
 
@@ -104,7 +104,9 @@ They wear paths into the ground, from the fire to every door and out to their cl
 
 Rivals fight over clay, but they can also make peace:
 
-- A city sometimes sends envoys to a rival it has fought, or that wants the same clay. They take as long as the walk does.
+- A city sometimes sends envoys to a rival it has fought, or that wants the same clay. You can see them walking there and back, two together, with a white flag over the first one's head. They follow the road if there is one.
+- Nothing is agreed until one of them is home. If you kill both on the way, their city gets no truce and holds it against you. You can also pick them up.
+- Envoys who are turned away put the flag down and walk home.
 - Porcelain is the readiest to talk and Mud the least. Any city is readier when it is short of clay or was just beaten.
 - During a truce neither side raids the other, and a road can join them. It lasts 12 days unless they renew it.
 - A city that has run out of clay may break a truce. The other side then turns its envoys away for 40 days.
@@ -119,6 +121,7 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
+| `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk grow <districts>` | Makes the nearest camp a city with up to 10 more districts, and the people and clay for them |
 | `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
@@ -188,24 +191,24 @@ Measured on a 4-core Intel Xeon at 2.10 GHz.
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 66 | 3 | 6 | 9 | 15 | 6 |
+| 67 | 4 | 4 | 7 | 17 | 7 |
 
 **How rare great cities are.** Average of 12 worlds (seeds 900-911) of 400 days, with nobody playing:
 
 | Day | Cities | Great cities | Worlds with a great city | Soldiers in the largest city |
 |---|---|---|---|---|
-| 40 | 0.6 | 0 | 0 of 12 | 133 |
-| 100 | 2.8 | 0.2 | 2 of 12 | 222 |
-| 160 | 4.6 | 0.8 | 7 of 12 | 275 |
-| 200 | 6.0 | 1.3 | 10 of 12 | 320 |
-| 300 | 10.5 | 3.1 | 12 of 12 | 400 |
-| 400 | 14.8 | 4.7 | 12 of 12 | 441 |
+| 40 | 0.5 | 0 | 0 of 12 | 132 |
+| 100 | 2.7 | 0.3 | 3 of 12 | 223 |
+| 160 | 4.8 | 0.8 | 7 of 12 | 274 |
+| 200 | 6.5 | 1.5 | 11 of 12 | 326 |
+| 300 | 12.6 | 3.0 | 12 of 12 | 369 |
+| 400 | 16.2 | 4.7 | 12 of 12 | 406 |
 
-- The first town came on day 17, the first city on day 41 and the first great city on day 144 (medians).
-- One in 10 camps became a city, and one in 37 a great city.
+- The first town came on day 17, the first city on day 60 and the first great city on day 158 (medians).
+- One in 9 camps became a city, and one in 38 a great city.
 - The nearest great city was typically about 2,000 blocks from where a player starts.
-- Another 24 worlds (seeds 800-823) gave nearly the same: 1.5 great cities on day 200 and 4.8 on day 400.
-- There were 430 raids per world in 400 days, 251 of them won.
+- The same worlds before truces and envoys were added also had 4.7 great cities on day 400, as did 24 others (4.8).
+- There were 372 raids per world in 400 days, 226 of them won.
 
 To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
 
@@ -284,7 +287,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids are still shown near the fire, not at the wall. Nobody patrols, shuts or climbs walls yet.
-- Truces are the only diplomacy so far. Envoys cannot be seen walking, and players cannot carry messages.
+- Truces are the only diplomacy so far. Players cannot carry messages, and envoys who meet an enemy on the way do not fight.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors.
