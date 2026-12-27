@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 public final class WallClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext game) {
+        if (!Play.wanted(getClass())) return;
         try (TestSingleplayerContext world = game.worldBuilder().create()) {
             game.getInput().resizeWindow(1600, 900);
             var server = world.getServer();

@@ -130,7 +130,7 @@ public final class Route {
         for (int i = 2; i < points.size() - 2; i++) {
             Vec3 p = points.get(i);
             int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
-            if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
+            if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && Ground.water(level, x, z) != y && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
         }
         return true;
     }
@@ -143,6 +143,8 @@ public final class Route {
     private static int walkable(Level level, int x, int z) {
         int y = Ground.top(level, x, z);
         if (y == Ground.NONE) {
+            y = Ground.water(level, x, z);
+            if (y != Ground.NONE) return y;
             y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
             return level.getFluidState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.FluidTags.WATER) ? y : Ground.NONE;
         }

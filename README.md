@@ -76,9 +76,10 @@ They wear paths into the ground, from the fire to every door and out to their cl
 | Village | Gravel with earth at the edges |
 | Town, city | Raised stone on a gravel bed, in their own stone |
 
-- Each settlement also has a road to the nearest other one within 1,000 blocks, whoever lives there. It appears as you travel along it, and is as good as the poorer of the two can manage.
+- Each settlement also has a road to the nearest one of its own faction within 1,000 blocks. Rivals never get one, but a road already begun stays if one end changes hands. It appears as you travel along it, and is as good as the poorer of the two can manage.
 - Paths lie on top of the ground and never replace it or anything you built. If you dig a bit up or change it, they leave it that way.
-- Paths cost no clay. Trails to clay pits stay gravel at best, and roads stop at water.
+- They cross water on lily pads at first, and later on floating wooden bridges. Boats cannot pass a bridge, but you can break a piece out and they leave the gap.
+- Paths cost no clay. Trails to clay pits stay gravel at best.
 
 | Command | What it does |
 |---|---|

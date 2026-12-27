@@ -24,7 +24,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * One stretch of trail or walkway, and what it looks like. It is a thin layer
- * of pieces on top of natural ground, so the ground itself never changes. Its
+ * of pieces on top of natural ground, so the ground itself never changes. Over
+ * water, trails are lily pads and the rest are floating wooden bridges. Its
  * blocks are marked as {@link MiniBlock#PATH} until a player changes them.
  */
 public final class Road {
@@ -32,6 +33,8 @@ public final class Road {
     public static final int TRAIL = 1, GRAVEL = 2, STONE = 3;
     /** How far from the middle the main part goes, and how far anything goes, in blocks. */
     private static final double[] CORE = {0, 0.3, 0.45, 0.55}, EDGE = {0, 0.65, 0.85, 1.1};
+    /** Half the width of a bridge, with and without its edge. */
+    private static final double DECK = 0.6, RAIL = 0.85;
     private static final int N = PieceGrid.SIZE;
     private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
@@ -104,15 +107,25 @@ public final class Road {
     private boolean lay(ServerLevel level, Faction folk, Spot s, boolean noisy) {
         // Steps look at the blocks on each side.
         for (int[] d : SIDES) if (!Ground.loaded(level, s.x + d[0], s.z + d[1])) return false;
-        int y = Ground.top(level, s.x, s.z);
+        int y = Ground.way(level, s.x, s.z);
         if (y == Ground.NONE || Math.abs(y - way.get(s.near).getY()) > 2) return true;
         BlockPos p = new BlockPos(s.x, y, s.z);
-        if (!Wall.natural(level.getBlockState(p.below()))) return true;
+        boolean wet = !level.getFluidState(p.below()).isEmpty();
+        if (!wet && !Wall.natural(level.getBlockState(p.below()))) return true;
         BlockState there = level.getBlockState(p);
-        boolean road = is(there);
+        boolean road = is(there), pad = wet && away(s.x + 0.5, s.z + 0.5, s.near) < 0.6;
+        if (wet && tier == TRAIL) {
+            if (pad && there.isAir()) level.setBlock(p, Blocks.LILY_PAD.defaultBlockState(), Block.UPDATE_ALL);
+            return true;
+        }
+        if (wet && old == TRAIL && pad) {
+            // The pads they put down make way for a bridge. If one is gone, somebody took it.
+            if (!there.is(Blocks.LILY_PAD) && !road) return true;
+            if (!road) there = Blocks.AIR.defaultBlockState();
+        }
         if (!road && (!there.isAir() && !there.canBeReplaced() || !there.getFluidState().isEmpty())) return true;
         // Somebody took this bit away, so they do not want it.
-        if (!road && old > 0 && !PieceGrid.of(pieces(level, folk, old, s, y)).isEmpty()) return true;
+        if (!road && old > (wet ? TRAIL : 0) && !PieceGrid.of(pieces(level, folk, old, s, y)).isEmpty()) return true;
         Piece[] next = pieces(level, folk, tier, s, y);
         if (road && level.getBlockEntity(p) instanceof MiniBlockEntity m) {
             // Where two meet, the better one shows.
@@ -134,11 +147,19 @@ public final class Road {
         return true;
     }
 
+    /** For pictures: a finished stretch heading south. */
+    public static void sample(ServerLevel level, BlockPos from, int length, Faction folk, int tier) {
+        List<BlockPos> way = new ArrayList<>();
+        for (int i = 0; i < length; i++) way.add(from.south(i));
+        Road r = new Road(from, way, tier);
+        for (int i = 0; i < length * 8 && !r.finished(); i++) r.lay(level, folk, false);
+    }
+
     /** Weeds win: nearly half the pieces go. */
     void crumble(ServerLevel level, RandomSource random) {
         for (Spot s : spots()) {
             if (!Ground.loaded(level, s.x, s.z)) continue;
-            int y = Ground.top(level, s.x, s.z);
+            int y = Ground.way(level, s.x, s.z);
             BlockPos p = new BlockPos(s.x, y == Ground.NONE ? 0 : y, s.z);
             if (y == Ground.NONE || !is(level.getBlockState(p)) || !(level.getBlockEntity(p) instanceof MiniBlockEntity m)) continue;
             Piece[] left = new Piece[PieceGrid.CELLS];
@@ -158,6 +179,8 @@ public final class Road {
 
     private Piece[] pieces(ServerLevel level, Faction folk, int tier, Spot s, int y) {
         Piece[] out = new Piece[PieceGrid.CELLS];
+        boolean wet = !level.getFluidState(new BlockPos(s.x, y - 1, s.z)).isEmpty();
+        double deck = wet ? DECK : CORE[tier];
         int[] up = null; // the side with ground one block higher, if the road goes there
         if (away(s.x + 0.5, s.z + 0.5, s.near) < 0.8) {
             for (int[] d : SIDES) {
@@ -167,12 +190,19 @@ public final class Road {
         for (int z = 0; z < N; z++) {
             for (int x = 0; x < N; x++) {
                 double far = away(s.x + (x + 0.5) / N, s.z + (z + 0.5) / N, s.near);
-                if (far > EDGE[tier]) continue;
+                if (far > (wet ? RAIL : EDGE[tier])) continue;
                 double chance = noise(s.x * N + x, s.z * N + z, 1), kind = noise(s.x * N + x, s.z * N + z, 2);
-                boolean core = far <= CORE[tier];
+                boolean core = far <= deck;
                 if (core && up != null) {
                     int high = up[0] > 0 ? x + 1 : up[0] < 0 ? N - x : up[1] > 0 ? z + 1 : N - z;
-                    for (int h = 0; h < high; h++) out[PieceGrid.index(x, h, z)] = new Piece(core(folk, tier, kind), Shape.CUBE);
+                    for (int h = 0; h < high; h++) out[PieceGrid.index(x, h, z)] = new Piece(wet ? folk.material('f') : core(folk, tier, kind), Shape.CUBE);
+                    continue;
+                }
+                if (wet) {
+                    // Planks, with a log along each side once they can build in stone.
+                    if (core) out[PieceGrid.index(x, 0, z)] = new Piece(folk.material('f'), Shape.SLAB);
+                    else if (tier == STONE) out[PieceGrid.index(x, 0, z)] = new Piece(folk.material('l'), Shape.CUBE);
+                    else if ((s.x * N + x + s.z * N + z & 3) == 0) out[PieceGrid.index(x, 0, z)] = new Piece(folk.material('p'), Shape.POST);
                     continue;
                 }
                 Block b;

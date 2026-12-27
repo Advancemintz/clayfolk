@@ -226,14 +226,16 @@ public final class Wall {
         private int look(int x, int z) {
             if (keep.cost(x, z) < 0 || !Ground.loaded(level, x, z)) return Ground.NONE;
             int y = Ground.top(level, x, z);
-            if (y == Ground.NONE || !Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z)))) return Ground.NONE;
+            boolean wet = narrow && y == Ground.NONE; // walkers get bridges and lily pads
+            if (wet) y = Ground.water(level, x, z);
+            if (y == Ground.NONE || !wet && (!Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
             for (int[] d : SIDES) {
                 if (joins.contains(key(x + d[0], z + d[1]))) continue;
                 if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
                 for (int up = 0; up < 2; up++) {
                     BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));
                     boolean wild = s.isAir() || s.canBeReplaced() || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS)
-                            || Road.is(s) || narrow && s.is(MiniContent.MINI_BLOCK);
+                            || Road.is(s) || narrow && (s.is(MiniContent.MINI_BLOCK) || s.is(Blocks.LILY_PAD));
                     if (!wild) return Ground.NONE;
                 }
             }

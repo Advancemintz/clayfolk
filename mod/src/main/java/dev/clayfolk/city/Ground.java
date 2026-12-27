@@ -5,8 +5,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Finds natural ground, looking past trees and plants. */
@@ -30,6 +32,23 @@ public final class Ground {
             if (s.isFaceSturdy(level, p, Direction.UP)) return p.getY() + 1;
         }
         return NONE;
+    }
+
+    /** The first open y above still water, looking past lily pads and bridges, or {@link #NONE}. */
+    static int water(Level level, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
+        for (int i = 0; i < 40; i++, p.move(Direction.DOWN)) {
+            BlockState s = level.getBlockState(p);
+            if (!s.getFluidState().isEmpty()) return s.getFluidState().is(Fluids.WATER) ? p.getY() + 1 : NONE;
+            if (!s.isAir() && !s.canBeReplaced() && !s.is(BlockTags.LEAVES) && !s.is(BlockTags.LOGS) && !s.is(Blocks.LILY_PAD) && !Road.is(s)) return NONE;
+        }
+        return NONE;
+    }
+
+    /** Where someone walking would stand: on the ground, or on a bridge or lily pad over still water. */
+    static int way(Level level, int x, int z) {
+        int y = top(level, x, z);
+        return y == NONE ? water(level, x, z) : y;
     }
 
     /** No trunk or player's block standing on this spot. Roads do not count. */

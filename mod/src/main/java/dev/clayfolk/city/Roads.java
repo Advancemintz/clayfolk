@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Lays streets inside settlements, trails to their clay pits, and roads from
- * each settlement to the one nearest it. All of it is for show: it uses earth
+ * each settlement to the nearest one of its own faction. All of it is for show: it uses earth
  * and stone from nearby, so the core does not need to know.
  */
 final class Roads {
@@ -87,7 +87,7 @@ final class Roads {
         }
         for (Route r : s.routes.values()) {
             BlockPos end = BlockPos.containing(r.end());
-            if (!r.complete || had.contains(end)) continue;
+            if (!r.complete || !r.found || had.contains(end)) continue;
             // It stops at the edge of the diggings.
             List<BlockPos> way = r.points().stream().map(BlockPos::containing).filter(p -> !p.closerThan(end, 4) && !p.closerThan(s.center, 1.5)).toList();
             s.streets.add(new Road(end, way, Math.min(tier, Road.GRAVEL)));
@@ -99,7 +99,7 @@ final class Roads {
     private static List<BlockPos> street(ServerLevel level, Site s, Site.Building b) {
         Set<Long> streets = new HashSet<>();
         for (Road r : s.streets) for (BlockPos p : r.way) streets.add(Wall.key(p.getX(), p.getZ()));
-        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> s.distanceTo(x + 0.5, z + 0.5) > Builder.RADIUS + 4 ? -1 : streets.contains(Wall.key(x, z)) ? 0 : 0.8);
+        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> s.distanceTo(x + 0.5, z + 0.5) > Builder.RADIUS + 4 ? -1 : streets.contains(Wall.key(x, z)) ? 0 : 0.8 + wet(level, x, z));
         land.narrow = true;
         land.joins.add(Wall.key(s.center.getX(), s.center.getZ()));
         int x = (int) Math.floor(b.doorX()), z = (int) Math.floor(b.doorZ()), y = Ground.top(level, x, z);
@@ -111,14 +111,22 @@ final class Roads {
         return path.subList(0, Math.min(end + 1, path.size() - 1));
     }
 
+    /** A short way round on land is better than a bridge. */
+    private static double wet(ServerLevel level, int x, int z) {
+        return Ground.loaded(level, x, z) && Ground.top(level, x, z) == Ground.NONE ? 1.5 : 0;
+    }
+
     static void decay(ServerLevel level, Site s, RandomSource random) {
         for (Road r : s.streets) r.crumble(level, random);
     }
 
     // ---- Between settlements ----
 
-    /** Who has a road to whom: everyone past a camp, to whoever is nearest. */
-    static List<Line> pairs(List<CoreView.Brief> all) {
+    /**
+     * Who has a road to whom: everyone past a camp, to the nearest friend. A
+     * road that has been begun stays, even if one end changes hands.
+     */
+    static List<Line> pairs(List<CoreView.Brief> all, List<Highway> built) {
         List<CoreView.Brief> there = all.stream().filter(b -> b.alive() && b.stage() >= 1).toList();
         List<Line> out = new ArrayList<>();
         Set<Long> had = new HashSet<>();
@@ -127,7 +135,7 @@ final class Roads {
             double least = REACH;
             for (CoreView.Brief o : there) {
                 double d = Math.hypot(o.x() - a.x(), o.z() - a.z());
-                if (o != a && d < least) {
+                if (o != a && o.faction() == a.faction() && d < least) {
                     least = d;
                     b = o;
                 }
@@ -136,7 +144,17 @@ final class Roads {
             CoreView.Brief first = a.id() < b.id() ? a : b, second = first == a ? b : a;
             if (had.add(Wall.key(first.id(), second.id()))) out.add(new Line(first, second, tier(Math.min(a.stage(), b.stage()))));
         }
+        for (Highway h : built) {
+            CoreView.Brief a = end(there, h, 0), b = end(there, h, 1);
+            if (a != null && b != null && !h.legs.isEmpty() && had.add(Wall.key(a.id(), b.id()))) out.add(new Line(a, b, tier(Math.min(a.stage(), b.stage()))));
+        }
         return out;
+    }
+
+    /** The settlement at one end of a road, if it still stands where it did. */
+    private static CoreView.Brief end(List<CoreView.Brief> there, Highway h, int k) {
+        for (CoreView.Brief b : there) if (b.id() == h.line.get(k) && b.x() == h.line.get(2 + k * 2) && b.z() == h.line.get(3 + k * 2)) return b;
+        return null;
     }
 
     /** Plans or lays one more bit of whatever road a player could see. */
@@ -144,7 +162,7 @@ final class Roads {
         if (!all.equals(known)) {
             known = all;
             lines.clear();
-            lines.addAll(pairs(all));
+            lines.addAll(pairs(all, built));
         }
         for (Line l : lines) {
             Vec3 a = cities.place(l.a.x(), l.a.z()), b = cities.place(l.b.x(), l.b.z());
@@ -175,7 +193,8 @@ final class Roads {
 
     private static Highway find(List<Highway> built, Line l) {
         List<Long> line = List.of((long) l.a.id(), (long) l.b.id(), l.a.x(), l.a.z(), l.b.x(), l.b.z(), (long) l.a.faction());
-        for (Highway h : built) if (h.line.equals(line)) return h;
+        // Whoever holds it now, it is the same road.
+        for (Highway h : built) if (h.line.subList(0, 6).equals(line.subList(0, 6))) return h;
         Highway h = new Highway(line, Map.of(), Map.of());
         built.add(h);
         return h;
@@ -191,12 +210,12 @@ final class Roads {
             // Through a gate, rather than leaving a hole in a wall still going up.
             for (Ring r : s.rings) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
         }
-        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> dear.getOrDefault(Wall.key(x, z), 0.0));
+        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z));
         land.narrow = true;
         for (Site s : ends) if (s != null) land.joins.add(Wall.key(s.center.getX(), s.center.getZ()));
         BlockPos from = post(land, mine, i, legs, a, b, ends), to = post(land, mine, i + 1, legs, a, b, ends);
         List<BlockPos> path = from == null || to == null ? null : land.path(from, to, 3000);
-        // A lake or a cliff: travellers find their own way from here.
+        // A cliff, or something in the way: travellers find their own way from here.
         if (path == null || path.size() > LEG * 5) path = List.of();
         mine.legs.put(i, new Road(BlockPos.containing(a.lerp(b, (i + 0.5) / legs)), path, l.tier));
         return true;

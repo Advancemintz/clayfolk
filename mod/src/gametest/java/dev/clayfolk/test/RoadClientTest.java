@@ -5,7 +5,6 @@ import dev.clayfolk.city.CoreView;
 import dev.clayfolk.city.Road;
 import dev.clayfolk.city.Site;
 import java.util.Comparator;
-import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -16,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 public final class RoadClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext game) {
+        if (!Play.wanted(getClass())) return;
         try (TestSingleplayerContext world = game.worldBuilder().create()) {
             game.getInput().resizeWindow(1600, 900);
             var server = world.getServer();
@@ -29,6 +29,7 @@ public final class RoadClientTest implements FabricClientGameTest {
             BlockPos c = site.center;
             server.runCommand("gamemode spectator @a");
             pictures(game, world, site, "camp");
+            bridges(game, world, site, c);
             server.runCommand("clayfolk skip 6");
             game.waitTicks(100);
             pictures(game, world, site, "trail");
@@ -38,9 +39,10 @@ public final class RoadClientTest implements FabricClientGameTest {
             }
             // Out along the road to the nearest neighbour.
             double way = server.computeOnServer(s -> {
-                List<CoreView.Brief> all = Clayfolk.cities().seen().all().stream().filter(b -> b.alive() && b.stage() > 0).toList();
                 CoreView.Brief me = Clayfolk.cities().seen().all().get(site.city);
-                CoreView.Brief to = all.stream().filter(b -> b.id() != me.id()).min(Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElseThrow();
+                // Roads go to friends only. With none about, any view will do.
+                CoreView.Brief to = Clayfolk.cities().seen().all().stream().filter(b -> b.alive() && b.stage() > 0 && b.id() != me.id() && b.faction() == me.faction())
+                        .min(Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(me);
                 return Math.atan2(to.z() - me.z(), to.x() - me.x());
             });
             WallClientTest.shoot(game, world, c, 12, 16, way + Math.PI, new Vec3(Math.cos(way) * 25, 0, Math.sin(way) * 25), "road-out");
@@ -50,6 +52,17 @@ public final class RoadClientTest implements FabricClientGameTest {
             Clayfolk.LOG.info("Streets: {}", streets);
         }
         Clayfolk.LOG.info("Road client test passed");
+    }
+
+    /** Each way of crossing water, side by side over one pond. */
+    private static void bridges(ClientGameTestContext game, TestSingleplayerContext world, Site site, BlockPos c) {
+        BlockPos pond = c.offset(0, 0, 34);
+        world.getServer().runOnServer(s -> {
+            var level = s.overworld();
+            for (BlockPos p : BlockPos.betweenClosed(pond.offset(-9, -2, -5), pond.offset(9, -1, 5))) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+            for (int tier = Road.TRAIL; tier <= Road.STONE; tier++) Road.sample(level, pond.offset(tier * 5 - 10, 0, -9), 19, site.folk(), tier);
+        });
+        WallClientTest.shoot(game, world, pond, 11, 6, 0.5, Vec3.ZERO, "bridges");
     }
 
     private static String state(Site s) {

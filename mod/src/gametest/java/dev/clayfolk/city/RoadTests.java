@@ -163,6 +163,7 @@ public final class RoadTests {
         BlockPos at = WallTests.country(test, 9200, 6000, 110);
         WallTests.fill(level, at.offset(-20, 0, -14), 14, 1, 28, Blocks.DIRT);
         WallTests.fill(level, at.offset(30, 0, 0), 6, 4, 12, Blocks.OAK_PLANKS);
+        WallTests.fill(level, at.offset(50, -1, -60), 7, 1, 120, Blocks.WATER); // a river
         Map<BlockPos, BlockState> before = WallTests.snapshot(level, at, 104);
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY(), at.getZ() - 20);
@@ -172,7 +173,7 @@ public final class RoadTests {
         Roads roads = new Roads(cities);
         List<Double> times = new ArrayList<>();
         for (int stage : new int[] {1, 3}) {
-            var all = List.of(new CoreView.Brief(100_001, 0, x - 400, z, stage, 9, true), new CoreView.Brief(100_002, 1, x + 400, z, 4, 9, true));
+            var all = List.of(new CoreView.Brief(100_001, 0, x - 400, z, stage, 9, true), new CoreView.Brief(100_002, 0, x + 400, z, 4, 9, true));
             for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
                 if (i % 10 == 0) roads.extend(level, built, all);
@@ -182,6 +183,7 @@ public final class RoadTests {
             Set<BlockPos> laid = roads(level, at, 104);
             int stone = made(level, laid, Blocks.COBBLESTONE);
             test.assertTrue(stage == 1 ? stone == 0 : stone > 500, "stage " + stage + " has " + stone + " stone");
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(50, 0, -60), at.offset(56, 0, 59))) if (level.getBlockState(q).is(Blocks.LILY_PAD)) laid.add(q.immutable());
             BlockPos first = laid.stream().min(Comparator.comparingInt(BlockPos::getX)).orElseThrow();
             int far = along(laid, first).stream().mapToInt(BlockPos::getX).max().orElseThrow();
             test.assertTrue(first.getX() < at.getX() - 70 && far > at.getX() + 70, "it only goes from " + first + " to " + far);
@@ -194,11 +196,67 @@ public final class RoadTests {
     }
 
     @GameTest
-    public void neighboursArePaired(GameTestHelper test) {
+    public void roadsJoinFriendsOnly(GameTestHelper test) {
         var all = List.of(new CoreView.Brief(0, 0, 0, 0, 1, 9, true), new CoreView.Brief(1, 1, 300, 0, 3, 9, true), new CoreView.Brief(2, 2, 700, 0, 4, 9, true),
                 new CoreView.Brief(3, 0, 310, 0, 0, 9, true), new CoreView.Brief(4, 0, 320, 0, 4, 9, false), new CoreView.Brief(5, 0, 5000, 0, 4, 9, true));
-        String got = Roads.pairs(all).stream().map(l -> l.a().id() + "-" + l.b().id() + ":" + l.tier()).toList().toString();
-        test.assertTrue(got.equals("[0-1:1, 1-2:3]"), "paired " + got);
+        test.assertTrue(Roads.pairs(all, List.of()).isEmpty(), "a road to a rival");
+        all = List.of(new CoreView.Brief(0, 2, 0, 0, 1, 9, true), all.get(1), new CoreView.Brief(2, 2, 700, 0, 4, 9, true), all.get(3), all.get(4), all.get(5));
+        test.assertTrue(paired(all, List.of()).equals("[0-2:1]"), "friends got " + paired(all, List.of()));
+        // The road was begun, and then one end was taken over.
+        Highway h = new Highway(List.of(0L, 2L, 0L, 0L, 700L, 0L, 2L), Map.of(3, new Road(BlockPos.ZERO, List.of(), 1)), Map.of());
+        all = List.of(new CoreView.Brief(0, 1, 0, 0, 3, 9, true), new CoreView.Brief(1, 1, 300, 0, 3, 9, true), all.get(2));
+        test.assertTrue(paired(all, List.of(h)).equals("[0-1:3, 0-2:3]"), "after a takeover " + paired(all, List.of(h)));
+        // One that was never begun, or whose end has moved away, is not kept.
+        Highway none = new Highway(h.line, Map.of(), Map.of()), moved = new Highway(List.of(0L, 2L, 0L, 0L, 710L, 0L, 2L), h.legs, Map.of());
+        test.assertTrue(paired(all, List.of(none, moved)).equals("[0-1:3]"), "kept " + paired(all, List.of(none, moved)));
+        test.succeed();
+    }
+
+    private static String paired(List<CoreView.Brief> all, List<Highway> built) {
+        return Roads.pairs(all, built).stream().map(l -> l.a().id() + "-" + l.b().id() + ":" + l.tier()).toList().toString();
+    }
+
+    /** A pond in the way: lily pads at first, and then a floating bridge. */
+    @GameTest(maxTicks = 100)
+    public void roadsCrossWater(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 9600, 6000, 40);
+        WallTests.fill(level, at.offset(-5, -2, -20), 10, 2, 40, Blocks.WATER);
+        Map<BlockPos, BlockState> before = WallTests.snapshot(level, at, 24);
+        Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> Math.abs(z - at.getZ()) > 15 ? -1 : 0);
+        test.assertTrue(land.path(at.offset(-15, 0, 0), at.offset(15, 0, 0), 3000) == null, "a wall on water");
+        land = new Wall.Surveyor(level, (x, z) -> 0);
+        land.narrow = true;
+        List<BlockPos> way = land.path(at.offset(-15, 0, 0), at.offset(15, 0, 0), 3000);
+        test.assertTrue(way != null && way.size() < 40, "no way across: " + way);
+        Road r = new Road(at, way, Road.TRAIL);
+        while (!r.finished()) test.assertTrue(r.lay(level, Faction.BRICK, false), "could not lay it");
+        List<BlockPos> pads = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-5, 0, -20), at.offset(4, 0, 19))) if (level.getBlockState(p).is(Blocks.LILY_PAD)) pads.add(p.immutable());
+        for (int x = -5; x < 5; x++) {
+            int col = at.getX() + x;
+            test.assertTrue(pads.stream().anyMatch(p -> p.getX() == col), "no pad at " + x);
+        }
+        // Soldiers on their way to a pit can still use it.
+        test.assertTrue(Route.find(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).found, "pads block the way");
+        BlockPos taken = pads.get(pads.size() / 2);
+        level.removeBlock(taken, false);
+        for (int tier : new int[] {Road.GRAVEL, Road.STONE}) {
+            r.improve(tier);
+            while (!r.finished()) test.assertTrue(r.lay(level, Faction.BRICK, false), "could not build it");
+        }
+        test.assertTrue(level.getBlockState(taken).isAir(), "built where a player took a pad away");
+        Set<BlockPos> bridge = roads(level, at, 24);
+        bridge.removeIf(p -> level.getFluidState(p.below()).isEmpty());
+        test.assertTrue(made(level, bridge, Blocks.SPRUCE_PLANKS) > 100 && made(level, bridge, Blocks.SPRUCE_LOG) > 30, "not a wooden bridge");
+        test.assertTrue(made(level, bridge, Blocks.COBBLESTONE) == 0, "stone does not float");
+        for (BlockPos p : pads) test.assertTrue(p.equals(taken) || road(level, p), "a pad left at " + p);
+        BlockPos on = pads.getFirst();
+        double feet = Ground.feet(level, on.getX() + 0.5, on.getZ() + 0.5, on.getY());
+        test.assertTrue(feet > on.getY() && feet < on.getY() + 0.5, "they walk at " + feet + ", not on the deck");
+        level.setBlockAndUpdate(taken, Blocks.AIR.defaultBlockState());
+        test.assertTrue(Route.find(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).open(level), "the bridge blocks the way");
+        for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()), "changed " + e);
         test.succeed();
     }
 
