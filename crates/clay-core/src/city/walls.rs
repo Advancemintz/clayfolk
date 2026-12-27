@@ -86,7 +86,8 @@ impl City {
         let w = &cfg.walls;
         let trip = cfg.work.build_pieces * PER_CLAY;
         let need = self.wall.need(w).min(trip);
-        let crew = (self.pop * w.builders_percent / 100).max(1);
+        let hurry = 1 + (self.plan == Plan::Recover) as i64;
+        let crew = (self.pop * w.builders_percent * hurry / 100).max(1);
         if self.wall.tier == 0 || need <= 0 || self.hungry_days > 0 || self.wall.reserved >= crew * trip {
             return None;
         }

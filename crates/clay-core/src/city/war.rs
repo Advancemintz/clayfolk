@@ -143,6 +143,7 @@ impl City {
         self.golems.append(&mut us.golems);
         let won = !holds(d, d0);
         if won {
+            self.beaten_at = Some(self.now);
             self.breach(cfg);
         }
         self.news.push(News::Raid {

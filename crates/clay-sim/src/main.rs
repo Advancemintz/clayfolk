@@ -41,13 +41,14 @@ fn cpu() -> String {
     format!("{}, {cores} cores", name.unwrap_or("unknown CPU".into()))
 }
 
-struct Summary { end: [usize; 5], collapsed: usize, grew: usize, stalled: usize, moved: usize, fought: usize }
+struct Summary { end: [usize; 5], collapsed: usize, merged: usize, grew: usize, stalled: usize, moved: usize, fought: usize }
 
 fn summarize(w: &World) -> Summary {
-    let mut s = Summary { end: [0; 5], collapsed: 0, grew: 0, stalled: 0, moved: 0, fought: 0 };
+    let mut s = Summary { end: [0; 5], collapsed: 0, merged: 0, grew: 0, stalled: 0, moved: 0, fought: 0 };
     for c in &w.cities {
         let alive = c.collapsed_at.is_none();
         if alive { s.end[c.stage] += 1 } else { s.collapsed += 1 }
+        s.merged += c.totals.merged as usize;
         s.grew += (c.peak_stage > 0) as usize;
         s.stalled += (alive && c.peak_stage < 4 && c.peak_at + 50 * w.map.cfg.world.day_ticks < w.now) as usize;
         s.moved += (c.totals.moves > 0) as usize;
@@ -92,6 +93,7 @@ fn single(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Typical age on reaching: {}", pace.collect::<Vec<_>>().join(", "));
     println!("Born {}, eaten by predators {}, raids {} ({} won), moves {}",
         sum(|t| t.births), sum(|t| t.eaten), sum(|t| t.raids_sent), sum(|t| t.raids_won), sum(|t| t.moves));
+    println!("Moved in with friends: {} cities, {} people", sum(|t| t.merged), sum(|t| t.sheltered));
     let t = w.strays.totals;
     println!("Strays: {} appeared, {} left cities, {} asked in and joined, {} founded {} camps, {} died, {} still wandering",
         t.appeared, t.turned_out, sum(|t| t.joined), t.founders, t.camps, t.died,
@@ -110,25 +112,25 @@ fn single(a: &Args, cfg: Config) -> Result<(), String> {
 }
 
 fn many(a: &Args, cfg: Config) -> Result<(), String> {
-    println!(" seed  people  camps settle village town city gone | grew stalled moved fought");
-    let mut tot = [0usize; 10];
+    println!(" seed  people  camps settle village town city gone | grew stalled moved fought joined");
+    let mut tot = [0usize; 11];
     for seed in a.seed..a.seed + a.seeds {
         let mut w = World::new(cfg.clone(), seed, a.threads);
         w.run_until(a.days * cfg.world.day_ticks);
         check(&w)?;
         let s = summarize(&w);
-        let v = [s.end[0], s.end[1], s.end[2], s.end[3], s.end[4], s.collapsed, s.grew, s.stalled, s.moved, s.fought];
-        for i in 0..10 { tot[i] += v[i]; }
+        let v = [s.end[0], s.end[1], s.end[2], s.end[3], s.end[4], s.collapsed, s.grew, s.stalled, s.moved, s.fought, s.merged];
+        for i in 0..11 { tot[i] += v[i]; }
         row(&seed.to_string(), w.population().to_string(), v.map(|x| x as f64));
     }
     row("mean", String::new(), tot.map(|x| x as f64 / a.seeds as f64));
     Ok(())
 }
 
-fn row(name: &str, people: String, v: [f64; 10]) {
+fn row(name: &str, people: String, v: [f64; 11]) {
     let v = v.map(|x| if x.fract() == 0.0 { format!("{x}") } else { format!("{x:.1}") });
-    println!("{name:>5} {people:>7}  {:>5} {:>6} {:>7} {:>4} {:>4} {:>4} | {:>4} {:>7} {:>5} {:>6}",
-        v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]);
+    println!("{name:>5} {people:>7}  {:>5} {:>6} {:>7} {:>4} {:>4} {:>4} | {:>4} {:>7} {:>5} {:>6} {:>6}",
+        v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
 }
 
 /// Steps one tick at a time, as the game will, through one full day.
