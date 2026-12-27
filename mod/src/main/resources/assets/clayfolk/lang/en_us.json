@@ -93,5 +93,7 @@
 	"wall.clayfolk.4": "great wall",
 	"message.clayfolk.wall": "%s has finished its %s",
 	"screen.clayfolk.wall": "Around it: a %s",
-	"screen.clayfolk.wall.part": "Around it: a %s, %s%% done"
+	"screen.clayfolk.wall.part": "Around it: a %s, %s%% done",
+	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
+	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp"
 }

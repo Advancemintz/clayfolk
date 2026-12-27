@@ -118,7 +118,7 @@ final class Director {
         long now = level.getGameTime();
         for (Site s : cities.sites()) {
             CoreView.City c = cities.view().cities().get(s.city);
-            if (s.ruin || c == null || !cities.loaded(s.center, 8)) continue;
+            if (s.ruin || c == null || !cities.loaded(s.center, Builder.RADIUS)) continue;
             for (ServerPlayer p : level.players()) {
                 double d = s.distanceTo(p.getX(), p.getZ());
                 if (p.isSpectator() || d > AWARE + 24) continue;
@@ -353,6 +353,8 @@ final class Director {
         double d = m.site.distanceTo(p.getX(), p.getZ());
         m.closest = Math.min(m.closest, d);
         SoldierMob lead = m.sent.isEmpty() ? null : m.sent.getFirst();
+        // Running out of sight counts as driving someone off, even if the fighters are no longer loaded.
+        if (m.kind.equals("kill") && d > AWARE + 24) return "success";
         if (lead == null && m.golems.isEmpty() && !m.kind.equals("avoid")) return m.happy ? "success" : "failure";
         switch (m.kind) {
             case "avoid" -> {
@@ -400,7 +402,6 @@ final class Director {
                 return time > WARN ? "failure" : null;
             }
             case "kill" -> {
-                if (d > AWARE + 24) return "success"; // ran away: a win
                 return time > FIGHT || m.golems.isEmpty() && m.sent.size() * 3 < m.crew ? "failure" : null;
             }
             default -> {

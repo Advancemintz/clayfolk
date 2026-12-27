@@ -1,0 +1,66 @@
+# What has been tested
+
+Version 0.8.1 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
+
+| Question | Result | How it was checked |
+|---|---|---|
+| A new player finds a camp within minutes | **Pass** | Auto, seeds `clay`, `hills`, `river`. The first camp was 63 to 110 blocks away, about 15 to 26 seconds on foot in a straight line. The test does the walking and does not try to find the way, so someone new should try it |
+| A new player can start a camp from clay without docs | **Pass, but not tried by a person** | Auto: picking up clay unlocks the recipe, and four crafted soldiers set down by key press found a camp on all three seeds. The item's tooltip says that four together start a camp. Whether a person actually works it out is on the list below |
+| Soldiers get over hills, water, slabs and through open doors | **Pass** | Auto: one real soldier crosses a course with a wall, an open door, a slab, lava and water. In terrain, about 1,500 sightings per seed were checked |
+| No deaths in lava, nobody wanders off | **Pass** | Auto: no sighting was in lava. At most 2% may be inside a block or in mid-air |
+| Closed doors and caves | **Not supported** | They cannot open doors, and they stay on the surface |
+| Cities look for clay and dig it | **Pass** | Auto, core and game |
+| Growth stalls when clay runs out | **Pass** | Auto: 40 worlds gained 450 people with clay and lost 65 without it |
+| Two factions fight unprompted, and fights end | **Pass** | Simulator: 39 raids in 20 worlds, 17 won by the attackers. In the game: a raid is watched until it ends |
+| The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
+| Giants: a fair fight, a clean death | **Cannot be tested** | Giants are not built. See the decision in the design's stage 11 |
+| Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
+| Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
+| Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |
+| Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. **Not run on a dedicated server with two players**, because that needs Minecraft's EULA accepted. The mod itself is tested on Fabric's dedicated test server |
+| A cheap host copes | **Pass** | Auto, see below |
+| Safe without the Rust library | **Pass** | Auto: the server test suite passes with it missing. Cities pause and the log says why |
+
+## Load
+
+Dedicated server limited to 2 processors and 2 GB, 3 players, each at a large village or town of a different faction, 639 to 1,015 people in all. A tick has 50 ms.
+
+| | Average tick | 99 in 100 under |
+|---|---|---|
+| Three cities in view | 8.4 to 10.6 ms | 11 to 21 ms |
+| The same, each with a war party out | 9.5 to 11.3 ms | 14 to 18 ms |
+
+In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft's own mobs and chunks. A virtual machine's processors are not the same as your host's.
+
+**Known hitch:** now and then a single tick takes 0.1 to 0.2 seconds as a city first loads. In two early runs one took 0.7 and 1.1 seconds. The cause was not pinned down, since it did not come back while being recorded. Any tick over 0.1 seconds is now logged as "A tick took ..." with the step that was slow.
+
+## Running them
+
+```
+cd mod
+CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
+CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
+CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
+./gradlew runGameTestLoad                                     # server load
+
+# Two players: start both at about the same time.
+CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=host ./gradlew runClientGameTest
+CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
+```
+
+`CLAYFOLK_TWO=dedicated` hosts on a dedicated server instead. It needs `eula=true` in `mod/build/run/clientGameTest/eula.txt`, which means you accept Minecraft's EULA. This variant has not been run.
+
+## By hand
+
+Not done yet. Tick them off as you go.
+
+| # | Do this | It passes if |
+|---|---|---|
+| 1 | Give a new world to someone who has not read anything | They notice the smoke and reach the camp within 5 minutes |
+| 2 | Let the same person find some clay | They craft a soldier and work out how to start a camp |
+| 3 | Play for 20 minutes with sound on | Horns, digging and breaking pottery fit and do not grate |
+| 4 | Let a camp try to kill you: `/clayfolk try kill` | It feels like a fight you can win or run from |
+| 5 | Stand 16 blocks from two camps' soldiers | You can tell the factions apart |
+| 6 | Start the game on Windows, and on a Mac | `/clayfolk` lists camps and does not say they are paused |
+| 7 | Join a dedicated server with a friend, build and break near a village | You both see the same houses |
+| 8 | Fly over a large village on an ordinary graphics card | It stays smooth |

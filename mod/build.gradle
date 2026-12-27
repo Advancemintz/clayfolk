@@ -57,6 +57,17 @@ fabricApi {
 	}
 }
 
+// A second copy of the client tests, so two halves can run side by side, or a
+// second player can join. Pick tests with CLAYFOLK_ONLY=ClassName,ClassName.
+loom.runs {
+	clientGameTestB {
+		inherit clientGameTest
+		name = "Client Game Test B"
+		runDir "build/run/clientGameTestB"
+		programArgs "--username", "Second"
+	}
+}
+
 // The same server with the core missing: the game must carry on without it.
 loom.runs {
 	gameTestPaused {
@@ -64,6 +75,16 @@ loom.runs {
 		name = "Game Test Paused"
 		runDir "build/run/gameTestPaused"
 		vmArg "-Dclayfolk.core=/missing/core"
+	}
+}
+
+// Measures server ticks with three big cities, on two processors and 2 GB.
+loom.runs {
+	gameTestLoad {
+		inherit gameTest
+		name = "Game Test Load"
+		runDir "build/run/gameTestLoad"
+		vmArgs "-Dclayfolk.load=true", "-Dfabric-api.gametest.filter=clayfolk-test:load_tests_*", "-XX:ActiveProcessorCount=2", "-Xmx2G"
 	}
 }
 

@@ -3,8 +3,8 @@
 	"id": "clayfolk-test",
 	"version": "1.0.0",
 	"entrypoints": {
-		"fabric-gametest": ["dev.clayfolk.test.CoreTests", "dev.clayfolk.test.MiniTests", "dev.clayfolk.test.FolkTests", "dev.clayfolk.test.GolemTests", "dev.clayfolk.city.WallTests", "dev.clayfolk.city.RoadTests"],
-		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest", "dev.clayfolk.test.WallClientTest", "dev.clayfolk.test.RoadClientTest"]
+		"fabric-gametest": ["dev.clayfolk.test.CoreTests", "dev.clayfolk.test.MiniTests", "dev.clayfolk.test.FolkTests", "dev.clayfolk.test.LoadTests", "dev.clayfolk.test.GolemTests", "dev.clayfolk.city.WallTests", "dev.clayfolk.city.RoadTests"],
+		"fabric-client-gametest": ["dev.clayfolk.test.MiniClientTest", "dev.clayfolk.test.FolkClientTest", "dev.clayfolk.test.WildClientTest", "dev.clayfolk.test.WallClientTest", "dev.clayfolk.test.RoadClientTest", "dev.clayfolk.test.StartClientTest", "dev.clayfolk.test.WarClientTest", "dev.clayfolk.test.TwoClientTest", "dev.clayfolk.test.VisualsClientTest"]
 	},
 	"depends": { "clayfolk": "*" }
 }
