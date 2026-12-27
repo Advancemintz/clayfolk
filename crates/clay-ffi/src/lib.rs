@@ -9,7 +9,7 @@ use clay_core::{Config, World};
 use serde::Deserialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 /// Raised whenever a function or the status layout changes.
@@ -18,6 +18,11 @@ const VERSION: u32 = 2;
 const STATUS_LEN: usize = 7;
 /// Most ticks done before publishing, so stopping stays quick when behind.
 const CHUNK: u64 = 200;
+
+/// How often the idle worker looks for new ticks. It looks rather than being
+/// woken because waking a thread can cost the game some 4 ms on a full
+/// processor: the system may run something else first.
+const LOOK: std::time::Duration = std::time::Duration::from_millis(5);
 
 /// Kinds of `clay_call`.
 const ACT: u32 = 1;
@@ -30,8 +35,6 @@ struct Shared {
     status: [AtomicI64; STATUS_LEN],
     failed: AtomicBool,
     stop: AtomicBool,
-    lock: Mutex<()>,
-    wake: Condvar,
     /// Held only while a few ticks run, so reading it is quick.
     world: Mutex<Option<World>>,
     /// Waiting to be applied before the next tick.
@@ -115,9 +118,6 @@ impl Handle {
             return false;
         }
         self.shared.wanted.fetch_add(n, Release);
-        // Taking the lock stops a wake-up slipping past a worker about to wait.
-        drop(self.shared.lock.lock());
-        self.shared.wake.notify_one();
         true
     }
 }
@@ -125,9 +125,8 @@ impl Handle {
 impl Drop for Handle {
     fn drop(&mut self) {
         self.shared.stop.store(true, Release);
-        drop(self.shared.lock.lock());
-        self.shared.wake.notify_one();
         if let Some(w) = self.worker.take() {
+            w.thread().unpark();
             let _ = w.join();
         }
     }
@@ -136,13 +135,10 @@ impl Drop for Handle {
 fn work(s: &Shared) {
     let mut done = s.status[0].load(Acquire) as u64;
     loop {
-        let wanted = {
-            let mut guard = s.lock.lock().unwrap();
-            while s.wanted.load(Acquire) <= done && !s.stop.load(Acquire) {
-                guard = s.wake.wait(guard).unwrap();
-            }
-            s.wanted.load(Acquire)
-        };
+        while s.wanted.load(Acquire) <= done && !s.stop.load(Acquire) {
+            std::thread::park_timeout(LOOK);
+        }
+        let wanted = s.wanted.load(Acquire);
         if s.stop.load(Acquire) {
             return;
         }
@@ -411,5 +407,32 @@ mod tests {
         let h = unsafe { clay_create(text.as_ptr(), text.len() as u64, none, 0, none, 0, err.as_mut_ptr(), 200) };
         assert!(h.is_null());
         assert!(err.iter().position(|&b| b == 0).unwrap() > 5);
+    }
+
+    /// Not a check but a measurement: how long the game's thread spends asking for a tick.
+    #[test]
+    #[ignore = "a measurement: run with --ignored --nocapture on a busy or narrow machine"]
+    fn how_long_a_tick_request_takes() {
+        let start = r#"{"seed":5,"threads":2,"land":""}"#;
+        let h = create(BALANCE.as_bytes(), start.as_bytes(), &[]).unwrap();
+        let (mut asking, mut playing) = (Vec::new(), Vec::new());
+        for _ in 0..4000 {
+            let began = std::time::Instant::now();
+            h.tick(20);
+            asking.push(began.elapsed().as_micros());
+            // The rest of a game tick, to see that the wait has not just moved there.
+            let mut spins = 0u64;
+            let began = std::time::Instant::now();
+            while spins < 400_000 {
+                spins = std::hint::black_box(spins + 1);
+            }
+            playing.push(began.elapsed().as_micros());
+            std::thread::sleep(std::time::Duration::from_millis(4));
+        }
+        for (what, mut t) in [("asking", asking), ("playing on", playing)] {
+            t.sort_unstable();
+            let slow = t.iter().filter(|&&x| x > 1000).count();
+            println!("{what}, microseconds: median {}, 99% {}, slowest {}, over 1 ms: {slow} of 4000", t[2000], t[3960], t[3999]);
+        }
     }
 }
