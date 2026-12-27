@@ -81,6 +81,7 @@ public final class ChiselItem extends Item {
                 && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)
                 && remove(level, mini, Cell.hit(level, hit), player)) {
             player.getCooldowns().addCooldown(chisel, SWING);
+            if (player instanceof net.minecraft.server.level.ServerPlayer p) dev.clayfolk.Clayfolk.cities().broken(p, pos, false, null);
         }
         return InteractionResult.SUCCESS;
     }

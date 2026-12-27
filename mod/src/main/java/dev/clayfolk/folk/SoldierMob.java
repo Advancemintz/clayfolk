@@ -1,0 +1,513 @@
+package dev.clayfolk.folk;
+
+import dev.clayfolk.Clayfolk;
+import dev.clayfolk.city.Cities;
+import dev.clayfolk.city.Faction;
+import dev.clayfolk.city.Ground;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A clay soldier. Most are only pictures: the client makes them from the
+ * city's orders and calls {@link #puppet}. Real ones exist on the server for
+ * anyone dealing with a player: scouts, envoys, war parties, strays and
+ * companions.
+ */
+public final class SoldierMob extends PathfinderMob {
+    public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD }
+
+    private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
+
+    public Role role = Role.STRAY;
+    public int city = -1;
+    /** Taken out of the simulation, so it must be given back or mourned. */
+    public boolean counted;
+    /** Shoots near, not at. */
+    public boolean warning;
+    /** Where a scout or envoy should stand. */
+    public Vec3 post;
+    public UUID owner;
+    /** A volunteer waits to be picked up instead of jumping into a hand. */
+    private boolean waiting;
+    private boolean goingHome;
+    private LivingEntity foe;
+    private int leaveAt = -1;
+    private int nextBlow;
+    private String name = "Pip";
+
+    /** Client only: this one is a picture, moved from outside. */
+    public boolean puppet;
+
+    public SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
+        super(type, level);
+        name = Rider.nameFor(random.nextInt(1000));
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 4).add(Attributes.MOVEMENT_SPEED, 0.26)
+                .add(Attributes.ATTACK_DAMAGE, 1).add(Attributes.STEP_HEIGHT, 1.1).add(Attributes.FOLLOW_RANGE, 40)
+                .add(Attributes.SAFE_FALL_DISTANCE, 12);
+    }
+
+    /** Sends out a real soldier. Null if there is no room. */
+    public static SoldierMob send(ServerLevel level, Vec3 at, Role role, int faction, int city, boolean counted) {
+        SoldierMob m = FolkContent.SOLDIER.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+        if (m == null) return null;
+        m.snapTo(at.x, Ground.feet(level, at.x, at.z, at.y), at.z, level.getRandom().nextFloat() * 360, 0);
+        m.role = role;
+        m.city = city;
+        m.counted = counted;
+        m.setFaction(faction);
+        m.equip();
+        if (role != Role.STRAY) m.setPersistenceRequired();
+        return level.addFreshEntity(m) ? m : null;
+    }
+
+    public static SoldierMob companion(ServerLevel level, Vec3 at, Rider rider, UUID owner) {
+        SoldierMob m = send(level, at, Role.COMPANION, rider.faction(), rider.city(), false);
+        if (m == null) throw new IllegalStateException("could not put " + rider.name() + " down");
+        m.name = rider.name();
+        m.owner = owner;
+        m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Rider.MAX_HEALTH);
+        m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
+        m.setHealth(Math.max(1, rider.health()));
+        m.setCustomName(Component.literal(rider.name()));
+        return m;
+    }
+
+    /** Someone brave steps forward and waits to be picked up. */
+    public void volunteer(UUID player) {
+        role = Role.COMPANION;
+        owner = player;
+        waiting = true;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Rider.MAX_HEALTH);
+        setHealth(Rider.MAX_HEALTH);
+        setCustomName(Component.literal(name));
+    }
+
+    private void equip() {
+        ItemStack hand = switch (role) {
+            case WARRIOR -> new ItemStack(getFaction() == Faction.MUD.ordinal() ? Items.STICK : Items.STONE_SWORD);
+            case ARCHER -> new ItemStack(Items.BOW);
+            case GUARD -> new ItemStack(Items.WOODEN_SPEAR);
+            case SCOUT -> new ItemStack(Items.SPYGLASS);
+            case COMPANION -> new ItemStack(Items.STICK);
+            default -> ItemStack.EMPTY;
+        };
+        setItemSlot(EquipmentSlot.MAINHAND, hand);
+        setDropChance(EquipmentSlot.MAINHAND, 0);
+        setDropChance(EquipmentSlot.HEAD, 0);
+    }
+
+    public Rider rider() {
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH));
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        data.define(FACTION, -1);
+        data.define(BUBBLE, ItemStack.EMPTY);
+    }
+
+    /** -1 is unfired clay. */
+    public int getFaction() {
+        return entityData.get(FACTION);
+    }
+
+    public void setFaction(int f) {
+        entityData.set(FACTION, f);
+    }
+
+    /** A picture held up over the head. */
+    public ItemStack getBubble() {
+        return entityData.get(BUBBLE);
+    }
+
+    public void setBubble(ItemStack stack) {
+        entityData.set(BUBBLE, stack);
+    }
+
+    // ---- Client pictures ----
+
+    @Override
+    public void tick() {
+        if (puppet) baseTick();
+        else super.tick();
+    }
+
+    /** Puts a picture in its place for this tick. */
+    public void pose(double x, double y, double z, boolean face) {
+        double dx = x - getX(), dz = z - getZ();
+        if (face && dx * dx + dz * dz > 1e-5) {
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float turn = net.minecraft.util.Mth.wrapDegrees(yaw - yBodyRot);
+            yBodyRot += turn * 0.4f;
+            yHeadRot = yBodyRot;
+            setYRot(yBodyRot);
+        }
+        setPos(x, y, z);
+        calculateEntityAnimation(false);
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !puppet && super.isPushable();
+    }
+
+    // ---- Life on the server ----
+
+    public void goHome() {
+        if (goingHome) return;
+        goingHome = true;
+        foe = null;
+        setAggressive(false);
+        setBubble(ItemStack.EMPTY);
+        leaveAt = tickCount + 1200;
+    }
+
+    public boolean isGoingHome() {
+        return goingHome;
+    }
+
+    public void fight(LivingEntity target) {
+        foe = target;
+        nextBlow = tickCount + 5;
+        if (role == Role.COMPANION) leaveAt = tickCount + 200;
+    }
+
+    public boolean isFighting() {
+        return foe != null && foe.isAlive();
+    }
+
+    @Override
+    protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
+        if (tickCount % 20 == 0) {
+            boolean wet = level.isRainingAt(blockPosition().above());
+            if (wet != getItemBySlot(EquipmentSlot.HEAD).is(FolkContent.LEAF_HAT)) {
+                setItemSlot(EquipmentSlot.HEAD, wet ? new ItemStack(FolkContent.LEAF_HAT) : ItemStack.EMPTY);
+            }
+        }
+        if (foe != null && (!foe.isAlive() || foe.level() != level || distanceToSqr(foe) > 60 * 60)) foe = null;
+        switch (role) {
+            case STRAY -> stray(level);
+            case COMPANION -> companion(level);
+            default -> duty(level);
+        }
+    }
+
+    private void duty(ServerLevel level) {
+        BlockPos home = Clayfolk.cities().center(city);
+        if (home == null) {
+            // The city is gone, or this is a show fight that is over.
+            if (foe == null && tickCount % 100 == 0) leave(level);
+            else if (foe != null) battle(level);
+            return;
+        }
+        if (goingHome) {
+            if (tickCount % 10 == 0) walk(Vec3.atBottomCenterOf(home), 1.1);
+            boolean unseen = level.getNearestPlayer(this, 48) == null;
+            if (home.closerToCenterThan(position(), 4.5) || unseen || tickCount > leaveAt) leave(level);
+        } else if (foe != null) {
+            battle(level);
+        } else if (role == Role.GUARD) {
+            patrol(home);
+        } else if (post != null) {
+            double left = distanceToSqr(post);
+            if (left > 2.5) {
+                if (tickCount % 10 == 0) walk(post, 1.2);
+            } else if (left > 0.1) {
+                // Paths end at the middle of a block. The last step is on foot.
+                getNavigation().stop();
+                getMoveControl().setWantedPosition(post.x, post.y, post.z, 0.8);
+            } else {
+                getNavigation().stop();
+            }
+            Player near = level.getNearestPlayer(this, 24);
+            if (near != null) getLookControl().setLookAt(near);
+        } else if (tickCount % 20 == 0) {
+            goHome();
+        }
+    }
+
+    private void walk(Vec3 to, double speed) {
+        getNavigation().moveTo(to.x, to.y, to.z, speed);
+    }
+
+    private void patrol(BlockPos home) {
+        if (tickCount % 40 != 0) return;
+        double a = tickCount / 200.0 + city;
+        walk(new Vec3(home.getX() + Math.cos(a) * 9, home.getY(), home.getZ() + Math.sin(a) * 9), 1);
+    }
+
+    private void battle(ServerLevel level) {
+        setAggressive(true);
+        getLookControl().setLookAt(foe, 30, 30);
+        double d = distanceTo(foe);
+        if (role == Role.ARCHER) {
+            if (tickCount % 10 == 0) {
+                if (d > 11) getNavigation().moveTo(foe, 1.2);
+                else if (d < 5) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
+                else getNavigation().stop();
+            }
+            if (d < 16 && tickCount >= nextBlow && hasLineOfSight(foe)) {
+                nextBlow = tickCount + 35 + random.nextInt(15);
+                shoot(level);
+            }
+            return;
+        }
+        if (tickCount % 5 == 0) getNavigation().moveTo(foe, 1.35);
+        if (d < 0.7 + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
+            nextBlow = tickCount + 20;
+            swingForAttack(InteractionHand.MAIN_HAND);
+            doHurtTarget(level, foe);
+        }
+    }
+
+    private void shoot(ServerLevel level) {
+        double miss = warning ? 1.3 : 0;
+        double side = random.nextBoolean() ? miss : -miss;
+        double dx = foe.getX() - getX(), dz = foe.getZ() - getZ(), flat = Math.max(0.1, Math.hypot(dx, dz));
+        double dy = warning ? foe.getY() - getEyeY() : foe.getY(0.6) - getEyeY();
+        Vec3 aim = new Vec3(dx - dz / flat * side, dy + flat * 0.12, dz + dx / flat * side);
+        Projectile.spawnProjectile(new TinyArrow(level, this), level, new ItemStack(Items.ARROW), a -> a.shoot(aim.x, aim.y, aim.z, 1.1f, 3));
+        swingForAttack(InteractionHand.MAIN_HAND);
+        level.playSound(null, blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.NEUTRAL, 0.35f, 1.9f);
+    }
+
+    /** Hops and waves back. */
+    public void wave(ServerLevel level) {
+        swingForAttack(InteractionHand.MAIN_HAND);
+        if (onGround()) setDeltaMovement(getDeltaMovement().add(0, 0.3, 0));
+        level.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.7, getZ(), 1, 0.1, 0.1, 0.1, 0);
+        level.playSound(null, blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 0.5f, 1.9f);
+    }
+
+    /** Back into the simulation. */
+    private void leave(ServerLevel level) {
+        if (counted) Clayfolk.cities().join(city, 1);
+        if (getVehicle() instanceof Chicken c) c.discard();
+        discard();
+    }
+
+    private void companion(ServerLevel level) {
+        if (isFighting() && tickCount < leaveAt) {
+            battle(level);
+            return;
+        }
+        foe = null;
+        Player to = owner == null ? null : level.getPlayerByUUID(owner);
+        if (to == null) return;
+        double d = distanceTo(to);
+        getLookControl().setLookAt(to);
+        if (d > 28 && to.onGround()) {
+            snapTo(to.getX(), to.getY(), to.getZ());
+        } else if (d > (waiting ? 2.5 : 1)) {
+            if (tickCount % 10 == 0) getNavigation().moveTo(to, 1.45);
+        } else {
+            getNavigation().stop();
+        }
+        if (waiting && tickCount % 60 == 0) wave(level);
+        if (!waiting && d < 1.6 && tickCount > 30 && to.isAlive()) hopInto(to);
+    }
+
+    private void hopInto(Player player) {
+        ItemStack stack = CompanionItem.stack(rider());
+        if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        else player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+        level().playSound(null, blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.PLAYERS, 0.5f, 1.8f);
+        discard();
+    }
+
+    private void stray(ServerLevel level) {
+        Cities cities = Clayfolk.cities();
+        if (foe != null) {
+            battle(level);
+            return;
+        }
+        if (tickCount % 20 != 0) return;
+        BlockPos camp = cities.nearestCamp(getX(), getZ(), 48);
+        if (camp != null) {
+            if (camp.closerToCenterThan(position(), 3.5)) {
+                cities.join(cities.cityAt(camp), 1);
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.4, getZ(), 5, 0.2, 0.2, 0.2, 0);
+                discard();
+            } else if (bold() && camp.closerToCenterThan(position(), 14)) {
+                foe = cities.defend(level, camp, this, 1);
+                if (foe == null) walk(Vec3.atBottomCenterOf(camp), 1);
+            } else {
+                walk(Vec3.atBottomCenterOf(camp), 1);
+            }
+            return;
+        }
+        Player giant = level.getNearestPlayer(this, 5);
+        if (giant != null && !giant.isShiftKeyDown() && !giant.isSpectator()) {
+            walk(position().add(position().subtract(giant.position()).multiply(1, 0, 1).normalize().scale(6)), 1.4);
+            return;
+        }
+        var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
+        if (band.size() >= 4 && tickCount > 400 && cities.found(getX(), getZ(), band.size())) {
+            band.forEach(Entity::discard);
+            return;
+        }
+        if (random.nextInt(4) != 0 || !getNavigation().isDone()) return;
+        SoldierMob friend = band.stream().filter(m -> m != this && m.getId() < getId()).findFirst().orElse(null);
+        Vec3 around = friend != null && distanceTo(friend) > 4 ? friend.position() : position();
+        walk(around.add(random.nextInt(13) - 6, 0, random.nextInt(13) - 6), 0.8);
+    }
+
+    /** About a third of strays would rather take than ask. */
+    private boolean bold() {
+        return Math.floorMod(getUUID().getLeastSignificantBits(), 100) < 30;
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        ItemStack held = player.getItemInHand(hand);
+        boolean mine = role == Role.COMPANION && player.getUUID().equals(owner);
+        if (held.isEmpty() && (mine || role == Role.STRAY)) {
+            if (level() instanceof ServerLevel) {
+                if (role == Role.STRAY) setHealth(Rider.MAX_HEALTH);
+                player.setItemInHand(hand, CompanionItem.stack(role == Role.STRAY ? rider().withHealth(Rider.MAX_HEALTH) : rider()));
+                playSound(SoundEvents.ITEM_PICKUP, 0.6f, 1.6f);
+                discard();
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (held.is(Items.CLAY_BALL) && player instanceof ServerPlayer p) {
+            if (role == Role.COMPANION && getHealth() < getMaxHealth()) {
+                heal(5);
+            } else if (city >= 0) {
+                Clayfolk.cities().gift(p, city, 16);
+            } else {
+                return InteractionResult.PASS;
+            }
+            held.consume(1, p);
+            wave((ServerLevel) level());
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (source.getEntity() instanceof SoldierMob other && other.role != Role.STRAY && other.city == city && city >= 0) return false;
+        if (role == Role.COMPANION && source.getEntity() instanceof Player p && p.getUUID().equals(owner)) return false;
+        boolean hurt = super.hurtServer(level, source, damage);
+        if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
+        if (hurt && role == Role.STRAY && source.getEntity() instanceof SoldierMob m) foe = m;
+        return hurt;
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (level() instanceof ServerLevel level) {
+            crumble(level, position());
+            if (role == Role.COMPANION) {
+                // Never lost for good: it needs new clay.
+                var drop = spawnAtLocation(level, CompanionItem.stack(rider().withHealth(0)));
+                if (drop != null) drop.setUnlimitedLifetime();
+                discard();
+                return;
+            }
+            if (source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "kill", 1);
+            if (getVehicle() instanceof Chicken c) stopRiding();
+        }
+        super.die(source);
+    }
+
+    /** A puff of clay dust. */
+    public static void crumble(ServerLevel level, Vec3 at) {
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.CLAY.defaultBlockState()),
+                at.x, at.y + 0.25, at.z, 14, 0.1, 0.15, 0.1, 0.05);
+        level.playSound(null, BlockPos.containing(at), SoundEvents.DECORATED_POT_SHATTER.value(), SoundSource.NEUTRAL, 0.6f, 1.6f);
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean byPlayer) {
+        if (counted || role == Role.STRAY) spawnAtLocation(level, new ItemStack(Items.CLAY_BALL, 2));
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.DECORATED_POT_SHATTER.value();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.DECORATED_POT_SHATTER.value();
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return role == Role.STRAY;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
+        out.putString("role", role.name());
+        out.putInt("faction", getFaction());
+        out.putInt("city", city);
+        out.putBoolean("counted", counted);
+        out.putBoolean("waiting", waiting);
+        out.putString("folk_name", name);
+        out.storeNullable("owner", UUIDUtil.CODEC, owner);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
+        try {
+            role = Role.valueOf(in.getStringOr("role", "STRAY"));
+        } catch (IllegalArgumentException e) {
+            role = Role.STRAY;
+        }
+        setFaction(in.getIntOr("faction", -1));
+        city = in.getIntOr("city", -1);
+        counted = in.getBooleanOr("counted", false);
+        waiting = in.getBooleanOr("waiting", false);
+        name = in.getStringOr("folk_name", name);
+        owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
+        // Whatever they were doing was forgotten, so they head back.
+    }
+}

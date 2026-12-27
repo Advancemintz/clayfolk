@@ -1,7 +1,9 @@
 //! The map, deposit claims, time steps and message delivery.
 use crate::city::{City, Event, Kind, Msg};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
+use crate::news::News;
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 
 pub type Pos = (i64, i64);
 const CELL: i64 = 250;
@@ -14,6 +16,7 @@ pub fn distance(a: Pos, b: Pos) -> i64 {
     (x * x + y * y).isqrt()
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Deposit {
     pub pos: Pos,
     pub pieces: i64,
@@ -27,16 +30,31 @@ pub struct Map {
     pub deposits: Vec<Deposit>,
     grid: Vec<Vec<u32>>,
     side: i64,
+    pub land: Option<Land>,
+}
+
+/// Which parts of the map are dry, as a square of `side` x `side` cells.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Land {
+    pub side: i64,
+    pub dry: Vec<bool>,
 }
 
 impl Map {
-    fn new(cfg: Config, deposits: Vec<Deposit>) -> Self {
+    fn new(cfg: Config, deposits: Vec<Deposit>, land: Option<Land>) -> Self {
         let side = cfg.world.size / CELL + 1;
         let mut grid = vec![Vec::new(); (side * side) as usize];
         for (i, d) in deposits.iter().enumerate() {
             grid[(d.pos.0 / CELL + d.pos.1 / CELL * side) as usize].push(i as u32);
         }
-        Map { cfg, deposits, grid, side }
+        Map { cfg, deposits, grid, side, land }
+    }
+    /// True everywhere unless the game has said otherwise.
+    pub fn is_land(&self, p: Pos) -> bool {
+        let Some(l) = &self.land else { return true };
+        let cell = |v: i64| v * l.side / self.cfg.world.size;
+        (0..self.cfg.world.size).contains(&p.0) && (0..self.cfg.world.size).contains(&p.1)
+            && l.dry[(cell(p.0) + cell(p.1) * l.side) as usize]
     }
     pub fn deposits_near(&self, p: Pos, range: i64, mut found: impl FnMut(u32)) {
         let cell = |v: i64| (v.div_euclid(CELL)).clamp(0, self.side - 1);
@@ -53,10 +71,16 @@ impl Map {
 }
 
 /// Who holds a deposit, and unclaimed clay still in it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 struct Claim {
     owner: u32,
     ground: i64,
+}
+
+fn pool(threads: usize) -> Option<rayon::ThreadPool> {
+    (threads > 1).then(|| {
+        rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("could not start worker threads")
+    })
 }
 
 pub struct World {
@@ -75,28 +99,62 @@ pub struct World {
     pub(crate) rng: Rng,
     pub(crate) arrived: i64,
     pub strays: Strays,
+    /// Kept only when the game asks for it.
+    pub news: Option<Vec<News>>,
+}
+
+/// Everything needed to carry on later, apart from the balance numbers.
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    deposits: Vec<Deposit>,
+    land: Option<Land>,
+    cities: Vec<City>,
+    now: u64,
+    events: u64,
+    claims: Vec<Claim>,
+    seq: u64,
+    start: i64,
+    seed: u64,
+    rng: Rng,
+    arrived: i64,
+    strays: Strays,
 }
 
 impl World {
     pub fn new(cfg: Config, seed: u64, threads: usize) -> Self {
+        Self::on_land(cfg, seed, threads, None)
+    }
+
+    /// A world where only the given parts are dry.
+    pub fn on_land(cfg: Config, seed: u64, threads: usize, land: Option<Land>) -> Self {
+        let land = land.filter(|l| l.dry.contains(&true));
+        let mut cfg = cfg;
+        if let Some(l) = &land {
+            // Keep clay as common on land as on an all-dry map.
+            let dry = l.dry.iter().filter(|d| **d).count();
+            cfg.world.deposits = (cfg.world.deposits * dry / l.dry.len()).max(1);
+        }
         let mut rng = Rng::new(seed, u64::MAX);
         let w = cfg.world.clone();
+        let probe = Map::new(cfg.clone(), Vec::new(), land.clone());
         let deposits: Vec<Deposit> = (0..w.deposits)
             .map(|_| {
                 let u = rng.below(1001);
                 let blocks = w.deposit_min_blocks
                     + (w.deposit_max_blocks - w.deposit_min_blocks) * u * u * u / 1_000_000_000;
-                Deposit { pos: (rng.below(w.size), rng.below(w.size)), pieces: blocks * 64, danger: rng.below(101) }
+                let mut pos = (rng.below(w.size), rng.below(w.size));
+                while !probe.is_land(pos) {
+                    pos = (rng.below(w.size), rng.below(w.size));
+                }
+                Deposit { pos, pieces: blocks * 64, danger: rng.below(101) }
             })
             .collect();
-        let map = Map::new(cfg, deposits);
+        let map = Map::new(cfg, deposits, land);
         let claims = map.deposits.iter().map(|d| Claim { owner: NOBODY, ground: d.pieces }).collect();
-        let pool = (threads > 1).then(|| {
-            rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("could not start worker threads")
-        });
+        let pool = pool(threads);
         let mut w = World {
             map, cities: Vec::new(), now: 0, events: 0, claims, seq: 0, start: 0, pool,
-            parallel_events: PARALLEL_EVENTS, last_step: 0, seed, rng, arrived: 0, strays: Strays::default(),
+            parallel_events: PARALLEL_EVENTS, last_step: 0, seed, rng, arrived: 0, strays: Strays::default(), news: None,
         };
         w.starting_camps();
         w.start = w.ledger().implied_start();
@@ -130,6 +188,80 @@ impl World {
         }
         w.start = w.ledger().implied_start();
         w
+    }
+
+    /// The whole world as text, for the game's own save files.
+    pub fn save(&self) -> Result<Vec<u8>, String> {
+        #[derive(Serialize)]
+        struct Ref<'a> {
+            deposits: &'a [Deposit],
+            land: &'a Option<Land>,
+            cities: &'a [City],
+            now: u64,
+            events: u64,
+            claims: &'a [Claim],
+            seq: u64,
+            start: i64,
+            seed: u64,
+            rng: &'a Rng,
+            arrived: i64,
+            strays: &'a Strays,
+        }
+        serde_json::to_vec(&Ref {
+            deposits: &self.map.deposits, land: &self.map.land, cities: &self.cities, now: self.now,
+            events: self.events, claims: &self.claims, seq: self.seq, start: self.start, seed: self.seed,
+            rng: &self.rng, arrived: self.arrived, strays: &self.strays,
+        }).map_err(|e| e.to_string())
+    }
+
+    pub fn load(cfg: Config, bytes: &[u8], threads: usize) -> Result<Self, String> {
+        let s: Saved = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if s.claims.len() != s.deposits.len() || s.cities.iter().any(|c| c.faction >= cfg.factions.len()) {
+            return Err("the saved cities do not match this version".into());
+        }
+        Ok(World {
+            map: Map::new(cfg, s.deposits, s.land), cities: s.cities, now: s.now, events: s.events, claims: s.claims,
+            seq: s.seq, start: s.start, pool: pool(threads), parallel_events: PARALLEL_EVENTS, last_step: 0,
+            seed: s.seed, rng: s.rng, arrived: s.arrived, strays: s.strays, news: None,
+        })
+    }
+
+    pub(crate) fn add_deposit(&mut self, pos: Pos, pieces: i64) -> u32 {
+        let id = self.map.deposits.len() as u32;
+        self.map.deposits.push(Deposit { pos, pieces, danger: 20 });
+        let cell = (pos.0 / CELL + pos.1 / CELL * self.map.side) as usize;
+        self.map.grid[cell].push(id);
+        self.claims.push(Claim { owner: NOBODY, ground: pieces });
+        id
+    }
+
+    pub(crate) fn note(&mut self, n: News) {
+        if let Some(news) = &mut self.news {
+            news.push(n);
+        }
+    }
+
+    /// Clay still in the ground at a deposit, and who works it.
+    pub fn deposit_left(&self, dep: u32) -> (i64, Option<u32>) {
+        let c = &self.claims[dep as usize];
+        if c.owner == NOBODY {
+            return (c.ground, None);
+        }
+        (c.ground + self.cities[c.owner as usize].ground_at(dep), Some(c.owner))
+    }
+
+    /// A giant dug up clay. Returns how much was really there.
+    pub(crate) fn take_ground(&mut self, dep: u32, pieces: i64) -> i64 {
+        let owner = self.claims[dep as usize].owner;
+        let c = &mut self.claims[dep as usize];
+        let free = pieces.min(c.ground);
+        c.ground -= free;
+        let mut got = free;
+        if owner != NOBODY {
+            got += self.cities[owner as usize].lose_ground(dep, pieces - free);
+        }
+        self.arrived -= got;
+        got
     }
 
     pub fn starting_clay(&self) -> i64 {
@@ -171,11 +303,15 @@ impl World {
         self.deliver();
     }
 
-    fn deliver(&mut self) {
+    pub(crate) fn deliver(&mut self) {
         let mut mail: Vec<(u64, u32, Msg)> = Vec::new();
         let before = self.events;
         for c in &mut self.cities {
             self.events += std::mem::take(&mut c.handled);
+            match &mut self.news {
+                Some(news) => news.append(&mut c.news),
+                None => c.news.clear(),
+            }
             let id = c.id;
             mail.extend(c.outbox.drain(..).map(|(at, m)| (at, id, m)));
         }

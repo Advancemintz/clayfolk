@@ -1,12 +1,18 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
+mod giants;
 mod growth;
 mod jobs;
 mod war;
 
+pub use giants::CityView;
+
 use crate::world::{Map, Pos, distance};
 use crate::{BALL, Config, Ledger, rng::Rng};
 use std::cmp::{Ordering, Reverse};
+use crate::news::News;
+use crate::opinion::Relation;
+use serde::{Deserialize, Serialize};
 use std::collections::BinaryHeap;
 
 pub const STAGES: [&str; 5] = ["camp", "settlement", "village", "town", "city"];
@@ -15,6 +21,7 @@ const TOWN: usize = 3;
 const CITY: usize = 4;
 
 /// Something that happens to a city at a set time.
+#[derive(Serialize, Deserialize)]
 pub enum Kind {
     Soldier { i: u32, generation: u32 },
     Daily,
@@ -31,6 +38,7 @@ pub enum Kind {
     Ambush { members: i64, stock: i64 },
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Event {
     pub at: u64,
     pub src: u32,
@@ -67,7 +75,7 @@ pub enum Msg {
     Send { to: u32, kind: Kind },
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Job {
     Dead,
     Rest,
@@ -81,16 +89,20 @@ pub enum Job {
 
 /// Soldiers in packed arrays. `target` is a holding number and `load` is
 /// pieces reserved, or distance for scouts.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 struct Soldiers {
     job: Vec<Job>,
     generation: Vec<u32>,
     target: Vec<u32>,
     load: Vec<i64>,
+    /// When the current job began and ends, so the game can draw it.
+    since: Vec<u64>,
+    until: Vec<u64>,
     free: Vec<u32>,
 }
 
 /// A deposit this city is working.
+#[derive(Serialize, Deserialize)]
 struct Holding {
     dep: u32,
     active: bool,
@@ -105,12 +117,13 @@ struct Holding {
     outpost_reserved: i64,
 }
 
+#[derive(Serialize, Deserialize)]
 struct Known {
     dep: u32,
     blocked_until: u64,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Totals {
     pub upkeep: i64,
     pub fallen: i64,
@@ -126,6 +139,7 @@ pub struct Totals {
     pub raids_suffered: u32,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct City {
     pub id: u32,
     pub faction: usize,
@@ -138,6 +152,7 @@ pub struct City {
     pub founded_at: u64,
     pub collapsed_at: Option<u64>,
     pub totals: Totals,
+    #[serde(skip)]
     pub outbox: Vec<(u64, Msg)>,
     pub handled: u64,
     rng: Rng,
@@ -159,6 +174,8 @@ pub struct City {
     claiming: bool,
     move_target: Option<u32>,
     marching: bool,
+    /// Set by the game. Raw clay hates rain, so work slows down.
+    pub raining: bool,
     war_target: Option<(u32, u32)>,
     raid_ready_at: u64,
     upkeep_due: i64,
@@ -168,6 +185,12 @@ pub struct City {
     wildness: i64,
     deposits_claimed: u32,
     outposts_built: u32,
+    /// The march in progress: where from, when it began and when it ends.
+    march: Option<(Pos, u64, u64)>,
+    /// What this city thinks of each giant it has met.
+    pub relations: Vec<Relation>,
+    #[serde(skip)]
+    pub news: Vec<News>,
 }
 
 impl City {
@@ -179,9 +202,9 @@ impl City {
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
             pop: 0, births: 0, away: 0, jobs: [0; 8], stock,
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, holdings: Vec::new(),
-            known: Vec::new(), claiming: false, move_target: None, marching: false,
+            known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0,
+            deposits_claimed: 0, outposts_built: 0, march: None, relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
         for _ in 0..soldiers {
@@ -224,6 +247,10 @@ impl City {
         self.jobs[Job::Scout as usize..].iter().sum()
     }
 
+    /// Brings an idle city's clock up to date before it acts on something new.
+    pub(crate) fn wind(&mut self, now: u64) {
+        self.now = self.now.max(now);
+    }
     fn at(&mut self, at: u64, kind: Kind) {
         self.seq += 1;
         self.queue.push(Reverse(Event { at, src: self.id, seq: self.seq, kind }));
@@ -250,6 +277,7 @@ impl City {
                 Kind::Born => {
                     self.births -= 1;
                     self.totals.births += 1;
+                    self.news.push(News::Born { city: self.id });
                     self.add_soldier();
                     self.update_stage(&map.cfg);
                 }
@@ -286,6 +314,8 @@ impl City {
             s.generation.push(0);
             s.target.push(0);
             s.load.push(0);
+            s.since.push(0);
+            s.until.push(0);
             s.job.len() as u32 - 1
         });
         self.pop += 1;
@@ -301,6 +331,8 @@ impl City {
     }
 
     fn wake(&mut self, i: usize, at: u64) {
+        self.soldiers.since[i] = self.now;
+        self.soldiers.until[i] = at;
         self.at(at, Kind::Soldier { i: i as u32, generation: self.soldiers.generation[i] });
     }
 
@@ -410,6 +442,9 @@ impl City {
             self.totals.made, self.totals.ruins, self.seq as i64, self.now as i64,
             self.rng.clone().draw() as i64] {
             add(v);
+        }
+        for r in &self.relations {
+            r.feed(add);
         }
         for h in &self.holdings {
             add(h.dep as i64);

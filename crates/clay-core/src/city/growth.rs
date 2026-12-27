@@ -31,6 +31,7 @@ impl City {
                 self.remove_random();
                 self.totals.fallen += cfg.clay.soldier_pieces;
                 self.totals.eaten += 1;
+                self.news.push(News::Eaten { city: self.id });
             }
         }
     }
@@ -78,6 +79,7 @@ impl City {
 
     fn collapse(&mut self) {
         self.collapsed_at = Some(self.now);
+        self.news.push(News::Fell { city: self.id });
         self.stage = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
@@ -85,7 +87,7 @@ impl City {
     }
 
     pub(super) fn update_stage(&mut self, cfg: &Config) {
-        let s = &cfg.stages;
+        let (s, before) = (&cfg.stages, self.stage);
         while self.stage < CITY {
             let next = self.stage + 1;
             let ready = self.pop >= s.soldiers[next]
@@ -100,6 +102,9 @@ impl City {
         }
         while self.stage > 0 && self.population() * 100 < s.soldiers[self.stage] * s.demote_percent {
             self.stage -= 1;
+        }
+        if self.stage != before {
+            self.news.push(News::Stage { city: self.id, stage: self.stage });
         }
         if self.stage > self.peak_stage {
             self.peak_stage = self.stage;
@@ -134,9 +139,12 @@ impl City {
         }
     }
 
-    /// Clay still needed in buildings. They build once homes are full.
+    /// Clay still needed in buildings. They build once homes are full, or
+    /// when the store is nearly full and there is nothing better to do.
     pub(super) fn building_wanted(&self, cfg: &Config) -> i64 {
-        if self.stage == CITY || self.population() + self.births < cfg.population_cap(self.stage) {
+        let homes_full = self.population() + self.births >= cfg.population_cap(self.stage);
+        let store_full = self.stock * 4 >= self.storage(cfg) * 3;
+        if self.stage == CITY || !(homes_full || store_full) {
             return 0;
         }
         (cfg.buildings_needed(self.stage + 1) - self.buildings).max(0)
@@ -214,10 +222,14 @@ impl City {
         // Settle a short walk from the clay, on the side they came from.
         let (to, dist) = (map.deposits[dep as usize].pos, distance(self.pos, map.deposits[dep as usize].pos));
         let gap = dist.min(40);
+        let from = self.pos;
         let d = dist.max(1);
         self.pos = (to.0 + (self.pos.0 - to.0) * gap / d, to.1 + (self.pos.1 - to.1) * gap / d);
         let ticks = dist * map.cfg.work.ticks_per_block * m.slow_percent / 100;
-        self.at(self.now + ticks.max(1) as u64, Kind::Arrive);
+        let arrive = self.now + ticks.max(1) as u64;
+        self.at(arrive, Kind::Arrive);
+        self.march = Some((from, self.now, arrive));
+        self.news.push(News::Moved { city: self.id });
         self.stage = 0;
         self.wildness = self.rng.below(201);
         self.war_target = None;
@@ -225,6 +237,7 @@ impl City {
 
     pub(super) fn arrive(&mut self, cfg: &Config) {
         self.marching = false;
+        self.march = None;
         for i in 0..self.soldiers.job.len() {
             if self.soldiers.job[i] == Job::March {
                 self.set_job(i, Job::Rest);

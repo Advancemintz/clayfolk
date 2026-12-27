@@ -1,0 +1,88 @@
+package dev.clayfolk.client;
+
+import dev.clayfolk.city.Faction;
+import dev.clayfolk.net.Packets;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** What you can tell about a city by crouching at its fire. */
+final class CityScreen extends Screen {
+    private static final int WIDTH = 232, HEIGHT = 168, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
+    private static final Item[] JOBS = {Items.CAMPFIRE, Items.STONE_SHOVEL, Items.CLAY_BALL, Items.BRICK, Items.SPYGLASS};
+    private static final String[] JOB_NAMES = {"rest", "dig", "haul", "build", "scout"};
+
+    private final Packets.Card card;
+
+    CityScreen(Packets.Card card) {
+        super(Component.literal(card.name()));
+        this.card = card;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g) {
+        super.extractBackground(g);
+        int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2, color = 0xFF000000 | Faction.of(card.faction()).color;
+        g.fill(x - 3, y - 3, x + WIDTH + 3, y + HEIGHT + 3, 0xFF2A211D);
+        g.fill(x - 2, y - 2, x + WIDTH + 2, y + HEIGHT + 2, color);
+        g.fill(x, y, x + WIDTH, y + HEIGHT, 0xFFE9DCC6);
+        g.fill(x, y, x + WIDTH, y + 24, color);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2;
+        boolean pale = Faction.of(card.faction()) == Faction.PORCELAIN;
+        g.text(font, title, x + 8, y + 8, pale ? INK : 0xFFFFFFFF, !pale);
+        Component kind = Component.translatable("screen.clayfolk.kind", Faction.of(card.faction()).title, Component.translatable("stage.clayfolk." + card.stage()));
+        g.text(font, kind, x + WIDTH - 8 - font.width(kind), y + 8, pale ? INK : 0xFFFFFFFF, !pale);
+
+        int row = y + 32;
+        g.text(font, Component.translatable("screen.clayfolk.people", card.people()), x + 8, row, INK, false);
+        g.text(font, Component.translatable("screen.clayfolk.clay", card.clayBlocks()), x + 84, row, INK, false);
+        g.text(font, Component.translatable("screen.clayfolk.pieces", card.pieces()), x + 154, row, INK, false);
+
+        for (int i = 0; i < JOBS.length && i < card.jobs().size(); i++) {
+            int cx = x + 10 + i * 44;
+            g.item(new ItemStack(JOBS[i]), cx, y + 48);
+            g.text(font, "" + card.jobs().get(i), cx + 19, y + 53, INK, false);
+            g.text(font, Component.translatable("screen.clayfolk.job." + JOB_NAMES[i]), cx - 1, y + 67, FAINT, false);
+        }
+
+        g.fill(x + 8, y + 82, x + WIDTH - 8, y + 83, 0xFFC9B89D);
+        g.item(new ItemStack(picture()), x + 10, y + 91);
+        g.text(font, Component.translatable("theory.clayfolk." + card.theory()), x + 32, y + 90, INK, false);
+        g.text(font, Component.translatable("approach.clayfolk." + card.approach()), x + 32, y + 102, FAINT, false);
+        bar(g, x + 10, y + 122);
+        g.text(font, Component.translatable("screen.clayfolk.hint.1"), x + 8, y + 142, FAINT, false);
+        g.text(font, Component.translatable("screen.clayfolk.hint.2"), x + 8, y + 153, FAINT, false);
+    }
+
+    /** Trust, from fear on the left to friendship on the right. */
+    private void bar(GuiGraphicsExtractor g, int x, int y) {
+        int w = WIDTH - 20, mid = x + w / 2, end = mid + card.trust() * (w / 2) / 100;
+        g.fill(x, y, x + w, y + 8, 0xFFC9B89D);
+        g.fill(Math.min(mid, end), y + 1, Math.max(mid, end), y + 7, card.trust() < 0 ? 0xFFB5442E : 0xFF5E9A45);
+        g.fill(mid, y - 1, mid + 1, y + 9, INK);
+    }
+
+    private Item picture() {
+        return switch (card.theory()) {
+            case "feeder" -> Items.BREAD;
+            case "disaster" -> Items.TNT;
+            case "guardian" -> Items.SHIELD;
+            case "thief" -> Items.CHEST;
+            case "weather" -> Items.WATER_BUCKET;
+            default -> Items.ENDER_EYE;
+        };
+    }
+}

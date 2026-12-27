@@ -3,18 +3,26 @@
 //! The simulation runs on its own thread. Java asks for one more tick and
 //! carries on at once, so a slow city can never hold up the game. A panic in
 //! the simulation is caught and reported as a failure, not a crash.
+use clay_core::game::{Act, Ask};
+use clay_core::world::Land;
 use clay_core::{Config, World};
+use serde::Deserialize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::*};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 /// Raised whenever a function or the status layout changes.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// tick, requested tick, living cities, people, strays, events, clay error.
 const STATUS_LEN: usize = 7;
 /// Most ticks done before publishing, so stopping stays quick when behind.
 const CHUNK: u64 = 200;
+
+/// Kinds of `clay_call`.
+const ACT: u32 = 1;
+const VIEW: u32 = 2;
+const SAVE: u32 = 3;
 
 #[derive(Default)]
 struct Shared {
@@ -24,32 +32,89 @@ struct Shared {
     stop: AtomicBool,
     lock: Mutex<()>,
     wake: Condvar,
+    /// Held only while a few ticks run, so reading it is quick.
+    world: Mutex<Option<World>>,
+    /// Waiting to be applied before the next tick.
+    acts: Mutex<Vec<Act>>,
+}
+
+impl Shared {
+    fn apply(&self, w: &mut World) {
+        let acts = std::mem::take(&mut *self.acts.lock().unwrap());
+        acts.into_iter().for_each(|a| w.act(a));
+    }
 }
 
 pub struct Handle {
     shared: Arc<Shared>,
     worker: Option<JoinHandle<()>>,
+    /// The last answer, kept until the next call so Java can copy it.
+    answer: Vec<u8>,
+}
+
+/// How to start: all JSON, apart from a saved world.
+#[derive(Deserialize)]
+struct Start {
+    seed: u64,
+    threads: usize,
+    /// Dry cells as '1' and wet ones as '0', row by row. Empty for all dry.
+    land: String,
 }
 
 impl Handle {
     fn start(world: World) -> std::io::Result<Self> {
         let shared = Arc::new(Shared::default());
         publish(&shared, &world);
+        shared.wanted.store(world.now, Release);
+        *shared.world.lock().unwrap() = Some(world);
         let s = shared.clone();
         let worker = std::thread::Builder::new().name("clayfolk".into()).spawn(move || {
-            if catch_unwind(AssertUnwindSafe(|| work(&s, world))).is_err() {
+            if catch_unwind(AssertUnwindSafe(|| work(&s))).is_err() {
                 s.failed.store(true, Release);
             }
         })?;
-        Ok(Handle { shared, worker: Some(worker) })
+        Ok(Handle { shared, worker: Some(worker), answer: Vec::new() })
     }
 
-    /// Asks for one more tick. False once the simulation has failed.
-    fn tick(&self) -> bool {
+    /// Handles one question from the game. `None` means busy, try again.
+    fn call(&mut self, kind: u32, text: &[u8]) -> Result<Option<Vec<u8>>, String> {
+        let bad = |e: serde_json::Error| e.to_string();
+        if self.shared.failed.load(Acquire) {
+            return Err("the simulation has stopped".into());
+        }
+        if kind == ACT {
+            let mut acts: Vec<Act> = serde_json::from_slice(text).map_err(bad)?;
+            self.shared.acts.lock().map_err(|e| e.to_string())?.append(&mut acts);
+            return Ok(Some(Vec::new()));
+        }
+        // Saving must not be skipped, but looking can wait for the next tick.
+        let mut guard = if kind == SAVE {
+            self.shared.world.lock().map_err(|e| e.to_string())?
+        } else {
+            match self.shared.world.try_lock() {
+                Ok(g) => g,
+                Err(std::sync::TryLockError::WouldBlock) => return Ok(None),
+                Err(e) => return Err(e.to_string()),
+            }
+        };
+        let world = guard.as_mut().ok_or("the simulation has stopped")?;
+        self.shared.apply(world);
+        match kind {
+            VIEW => {
+                let ask: Ask = serde_json::from_slice(text).map_err(bad)?;
+                serde_json::to_vec(&world.view(&ask)).map(Some).map_err(bad)
+            }
+            SAVE => world.save().map(Some),
+            _ => Err(format!("unknown call {kind}")),
+        }
+    }
+
+    /// Asks for more ticks. False once the simulation has failed.
+    fn tick(&self, n: u64) -> bool {
         if self.shared.failed.load(Acquire) {
             return false;
         }
-        self.shared.wanted.fetch_add(1, Release);
+        self.shared.wanted.fetch_add(n, Release);
         // Taking the lock stops a wake-up slipping past a worker about to wait.
         drop(self.shared.lock.lock());
         self.shared.wake.notify_one();
@@ -68,11 +133,12 @@ impl Drop for Handle {
     }
 }
 
-fn work(s: &Shared, mut world: World) {
+fn work(s: &Shared) {
+    let mut done = s.status[0].load(Acquire) as u64;
     loop {
         let wanted = {
             let mut guard = s.lock.lock().unwrap();
-            while s.wanted.load(Acquire) <= world.now && !s.stop.load(Acquire) {
+            while s.wanted.load(Acquire) <= done && !s.stop.load(Acquire) {
                 guard = s.wake.wait(guard).unwrap();
             }
             s.wanted.load(Acquire)
@@ -80,8 +146,17 @@ fn work(s: &Shared, mut world: World) {
         if s.stop.load(Acquire) {
             return;
         }
-        world.run_until(wanted.min(world.now + CHUNK));
-        publish(s, &world);
+        {
+            let mut guard = s.world.lock().unwrap();
+            let world = guard.as_mut().unwrap();
+            s.apply(world);
+            world.run_until(wanted.min(world.now + CHUNK));
+            done = world.now;
+            publish(s, world);
+        }
+        if done < wanted {
+            std::thread::yield_now(); // let the game look in while catching up
+        }
     }
 }
 
@@ -107,23 +182,44 @@ pub extern "C" fn clay_version() -> u32 {
     VERSION
 }
 
-/// Starts a world. Returns null on failure and writes the reason, as
-/// zero-terminated UTF-8, into `error`.
+/// SAFETY: the caller promises `p` points to `len` readable bytes, or `len` is 0.
+unsafe fn bytes<'a>(p: *const u8, len: u64) -> &'a [u8] {
+    if len == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, len as usize) } }
+}
+
+fn create(config: &[u8], start: &[u8], saved: &[u8]) -> Result<Handle, String> {
+    let text = std::str::from_utf8(config).map_err(|e| e.to_string())?;
+    let mut cfg = Config::parse(text)?;
+    cfg.world.window_ticks = 1;
+    let start: Start = serde_json::from_slice(start).map_err(|e| e.to_string())?;
+    let threads = start.threads.clamp(1, 64);
+    let mut world = if saved.is_empty() {
+        let dry: Vec<bool> = start.land.bytes().map(|b| b == b'1').collect();
+        let side = dry.len().isqrt();
+        let land = (side > 0 && side * side == dry.len()).then_some(Land { side: side as i64, dry });
+        World::on_land(cfg, start.seed, threads, land)
+    } else {
+        World::load(cfg, saved, threads)?
+    };
+    world.news = Some(Vec::new());
+    Handle::start(world).map_err(|e| e.to_string())
+}
+
+/// Starts a world, or carries on a saved one if `saved_len` is not 0. Returns
+/// null on failure and writes the reason, as zero-terminated UTF-8, into `error`.
 ///
 /// # Safety
-/// `config` must point to `config_len` readable bytes and `error` to
-/// `error_len` writable bytes.
+/// Each pointer must have as many readable bytes as the length after it, and
+/// `error` must have `error_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn clay_create(
-    config: *const u8, config_len: u64, seed: u64, threads: u32, error: *mut u8, error_len: u64,
+    config: *const u8, config_len: u64, start: *const u8, start_len: u64, saved: *const u8, saved_len: u64,
+    error: *mut u8, error_len: u64,
 ) -> *mut Handle {
     let made = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: promised by the caller.
-        let bytes = unsafe { std::slice::from_raw_parts(config, config_len as usize) };
-        let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-        let mut cfg = Config::parse(text)?;
-        cfg.world.window_ticks = 1;
-        Handle::start(World::new(cfg, seed, threads.clamp(1, 64) as usize)).map_err(|e| e.to_string())
+        let (c, s, w) = unsafe { (bytes(config, config_len), bytes(start, start_len), bytes(saved, saved_len)) };
+        create(c, s, w)
     }));
     let reason = match made {
         Ok(Ok(h)) => return Box::into_raw(Box::new(h)),
@@ -141,15 +237,53 @@ pub unsafe extern "C" fn clay_create(
     std::ptr::null_mut()
 }
 
-/// Asks for one more tick and returns at once. 1 if accepted, 0 if the
+/// Sends JSON and gets JSON back. Returns the answer's length and points `out`
+/// at it, which stays valid until the next call. -1 means busy, -2 an error,
+/// with the reason as the answer in `out` and its length in `out_len`.
+///
+/// # Safety
+/// As `clay_tick`, `text` must have `len` readable bytes, and `out` and
+/// `out_len` must be writable. Only one thread may call this at a time.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn clay_call(
+    h: *mut Handle, kind: u32, text: *const u8, len: u64, out: *mut *const u8, out_len: *mut u64,
+) -> i32 {
+    // SAFETY: promised by the caller.
+    let (Some(h), text) = (unsafe { h.as_mut() }, unsafe { bytes(text, len) }) else { return -2 };
+    let result = catch_unwind(AssertUnwindSafe(|| h.call(kind, text)));
+    let code = match result {
+        Ok(Ok(Some(answer))) => {
+            h.answer = answer;
+            0
+        }
+        Ok(Ok(None)) => return -1,
+        Ok(Err(e)) => {
+            h.answer = e.into_bytes();
+            -2
+        }
+        Err(_) => {
+            h.shared.failed.store(true, Release);
+            h.answer = b"the simulation crashed".to_vec();
+            -2
+        }
+    };
+    // SAFETY: promised by the caller.
+    unsafe {
+        *out = h.answer.as_ptr();
+        *out_len = h.answer.len() as u64;
+    }
+    code
+}
+
+/// Asks for `n` more ticks and returns at once. 1 if accepted, 0 if the
 /// simulation has failed.
 ///
 /// # Safety
 /// `h` must come from `clay_create` and not have been destroyed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn clay_tick(h: *const Handle) -> i32 {
+pub unsafe extern "C" fn clay_tick(h: *const Handle, n: u32) -> i32 {
     // SAFETY: promised by the caller.
-    unsafe { h.as_ref() }.is_some_and(Handle::tick) as i32
+    unsafe { h.as_ref() }.is_some_and(|h| h.tick(n as u64)) as i32
 }
 
 /// Copies the latest status into `out`. Returns how many values were written.
@@ -209,7 +343,7 @@ mod tests {
     fn background_run_matches_a_direct_run() {
         let h = Handle::start(world()).unwrap();
         for _ in 0..48_000 {
-            assert!(h.tick());
+            assert!(h.tick(1));
         }
         wait(|| h.shared.status[0].load(Acquire) == 48_000);
         let mut w = world();
@@ -226,16 +360,55 @@ mod tests {
         w.map.deposits.clear();
         w.map.cfg.strays.step_ticks = 0; // and this makes the first step divide by zero
         let h = Handle::start(w).unwrap();
-        h.tick();
+        h.tick(1);
         wait(|| h.shared.failed.load(Acquire));
-        assert!(!h.tick());
+        assert!(!h.tick(1));
+    }
+
+    fn view(h: &mut Handle, city: u32) -> serde_json::Value {
+        let ask = format!(r#"{{"cities":[{city}],"spots":[],"range":1}}"#);
+        loop {
+            if let Some(v) = h.call(VIEW, ask.as_bytes()).unwrap() {
+                return serde_json::from_slice(&v).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_world_carries_on_exactly() {
+        let start = format!(r#"{{"seed":5,"threads":1,"land":"{}"}}"#, "01".repeat(128));
+        let mut h = create(BALANCE.as_bytes(), start.as_bytes(), &[]).unwrap();
+        h.tick(50_000);
+        wait(|| h.shared.status[0].load(Acquire) == 50_000);
+        let act = r#"[{"act":"deed","city":0,"player":"p","deed":"gift","weight":3},{"act":"give","city":0,"pieces":640}]"#;
+        h.call(ACT, act.as_bytes()).unwrap();
+        let before = view(&mut h, 0);
+        assert_eq!(before["cities"][0]["relations"][0]["trust"], 10);
+        let saved = h.call(SAVE, &[]).unwrap().unwrap();
+        let mut again = create(BALANCE.as_bytes(), start.as_bytes(), &saved).unwrap();
+        for x in [&h, &again] {
+            x.tick(50_000);
+        }
+        for x in [&h, &again] {
+            wait(|| x.shared.status[0].load(Acquire) == 100_000);
+        }
+        assert_eq!(h.call(SAVE, &[]).unwrap(), again.call(SAVE, &[]).unwrap());
+    }
+
+    #[test]
+    fn bad_calls_give_a_reason() {
+        let mut h = Handle::start(world()).unwrap();
+        assert!(h.call(ACT, b"[{}]").is_err());
+        assert!(h.call(99, b"").is_err());
+        assert!(create(BALANCE.as_bytes(), br#"{"seed":5,"threads":1,"land":""}"#, b"junk").is_err());
     }
 
     #[test]
     fn bad_config_gives_a_reason() {
         let mut err = [1u8; 200];
         let text = b"nonsense";
-        let h = unsafe { clay_create(text.as_ptr(), text.len() as u64, 1, 1, err.as_mut_ptr(), 200) };
+        let none = std::ptr::null();
+        let h = unsafe { clay_create(text.as_ptr(), text.len() as u64, none, 0, none, 0, err.as_mut_ptr(), 200) };
         assert!(h.is_null());
         assert!(err.iter().position(|&b| b == 0).unwrap() > 5);
     }

@@ -12,7 +12,7 @@ macro_rules! section {
 section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
-    strays: StrayCfg,
+    strays: StrayCfg, giants: Giants,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -34,7 +34,7 @@ section!(Clay {
 section!(Work {
     ticks_per_block: i64, dig_pieces: i64, dig_ticks_per_piece: i64, haul_pieces: i64,
     build_pieces: i64, build_ticks: i64, birth_ticks: u64, idle_ticks: i64,
-    hungry_slow_percent: i64,
+    hungry_slow_percent: i64, rain_slow_percent: i64,
 });
 section!(Scouting { min_distance: i64, max_distance: i64, vision: i64 });
 section!(Outposts { distance: i64, pieces: i64 });
@@ -49,7 +49,16 @@ section!(War {
     min_population: i64, party_percent: i64, defend_percent: i64, retreat_percent: i64,
     cooldown_days: i64, loot_pieces: i64,
 });
-section!(Faction { name: String, raid_percent: i64, attack: i64, defense: i64 });
+section!(Giants {
+    alarm_ticks: u64, study_ticks: u64, patience: i64, trust_fades_days: i64, news_range: i64,
+    befriend_trust: i64, forgive_trust: i64,
+});
+// `approaches` is what it tries on a giant, in order. `stubborn` is how many
+// failures it takes to change its mind.
+section!(Faction {
+    name: String, raid_percent: i64, attack: i64, defense: i64,
+    approaches: Vec<crate::opinion::Approach>, stubborn: i64,
+});
 
 impl Config {
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -68,6 +77,8 @@ impl Config {
             (w.camp_clay_max > 0 && w.explored_start > 0, "camps need explored land and clay in range"),
             (self.strays.pack_max > 0 && self.strays.step_ticks > 0 && w.day_ticks.is_multiple_of(self.strays.step_ticks.max(1)), "strays need a pack size and a step that divides the day"),
             (!self.factions.is_empty(), "at least one faction is needed"),
+            (self.factions.iter().all(|f| !f.approaches.is_empty() && f.stubborn > 0), "factions need approaches and stubbornness"),
+            (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),

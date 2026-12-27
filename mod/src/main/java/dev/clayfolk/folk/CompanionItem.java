@@ -1,0 +1,155 @@
+package dev.clayfolk.folk;
+
+import dev.clayfolk.Clayfolk;
+import dev.clayfolk.city.Faction;
+import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.Level;
+
+/** A soldier in your hand: hold to aim, let go to throw. It also keeps watch behind you. */
+public final class CompanionItem extends Item {
+    private static final int LONGEST = 72_000, FULL_PULL = 20, BALL_HEALS = 5;
+
+    public CompanionItem(Properties properties) {
+        super(properties);
+    }
+
+    public static ItemStack stack(Rider rider) {
+        ItemStack stack = new ItemStack(FolkContent.COMPANION);
+        stack.set(FolkContent.RIDER, rider);
+        // Picks the model with the right colours.
+        String look = rider.faction() < 0 ? "stray" : Faction.of(rider.faction()).name().toLowerCase(java.util.Locale.ROOT);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
+                new net.minecraft.world.item.component.CustomModelData(java.util.List.of(), java.util.List.of(), java.util.List.of(look), java.util.List.of()));
+        return stack;
+    }
+
+    public static Rider rider(ItemStack stack) {
+        return stack.getOrDefault(FolkContent.RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH));
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.literal(rider(stack).name());
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
+        Rider r = rider(stack);
+        out.accept((r.city() < 0 ? Component.translatable("tooltip.clayfolk.stray")
+                : Component.translatable("tooltip.clayfolk.from", Faction.of(r.faction()).cityName(r.city()))).withStyle(ChatFormatting.GRAY));
+        if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return rider(stack).health() < Rider.MAX_HEALTH;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(13f * rider(stack).health() / Rider.MAX_HEALTH);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return Mth.hsvToRgb(rider(stack).health() / (3f * Rider.MAX_HEALTH), 1, 1);
+    }
+
+    @Override
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.TRIDENT;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
+        return LONGEST;
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        Rider r = rider(stack);
+        ItemStack other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        if (r.health() < Rider.MAX_HEALTH && other.is(Items.CLAY_BALL)) {
+            if (level instanceof ServerLevel server) {
+                stack.set(FolkContent.RIDER, r.withHealth(r.health() + BALL_HEALS));
+                other.consume(1, player);
+                server.playSound(null, player.blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.PLAYERS, 0.8f, 1.3f);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (r.health() == 0) {
+            if (player instanceof ServerPlayer p) p.sendOverlayMessage(Component.translatable("message.clayfolk.knocked_out", r.name()));
+            return InteractionResult.FAIL;
+        }
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public boolean releaseUsing(ItemStack stack, Level level, LivingEntity user, int left) {
+        int held = getUseDuration(stack, user) - left;
+        if (!(user instanceof Player player) || held < 4) return false;
+        if (level instanceof ServerLevel server) {
+            float power = Math.min(1, held / (float) FULL_PULL) * 1.3f + 0.2f;
+            // Leaves the hand even in creative, since there is only one of them.
+            ItemStack thrown = stack.split(1);
+            ThrownRider shot = new ThrownRider(level, player, thrown);
+            Projectile.spawnProjectile(shot, server, thrown, s -> s.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, power, 0.5f));
+            level.playSound(null, player.blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.PLAYERS, 0.6f, 1.9f);
+        }
+        return true;
+    }
+
+    /** Heals slowly, warns of danger behind, and points the way when you crouch. */
+    @Override
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
+        if (!(owner instanceof ServerPlayer player)) return;
+        long now = level.getGameTime();
+        Rider r = rider(stack);
+        if (now % 1200 == 0 && r.health() < Rider.MAX_HEALTH) stack.set(FolkContent.RIDER, r.withHealth(r.health() + 1));
+        if (r.health() == 0 || now % 30 != 0 || slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND) return;
+        for (Monster m : level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(12, 6, 12), Monster::isAlive)) {
+            var to = m.position().subtract(player.position());
+            if (to.normalize().dot(player.getLookAngle()) > 0.2) continue;
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.behind", r.name(), m.getDisplayName()).withStyle(ChatFormatting.RED));
+            level.playSound(null, player.blockPosition(), SoundEvents.PARROT_HURT, SoundSource.PLAYERS, 0.5f, 1.8f);
+            return;
+        }
+        if (!player.isShiftKeyDown()) return;
+        BlockPos clay = Clayfolk.cities().nearestClay(player.getX(), player.getZ());
+        if (clay != null) {
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.clay", r.name(), arrow(player, clay),
+                    (int) Math.hypot(clay.getX() - player.getX(), clay.getZ() - player.getZ())));
+        }
+    }
+
+    /** An arrow relative to where the player is facing. */
+    private static String arrow(Player player, BlockPos to) {
+        double yaw = Math.toDegrees(Math.atan2(-(to.getX() + 0.5 - player.getX()), to.getZ() + 0.5 - player.getZ()));
+        int i = Math.floorMod(Math.round((float) (yaw - player.getYRot()) / 45), 8);
+        return new String[] {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"}[i];
+    }
+}

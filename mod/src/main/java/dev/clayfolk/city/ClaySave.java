@@ -1,0 +1,40 @@
+package dev.clayfolk.city;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.clayfolk.mini.MiniContent;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+/** Everything about the clay people that is stored with the world. */
+final class ClaySave extends SavedData {
+    private static final Codec<ClaySave> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.BYTE_BUFFER.fieldOf("core").forGetter(s -> ByteBuffer.wrap(s.core)),
+            BlockPos.CODEC.fieldOf("origin").forGetter(s -> s.origin),
+            Site.CODEC.listOf().fieldOf("sites").forGetter(s -> s.sites),
+            Pit.CODEC.listOf().fieldOf("pits").forGetter(s -> s.pits)).apply(i, ClaySave::new));
+    static final SavedDataType<ClaySave> TYPE = new SavedDataType<>(MiniContent.id("cities"), ClaySave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
+
+    byte[] core;
+    /** The world position at the middle of the core's map. */
+    BlockPos origin;
+    final List<Site> sites;
+    final List<Pit> pits;
+
+    private ClaySave() {
+        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of());
+    }
+
+    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits) {
+        this.core = new byte[core.remaining()];
+        core.duplicate().get(this.core);
+        this.origin = origin;
+        this.sites = new ArrayList<>(sites);
+        this.pits = new ArrayList<>(pits);
+    }
+}

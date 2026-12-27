@@ -1,0 +1,31 @@
+package dev.clayfolk.folk;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+
+/** A soldier riding in someone's hand. {@code city} is -1 for a stray, and health 0 means knocked out. */
+public record Rider(String name, int faction, int city, int health) {
+    public static final int MAX_HEALTH = 10;
+    public static final Codec<Rider> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.STRING.fieldOf("name").forGetter(Rider::name), Codec.INT.fieldOf("faction").forGetter(Rider::faction),
+            Codec.INT.fieldOf("city").forGetter(Rider::city), Codec.intRange(0, MAX_HEALTH).fieldOf("health").forGetter(Rider::health)).apply(i, Rider::new));
+    public static final StreamCodec<FriendlyByteBuf, Rider> STREAM_CODEC = StreamCodec.of((b, r) -> {
+        b.writeUtf(r.name);
+        b.writeVarInt(r.faction + 1);
+        b.writeVarInt(r.city + 1);
+        b.writeVarInt(r.health);
+    }, b -> new Rider(b.readUtf(), b.readVarInt() - 1, b.readVarInt() - 1, b.readVarInt()));
+
+    private static final String[] NAMES = {"Pip", "Dab", "Knead", "Tuck", "Slip", "Crock", "Nib", "Loam", "Pinch", "Coil", "Daub", "Grog",
+            "Marl", "Bisque", "Spout", "Ewer", "Wedge", "Glint", "Pug", "Shard", "Tam", "Ochre", "Wick", "Bodge"};
+
+    public static String nameFor(int n) {
+        return NAMES[Math.floorMod(n, NAMES.length)];
+    }
+
+    public Rider withHealth(int h) {
+        return new Rider(name, faction, city, Math.clamp(h, 0, MAX_HEALTH));
+    }
+}

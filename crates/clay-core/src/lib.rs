@@ -1,7 +1,10 @@
 //! Clayfolk's city simulation. Knows nothing about Minecraft.
 pub mod city;
 pub mod config;
+pub mod game;
 pub mod ledger;
+pub mod news;
+pub mod opinion;
 pub mod rng;
 pub mod strays;
 pub mod world;

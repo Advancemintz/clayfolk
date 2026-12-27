@@ -1,10 +1,10 @@
 # Clayfolk
 
-A planned Minecraft mod about tiny clay people and the unknown giant they live near: you. The design is in `docs/HANDOFF.md`.
+A Minecraft mod about tiny clay people and the unknown giant they live near: you. The design is in `docs/HANDOFF.md`.
 
-**Stages 1 to 3 are done:** the city simulation in Rust, a Fabric mod that runs it inside Minecraft 26.4.1, and mini blocks to build with. The clay people themselves are not in the world yet.
+**This is the first playable version** (stages 1 to 8), for Fabric on Minecraft 26.4.1. Camps appear by themselves, dig clay, build, fight each other, and make up their minds about you.
 
-![A sample village made of quarter-size pieces](docs/images/sample-village.png)
+![A clay village after about eleven days](docs/images/village.png)
 
 | Folder | What it is |
 |---|---|
@@ -14,13 +14,45 @@ A planned Minecraft mod about tiny clay people and the unknown giant they live n
 | `mod` | The Fabric mod |
 | `config/balance.toml` | Every balance number, used by both |
 
+## Playing
+
+Put `clayfolk-0.8.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+
+The quickest look: make a new creative world with cheats, type `/clayfolk goto`, then `/clayfolk skip 5`.
+
+| To do this | Do this |
+|---|---|
+| See a camp's people, clay and opinion of you | Right-click its fire with an empty hand |
+| Give it something | Right-click the fire with clay, stone or wood. Stone and wood show up in its next walls |
+| Send a companion to live there | Right-click the fire with it |
+| Greet them | Crouch twice, quickly |
+| Get close without scaring them | Stay crouched |
+| Accept a trade | Right-click the mat with what the picture shows |
+| Pick up a companion | Right-click a volunteer or a naked stray with an empty hand |
+| Snatch a soldier from a camp | The same on any soldier. They will not like it |
+| Throw your companion | Hold right-click, then let go |
+| Mend your companion | Hold a clay ball in the other hand and right-click |
+
+A knocked-out companion drops as an item and is never lost. It warns you of monsters behind you, and points to clay while you crouch.
+
+What each camp does about you depends on its faction and what you have done: keep away, study you, trade, leave gifts, drive you off or try to kill you. If that keeps failing, it tries something else. Large drawings in a village show what it thinks you are. Foxes, ocelots and untamed cats hunt the clay people, and rain slows them down.
+
+| Command | What it does |
+|---|---|
+| `/clayfolk` | Shows the camps near you and how much game time the mod uses |
+| `/clayfolk goto` | Takes you to the nearest camp |
+| `/clayfolk skip <days>` | Lets days pass for the clay people only |
+| `/clayfolk raid` | Sends raiders to the nearest camp |
+| `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
+| `/clayfolk village` | Builds the sample village |
+
+All but the first need cheats.
+
 ## The mod
 
-Put `clayfolk-0.3.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Then type `/clayfolk` to see how the simulation is doing.
-
 - The simulation runs on its own thread, so slow cities cannot hold up the game.
+- Cities, soldiers and opinions are saved with the world.
 - If the core cannot load or fails, cities pause, the log says why, and the game carries on.
-- **Cities are not saved yet.** They start again from day 0 each time the world opens. Saving is planned for stage 5.
 
 ### Mini blocks
 
@@ -35,7 +67,6 @@ One block can hold 64 pieces, each a quarter of a block wide. Any ordinary full 
 | Place a piece | Right-click with it |
 | Remove one piece | Hit it with the chisel |
 | Remove everything in that block | Break it with anything else. All pieces drop |
-| Build the sample village | `/clayfolk village` (needs cheats). It only fills empty air |
 
 To build it (needs JDK 25, plus the tools listed in `build-natives.sh`):
 
@@ -46,6 +77,7 @@ cd mod
 ./gradlew runGameTest                 # tests inside a real server
 ./gradlew runGameTestPaused           # the same with the core missing
 ./gradlew runClientGameTest           # plays the real game and takes screenshots
+CLAYFOLK_SEEDS=a,b ./gradlew runClientGameTest   # the terrain part on seeds you choose
 ./gradlew build gametestJar && ./run-packaged.sh   # finished jar on a Fabric server
 ```
 
@@ -68,26 +100,36 @@ cargo test --release
 
 Measured on a 4-core Intel Xeon at 2.10 GHz.
 
-**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 116 camps founded in each:
+**Balance.** A new world starts with 3 camps. Every later camp is founded by strays. Average of 20 worlds (seeds 500-519, not used for tuning) after 200 days, with about 113 camps founded in each by strays:
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 70 | 5 | 11 | 19 | 7 | 4 |
+| 72 | 5 | 11 | 17 | 7 | 5 |
 
-All 20 worlds had at least one city on day 200. Each world averaged 35 raids, about half of them won, and 21 camps saw fighting. In seed 1, a camp that became a settlement typically did so at 7 days old, and a village at 20 days old.
+All 20 worlds had at least one city on day 200. Each world averaged 39 raids, 17 of them won, and 23 camps saw fighting.
 
-**Strays.** Average per world: 3,197 appeared and 670 left cities. 1,262 joined a city, 546 founded 113 camps and 1,584 died.
+**Strays.** Average per world: 3,201 appeared and 643 left cities. 1,264 joined a city, 541 founded 113 camps and 1,568 died.
 
 **Speed.** One thread, one tick at a time, over a full day, with up to 200 bands of strays:
 
 | Soldiers | Mean | 99% of ticks under | Slowest tick |
 |---|---|---|---|
-| 5,000 | 0.6 us | 1.8 us | 553 us |
-| 10,000 | 1.2 us | 3.3 us | 569 us |
+| 5,000 | 0.6 us | 1.8 us | 442 us |
+| 10,000 | 1.3 us | 3.7 us | 553 us |
 
 The slowest ticks are probably when every stray moves at once, four times a day. Spreading that out should remove the spike.
 
-The target is 2,000 us (2 ms). This covers city and stray logic only. It does **not** include Minecraft, finding routes around terrain, placing blocks or sending packets.
+The target is 2,000 us (2 ms). This covers city and stray logic only. The next table covers the rest.
+
+**Inside Minecraft.** The mod's share of each server tick, with one player and one camp growing into a village over 7 skipped days:
+
+| World seed | Mean | Slowest tick |
+|---|---|---|
+| clay (forest) | 1.0 ms | 37 ms |
+| hills (forest) | 0.5 ms | 12 ms |
+| river (mountain) | 0.9 ms | 34 ms |
+
+A whole tick is 50 ms, so the slowest ones could cause a small hitch. This does not include Minecraft's own handling of the soldiers sent to meet players. Several players at different cities have not been measured.
 
 **Drawing.** The sample village is 265 blocks holding 3,247 pieces. It draws 4,859 faces instead of 19,482, because hidden faces are skipped and touching ones are merged. Working them all out takes 4 to 8 ms, and only happens when something changes.
 
@@ -105,6 +147,8 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Camps can be 250 blocks apart, not 1,000, and factions raid more often, so they fight over clay.
 - No new camps start while 100 are alive.
 - Small camps are fragile. Hunters visit at night, some spots are wilder than others, and a camp with fewer than 3 soldiers gives up.
+- Cities also build when their store is nearly full, not only when homes are full. Otherwise a camp losing people to hunters sat on its clay for days.
+- Factions raid more often than first planned, and rest 6 days between raids instead of 8.
 - Raiders send 60% of their soldiers and defenders field 40%, because raids almost never worked before.
 - Upkeep is 1 ball per soldier every 8 days, not 4.
 - Cities grow only if known clay will last: 30 days for a camp, 100 for a settlement, 150 after that. Without this, almost every camp became a town.
@@ -113,11 +157,12 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 
 ## Simplified for now
 
+- Ordinary soldiers are drawn by each player's game and are not real mobs. Only ones dealing with a player, strays and companions are, which is what keeps large villages cheap.
+- When a camp has no player nearby, its buildings catch up quickly once someone arrives.
+- A raid is decided by the simulation. The fight you see is a show of it.
+- Towns and cities use the same buildings as villages, only more of them.
 - Pieces come in three shapes. Stairs, windows and doors come later.
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
-- Pieces of logs always stand upright.
-- Soldiers walk in straight lines. Terrain, water and roads are ignored.
-- Only clay is tracked, not wood, stone or other materials.
-- Predators are a chance of loss per trip and per night. There is no weather, trade, giants or players.
-- Battles are quick dice rolls with one soldier type.
-- Factions differ only in how often they raid and how well they fight.
+- Only clay limits how much a camp can build. Stone and wood you give go into its next walls and floors, but it does not need any.
+- The chicken is the only mount. Taming, giants, walls, boats and siege weapons come later.
+- Clay people live in the Overworld only.

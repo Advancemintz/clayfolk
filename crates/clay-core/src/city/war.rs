@@ -32,10 +32,21 @@ impl City {
     }
 
     pub(super) fn consider_raid(&mut self, map: &Map) {
-        let (cfg, w) = (&map.cfg, &map.cfg.war);
+        let w = &map.cfg.war;
         let Some((owner, dep)) = self.war_target.take() else { return };
-        if self.pop < w.min_population {
-            return;
+        if self.pop >= w.min_population {
+            self.march_on(map, owner, dep);
+        }
+    }
+
+    pub(crate) fn any_deposit(&self) -> Option<u32> {
+        self.holdings.iter().find(|h| h.active).map(|h| h.dep)
+    }
+
+    pub(crate) fn march_on(&mut self, map: &Map, owner: u32, dep: u32) {
+        let (cfg, w) = (&map.cfg, &map.cfg.war);
+        if self.away > 0 {
+            return; // one raid at a time
         }
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
@@ -64,6 +75,7 @@ impl City {
         let guards = if self.marching { 0 } else { (self.pop * w.defend_percent + 99) / 100 };
         let defense = cfg.factions[self.faction].defense;
         let (a, dropped, won) = self.battle(cfg, party, attack, guards, defense);
+        self.news.push(News::Raid { city: self.id, from: Some(from), attackers: party, attackers_left: a, defenders: guards, won });
         let (mut loot, mut pieces) = (0, 0);
         if won {
             pieces = self.close_holding(h);
@@ -121,6 +133,7 @@ impl City {
         let guards = if self.marching { 0 } else { (self.pop * cfg.war.defend_percent + 99) / 100 };
         let defense = cfg.factions[self.faction].defense;
         let (a, dropped, won) = self.battle(cfg, members, cfg.strays.attack, guards, defense);
+        self.news.push(News::Raid { city: self.id, from: None, attackers: members, attackers_left: a, defenders: guards, won });
         let mut spoils = stock + dropped;
         if won && a > 0 {
             let taken = self.stock.min(a * cfg.war.loot_pieces);

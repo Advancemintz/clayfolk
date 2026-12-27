@@ -1,0 +1,6 @@
+{
+	"parent": "clayfolk:item/companion",
+	"textures": {
+		"skin": "clayfolk:item/soldier_terracotta"
+	}
+}

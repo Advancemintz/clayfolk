@@ -23,6 +23,7 @@ impl City {
             self.remove_soldier(i);
             self.totals.fallen += cfg.clay.soldier_pieces;
             self.totals.eaten += 1;
+            self.news.push(News::Eaten { city: self.id });
             return;
         }
         match job {
@@ -111,7 +112,8 @@ impl City {
         self.soldiers.target[i] = target as u32;
         self.soldiers.load[i] = load;
         let slow = if self.hungry_days > 0 { cfg.work.hungry_slow_percent } else { 100 };
-        self.wake(i, self.now + (ticks * slow / 100).max(1) as u64);
+        let wet = if self.raining { cfg.work.rain_slow_percent } else { 100 };
+        self.wake(i, self.now + (ticks * slow / 100 * wet / 100).max(1) as u64);
     }
 
     fn next_job(&mut self, cfg: &Config, i: usize) {

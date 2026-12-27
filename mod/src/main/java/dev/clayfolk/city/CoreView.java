@@ -1,0 +1,89 @@
+package dev.clayfolk.city;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** What the core last told us. Places are in the core's own coordinates. */
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<JsonObject> news) {
+    public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
+
+    public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, int hungry, int known,
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, Map<String, Relation> relations) {}
+
+    public record March(long fromX, long fromZ, long start, long end) {}
+
+    public record Holding(int index, int deposit, long x, long z, long ground, long pile) {}
+
+    public record Deposit(int id, long x, long z, long pieces, int owner) {}
+
+    public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
+        public boolean is(String a) {
+            return approach.equals(a);
+        }
+    }
+
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of());
+
+    static CoreView parse(String json) {
+        JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+        List<Brief> all = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("all")) {
+            JsonArray a = e.getAsJsonArray();
+            all.add(new Brief(i(a, 0), i(a, 1), l(a, 2), l(a, 3), i(a, 4), i(a, 5), a.get(6).getAsBoolean()));
+        }
+        Map<Integer, City> cities = new HashMap<>();
+        for (JsonElement e : o.getAsJsonArray("cities")) {
+            City c = city(e.getAsJsonObject());
+            cities.put(c.id, c);
+        }
+        List<Deposit> deposits = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("deposits")) {
+            JsonArray a = e.getAsJsonArray();
+            deposits.add(new Deposit(i(a, 0), l(a, 1), l(a, 2), l(a, 3), i(a, 4)));
+        }
+        List<JsonObject> news = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, news);
+    }
+
+    private static City city(JsonObject o) {
+        March march = null;
+        if (!o.get("march").isJsonNull()) {
+            JsonArray m = o.getAsJsonArray("march"), p = m.get(0).getAsJsonArray();
+            march = new March(l(p, 0), l(p, 1), l(m, 1), l(m, 2));
+        }
+        List<Soldier> soldiers = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("soldiers")) {
+            JsonArray a = e.getAsJsonArray();
+            soldiers.add(new Soldier(i(a, 0), i(a, 1), i(a, 2), (int) l(a, 3), i(a, 4), l(a, 5), l(a, 6)));
+        }
+        List<Holding> holdings = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("holdings")) {
+            JsonArray a = e.getAsJsonArray();
+            holdings.add(new Holding(i(a, 0), i(a, 1), l(a, 2), l(a, 3), l(a, 4), l(a, 5)));
+        }
+        Map<String, Relation> relations = new HashMap<>();
+        for (JsonElement e : o.getAsJsonArray("relations")) {
+            JsonObject r = e.getAsJsonObject();
+            relations.put(r.get("player").getAsString(), new Relation(r.get("approach").getAsString(), r.get("theory").getAsString(),
+                    r.get("trust").getAsInt(), r.get("met_at").getAsLong(), r.get("alarm_until").getAsLong()));
+        }
+        return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
+                o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(),
+                o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, relations);
+    }
+
+    private static int i(JsonArray a, int i) {
+        return a.get(i).getAsInt();
+    }
+
+    private static long l(JsonArray a, int i) {
+        return a.get(i).getAsLong();
+    }
+}

@@ -28,8 +28,55 @@ public final class BridgeCheck {
         ClayCore core = ClayCore.start(lib, config, 1, 1);
         core.close();
         core.close();
-        expect(!core.tick(), "a closed core refuses ticks");
+        expect(!core.tick(1), "a closed core refuses ticks");
+        remembers(lib, config);
         System.out.println("Bridge check passed");
+    }
+
+    /** A core started from another's save carries on exactly as the first one does. */
+    private static void remembers(Path lib, String config) throws Exception {
+        String ask = "{\"cities\":[0],\"spots\":[[5000,5000]],\"range\":2000}";
+        String land = "0".repeat(50) + "1".repeat(9950); // the far edge is sea
+        try (ClayCore a = ClayCore.start(lib, config, ClayCore.how(3, 2, land), new byte[0])) {
+            a.tick(10 * 24_000);
+            act(a, "[{\"act\":\"deed\",\"city\":0,\"player\":\"me\",\"deed\":\"gift\",\"weight\":2},{\"act\":\"give\",\"city\":0,\"pieces\":64}]");
+            byte[] saved = wait(a::save);
+            fails(() -> ClayCore.start(lib, config, ClayCore.how(3, 2, ""), "junk".getBytes()), "did not start");
+            try (ClayCore b = ClayCore.start(lib, config, ClayCore.how(3, 1, ""), saved)) {
+                expect(b.status().tick() == 10 * 24_000, "saved partway, at tick " + b.status().tick());
+                for (ClayCore c : new ClayCore[] {a, b}) {
+                    wait(() -> c.view(ask)); // drops old news, which is not saved
+                    c.tick(5 * 24_000);
+                }
+                // Answers can come from partway through, so let both finish.
+                wait(() -> a.status().behind() == 0 && b.status().behind() == 0 ? true : null);
+                String one = wait(() -> a.view(ask)), two = wait(() -> b.view(ask));
+                expect(one.contains("\"player\":\"me\""), "the gift was forgotten: " + one);
+                int at = 0;
+                while (at < Math.min(one.length(), two.length()) && one.charAt(at) == two.charAt(at)) at++;
+                int from = Math.max(0, at - 200);
+                expect(one.equals(two), "the reloaded core went another way:\n" + one.substring(from, Math.min(one.length(), at + 200))
+                        + "\n" + two.substring(from, Math.min(two.length(), at + 200)));
+            }
+            try {
+                act(a, "nonsense");
+                throw new AssertionError("nonsense was accepted");
+            } catch (IllegalStateException e) {
+                expect(a.status() != null, "bad input stopped the core");
+            }
+        }
+    }
+
+    private static void act(ClayCore core, String json) throws Exception {
+        wait(() -> core.act(json) ? true : null);
+    }
+
+    private static <T> T wait(java.util.function.Supplier<T> ask) throws Exception {
+        long limit = System.nanoTime() + 30_000_000_000L;
+        for (T answer; ; Thread.sleep(1)) {
+            if ((answer = ask.get()) != null) return answer;
+            expect(System.nanoTime() < limit, "the core answered");
+        }
     }
 
     private static ClayCore.Status run(Path lib, String config, int threads) throws Exception {
@@ -38,7 +85,7 @@ public final class BridgeCheck {
             long worst = 0, start = System.nanoTime();
             for (int i = 0; i < ticks; i++) {
                 long t = System.nanoTime();
-                expect(core.tick(), "core kept running");
+                expect(core.tick(1), "core kept running");
                 worst = Math.max(worst, System.nanoTime() - t);
             }
             long each = (System.nanoTime() - start) / ticks;

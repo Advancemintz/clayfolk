@@ -1,0 +1,109 @@
+//! What players can do to a city, and what the game may read about it.
+use super::*;
+use crate::opinion::Deed;
+use serde::Serialize;
+
+/// A city as the game sees it.
+#[derive(Serialize)]
+pub struct CityView<'a> {
+    id: u32,
+    faction: usize,
+    x: i64,
+    z: i64,
+    stage: usize,
+    pop: i64,
+    stock: i64,
+    buildings: i64,
+    hungry: i64,
+    known: usize,
+    alive: bool,
+    march: Option<(Pos, u64, u64)>,
+    /// number, generation, job, holding, load, start, end
+    soldiers: Vec<(u32, u32, u8, u32, i64, u64, u64)>,
+    /// number, deposit, x, z, ground, pile
+    holdings: Vec<(usize, u32, i64, i64, i64, i64)>,
+    relations: &'a [Relation],
+}
+
+impl City {
+    pub fn view(&self, map: &Map) -> CityView<'_> {
+        let s = &self.soldiers;
+        CityView {
+            id: self.id, faction: self.faction, x: self.pos.0, z: self.pos.1, stage: self.stage, pop: self.pop,
+            stock: self.stock, buildings: self.buildings, hungry: self.hungry_days, known: self.known.len(),
+            alive: self.collapsed_at.is_none(), march: self.march,
+            soldiers: (0..s.job.len()).filter(|&i| s.job[i] != Job::Dead)
+                .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i])).collect(),
+            holdings: self.holdings.iter().enumerate().filter(|(_, h)| h.active).map(|(i, h)| {
+                let p = map.deposits[h.dep as usize].pos;
+                (i, h.dep, p.0, p.1, h.ground, h.pile)
+            }).collect(),
+            relations: &self.relations,
+        }
+    }
+
+    pub(crate) fn learn(&mut self, dep: u32) {
+        self.known.push(Known { dep, blocked_until: 0 });
+    }
+
+    /// Clay the game can still show in the ground: everything nobody has dug.
+    pub(crate) fn ground_at(&self, dep: u32) -> i64 {
+        self.holdings.iter().filter(|h| h.active && h.dep == dep).map(|h| h.ground).sum()
+    }
+
+    /// Diggers already on their way keep what they were promised.
+    pub(crate) fn lose_ground(&mut self, dep: u32, pieces: i64) -> i64 {
+        let Some(t) = self.holdings.iter().position(|h| h.active && h.dep == dep) else { return 0 };
+        let h = &mut self.holdings[t];
+        let got = pieces.min(h.ground - h.dig_reserved).max(0);
+        h.ground -= got;
+        if h.ground == 0 && h.pile == 0 {
+            self.close_holding(t);
+            self.send(Msg::Release { dep, pieces: 0 });
+        }
+        got
+    }
+
+    pub(crate) fn give(&mut self, cfg: &Config, pieces: i64) {
+        self.stock += pieces;
+        self.consider_birth(cfg);
+    }
+
+    pub(crate) fn has(&self, i: u32, generation: u32) -> bool {
+        let i = i as usize;
+        i < self.soldiers.job.len() && self.soldiers.job[i] != Job::Dead && self.soldiers.generation[i] == generation
+    }
+
+    /// Takes one soldier out of the city, a given one or anyone.
+    pub(crate) fn take(&mut self, who: Option<(u32, u32)>) -> bool {
+        match who {
+            Some((i, generation)) if self.has(i, generation) => self.remove_soldier(i as usize),
+            Some(_) => return false,
+            None if self.pop == 0 => return false,
+            None => self.remove_random(),
+        }
+        true
+    }
+
+    pub(crate) fn welcome(&mut self, cfg: &Config, members: i64) {
+        for _ in 0..members {
+            self.add_soldier();
+        }
+        self.update_stage(cfg);
+    }
+
+    /// Something a giant did. New giants cause a panic first.
+    pub(crate) fn judge(&mut self, cfg: &Config, now: u64, player: &str, deed: Deed, weight: i64) {
+        let f = &cfg.factions[self.faction];
+        let i = self.relations.iter().position(|r| r.player == player).unwrap_or_else(|| {
+            self.relations.push(Relation::new(cfg, f, player, now));
+            self.relations.len() - 1
+        });
+        let r = &mut self.relations[i];
+        let from = r.approach;
+        r.see(cfg, f, now, deed, weight);
+        if r.approach != from {
+            self.news.push(News::Turned { city: self.id, player: player.into(), from, to: r.approach });
+        }
+    }
+}

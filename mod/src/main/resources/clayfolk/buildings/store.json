@@ -1,0 +1,45 @@
+{
+	"note": "Open clay store. y is stored clay",
+	"layers": [
+		[
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb",
+			"bbbbbbbb"
+		],
+		[
+			"wwwwwwww",
+			"w......w",
+			"wyy..yyw",
+			"wyy..yyw",
+			"wyy..yyw",
+			"w......w",
+			"w......w",
+			"www..www"
+		],
+		[
+			"wwwwwwww",
+			"w......w",
+			"w......w",
+			"wyy....w",
+			"w......w",
+			"w......w",
+			"w......w",
+			"www..www"
+		],
+		[
+			"wswswsws",
+			"s......w",
+			"w......s",
+			"s......w",
+			"w......s",
+			"s......w",
+			"w......s",
+			"swswswsw"
+		]
+	]
+}

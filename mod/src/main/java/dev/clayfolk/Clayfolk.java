@@ -1,23 +1,53 @@
 package dev.clayfolk;
 
 import dev.clayfolk.bridge.ClayCore;
+import dev.clayfolk.city.Cities;
+import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.TradeMatEntity;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.SampleVillage;
+import dev.clayfolk.net.Packets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.animal.feline.Ocelot;
+import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class Clayfolk implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("clayfolk");
+    private static final String[] APPROACHES = {"avoid", "study", "trade", "drive_off", "kill", "appease"};
+    /** Two quick crouches within this many ticks are a greeting. */
+    private static final int WAVE_TICKS = 14;
 
-    private static final CityService CITIES = new CityService();
+    private static final Cities CITIES = new Cities();
+    /** When each player last crouched. Negative while still down. */
+    private static final Map<UUID, Integer> CROUCHED = new HashMap<>();
+
+    public static Cities cities() {
+        return CITIES;
+    }
 
     /** For tests. Null while cities are paused. */
     public static ClayCore.Status status() {
@@ -27,20 +57,88 @@ public final class Clayfolk implements ModInitializer {
     @Override
     public void onInitialize() {
         MiniContent.register();
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> CITIES.start(server.overworld().getSeed()));
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> CITIES.stop());
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.tickRateManager().runsNormally()) CITIES.tick();
+        FolkContent.register();
+        Packets.register();
+        ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
+        ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            CITIES.stop();
+            CROUCHED.clear();
         });
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-                dispatcher.register(Commands.literal("clayfolk").executes(context -> {
-                    context.getSource().sendSuccess(() -> Component.literal(CITIES.describe()), false);
-                    return 1;
-                }).then(Commands.literal("village").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)).executes(context -> {
-                    BlockPos at = BlockPos.containing(context.getSource().getPosition()).offset(2, 0, 2);
-                    int pieces = SampleVillage.build(context.getSource().getLevel(), at);
-                    context.getSource().sendSuccess(() -> Component.literal("Built a sample village from " + pieces + " pieces"), true);
-                    return pieces;
-                }))));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!server.tickRateManager().runsNormally()) return;
+            CITIES.tick();
+            watchForWaves(server);
+        });
+        ServerPlayNetworking.registerGlobalReceiver(Packets.Touch.TYPE, (packet, context) -> CITIES.touch(context.player(), packet));
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, entity) -> {
+            if (!(player instanceof ServerPlayer p)) return;
+            TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
+            boolean clay = state.is(Blocks.CLAY);
+            if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH)) CITIES.broken(p, pos, clay, mat);
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
+            else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
+                CITIES.hunterKilled(p, entity);
+            }
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
+            Predicate<CommandSourceStack> admin = Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS);
+            var attempts = Commands.literal("try").requires(admin);
+            for (String a : APPROACHES) {
+                attempts.then(Commands.literal(a).executes(c -> CITIES.attempt(c.getSource().getPlayerOrException(), a)
+                        ? say(c.getSource(), "The nearest camp will try: " + a)
+                        : fail(c.getSource(), "No camp within 64 blocks has the people for that")));
+            }
+            dispatcher.register(Commands.literal("clayfolk").executes(c -> say(c.getSource(), CITIES.describe()))
+                    .then(Commands.literal("goto").requires(admin).executes(c -> visit(c.getSource().getPlayerOrException(), c.getSource())))
+                    .then(Commands.literal("skip").requires(admin).then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
+                        int days = IntegerArgument.getInteger(c, "days");
+                        return CITIES.skip(days) ? say(c.getSource(), days + " days pass for the clay people") : fail(c.getSource(), CITIES.describe());
+                    })))
+                    .then(Commands.literal("raid").requires(admin).executes(c -> CITIES.raid(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "A war party is on its way") : fail(c.getSource(), "There is nobody nearby to raid, or to do the raiding")))
+                    .then(attempts)
+                    .then(Commands.literal("village").requires(admin).executes(c -> {
+                        BlockPos at = BlockPos.containing(c.getSource().getPosition()).offset(2, 0, 2);
+                        return say(c.getSource(), "Built a sample village from " + SampleVillage.build(c.getSource().getLevel(), at) + " pieces");
+                    })));
+        });
+    }
+
+    private static int say(CommandSourceStack to, String text) {
+        to.sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int fail(CommandSourceStack to, String text) {
+        to.sendFailure(Component.literal(text));
+        return 0;
+    }
+
+    private static int visit(ServerPlayer p, CommandSourceStack source) {
+        BlockPos at = CITIES.nearestCity(p.getX(), p.getZ());
+        if (at == null) return fail(source, "No clay people are alive right now");
+        ServerLevel level = source.getServer().overworld();
+        BlockPos beside = at.offset(9, 0, 9);
+        level.getChunk(beside);
+        BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, beside);
+        p.teleportTo(level, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, java.util.Set.of(), 135, 15, true);
+        return say(source, "The nearest camp is close by");
+    }
+
+    private static void watchForWaves(MinecraftServer server) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean down = p.isShiftKeyDown();
+            Integer last = CROUCHED.get(p.getUUID());
+            boolean wasDown = last != null && last < 0;
+            if (down && !wasDown) {
+                if (last != null && p.tickCount - last < WAVE_TICKS && p.tickCount >= last) CITIES.wave(p);
+                CROUCHED.put(p.getUUID(), -p.tickCount - 1);
+            } else if (!down && wasDown) {
+                CROUCHED.put(p.getUUID(), -last - 1);
+            }
+        }
     }
 }

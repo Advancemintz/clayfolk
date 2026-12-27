@@ -1,0 +1,70 @@
+package dev.clayfolk.folk;
+
+import static dev.clayfolk.mini.MiniContent.id;
+
+import java.util.Set;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
+
+/** Registers the soldiers and the things they use. */
+public final class FolkContent {
+    public static final DataComponentType<Rider> RIDER = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("rider"),
+            DataComponentType.<Rider>builder().persistent(Rider.CODEC).networkSynchronized(Rider.STREAM_CODEC).build());
+
+    public static final Block HEARTH = block("hearth", HearthBlock::new, BlockBehaviour.Properties.of()
+            .strength(1).sound(BlockSoundSets.STONE).noOcclusion().lightLevel(s -> 12).pushReaction(PushReaction.IMMOVEABLE));
+    public static final Block TRADE_MAT = block("trade_mat", TradeMatBlock::new, BlockBehaviour.Properties.of()
+            .strength(0.2f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision().pushReaction(PushReaction.IMMOVEABLE));
+    public static final BlockEntityType<TradeMatEntity> TRADE_MAT_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            id("trade_mat"), new BlockEntityType<>(TradeMatEntity::new, Set.of(TRADE_MAT)));
+
+    public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
+            .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
+    /** Worn in the rain. */
+    public static final Item LEAF_HAT = item("leaf_hat", Item::new, new Item.Properties());
+
+    public static final EntityType<SoldierMob> SOLDIER = entity("soldier", EntityType.Builder.of(SoldierMob::new, MobCategory.CREATURE)
+            .sized(0.3f, 0.48f).eyeHeight(0.4f).nameTagOffset(0.1f).vehicleAttachment(new net.minecraft.world.phys.Vec3(0, 0.12, 0))
+            .clientTrackingRange(5).updateInterval(2).noLootTable());
+    public static final EntityType<ThrownRider> THROWN_RIDER = entity("thrown_soldier", EntityType.Builder.<ThrownRider>of(ThrownRider::new, MobCategory.MISC)
+            .sized(0.3f, 0.3f).clientTrackingRange(4).updateInterval(5).noLootTable());
+    public static final EntityType<TinyArrow> TINY_ARROW = entity("tiny_arrow", EntityType.Builder.<TinyArrow>of(TinyArrow::new, MobCategory.MISC)
+            .sized(0.15f, 0.15f).clientTrackingRange(4).updateInterval(5).noLootTable().noSave());
+
+    private FolkContent() {}
+
+    public static void register() {
+        FabricDefaultAttributeRegistry.register(SOLDIER, SoldierMob.attributes());
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> out.accept(COMPANION));
+    }
+
+    private static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
+        return Registry.register(BuiltInRegistries.BLOCK, id(name), make.apply(properties.setId(ResourceKey.create(Registries.BLOCK, id(name)))));
+    }
+
+    private static Item item(String name, Function<Item.Properties, Item> make, Item.Properties properties) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, make.apply(properties.setId(key)));
+    }
+
+    private static <T extends Entity> EntityType<T> entity(String name, EntityType.Builder<T> builder) {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+    }
+}

@@ -1,6 +1,6 @@
 //! Small deterministic random stream (SplitMix64). Each city owns one, so
 //! results never depend on which thread runs it.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Rng(u64);
 
 impl Rng {

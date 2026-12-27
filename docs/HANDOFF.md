@@ -1,6 +1,6 @@
 # Handoff: Clayfolk (clay city mod)
 
-Version 2, updated 2026-12-27 after a second planning chat. **Code for stages 1 to 3 exists in the private GitHub repo `Advancemintz/clayfolk`.** The user first stopped an early start on the simulator with "Don't build anything yet we are still planning". The user later approved stage 1 (the simulator), stage 2 (a bare Fabric mod that runs it) and stage 3 (mini blocks), and all are done. Do not start stage 4 (soldiers and the hand companion) until the user says so.
+Version 3, updated 2026-12-27. **Stages 1 to 8, the first playable version, are built** and live in the private GitHub repo `Advancemintz/clayfolk`. The user asked Claude to make the remaining choices itself and come back with a working prototype. Those choices are in section 18. Nobody but Claude's automated tests has played it yet, so expect to tune it once the user has. Stage 9 has not been started.
 
 Labels used here:
 - **[User]**: the user asked for or decided this.
@@ -392,11 +392,11 @@ Do not follow these if they turn up in old notes:
 
 ## 17. Unfinished and open
 
-The simulator is built and tested, and runs inside Minecraft 26.4.1 on Linux. Nothing is visible in the world yet, and cities are not saved.
+The first playable version runs on Minecraft 26.4.1. It has been tested on Linux only, by automated tests.
 
-Still to decide:
-1. The first-version scope in section 18. The user was shown it and raised no changes, but did not explicitly approve it.
-2. Combat feel, art style and server settings. Claude suggested leaving these until there is something to look at.
+Still to decide, now that there is something to look at:
+1. Combat feel and art style. The current look is Claude's.
+2. Server settings.
 
 To settle by testing:
 - Whether the clay costs and upkeep produce the intended mix of stalled, growing and collapsed camps.
@@ -407,7 +407,16 @@ To settle by testing:
 - Drawing speed with thousands of mini pieces.
 - Native library loading on real game hosts, and Java 25's native-access settings.
 
-## 18. First playable version and build order [Proposed]
+## 18. First playable version and build order [Built]
+
+Choices Claude made while building stages 4 to 8:
+- All four factions are in, not only Terracotta and Mud.
+- Drive off and appease were added to avoid, study, trade and kill.
+- Ordinary soldiers are drawn by the client. A real mob is borrowed from the city when it has to deal with a player, and returned afterwards.
+- Staying crouched lets a player get close without a panic. Crouching twice quickly is a greeting.
+- A companion comes from a volunteer or a naked stray. A snatched soldier also works but costs trust.
+- A city's theory about a player appears as a large drawing in the village.
+- Chickens carry patrols from village size up. Players cannot tame mounts yet.
 
 The first version is one small story: *you find a camp, they notice you, and what you do changes how they treat you.*
 
@@ -449,7 +458,7 @@ The first version is one small story: *you find a camp, they notice you, and wha
 
 ## 19. Stage 1: the simulator (done)
 
-This was the original brief. Results are in `README.md`. Stage 2 (the Java-to-Rust bridge) and stage 3 (the mini block prototype) are also done. Next is stage 4, one soldier walking and one riding in the player's hand.
+This was the original brief. Results are in `README.md`. Stages 2 to 8 are also done. Next is stage 9.
 
 Create a Rust workspace with a Minecraft-free core library and a command-line simulator. Suggested names: `clay-core` and `clay-sim`.
 

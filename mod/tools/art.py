@@ -1,0 +1,134 @@
+# Draws the skins, models and texts of the clay people. Needs Pillow. Run from any folder.
+"""Draws the soldiers' skins and writes their hand-held models."""
+import json, random, sys
+from PIL import Image
+import os; R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/main/resources/assets/clayfolk/')
+def hx(c): return ((c>>16)&255,(c>>8)&255,c&255)
+def sh(c,f): return tuple(max(0,min(255,int(v*f))) for v in c)
+# box unwrap: name -> (u,v,w,h,d)
+B={'head':(0,0,8,8,8),'hat':(32,0,8,8,8),'body':(16,16,8,12,4),'arm':(40,16,4,12,4),'leg':(0,16,4,12,4)}
+def faces(n):
+    u,v,w,h,d=B[n]
+    return {'top':(u+d,v,w,d),'bottom':(u+d+w,v,w,d),'right':(u,v+d,d,h),'front':(u+d,v+d,w,h),'left':(u+d+w,v+d,d,h),'back':(u+2*d+w,v+d,w,h)}
+LOOK={ # clay, cloth, trim
+ 'brick':(0xB9614A,0x7E3527,0xD9CDBF),'terracotta':(0xD58A5B,0xE0B050,0x3E8E8A),
+ 'mud':(0x8A6B50,0x55663A,0x3D2E22),'porcelain':(0xEEF1F4,0x3E66A8,0xD8B24A),'stray':(0xA4ACBA,0xA4ACBA,0x8C94A3)}
+for name,(clay,cloth,trim) in LOOK.items():
+    rnd=random.Random(name); clay,cloth,trim=map(hx,(clay,cloth,trim))
+    im=Image.new('RGBA',(64,64)); px=im.load()
+    def paint(part,face,fn):
+        x0,y0,w,h=faces(part)[face]
+        for y in range(h):
+            for x in range(w):
+                c=fn(x,y,w,h)
+                if c: px[x0+x,y0+y]=c+(255,)
+    def skin(x,y,w,h): return sh(clay,rnd.uniform(.93,1.05)*(1.04-.12*y/h))
+    for p in ('head','body','arm','leg'):
+        for f in faces(p): paint(p,f,skin)
+    # face: two big dark eyes with a glint, and a small mouth
+    x0,y0,_,_=faces('head')['front']
+    dark=(38,30,34) if name!='porcelain' else (30,48,92)
+    for ex in(1,5):
+        for dx in(0,1):
+            for dy in(3,4): px[x0+ex+dx,y0+dy]=dark+(255,)
+        px[x0+ex+(0 if ex==1 else 1),y0+3]=(250,250,250,255)
+    px[x0+3,y0+6]=px[x0+4,y0+6]=sh(clay,.62)+(255,)
+    if name=='stray':
+        for _ in range(26):  # thumb marks
+            f=rnd.choice(['front','back','left','right']); p=rnd.choice(['body','arm','leg'])
+            a,b,w,h=faces(p)[f]; px[a+rnd.randrange(w),b+rnd.randrange(h)]=sh(clay,.8)+(255,)
+    else:
+        def tunic(x,y,w,h):
+            if y==7: return sh(trim,1)
+            if y<10:
+                if name=='brick': return sh(cloth,.75) if y%3==2 or (x+(y//3)*2)%4==3 else sh(cloth,rnd.uniform(1.0,1.2))
+                if name=='terracotta': return trim if y in(2,4) and (x+y//2)%2 else sh(cloth,rnd.uniform(.94,1.05))
+                if name=='mud': return sh(cloth,rnd.uniform(.7,1.15)) if y<8 or rnd.random()<.6 else None
+                if name=='porcelain': return cloth if (abs(x%4-1.5)+abs(y%4-1.5))<1.6 else sh(clay,1.03)
+        for f in('front','back','left','right'): paint('body',f,tunic)
+        paint('body','top',lambda x,y,w,h:cloth)
+        for f in('front','back','left','right'):
+            paint('arm',f,lambda x,y,w,h:sh(cloth,1.05) if y<3 else trim if y==3 else None)
+            paint('leg',f,lambda x,y,w,h:sh(cloth,.7) if y>9 else None)
+        paint('leg','bottom',lambda x,y,w,h:sh(cloth,.6))
+        # headgear on the hat layer
+        if name=='brick':
+            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,.8) if y==2 else sh(cloth,1.15) if y<2 else None)
+            paint('hat','top',lambda x,y,w,h:sh(cloth,1.25 if (x+y)%4 else .85))
+        if name=='terracotta':
+            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:(trim if x%2 else cloth) if y==1 else None)
+            paint('hat','back',lambda x,y,w,h:cloth if y in(2,3,4,5) and x in(3,4) else (trim if x%2 else cloth) if y==1 else None)
+        if name=='mud':
+            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.3)) if y<rnd.choice([1,2,3]) else None)
+            paint('hat','top',lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.4)))
+        if name=='porcelain':
+            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:trim if y==2 else cloth if y==1 and x%2 else None)
+    im.save(R+f'textures/entity/soldier/{name}.png'); im.save(R+f'textures/item/soldier_{name}.png')
+# the figure held in the hand, using the same skins. 1 skin pixel = 0.4 of a model unit
+U=0.4
+def el(part,x,y,z,grow=0,scale=1):
+    _,_,w,h,d=B[part]; s=U*scale
+    fr=[8+x*U-grow, y*U-grow, 8+z*U-grow]; to=[fr[0]+w*s+2*grow, fr[1]+h*s+2*grow, fr[2]+d*s+2*grow]
+    m={'up':'top','down':'bottom','west':'right','south':'front','east':'left','north':'back'}; f={}
+    for mc,k in m.items():
+        a,b,fw,fh=faces(part)[k]; f[mc]={'uv':[a/4,b/4,(a+fw)/4,(b+fh)/4],'texture':'#skin'}
+    return {'from':[round(v,3) for v in fr],'to':[round(v,3) for v in to],'faces':f}
+els=[el('leg',-4,0,-2),el('leg',0,0,-2),el('body',-4,12,-2),el('arm',-8,12,-2),el('arm',4,12,-2),el('head',-5.2,24,-5.2,0,1.3),el('hat',-5.2,24,-5.2,.2,1.3)]
+disp={'gui':{'rotation':[20,-30,0],'translation':[0,-1,0],'scale':[1.05]*3},'ground':{'translation':[0,2,0],'scale':[.55]*3},
+ 'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1]*3},'head':{'translation':[0,14,0],'scale':[1]*3},
+ 'thirdperson_righthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},'thirdperson_lefthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},
+ 'firstperson_righthand':{'rotation':[0,150,0],'translation':[0,3,0],'scale':[.62]*3},'firstperson_lefthand':{'rotation':[0,-150,0],'translation':[0,3,0],'scale':[.62]*3}}
+def w(p,o): open(R+p,'w').write(json.dumps(o,indent='\t')+'\n')
+w('models/item/companion.json',{'gui_light':'front','textures':{'particle':'#skin'},'elements':els,'display':disp})
+for n in LOOK: w(f'models/item/companion_{n}.json',{'parent':'clayfolk:item/companion','textures':{'skin':f'clayfolk:item/soldier_{n}'}})
+mod=lambda m:{'type':'minecraft:model','model':'clayfolk:item/'+m}
+w('items/companion.json',{'model':{'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,'cases':[{'when':n,'model':mod('companion_'+n)} for n in LOOK if n!='stray'],'fallback':mod('companion_stray')}})
+w('items/leaf_hat.json',{'model':mod('leaf_hat')})
+def box(a,b,t,**k):
+    return {'from':a,'to':b,'faces':{f:{'texture':'#'+t,'uv':[0,0,8,8] if t in('leaf','stem') else [4,4,12,12]} for f in('up','down','north','south','east','west')},**k}
+w('models/item/leaf_hat.json',{'textures':{'leaf':'minecraft:block/azalea_leaves','stem':'minecraft:block/oak_log','particle':'minecraft:block/azalea_leaves'},
+ 'elements':[box([0,17,0],[16,18,16],'leaf'),box([3,18,3],[13,19,13],'leaf'),box([7,14,7],[9,17,9],'stem')],'display':{'head':{'scale':[1.6]*3,'translation':[0,3,0]},'gui':{'rotation':[30,45,0],'translation':[0,-5,0],'scale':[.6]*3}}})
+# hearth: ring of stones, crossed sticks, embers
+st=[box([3+dx,0,3+dz],[5.5+dx,2+(dx*7+dz*3)%3*.5,5.5+dz],'stone') for dx,dz in[(0,1),(0,4),(0,6.5),(7.5,1),(7.5,4),(7.5,6.5),(2.5,0),(5,0),(2.5,7.5),(5,7.5)]]
+st+=[box([5,0,7],[11,1.4,8.4],'log'),box([7.2,.8,5],[8.6,2.2,11],'log'),box([5.6,0,5.6],[10.4,.5,10.4],'ember')]
+fire=[{'from':[5.5,1,8],'to':[10.5,6,8],'shade':False,'light_emission':15,'rotation':{'origin':[8,3,8],'axis':'y','angle':a},'faces':{f:{'uv':[0,0,16,16],'texture':'#fire'} for f in('north','south')}} for a in(45,-45)]
+w('models/block/hearth.json',{'ambientocclusion':False,'textures':{'stone':'minecraft:block/cobblestone','log':'minecraft:block/oak_log','ember':'minecraft:block/magma','fire':'minecraft:block/campfire_fire','particle':'minecraft:block/cobblestone'},'elements':st+fire})
+w('models/block/trade_mat.json',{'textures':{'mat':'clayfolk:block/trade_mat','particle':'clayfolk:block/trade_mat'},'elements':[{'from':[1,0,3],'to':[15,.6,13],'faces':{f:{'texture':'#mat','uv':[1,3,15,13] if f in('up','down') else [1,3,15,4]} for f in('up','down','north','south','east','west')}}]})
+for n in('hearth','trade_mat'): w(f'blockstates/{n}.json',{'variants':{'':{'model':'clayfolk:block/'+n}}})
+im=Image.new('RGBA',(16,16)); px=im.load(); rnd=random.Random(4)
+for y in range(16):
+    for x in range(16):
+        c=(214,188,140) if (x+y)%2 else (201,173,124)
+        if x in(1,14) or y in(3,12): c=(168,72,52)
+        if x in(7,8): c=(92,120,116)
+        if 3<=x<=5 and y in(5,10) or 10<=x<=12 and y in(5,10) or x in(3,5,10,12) and 5<y<10 and False: c=(150,120,84)
+        px[x,y]=sh(c,rnd.uniform(.95,1.05))+(255,)
+im.save(R+'textures/block/trade_mat.png')
+L=json.load(open(R+'lang/en_us.json'))
+L.update({
+"block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
+"entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
+"tooltip.clayfolk.stray":"Belongs to nobody but you","tooltip.clayfolk.from":"From %s","tooltip.clayfolk.hurt":"Knocked out. Hold a clay ball in your other hand to mend",
+"message.clayfolk.offer":"They offer %s %s for %s %s","message.clayfolk.knocked_out":"%s is out cold and needs a clay ball","message.clayfolk.behind":"%s tugs your sleeve: %s behind you!",
+"message.clayfolk.clay":"%s points %s  Clay, %s blocks","message.clayfolk.horn":"A tiny horn sounds. They have seen you","message.clayfolk.hide":"They scatter and hide. Crouch to look harmless","message.clayfolk.cold":"Nobody is home",
+"message.clayfolk.stage":"%s is now a %s","message.clayfolk.moved":"%s has packed up and moved on","message.clayfolk.fell":"%s has fallen silent",
+"message.clayfolk.turned":"%s has changed its mind about you","message.clayfolk.volunteer":"%s steps forward and wants to go with you","message.clayfolk.hunter":"A %s is stalking %s",
+"message.clayfolk.raid_won":"%s has beaten off a raid","message.clayfolk.raid_lost":"Raiders have broken into %s",
+"stage.clayfolk.0":"camp","stage.clayfolk.1":"settlement","stage.clayfolk.2":"village","stage.clayfolk.3":"town","stage.clayfolk.4":"city",
+"screen.clayfolk.kind":"%s %s","screen.clayfolk.people":"%s people","screen.clayfolk.clay":"%s clay","screen.clayfolk.pieces":"%s pieces",
+"screen.clayfolk.job.rest":"rest","screen.clayfolk.job.dig":"dig","screen.clayfolk.job.haul":"haul","screen.clayfolk.job.build":"build","screen.clayfolk.job.scout":"scout",
+"screen.clayfolk.hint.1":"Give clay, stone or wood at the fire.","screen.clayfolk.hint.2":"Crouch twice, quickly, to greet them.",
+"theory.clayfolk.unknown":"They are not sure what you are","theory.clayfolk.feeder":"They think you bring food and clay","theory.clayfolk.disaster":"They think you are a disaster",
+"theory.clayfolk.guardian":"They think you guard them","theory.clayfolk.thief":"They think you are a thief","theory.clayfolk.weather":"They think you are a kind of weather",
+"approach.clayfolk.avoid":"so they keep out of your way","approach.clayfolk.study":"so they are watching you","approach.clayfolk.trade":"so they hope to trade",
+"approach.clayfolk.drive_off":"so they want you gone","approach.clayfolk.kill":"so they mean to bring you down","approach.clayfolk.appease":"so they leave you presents",
+"note.clayfolk.from":"Left by someone from %s",
+"note.clayfolk.watched.1":"it sits. it eats. why","note.clayfolk.watched.2":"BIG. sleeps in box","note.clayfolk.watched.3":"has 2 legs like us. more leg",
+"note.clayfolk.sorry.1":"we stop. you stop?","note.clayfolk.sorry.2":"sorry for arrows","note.clayfolk.sorry.3":"flower. for not stepping",
+"note.clayfolk.avoid.1":"hide. it comes back","note.clayfolk.avoid.2":"no one move","note.clayfolk.avoid.3":"be a rock",
+"note.clayfolk.study.1":"who is it for","note.clayfolk.study.2":"watch the big one","note.clayfolk.study.3":"count its fingers",
+"note.clayfolk.trade.1":"you want? we want","note.clayfolk.trade.2":"look on mat","note.clayfolk.trade.3":"good swap. no step",
+"note.clayfolk.drive_off.1":"GO AWAY BIG","note.clayfolk.drive_off.2":"this is OUR mud","note.clayfolk.drive_off.3":"we have many arrow",
+"note.clayfolk.kill.1":"we get the knees","note.clayfolk.kill.2":"it falls. all things fall","note.clayfolk.kill.3":"tonight. bring ladder",
+"note.clayfolk.appease.1":"please have flower","note.clayfolk.appease.2":"we were wrong. you are big","note.clayfolk.appease.3":"not food. we are not food"})
+w('lang/en_us.json',L)

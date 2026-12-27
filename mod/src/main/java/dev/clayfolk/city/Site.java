@@ -1,0 +1,132 @@
+package dev.clayfolk.city;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+
+/** Where a city really stands in the world, and how much of it is built. */
+public final class Site {
+    /** One building. {@code corner} is its lowest block, {@code done} how many pieces are up. */
+    public static final class Building {
+        static final Codec<Building> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("plan").forGetter(b -> b.plan),
+                BlockPos.CODEC.fieldOf("corner").forGetter(b -> b.corner),
+                Codec.INT.fieldOf("turns").forGetter(b -> b.turns),
+                Codec.INT.fieldOf("done").forGetter(b -> b.done)).apply(i, Building::new));
+
+        public final String plan;
+        public final BlockPos corner;
+        public final int turns;
+        public int done;
+
+        Building(String plan, BlockPos corner, int turns, int done) {
+            this.plan = plan;
+            this.corner = corner;
+            this.turns = turns;
+            this.done = done;
+        }
+
+        Blueprint blueprint() {
+            return Blueprint.get(plan);
+        }
+
+        boolean finished() {
+            return done >= blueprint().parts().size();
+        }
+
+        /** Just outside the door. */
+        double doorX() {
+            double w = blueprint().blocksX(turns);
+            return corner.getX() + switch (turns & 3) { case 1 -> -0.4; case 3 -> w + 0.4; default -> w / 2; };
+        }
+
+        double doorZ() {
+            double d = blueprint().blocksZ(turns);
+            return corner.getZ() + switch (turns & 3) { case 0 -> d + 0.4; case 2 -> -0.4; default -> d / 2; };
+        }
+    }
+
+    static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("city").forGetter(s -> s.city),
+            Codec.INT.fieldOf("faction").forGetter(s -> s.faction),
+            BlockPos.CODEC.fieldOf("center").forGetter(s -> s.center),
+            Codec.LONG.fieldOf("core_x").forGetter(s -> s.coreX),
+            Codec.LONG.fieldOf("core_z").forGetter(s -> s.coreZ),
+            Building.CODEC.listOf().fieldOf("buildings").forGetter(s -> s.buildings),
+            Codec.INT.fieldOf("planned").forGetter(s -> s.planned),
+            Codec.BOOL.fieldOf("ruin").forGetter(s -> s.ruin),
+            Codec.STRING.optionalFieldOf("mural", "").forGetter(s -> s.mural),
+            Codec.unboundedMap(BuiltInRegistries.BLOCK.byNameCodec(), Codec.INT).fieldOf("donated").forGetter(s -> s.donated),
+            Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers))).apply(i, Site::new));
+
+    public final int city;
+    public final int faction;
+    public final BlockPos center;
+    /** The core's idea of where the city is, to notice when it has moved. */
+    final long coreX, coreZ;
+    public final List<Building> buildings;
+    /** How many entries of the town plan have been placed or skipped. */
+    int planned;
+    public boolean ruin;
+    /** Which drawing of the giant is up, if any. */
+    String mural;
+    /** Pieces of donated blocks waiting to be used. */
+    final Map<Block, Integer> donated;
+    /** Players someone has already offered to ride with. */
+    final Set<String> volunteers;
+
+    // Not saved.
+    long hiddenFrom, hiddenUntil;
+    final Map<Integer, Route> routes = new HashMap<>();
+    boolean raining;
+
+    Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
+         String mural, Map<Block, Integer> donated, List<String> volunteers) {
+        this.city = city;
+        this.faction = faction;
+        this.center = center;
+        this.coreX = coreX;
+        this.coreZ = coreZ;
+        this.buildings = new ArrayList<>(buildings);
+        this.planned = planned;
+        this.ruin = ruin;
+        this.mural = mural;
+        this.donated = new HashMap<>(donated);
+        this.volunteers = new HashSet<>(volunteers);
+    }
+
+    public Faction folk() {
+        return Faction.of(faction);
+    }
+
+    public String name() {
+        return folk().cityName(city);
+    }
+
+    public int piecesUp() {
+        return buildings.stream().filter(b -> !b.plan.startsWith("mural")).mapToInt(b -> b.done).sum();
+    }
+
+    /** The building being worked on, or the last one. Drawings go up on the side. */
+    Building current() {
+        Building last = null;
+        for (Building b : buildings) {
+            if (b.plan.startsWith("mural")) continue;
+            if (!b.finished()) return b;
+            last = b;
+        }
+        return last;
+    }
+
+    double distanceTo(double x, double z) {
+        return Math.hypot(x - center.getX() - 0.5, z - center.getZ() - 0.5);
+    }
+}

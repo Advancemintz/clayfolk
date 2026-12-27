@@ -1,0 +1,819 @@
+package dev.clayfolk.city;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import dev.clayfolk.Clayfolk;
+import dev.clayfolk.bridge.ClayCore;
+import dev.clayfolk.folk.CompanionItem;
+import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Rider;
+import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.folk.TradeMatEntity;
+import dev.clayfolk.net.Packets;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Runs the city simulation alongside one Minecraft server and shows the parts
+ * of it that players are near. If the core cannot load or fails, cities pause
+ * and the game carries on.
+ */
+public final class Cities {
+    /** How far from a player a city becomes real, and how far it is still sent. */
+    private static final int NEAR = 112, SENT = 160;
+    private static final int LAND_CELLS = 100, LOOK_EVERY = 10, DAY = 24_000;
+    private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
+
+    private ClayCore core;
+    private String paused = "no world is running";
+    private ServerLevel level;
+    private ClaySave save;
+    private int size;
+    private CoreView view = CoreView.EMPTY;
+    /** Every tick asked for so far. The core may be a moment behind. */
+    private long clock;
+    private long lastDaytime = -1;
+    private JsonArray acts = new JsonArray();
+    private final Map<UUID, Map<Integer, byte[]>> sent = new HashMap<>();
+    /** Places that were all water, and soldiers already struck this moment. */
+    private final Set<Integer> nowhere = new HashSet<>();
+    private final Set<Long> struck = new HashSet<>();
+    private boolean raining;
+    private long ticks, spent, slowest;
+    private boolean routed;
+    private final Director director = new Director(this);
+    private final Wildlife wildlife = new Wildlife(this);
+
+    // ---- Starting, stopping and saving ----
+
+    public void start(MinecraftServer server) {
+        stop();
+        level = server.overworld();
+        try {
+            // Half the processors, so the game always has room.
+            int threads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
+            String config = readBalance();
+            size = mapSize(config);
+            save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
+            boolean fresh = save.core.length == 0;
+            if (fresh) save.origin = level.getRespawnData().pos();
+            core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
+            // Their mornings are Minecraft's mornings.
+            if (fresh) core.tick((int) Math.floorMod(level.getDefaultClockTime(), (long) DAY));
+            clock = core.status().wantedTick();
+            Clayfolk.LOG.info("Clayfolk core started at day {}", clock / DAY);
+        } catch (IOException | IllegalStateException e) {
+            pause(e.getMessage(), e);
+        }
+    }
+
+    public void stop() {
+        if (core == null) return;
+        long tick = core.status().tick();
+        close();
+        paused = "no world is running";
+        Clayfolk.LOG.info("Clayfolk core stopped at tick {}", tick);
+    }
+
+    /** Puts the whole simulation into the world save. */
+    public void store() {
+        if (core == null) return;
+        try {
+            insist(() -> flush() ? Boolean.TRUE : null);
+            save.core = insist(core::save);
+            save.setDirty();
+        } catch (IllegalStateException e) {
+            pause(e.getMessage(), e);
+        }
+    }
+
+    private static <T> T insist(Supplier<T> ask) {
+        long limit = System.nanoTime() + 20_000_000_000L;
+        while (true) {
+            T answer = ask.get();
+            if (answer != null) return answer;
+            if (System.nanoTime() > limit) throw new IllegalStateException("the simulation did not answer in time to be saved");
+            try {
+                Thread.sleep(1);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted while saving");
+            }
+        }
+    }
+
+    private void pause(String reason, Throwable cause) {
+        close();
+        paused = reason;
+        Clayfolk.LOG.error("Clayfolk cities are paused: {}", reason, cause);
+    }
+
+    private void close() {
+        view = CoreView.EMPTY;
+        acts = new JsonArray();
+        sent.clear();
+        nowhere.clear();
+        struck.clear();
+        director.clear();
+        wildlife.clear();
+        raining = false;
+        ticks = spent = slowest = 0;
+        lastDaytime = -1;
+        if (core == null) return;
+        ClayCore c = core;
+        core = null;
+        c.close();
+    }
+
+    private static String readBalance() throws IOException {
+        try (InputStream in = Cities.class.getResourceAsStream("/clayfolk/balance.toml")) {
+            if (in == null) throw new IOException("This Clayfolk jar does not include its balance file");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static int mapSize(String config) throws IOException {
+        var m = java.util.regex.Pattern.compile("(?m)^size\\s*=\\s*(\\d+)").matcher(config);
+        if (!m.find()) throw new IOException("The balance file has no map size");
+        return Integer.parseInt(m.group(1));
+    }
+
+    /** Which parts of the map are land, one '1' or '0' for each square. */
+    private String land() {
+        var biomes = level.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
+        StringBuilder out = new StringBuilder(LAND_CELLS * LAND_CELLS);
+        int cell = size / LAND_CELLS, y = level.getSeaLevel() >> 2;
+        for (int z = 0; z < LAND_CELLS; z++) {
+            for (int x = 0; x < LAND_CELLS; x++) {
+                var b = biomes.getNoiseBiome(worldX(x * cell + cell / 2) >> 2, y, worldZ(z * cell + cell / 2) >> 2);
+                out.append(b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_RIVER) ? '0' : '1');
+            }
+        }
+        return out.toString();
+    }
+
+    private int worldX(long x) {
+        return (int) (x - size / 2 + save.origin.getX());
+    }
+
+    private int worldZ(long z) {
+        return (int) (z - size / 2 + save.origin.getZ());
+    }
+
+    // ---- Every tick ----
+
+    public void tick() {
+        if (core == null) return;
+        long began = System.nanoTime();
+        run();
+        long took = System.nanoTime() - began;
+        ticks++;
+        spent += took;
+        slowest = Math.max(slowest, took);
+    }
+
+    /** Milliseconds of the game's own time used since the world opened: average and slowest tick. */
+    public double[] pace() {
+        return new double[] {ticks == 0 ? 0 : spent / 1e6 / ticks, slowest / 1e6};
+    }
+
+    private void run() {
+        try {
+            long daytime = level.getDefaultClockTime(), jumped = lastDaytime < 0 ? 1 : daytime - lastDaytime;
+            lastDaytime = daytime;
+            // Sleeping through the night passes the same time for them.
+            int steps = jumped > 1 && jumped <= DAY ? (int) jumped : 1;
+            advance(steps);
+            if (core == null) return;
+            flush();
+            long now = level.getGameTime();
+            if (now % LOOK_EVERY == 0) look();
+            routed = false;
+            for (Site s : sites()) {
+                CoreView.City c = view.cities().get(s.city);
+                if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
+                Builder.work(level, s, c);
+                if (now % 10 == 5) route(s, c);
+                if (now % 20 == 7) collect(s);
+                if (now % 6 == 0) Builder.paint(level, s);
+            }
+            if (now % 5 == 3) stomp();
+            if (now % 20 == 11) director.think();
+            director.tick();
+            wildlife.tick(level);
+        } catch (IllegalStateException e) {
+            pause(e.getMessage(), e);
+        }
+    }
+
+    private void advance(int steps) {
+        if (core.tick(steps)) clock += steps;
+        else pause("the simulation stopped after an internal error", null);
+    }
+
+    /** Lets time pass for the clay people alone. */
+    public boolean skip(int days) {
+        if (core == null) return false;
+        advance(days * DAY);
+        return core != null;
+    }
+
+    private boolean flush() {
+        if (acts.isEmpty()) return true;
+        if (!core.act(acts.toString())) return false;
+        acts = new JsonArray();
+        return true;
+    }
+
+    /** Asks the core about everything near players. */
+    private void look() {
+        List<ServerPlayer> players = level.players();
+        JsonObject ask = new JsonObject();
+        JsonArray cities = new JsonArray(), spots = new JsonArray();
+        for (CoreView.Brief b : view.all()) {
+            Site s = site(b.id());
+            double x = s == null ? worldX(b.x()) : s.center.getX(), z = s == null ? worldZ(b.z()) : s.center.getZ();
+            if (b.alive() && players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40)) cities.add(b.id());
+        }
+        for (ServerPlayer p : players) {
+            JsonArray spot = new JsonArray();
+            spot.add((long) p.getX() - save.origin.getX() + size / 2);
+            spot.add((long) p.getZ() - save.origin.getZ() + size / 2);
+            spots.add(spot);
+        }
+        ask.add("cities", cities);
+        ask.add("spots", spots);
+        ask.addProperty("range", SENT + 40);
+        String answer = core.view(ask.toString());
+        if (answer == null) return; // still busy: look again in a moment
+        view = CoreView.parse(answer);
+        struck.clear();
+        for (JsonObject n : view.news()) tell(n);
+        settle(players);
+        dig();
+        weather();
+        for (ServerPlayer p : players) send(p);
+        sent.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
+    }
+
+    /** Gives cities near players a place in the world, and clears up after ones that left. */
+    private void settle(List<ServerPlayer> players) {
+        for (Iterator<Site> it = save.sites.iterator(); it.hasNext(); ) {
+            Site s = it.next();
+            CoreView.Brief b = s.city < view.all().size() ? view.all().get(s.city) : null;
+            if (!s.ruin && b != null && b.alive() && b.x() == s.coreX && b.z() == s.coreZ) continue;
+            s.ruin = true;
+            save.setDirty();
+            if (loaded(s.center, Builder.RADIUS)) {
+                Builder.decay(level, s);
+                it.remove();
+            }
+        }
+        for (CoreView.City c : view.cities().values()) {
+            if (!c.alive() || site(c.id()) != null || nowhere.contains(c.id())) continue;
+            BlockPos at = new BlockPos(worldX(c.x()), 0, worldZ(c.z()));
+            if (players.stream().noneMatch(p -> Math.hypot(p.getX() - at.getX(), p.getZ() - at.getZ()) < NEAR) || !loaded(at, 44)) continue;
+            Site s = Builder.settle(level, c, at.getX(), at.getZ());
+            if (s == null) {
+                nowhere.add(c.id());
+                continue;
+            }
+            save.sites.add(s);
+            save.setDirty();
+        }
+    }
+
+    private void dig() {
+        for (CoreView.Deposit d : view.deposits()) {
+            Pit pit = pit(d.id());
+            BlockPos at = pit != null ? pit.center : new BlockPos(worldX(d.x()), 0, worldZ(d.z()));
+            if (!loaded(at, 12)) continue;
+            if (pit == null) {
+                pit = Pit.open(level, d.id(), at.getX(), at.getZ(), d.pieces());
+                save.pits.add(pit);
+                save.setDirty();
+            } else {
+                pit.dig(level, d.pieces());
+            }
+        }
+    }
+
+    private void weather() {
+        if (level.isRaining() == raining && level.getGameTime() % 200 != 0) return;
+        raining = level.isRaining();
+        JsonObject act = act("rain");
+        JsonArray ids = new JsonArray();
+        for (Site s : sites()) {
+            s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
+            if (!s.ruin) ids.add(s.city);
+        }
+        act.add("cities", ids);
+        act.addProperty("raining", raining);
+        acts.add(act);
+    }
+
+    private void route(Site s, CoreView.City c) {
+        for (CoreView.Holding h : c.holdings()) {
+            Route r = s.routes.get(h.index());
+            Pit pit = pit(h.deposit());
+            int x = pit != null ? pit.center.getX() : worldX(h.x()), z = pit != null ? pit.center.getZ() : worldZ(h.z());
+            boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
+            if (r != null && !moved && (r.complete || level.getGameTime() % 400 != 5)) continue;
+            if (routed) return; // one a tick is plenty
+            routed = true;
+            s.routes.put(h.index(), Route.find(level, s.center, x, z));
+        }
+    }
+
+    // ---- Telling clients ----
+
+    private void send(ServerPlayer p) {
+        Map<Integer, byte[]> had = sent.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        Set<Integer> still = new HashSet<>();
+        for (CoreView.City c : view.cities().values()) {
+            Site s = site(c.id());
+            if (s == null || s.ruin || !c.alive() || s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
+            still.add(c.id());
+            byte[] body = Packets.write(scene(s, c), c.soldiers());
+            if (Arrays.equals(body, had.get(c.id()))) continue;
+            had.put(c.id(), body);
+            if (ServerPlayNetworking.canSend(p, Packets.City.TYPE)) ServerPlayNetworking.send(p, new Packets.City(clock - level.getGameTime(), body));
+        }
+        for (Iterator<Integer> it = had.keySet().iterator(); it.hasNext(); ) {
+            int id = it.next();
+            if (still.contains(id)) continue;
+            it.remove();
+            if (ServerPlayNetworking.canSend(p, Packets.Gone.TYPE)) ServerPlayNetworking.send(p, new Packets.Gone(id));
+        }
+    }
+
+    Scene scene(Site s, CoreView.City c) {
+        List<Vec3> doors = new ArrayList<>();
+        for (Site.Building b : s.buildings) {
+            if (b.finished() && !b.plan.startsWith("mural") && !b.plan.equals("store") && !b.plan.equals("tower")) {
+                doors.add(new Vec3(b.doorX(), b.corner.getY(), b.doorZ()));
+            }
+        }
+        Site.Building now = s.current();
+        Vec3 work = now == null ? Vec3.atBottomCenterOf(s.center) : new Vec3(now.doorX(), now.corner.getY(), now.doorZ());
+        long alarm = 0, met = 0;
+        for (CoreView.Relation r : c.relations().values()) {
+            if (r.alarmUntil() > alarm) {
+                alarm = r.alarmUntil();
+                met = r.metAt();
+            }
+        }
+        if (s.hiddenUntil > alarm) {
+            if (alarm < clock) met = s.hiddenFrom;
+            alarm = s.hiddenUntil;
+        }
+        CoreView.March m = c.march();
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, doors, Map.copyOf(s.routes),
+                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
+    }
+
+    private void tell(JsonObject n) {
+        int id = n.get("city").getAsInt();
+        Site s = site(id);
+        String kind = n.get("kind").getAsString();
+        if (kind.equals("turned")) {
+            director.turned(s, n);
+            return;
+        }
+        if (s == null || s.ruin) return;
+        switch (kind) {
+            case "stage" -> {
+                int stage = n.get("stage").getAsInt();
+                near(s, 96, Component.translatable("message.clayfolk.stage", s.name(), Component.translatable("stage.clayfolk." + stage)));
+            }
+            case "moved" -> near(s, 128, Component.translatable("message.clayfolk.moved", s.name()));
+            case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
+            case "eaten" -> wildlife.ate(level, s);
+            case "raid" -> director.battle(s, n);
+            default -> {}
+        }
+    }
+
+    void near(Site s, double range, Component text) {
+        for (ServerPlayer p : level.players()) if (s.distanceTo(p.getX(), p.getZ()) < range) p.sendOverlayMessage(text);
+    }
+
+    // ---- Players and cities ----
+
+    private static JsonObject act(String kind) {
+        JsonObject o = new JsonObject();
+        o.addProperty("act", kind);
+        return o;
+    }
+
+    private void cityAct(String kind, int city, Object... more) {
+        if (core == null) return;
+        JsonObject o = act(kind);
+        o.addProperty("city", city);
+        for (int i = 0; i < more.length; i += 2) {
+            if (more[i + 1] instanceof Number n) o.addProperty((String) more[i], n);
+            else o.addProperty((String) more[i], (String) more[i + 1]);
+        }
+        acts.add(o);
+    }
+
+    /** Someone saw a player do something. */
+    public void deed(ServerPlayer player, int city, String deed, int weight) {
+        cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+    }
+
+    void deed(UUID player, int city, String deed) {
+        cityAct("deed", city, "player", player.toString(), "deed", deed, "weight", 1);
+    }
+
+    /** Soldiers in the world go back to the simulation. */
+    public void join(int city, int count) {
+        cityAct("join", city, "count", count);
+    }
+
+    void borrow(int city, int count) {
+        cityAct("borrow", city, "count", count);
+    }
+
+    public void gift(ServerPlayer player, int city, int pieces) {
+        cityAct("give", city, "pieces", pieces);
+        deed(player, city, "gift", Math.max(1, pieces / BLOCK));
+        director.pleased(player, city);
+    }
+
+    /** Clay or building blocks held out to the fire. False if they have no use for it. */
+    public boolean offer(ServerPlayer player, BlockPos hearth, ItemStack stack) {
+        Site s = siteAt(hearth);
+        if (core == null || s == null) return false;
+        if (stack.is(FolkContent.COMPANION)) {
+            Rider r = CompanionItem.rider(stack);
+            stack.shrink(1);
+            join(s.city, 1);
+            deed(player, s.city, r.city() == s.city ? "return" : "gift", 1);
+            cheer(s);
+            return true;
+        }
+        int blocks = player.isShiftKeyDown() ? stack.getCount() : 1;
+        if (!accept(s, player, stack.copyWithCount(blocks))) return false;
+        stack.consume(blocks, player);
+        return true;
+    }
+
+    private boolean accept(Site s, ServerPlayer giver, ItemStack stack) {
+        int n = stack.getCount();
+        if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
+            int pieces = n * (stack.is(Items.CLAY) ? BLOCK : BALL);
+            if (giver != null) gift(giver, s.city, pieces);
+            else cityAct("give", s.city, "pieces", pieces);
+        } else if (stack.getItem() instanceof BlockItem b && useful(b.getBlock())) {
+            s.donated.merge(b.getBlock(), n * BLOCK, Integer::sum);
+            save.setDirty();
+            if (giver != null) {
+                deed(giver, s.city, "gift", Math.max(1, n / 4));
+                director.pleased(giver, s.city);
+            }
+        } else {
+            return false;
+        }
+        cheer(s);
+        return true;
+    }
+
+    /** Plain full blocks that look right on a small house. */
+    private static boolean useful(Block b) {
+        var state = b.defaultBlockState();
+        return state.isSolidRender() && !(b instanceof net.minecraft.world.level.block.EntityBlock) && !state.is(BlockTags.DIRT) && b != Blocks.CLAY;
+    }
+
+    private void cheer(Site s) {
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, s.center.getX() + 0.5, s.center.getY() + 0.6, s.center.getZ() + 0.5, 10, 0.8, 0.3, 0.8, 0);
+        level.playSound(null, s.center, SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 0.7f, 1.8f);
+    }
+
+    /** Things left by the fire. */
+    private void collect(Site s) {
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(s.center).inflate(3, 2, 3), e -> e.onGround() && e.tickCount > 30)) {
+            ServerPlayer giver = e.getOwner() instanceof ServerPlayer p ? p : null;
+            // Only presents: not the remains of soldiers or broken blocks.
+            if (giver != null && accept(s, giver, e.getItem())) e.discard();
+        }
+    }
+
+    public void traded(ServerPlayer player, TradeMatEntity mat) {
+        BlockPos at = mat.getBlockPos();
+        // Tossed over to them.
+        Vec3 from = Vec3.atBottomCenterOf(at).add(0, 0.3, 0), way = player.position().subtract(from).scale(0.13);
+        level.addFreshEntity(new ItemEntity(level, from.x, from.y, from.z, mat.offer().copy(), way.x, 0.2, way.z));
+        level.playSound(null, at, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.5f, 1.9f);
+        deed(player, mat.city(), "trade", 1);
+        ItemStack paid = mat.want();
+        if (paid.is(Items.CLAY_BALL)) cityAct("give", mat.city(), "pieces", paid.getCount() * BALL);
+        director.traded(player, mat.city());
+    }
+
+    /** A block was broken, whole or in part. */
+    public void broken(ServerPlayer player, BlockPos pos, boolean clay, TradeMatEntity mat) {
+        if (core == null || player.level() != level) return;
+        if (mat != null) {
+            if (!mat.done()) deed(player, mat.city(), "steal", 1);
+            return;
+        }
+        if (clay) {
+            for (Pit pit : save.pits) {
+                if (!pit.clay.remove(pos)) continue;
+                JsonObject o = act("mine");
+                o.addProperty("deposit", pit.deposit);
+                o.addProperty("pieces", BLOCK);
+                o.addProperty("player", player.getStringUUID());
+                acts.add(o);
+                return;
+            }
+            return;
+        }
+        for (Site s : sites()) {
+            if (!s.ruin && s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS && Math.abs(pos.getY() - s.center.getY()) < 10) {
+                deed(player, s.city, "break", 1);
+                return;
+            }
+        }
+    }
+
+    /** A player hit or picked up one of the pictures. */
+    public void touch(ServerPlayer player, Packets.Touch t) {
+        if (core == null || player.level() != level || player.isSpectator()) return;
+        CoreView.City c = view.cities().get(t.city());
+        Site s = site(t.city());
+        if (c == null || s == null) return;
+        Soldier it = c.soldiers().stream().filter(x -> x.index() == t.soldier() && x.generation() == t.generation()).findFirst().orElse(null);
+        if (it == null) return;
+        Vec3 at = place(scene(s, c).pose(it, clock), s);
+        // A little slack for lag, on top of normal reach.
+        if (at == null || player.getEyePosition().distanceTo(at) > player.entityInteractionRange() + 3) return;
+        if (t.hit()) {
+            if (slay(s, it, at)) deed(player, t.city(), "kill", 1);
+        } else if (player.getMainHandItem().isEmpty() && struck.add(it.key())) {
+            cityAct("grab", t.city(), "soldier", it.index(), "generation", it.generation());
+            deed(player, t.city(), "grab", 1);
+            player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), c.faction(), c.id(), Rider.MAX_HEALTH)));
+        }
+    }
+
+    /** Kills a picture for real. False if it already happened. */
+    boolean slay(Site s, Soldier it, Vec3 at) {
+        if (!struck.add(it.key())) return false;
+        cityAct("slay", s.city, "soldier", it.index(), "generation", it.generation());
+        SoldierMob.crumble(level, at);
+        level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
+        return true;
+    }
+
+    /** Where a pose really is, or null if hidden. */
+    Vec3 place(Scene.Pose p, Site s) {
+        if (p.act() == Scene.Act.HIDDEN) return null;
+        int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
+        if (!Ground.loaded(level, x, z)) return null;
+        double hint = Double.isNaN(p.y()) ? Math.max(Ground.top(level, x, z), s.center.getY() - 20) : p.y();
+        return new Vec3(p.x(), Ground.feet(level, p.x(), p.z(), hint), p.z());
+    }
+
+    /** Everyone who can be seen in a city right now. */
+    Map<Soldier, Vec3> visible(Site s) {
+        CoreView.City c = view.cities().get(s.city);
+        Map<Soldier, Vec3> out = new HashMap<>();
+        if (c == null) return out;
+        Scene scene = scene(s, c);
+        for (Soldier it : c.soldiers()) {
+            if (struck.contains(it.key())) continue;
+            Vec3 at = place(scene.pose(it, clock), s);
+            if (at != null) out.put(it, at);
+        }
+        return out;
+    }
+
+    /** Big careless feet. Crouching is always safe, and most jump clear. */
+    private void stomp() {
+        for (ServerPlayer p : level.players()) {
+            if (p.isShiftKeyDown() || p.isSpectator() || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
+            for (Site s : sites()) {
+                if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > 80) continue;
+                for (var e : visible(s).entrySet()) {
+                    if (e.getValue().distanceToSqr(p.position()) > 0.16 || level.getRandom().nextInt(4) != 0) continue;
+                    if (slay(s, e.getKey(), e.getValue())) deed(p, s.city, "stomp", 1);
+                }
+            }
+        }
+    }
+
+    public void showCard(ServerPlayer p, BlockPos hearth) {
+        Site s = siteAt(hearth);
+        CoreView.City c = s == null ? null : view.cities().get(s.city);
+        if (c == null) {
+            p.sendOverlayMessage(Component.translatable("message.clayfolk.cold"));
+            return;
+        }
+        int[] jobs = new int[5];
+        for (Soldier it : c.soldiers()) {
+            jobs[switch (it.job()) {
+                case Soldier.DIG, Soldier.RENEW -> 1;
+                case Soldier.HAUL -> 2;
+                case Soldier.BUILD -> 3;
+                case Soldier.SCOUT -> 4;
+                default -> 0;
+            }]++;
+        }
+        CoreView.Relation r = c.relations().get(p.getStringUUID());
+        ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
+                r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
+                Arrays.stream(jobs).boxed().toList()));
+    }
+
+    public void wave(ServerPlayer p) {
+        director.wave(p);
+    }
+
+    /** Killing what hunts them makes you a friend. */
+    public void hunterKilled(ServerPlayer p, LivingEntity what) {
+        if (core == null) return;
+        for (Site s : sites()) {
+            if (!s.ruin && s.distanceTo(what.getX(), what.getZ()) < 32) {
+                deed(p, s.city, "guard", 1);
+                director.pleased(p, s.city);
+            }
+        }
+    }
+
+    public void playerDied(ServerPlayer p) {
+        director.died(p);
+    }
+
+    // ---- Looking things up ----
+
+    ServerLevel level() {
+        return level;
+    }
+
+    CoreView view() {
+        return view;
+    }
+
+    public long clock() {
+        return clock;
+    }
+
+    List<Site> sites() {
+        return save == null ? List.of() : save.sites;
+    }
+
+    Site site(int city) {
+        for (Site s : sites()) if (s.city == city && !s.ruin) return s;
+        return null;
+    }
+
+    private Pit pit(int deposit) {
+        for (Pit p : save.pits) if (p.deposit == deposit) return p;
+        return null;
+    }
+
+    private Site siteAt(BlockPos hearth) {
+        for (Site s : sites()) if (s.center.equals(hearth) && !s.ruin) return s;
+        return null;
+    }
+
+    boolean loaded(BlockPos p, int r) {
+        for (int dx = -r; dx <= r; dx += Math.max(1, Math.min(r, 16))) {
+            for (int dz = -r; dz <= r; dz += Math.max(1, Math.min(r, 16))) if (!Ground.loaded(level, p.getX() + dx, p.getZ() + dz)) return false;
+        }
+        return true;
+    }
+
+    /** The hearth of a living city, or null. */
+    public BlockPos center(int city) {
+        Site s = core == null ? null : site(city);
+        return s == null ? null : s.center;
+    }
+
+    public BlockPos nearestCamp(double x, double z, double range) {
+        if (core == null) return null;
+        return sites().stream().filter(s -> !s.ruin && s.distanceTo(x, z) < range)
+                .min((a, b) -> Double.compare(a.distanceTo(x, z), b.distanceTo(x, z))).map(s -> s.center).orElse(null);
+    }
+
+    public int cityAt(BlockPos hearth) {
+        Site s = siteAt(hearth);
+        return s == null ? -1 : s.city;
+    }
+
+    /** The city sends someone out to face a fox, or a stray that means trouble. */
+    public LivingEntity defend(ServerLevel level, BlockPos camp, LivingEntity against, int count) {
+        Site s = siteAt(camp);
+        return s == null ? null : director.defend(s, against, count);
+    }
+
+    /** Strays start a camp here if there is room for one. */
+    public boolean found(double x, double z, int count) {
+        if (core == null) return false;
+        for (CoreView.Brief b : view.all()) if (b.alive() && Math.hypot(worldX(b.x()) - x, worldZ(b.z()) - z) < 250) return false;
+        JsonObject o = act("found");
+        o.addProperty("x", (long) x - save.origin.getX() + size / 2);
+        o.addProperty("z", (long) z - save.origin.getZ() + size / 2);
+        o.addProperty("count", count);
+        acts.add(o);
+        return true;
+    }
+
+    public BlockPos nearestClay(double x, double z) {
+        if (core == null) return null;
+        return view.deposits().stream().filter(d -> d.pieces() > 0).map(d -> new BlockPos(worldX(d.x()), 0, worldZ(d.z())))
+                .min((a, b) -> Double.compare(Math.hypot(a.getX() - x, a.getZ() - z), Math.hypot(b.getX() - x, b.getZ() - z))).orElse(null);
+    }
+
+    /** Where the nearest living city is, seen or not. */
+    public BlockPos nearestCity(double x, double z) {
+        if (core == null) return null;
+        return view.all().stream().filter(CoreView.Brief::alive).map(b -> {
+            Site s = site(b.id());
+            return s != null ? s.center : new BlockPos(worldX(b.x()), 0, worldZ(b.z()));
+        }).min((a, b) -> Double.compare(Math.hypot(a.getX() - x, a.getZ() - z), Math.hypot(b.getX() - x, b.getZ() - z))).orElse(null);
+    }
+
+    /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
+    public boolean raid(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        Site s = siteAt(at);
+        CoreView.Brief target = view.all().get(s.city);
+        CoreView.Brief from = view.all().stream().filter(b -> b.alive() && b.id() != s.city)
+                .min((a, b) -> Double.compare(Math.hypot(a.x() - target.x(), a.z() - target.z()), Math.hypot(b.x() - target.x(), b.z() - target.z()))).orElse(null);
+        if (from == null) return false;
+        JsonObject o = act("raid");
+        o.addProperty("from", from.id());
+        o.addProperty("to", s.city);
+        acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: the nearest city tries this on {@code p} now. */
+    public boolean attempt(ServerPlayer p, String approach) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 64);
+        return at != null && director.begin(siteAt(at), p, approach);
+    }
+
+    /** For tests. Null while cities are paused. */
+    public ClayCore.Status status() {
+        return core == null ? null : core.status();
+    }
+
+    public List<Site> places() {
+        return List.copyOf(sites());
+    }
+
+    public CoreView seen() {
+        return view;
+    }
+
+    public String describe() {
+        if (core == null) return "Clayfolk cities are paused: " + paused;
+        ClayCore.Status s = core.status();
+        StringBuilder out = new StringBuilder("Clayfolk day " + s.tick() / DAY + ": " + s.cities() + " camps and cities, " + s.people() + " people, " + s.strays() + " strays");
+        for (Site site : sites()) {
+            CoreView.City c = view.cities().get(site.city);
+            if (c == null) continue;
+            out.append("\n").append(site.name()).append(" (").append(site.folk().title).append(") at ").append(site.center.toShortString())
+                    .append(": ").append(c.people()).append(" people, ").append(site.piecesUp()).append(" pieces built");
+        }
+        double[] pace = pace();
+        out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most", pace[0], pace[1]));
+        return out.toString();
+    }
+}

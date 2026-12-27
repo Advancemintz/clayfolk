@@ -23,7 +23,7 @@ get "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$api/fabric-a
 base=https://maven.fabricmc.net/net/fabricmc/fabric-api
 test=$(curl -fsSL "$base/fabric-api/$api/fabric-api-$api.pom" | grep -A1 '<artifactId>fabric-gametest-api-v1<' | sed -n 's/.*<version>\(.*\)<.*/\1/p')
 get "$base/fabric-gametest-api-v1/$test/fabric-gametest-api-v1-$test.jar" "$dir/gametest-api.jar"
-cp "$dir/fabric-api.jar" "$dir/gametest-api.jar" "build/libs/clayfolk-$(prop version).jar" build/test-libs/*gametest.jar "$dir/mods/"
+cp "$dir/fabric-api.jar" "$dir/gametest-api.jar" "build/libs/clayfolk-$(prop version).jar" "build/test-libs/clayfolk-$(prop version)-gametest.jar" "$dir/mods/"
 cd "$dir"
 # No native-access flag, because most players will not set one.
 exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Dfabric-api.gametest "$@" -jar launch.jar nogui

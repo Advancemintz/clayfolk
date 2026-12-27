@@ -1,0 +1,458 @@
+package dev.clayfolk.city;
+
+import com.google.gson.JsonObject;
+import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.folk.SoldierMob.Role;
+import dev.clayfolk.folk.TradeMatEntity;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Turns what a city has decided about a player into something that happens. */
+final class Director {
+    /** How long they stay out of sight after a scare. */
+    static final int HIDE = 80;
+    private static final double AWARE = 40, SCARED = 13;
+    private static final int REST = 900, STUDY_TIME = 900, WAIT = 1500, FIGHT = 1200, WARN = 600;
+
+    private record Swap(Item give, int giveCount, Item want, int wantCount) {}
+
+    /** What each faction has to spare and what it is short of. */
+    private static final Swap[][] SWAPS = {
+            {new Swap(Items.BRICK, 6, Items.CLAY_BALL, 4), new Swap(Items.IRON_NUGGET, 6, Items.COAL, 1), new Swap(Items.EMERALD, 1, Items.CLAY_BALL, 12)},
+            {new Swap(Items.TERRACOTTA, 2, Items.CLAY_BALL, 4), new Swap(Items.EMERALD, 1, Items.SUGAR, 2), new Swap(Items.GOLD_NUGGET, 5, Items.POPPY, 1), new Swap(Items.AMETHYST_SHARD, 2, Items.CLAY_BALL, 6)},
+            {new Swap(Items.FLINT, 4, Items.CLAY_BALL, 4), new Swap(Items.BONE, 3, Items.WHEAT_SEEDS, 4), new Swap(Items.SLIME_BALL, 1, Items.STICK, 4)},
+            {new Swap(Items.EMERALD, 1, Items.CLAY_BALL, 8), new Swap(Items.LAPIS_LAZULI, 3, Items.DANDELION, 1), new Swap(Items.PAPER, 4, Items.FEATHER, 1)}};
+
+    private static final class Mission {
+        final Site site;
+        final UUID player;
+        final String kind;
+        final long started;
+        final List<SoldierMob> sent = new ArrayList<>();
+        int crew;
+        /** Nearest the player came to the hearth, for those who hope to be left alone. */
+        double closest = Double.MAX_VALUE;
+        BlockPos mat;
+        ItemEntity gift;
+        long giftAt;
+        boolean waved, happy, died;
+
+        Mission(Site site, UUID player, String kind, long now) {
+            this.site = site;
+            this.player = player;
+            this.kind = kind;
+            started = now;
+        }
+    }
+
+    private static final class Contact {
+        Mission mission;
+        long next;
+        long seenAt = Long.MIN_VALUE / 2;
+    }
+
+    private final Cities cities;
+    private final Map<String, Contact> contacts = new HashMap<>();
+    /** Mobs doing something that is not about a player: patrols, guards against foxes, battles. */
+    private final Map<Integer, List<SoldierMob>> guards = new HashMap<>();
+    private final Map<SoldierMob, Long> shows = new HashMap<>();
+
+    Director(Cities cities) {
+        this.cities = cities;
+    }
+
+    void clear() {
+        contacts.clear();
+        guards.clear();
+        shows.clear();
+    }
+
+    // ---- Deciding, once a second ----
+
+    void think() {
+        ServerLevel level = cities.level();
+        long now = level.getGameTime();
+        for (Site s : cities.sites()) {
+            CoreView.City c = cities.view().cities().get(s.city);
+            if (s.ruin || c == null || !cities.loaded(s.center, 8)) continue;
+            for (ServerPlayer p : level.players()) {
+                double d = s.distanceTo(p.getX(), p.getZ());
+                if (p.isSpectator() || d > AWARE + 24) continue;
+                meet(s, c, p, d, now);
+            }
+            patrol(s, c, level);
+        }
+        shows.entrySet().removeIf(e -> {
+            if (now < e.getValue() && e.getKey().isFighting()) return false;
+            if (now < e.getValue() - 500 && e.getKey().isAlive()) return false;
+            if (e.getKey().isAlive()) e.getKey().discard();
+            return true;
+        });
+    }
+
+    private void meet(Site s, CoreView.City c, ServerPlayer p, double d, long now) {
+        Contact k = contacts.computeIfAbsent(s.city + "/" + p.getUUID(), x -> new Contact());
+        CoreView.Relation r = c.relations().get(p.getStringUUID());
+        if (d < AWARE && now - k.seenAt > 400) {
+            boolean first = r == null && k.seenAt < 0;
+            k.seenAt = now;
+            cities.deed(p, s.city, "seen", 1);
+            if (first) {
+                horn(s, 1.8f);
+                cities.near(s, 64, Component.translatable("message.clayfolk.horn"));
+                k.next = now + 440;
+            }
+        }
+        if (r == null) return;
+        // Someone crouching is only half a giant.
+        if ((r.is("avoid") || r.trust() <= -10 && !r.is("kill") && !r.is("drive_off")) && d < SCARED && !p.isShiftKeyDown()) {
+            if (s.hiddenUntil < cities.clock()) {
+                s.hiddenFrom = cities.clock();
+                p.sendOverlayMessage(Component.translatable("message.clayfolk.hide"));
+            }
+            s.hiddenUntil = cities.clock() + HIDE;
+        }
+        if (!r.theory().equals("unknown") && c.stage() >= 1) Builder.mural(cities.level(), s, r.theory());
+        if (r.trust() >= 25 && c.people() > 4 && d < 24 && !s.volunteers.contains(p.getStringUUID())) volunteer(s, p);
+        if (k.mission != null || now < k.next || cities.clock() < r.alarmUntil() || d > AWARE) return;
+        boolean day = Math.floorMod(cities.clock(), 24_000L) < 12_000;
+        if (day || r.is("kill")) begin(s, p, r.approach());
+    }
+
+    private void horn(Site s, float pitch) {
+        cities.level().playSound(null, s.center, SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(2).value(), SoundSource.NEUTRAL, 1.2f, pitch);
+    }
+
+    private void volunteer(Site s, ServerPlayer p) {
+        s.volunteers.add(p.getStringUUID());
+        SoldierMob m = send(s, Role.SCOUT, 0);
+        if (m == null) return;
+        m.counted = false; // theirs to give
+        m.volunteer(p.getUUID());
+        p.sendOverlayMessage(Component.translatable("message.clayfolk.volunteer", m.getDisplayName()));
+    }
+
+    private SoldierMob send(Site s, Role role, int i) {
+        double a = i * 0.9 + s.city;
+        Vec3 at = new Vec3(s.center.getX() + 0.5 + Math.cos(a) * 1.8, s.center.getY(), s.center.getZ() + 0.5 + Math.sin(a) * 1.8);
+        SoldierMob m = SoldierMob.send(cities.level(), at, role, s.faction, s.city, true);
+        if (m != null) cities.borrow(s.city, 1);
+        return m;
+    }
+
+    /** Starts one attempt at dealing with a player. */
+    boolean begin(Site s, ServerPlayer p, String kind) {
+        CoreView.City c = cities.view().cities().get(s.city);
+        if (c == null) return false;
+        long now = cities.level().getGameTime();
+        Contact k = contacts.computeIfAbsent(s.city + "/" + p.getUUID(), x -> new Contact());
+        if (k.mission != null) end(k, null);
+        Mission m = new Mission(s, p.getUUID(), kind, now);
+        int spare = c.people() - 2;
+        switch (kind) {
+            case "avoid" -> {}
+            case "study" -> crew(m, Role.SCOUT, Math.min(1, spare));
+            case "trade", "appease" -> crew(m, Role.ENVOY, Math.min(1, spare));
+            case "drive_off" -> crew(m, Role.ARCHER, Math.min(2 + c.stage(), spare));
+            case "kill" -> {
+                int n = Math.min(3 + c.stage() * 3, spare);
+                crew(m, Role.WARRIOR, (n + 1) / 2);
+                crew(m, Role.ARCHER, n / 2);
+            }
+            default -> {
+                return false;
+            }
+        }
+        m.crew = m.sent.size();
+        if (m.crew == 0 && !kind.equals("avoid")) {
+            k.next = now + REST;
+            return false;
+        }
+        for (SoldierMob x : m.sent) {
+            if (kind.equals("study")) x.setBubble(new ItemStack(Items.ENDER_EYE));
+            if (kind.equals("appease")) x.setBubble(new ItemStack(Items.POPPY));
+            x.warning = kind.equals("drive_off");
+            if (x.role == Role.ARCHER || x.role == Role.WARRIOR) x.fight(p);
+        }
+        if (kind.equals("trade") || kind.equals("appease")) {
+            Vec3 way = Vec3.atBottomCenterOf(s.center).subtract(p.position()).multiply(1, 0, 1);
+            Vec3 spot = p.position().add(way.normalize().scale(Math.min(2.2, way.length() / 2)));
+            m.sent.getFirst().post = new Vec3(spot.x, Ground.feet(cities.level(), spot.x, spot.z, p.getY()), spot.z);
+        }
+        if (kind.equals("kill")) horn(s, 1.5f);
+        k.mission = m;
+        return true;
+    }
+
+    private void crew(Mission m, Role role, int n) {
+        for (int i = 0; i < n; i++) {
+            SoldierMob x = send(m.site, role, m.sent.size());
+            if (x != null) m.sent.add(x);
+        }
+    }
+
+    // ---- Carrying it out ----
+
+    void tick() {
+        ServerLevel level = cities.level();
+        if (level.getGameTime() % 10 != 0) return;
+        for (Contact k : contacts.values()) {
+            if (k.mission == null) continue;
+            Mission m = k.mission;
+            ServerPlayer p = level.getPlayerByUUID(m.player) instanceof ServerPlayer x && !x.isSpectator() ? x : null;
+            if (m.site.ruin || p == null && !m.died) {
+                end(k, null);
+                continue;
+            }
+            m.sent.removeIf(x -> x.isRemoved() || !x.isAlive());
+            String result = step(m, p, level.getGameTime() - m.started, level);
+            if (result != null) end(k, result);
+        }
+    }
+
+    /** Null while still going, or how it turned out. */
+    private String step(Mission m, ServerPlayer p, long time, ServerLevel level) {
+        if (m.died) return "success";
+        double d = m.site.distanceTo(p.getX(), p.getZ());
+        m.closest = Math.min(m.closest, d);
+        SoldierMob lead = m.sent.isEmpty() ? null : m.sent.getFirst();
+        if (lead == null && !m.kind.equals("avoid")) return m.happy ? "success" : "failure";
+        switch (m.kind) {
+            case "avoid" -> {
+                return time < REST ? null : m.closest > 10 ? "success" : "failure";
+            }
+            case "study" -> {
+                if (m.waved || m.happy) return "success";
+                if (time > STUDY_TIME || d > AWARE + 20) {
+                    note(lead.position(), "watched", m.site);
+                    return "nothing";
+                }
+                // Creep along beside, and back off from a stare.
+                Vec3 off = lead.position().subtract(p.position()).multiply(1, 0, 1);
+                boolean watched = off.normalize().dot(p.getLookAngle()) > 0.9 && off.length() < 9;
+                if (off.length() > 9 || off.length() < 4 || watched && time % 40 == 0) {
+                    double a = Math.atan2(off.z, off.x) + (watched ? 0.8 : 0.2), r = watched ? 8 : 6.5;
+                    lead.post = p.position().add(Math.cos(a) * r, 0, Math.sin(a) * r);
+                }
+                return null;
+            }
+            case "trade" -> {
+                if (m.happy) return "success";
+                if (m.mat == null) {
+                    if (lead.distanceToSqr(lead.post) < 1) lay(m, lead, level);
+                    return time > 600 && m.mat == null ? "nothing" : null;
+                }
+                return time > WAIT || d > AWARE + 20 ? "nothing" : null;
+            }
+            case "appease" -> {
+                if (m.gift == null) {
+                    if (lead.distanceToSqr(lead.post) < 1) {
+                        m.gift = new ItemEntity(level, lead.getX(), lead.getY() + 0.3, lead.getZ(), new ItemStack(Items.POPPY));
+                        m.gift.setDefaultPickUpDelay();
+                        level.addFreshEntity(m.gift);
+                        m.giftAt = time;
+                        note(lead.position(), "sorry", m.site);
+                        lead.goHome();
+                    }
+                    return time > 600 ? "nothing" : null;
+                }
+                return m.gift.isRemoved() ? "success" : time > m.giftAt + 500 ? "nothing" : null;
+            }
+            case "drive_off" -> {
+                if (d > AWARE - 4 && time > 60) return "success";
+                return time > WARN ? "failure" : null;
+            }
+            case "kill" -> {
+                if (d > AWARE + 24) return "success"; // ran away: a win
+                return time > FIGHT || m.sent.size() * 3 < m.crew ? "failure" : null;
+            }
+            default -> {
+                return "nothing";
+            }
+        }
+    }
+
+    private void end(Contact k, String result) {
+        Mission m = k.mission;
+        k.mission = null;
+        ServerLevel level = cities.level();
+        k.next = level.getGameTime() + REST + level.getRandom().nextInt(REST);
+        if (result != null) cities.deed(m.player, m.site.city, result);
+        for (SoldierMob x : m.sent) x.goHome();
+        if (m.mat != null && level.getBlockState(m.mat).is(FolkContent.TRADE_MAT)) level.removeBlock(m.mat, false);
+    }
+
+    private void lay(Mission m, SoldierMob envoy, ServerLevel level) {
+        RandomSource random = level.getRandom();
+        Swap[] all = SWAPS[m.site.folk().ordinal()];
+        Swap swap = all[random.nextInt(all.length)];
+        BlockPos at = envoy.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
+            BlockState there = level.getBlockState(p);
+            if (!there.isAir() && !there.canBeReplaced() || !there.getFluidState().isEmpty()) continue;
+            if (!level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) continue;
+            m.mat = p.immutable();
+            level.setBlock(m.mat, FolkContent.TRADE_MAT.defaultBlockState(), Block.UPDATE_ALL);
+            if (level.getBlockEntity(m.mat) instanceof TradeMatEntity e) {
+                e.lay(m.site.city, new ItemStack(swap.give, swap.giveCount), new ItemStack(swap.want, swap.wantCount));
+            }
+            envoy.setBubble(new ItemStack(swap.want, swap.wantCount));
+            Vec3 aside = Vec3.atBottomCenterOf(m.mat).add(0.9, 0, 0.3);
+            envoy.post = aside;
+            level.playSound(null, m.mat, SoundEvents.PAINTING_PLACE, SoundSource.NEUTRAL, 0.6f, 1.5f);
+            return;
+        }
+    }
+
+    /** A scrap of paper, in the few words they have picked up. */
+    private void note(Vec3 at, String kind, Site from) {
+        ServerLevel level = cities.level();
+        ItemStack paper = new ItemStack(Items.PAPER);
+        int n = 1 + level.getRandom().nextInt(3);
+        paper.set(DataComponents.CUSTOM_NAME, Component.translatable("note.clayfolk." + kind + "." + n));
+        paper.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.translatable("note.clayfolk.from", from.name()))));
+        ItemEntity e = new ItemEntity(level, at.x, at.y + 0.2, at.z, paper);
+        e.setDefaultPickUpDelay();
+        level.addFreshEntity(e);
+    }
+
+    // ---- Things players do ----
+
+    private Mission mission(UUID player, int city) {
+        Contact k = contacts.get(city + "/" + player);
+        return k == null ? null : k.mission;
+    }
+
+    void traded(ServerPlayer p, int city) {
+        pleased(p, city);
+    }
+
+    /** They got something out of it, whatever it was they were trying. */
+    void pleased(ServerPlayer p, int city) {
+        Mission m = mission(p.getUUID(), city);
+        if (m != null && !m.kind.equals("kill") && !m.kind.equals("drive_off")) m.happy = true;
+    }
+
+    void wave(ServerPlayer p) {
+        for (SoldierMob x : cities.level().getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(12, 4, 12))) {
+            if (x.role == Role.WARRIOR || x.isGoingHome()) continue;
+            x.wave(cities.level());
+            Mission m = mission(p.getUUID(), x.city);
+            if (m != null) m.waved = true;
+        }
+    }
+
+    void died(ServerPlayer p) {
+        for (Contact k : contacts.values()) if (k.mission != null && k.mission.player.equals(p.getUUID()) && k.mission.kind.equals("kill")) k.mission.died = true;
+    }
+
+    void turned(Site s, JsonObject n) {
+        if (s == null) return;
+        ServerPlayer p = null;
+        try {
+            p = cities.level().getPlayerByUUID(UUID.fromString(n.get("player").getAsString())) instanceof ServerPlayer x ? x : null;
+        } catch (IllegalArgumentException e) {
+            // Not a player this server knows.
+        }
+        if (p == null || s.distanceTo(p.getX(), p.getZ()) > AWARE) return;
+        note(Vec3.atBottomCenterOf(s.center).add(p.position().subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize().scale(1.5)),
+                n.get("to").getAsString(), s);
+        p.sendOverlayMessage(Component.translatable("message.clayfolk.turned", s.name()));
+    }
+
+    // ---- Danger from others ----
+
+    /** Sends real soldiers against a fox or a hostile stray. */
+    LivingEntity defend(Site s, LivingEntity against, int n) {
+        CoreView.City c = cities.view().cities().get(s.city);
+        if (c == null) return null;
+        List<SoldierMob> out = guards.computeIfAbsent(s.city, k -> new ArrayList<>());
+        out.removeIf(x -> x.isRemoved() || !x.isAlive());
+        if (out.size() >= 6 || c.people() < 4) return null;
+        SoldierMob first = null;
+        for (int i = 0; i < Math.min(n, c.people() - 3); i++) {
+            SoldierMob x = send(s, i % 2 == 0 ? Role.WARRIOR : Role.ARCHER, i);
+            if (x == null) continue;
+            x.fight(against);
+            out.add(x);
+            if (first == null) first = x;
+        }
+        return first;
+    }
+
+    /** From village size, a guard on a chicken rides around the edge. */
+    private void patrol(Site s, CoreView.City c, ServerLevel level) {
+        boolean near = level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 44);
+        if (!near || c.stage() < 2 || Math.floorMod(cities.clock(), 24_000L) > 11_000) return;
+        List<SoldierMob> out = guards.computeIfAbsent(s.city, k -> new ArrayList<>());
+        out.removeIf(x -> x.isRemoved() || !x.isAlive());
+        if (out.stream().anyMatch(x -> x.role == Role.GUARD)) return;
+        SoldierMob rider = send(s, Role.GUARD, 3);
+        if (rider == null) return;
+        out.add(rider);
+        Chicken c2 = EntityTypes.CHICKEN.create(level, EntitySpawnReason.JOCKEY);
+        if (c2 == null) return;
+        c2.snapTo(rider.position(), rider.getYRot(), 0);
+        c2.setPersistenceRequired();
+        level.addFreshEntity(c2);
+        rider.startRiding(c2);
+    }
+
+    /** The core has already decided who won. This is what it looked like. */
+    void battle(Site s, JsonObject n) {
+        ServerLevel level = cities.level();
+        boolean won = n.get("won").getAsBoolean(); // by the attackers
+        cities.near(s, 96, Component.translatable(won ? "message.clayfolk.raid_lost" : "message.clayfolk.raid_won", s.name()));
+        if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) return;
+        horn(s, 1.4f);
+        int from = -1;
+        if (!n.get("from").isJsonNull()) {
+            int id = n.get("from").getAsInt();
+            if (id < cities.view().all().size()) from = cities.view().all().get(id).faction();
+        }
+        int a = Math.min(6, Math.max(2, n.get("attackers").getAsInt())), d = Math.min(6, Math.max(2, n.get("defenders").getAsInt()));
+        double way = level.getRandom().nextDouble() * Math.PI * 2;
+        List<SoldierMob> theirs = new ArrayList<>(), ours = new ArrayList<>();
+        for (int i = 0; i < a; i++) extra(theirs, s, from, way, 10, i, won ? 8 : 3, -2);
+        for (int i = 0; i < d; i++) extra(ours, s, s.faction, way, 5, i, won ? 3 : 8, s.city);
+        for (int i = 0; i < theirs.size() && !ours.isEmpty(); i++) theirs.get(i).fight(ours.get(i % ours.size()));
+        for (int i = 0; i < ours.size() && !theirs.isEmpty(); i++) ours.get(i).fight(theirs.get(i % theirs.size()));
+    }
+
+    private void extra(List<SoldierMob> side, Site s, int faction, double way, double reach, int i, int health, int city) {
+        double w = way + (i - 2.5) * 0.12;
+        Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(w) * reach, 0, Math.sin(w) * reach);
+        SoldierMob m = SoldierMob.send(cities.level(), at, i % 3 == 2 ? Role.ARCHER : Role.WARRIOR, faction, city, false);
+        if (m == null) return;
+        m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(health);
+        m.setHealth(health);
+        m.setDropChance(EquipmentSlot.MAINHAND, 0);
+        side.add(m);
+        shows.put(m, cities.level().getGameTime() + 600);
+    }
+}

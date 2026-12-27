@@ -1,0 +1,174 @@
+//! What the game asks of a running world, and what it tells it.
+use crate::city::CityView;
+use crate::news::News;
+use crate::opinion::Deed;
+use crate::world::{Pos, World, distance};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "act", rename_all = "snake_case")]
+pub enum Act {
+    /// A player did something a city noticed.
+    Deed { city: u32, player: String, deed: Deed, #[serde(default)] weight: i64 },
+    /// Clay handed over.
+    Give { city: u32, pieces: i64 },
+    /// A soldier was killed in the world, leaving some clay behind there.
+    Slay { city: u32, soldier: u32, generation: u32 },
+    /// A soldier was picked up.
+    Grab { city: u32, soldier: u32, generation: u32 },
+    /// Soldiers become real mobs for a while.
+    Borrow { city: u32, count: i64 },
+    /// They come home, or strays from the world join.
+    Join { city: u32, count: i64 },
+    /// Strays in the world start a camp.
+    Found { x: i64, z: i64, count: i64 },
+    /// A player dug clay out of a deposit.
+    Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
+    Rain { cities: Vec<u32>, raining: bool },
+    /// For trying things out: one city marches on another at once.
+    Raid { from: u32, to: u32 },
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Ask {
+    /// Cities to describe in full.
+    pub cities: Vec<u32>,
+    /// Deposits within `range` of these spots are listed.
+    pub spots: Vec<Pos>,
+    pub range: i64,
+}
+
+#[derive(Serialize)]
+pub struct View<'a> {
+    now: u64,
+    /// number, faction, x, z, stage, people, alive
+    all: Vec<(u32, usize, i64, i64, usize, i64, bool)>,
+    cities: Vec<CityView<'a>>,
+    /// number, x, z, pieces left in the ground, owner or -1
+    deposits: Vec<(u32, i64, i64, i64, i64)>,
+    news: Vec<News>,
+}
+
+impl World {
+    pub fn view(&mut self, ask: &Ask) -> View<'_> {
+        let news = self.news.replace(Vec::new()).unwrap_or_default();
+        let mut near = Vec::new();
+        for p in &ask.spots {
+            self.map.deposits_near(*p, ask.range, |d| near.push(d));
+        }
+        near.sort_unstable();
+        near.dedup();
+        View {
+            now: self.now,
+            all: self.cities.iter().map(|c| (c.id, c.faction, c.pos.0, c.pos.1, c.stage, c.population(), c.collapsed_at.is_none())).collect(),
+            cities: ask.cities.iter().filter_map(|&c| self.cities.get(c as usize)).map(|c| c.view(&self.map)).collect(),
+            deposits: near.into_iter().map(|d| {
+                let (p, (left, owner)) = (self.map.deposits[d as usize].pos, self.deposit_left(d));
+                (d, p.0, p.1, left, owner.map_or(-1, i64::from))
+            }).collect(),
+            news,
+        }
+    }
+
+    /// Applies something that happened in the game. Unknown cities and
+    /// soldiers are ignored, since the game may be a moment behind.
+    pub fn act(&mut self, act: Act) {
+        let body = self.map.cfg.clay.soldier_pieces;
+        let cfg = &self.map.cfg;
+        match act {
+            Act::Deed { city, player, deed, weight } => {
+                let Some(c) = self.living(city) else { return };
+                let (faction, pos) = (self.cities[c].faction, self.cities[c].pos);
+                self.cities[c].judge(&self.map.cfg, self.now, &player, deed, weight);
+                // Word of the big things reaches the rest of the faction.
+                if matches!(deed, Deed::Kill | Deed::Guard | Deed::Trade) {
+                    let (now, map) = (self.now, &self.map);
+                    for o in &mut self.cities {
+                        let told = o.id != city && o.faction == faction && o.collapsed_at.is_none()
+                            && distance(o.pos, pos) <= map.cfg.giants.news_range
+                            && o.relations.iter().any(|r| r.player == player);
+                        if told {
+                            o.judge(&map.cfg, now, &player, if deed == Deed::Kill { Deed::Punch } else { Deed::Gift }, 1);
+                        }
+                    }
+                }
+            }
+            Act::Give { city, pieces } if pieces > 0 => {
+                if let Some(c) = self.living(city) {
+                    self.arrived += pieces;
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.cities[c].give(&self.map.cfg, pieces);
+                }
+            }
+            Act::Slay { city, soldier, generation } => {
+                let dropped = cfg.clay.fallen_pieces;
+                if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
+                    self.cities[c].totals.fallen += body - dropped;
+                    self.arrived -= dropped;
+                }
+            }
+            Act::Grab { city, soldier, generation } => {
+                if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
+                    self.arrived -= body;
+                }
+            }
+            Act::Borrow { city, count } => {
+                let Some(c) = self.living(city) else { return };
+                for _ in 0..count.clamp(0, 50) {
+                    if self.cities[c].take(None) {
+                        self.arrived -= body;
+                    }
+                }
+            }
+            Act::Join { city, count } => {
+                let count = count.clamp(0, 50);
+                if let Some(c) = self.living(city) {
+                    self.arrived += count * body;
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.cities[c].welcome(&self.map.cfg, count);
+                }
+            }
+            Act::Found { x, z, count } => {
+                let size = cfg.world.size;
+                if (0..size).contains(&x) && (0..size).contains(&z) && (1..=50).contains(&count) {
+                    let stock = cfg.strays.carry_pieces * count;
+                    self.arrived += count * body + stock;
+                    self.found_camp((x, z), count, stock);
+                }
+            }
+            Act::Mine { deposit, pieces, player } => {
+                if deposit as usize >= self.map.deposits.len() || pieces <= 0 {
+                    return;
+                }
+                let owner = self.deposit_left(deposit).1;
+                self.take_ground(deposit, pieces);
+                if let (Some(o), Some(p)) = (owner, player) {
+                    self.cities[o as usize].judge(&self.map.cfg, self.now, &p, Deed::Steal, pieces / 64);
+                }
+            }
+            Act::Rain { cities, raining } => {
+                for c in cities {
+                    if let Some(c) = self.living(c) {
+                        self.cities[c].raining = raining;
+                    }
+                }
+            }
+            Act::Raid { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                let now = self.now;
+                if a != b && let Some(dep) = self.cities[b].any_deposit() {
+                    self.cities[a].wind(now);
+                    self.cities[a].march_on(&self.map, to, dep);
+                    self.deliver();
+                }
+            }
+            Act::Give { .. } => {}
+        }
+    }
+
+    fn living(&self, city: u32) -> Option<usize> {
+        self.cities.get(city as usize).filter(|c| c.collapsed_at.is_none()).map(|c| c.id as usize)
+    }
+}

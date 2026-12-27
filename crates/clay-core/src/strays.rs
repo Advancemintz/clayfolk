@@ -1,9 +1,11 @@
 //! Soldiers who belong to no city. They appear in explored land, wander, and
 //! may join a city, fight, band together, found a camp or die out.
 use crate::city::{City, Kind};
+use crate::news::News;
 use crate::world::{NOBODY, Pos, World, distance};
 use crate::rng::Rng;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Band {
     pub pos: Pos,
     pub members: i64,
@@ -14,7 +16,7 @@ pub struct Band {
     pub avoid: u32,
 }
 
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, serde::Serialize, serde::Deserialize)]
 pub struct StrayTotals {
     pub appeared: i64,
     pub turned_out: i64,
@@ -25,7 +27,7 @@ pub struct StrayTotals {
     pub died: i64,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Strays {
     pub bands: Vec<Band>,
     pub totals: StrayTotals,
@@ -52,7 +54,14 @@ impl World {
 
     pub(crate) fn explored_spot(&mut self) -> Pos {
         let (r, mid) = (self.explored(), self.map.cfg.world.size / 2);
-        (mid - r + self.rng.below(2 * r), mid - r + self.rng.below(2 * r))
+        let mut spot = (mid, mid);
+        for _ in 0..200 {
+            spot = (mid - r + self.rng.below(2 * r), mid - r + self.rng.below(2 * r));
+            if self.map.is_land(spot) {
+                break;
+            }
+        }
+        spot
     }
 
     /// Moves every band once and lets new ones appear.
@@ -186,20 +195,47 @@ impl World {
         let living = || self.cities.iter().filter(|c| c.collapsed_at.is_none());
         let mut clay = false;
         self.map.deposits_near(pos, w.camp_clay_max, |d| clay |= self.unclaimed(d) >= w.deposit_min_blocks * 64);
-        clay && living().count() < w.max_camps && living().all(|c| distance(c.pos, pos) >= w.camp_spacing)
+        clay && self.map.is_land(pos) && living().count() < w.max_camps && living().all(|c| distance(c.pos, pos) >= w.camp_spacing)
     }
 
-    pub(crate) fn found_camp(&mut self, pos: Pos, soldiers: i64, stock: i64) {
+    pub(crate) fn found_camp(&mut self, pos: Pos, soldiers: i64, stock: i64) -> u32 {
         let id = self.cities.len() as u32;
         let faction = self.rng.below(self.map.cfg.factions.len() as i64) as usize;
         let rng = Rng::new(self.seed, id as u64);
         self.cities.push(City::new(&self.map, id, faction, pos, self.now, soldiers, stock, rng));
+        self.note(News::Founded { city: id });
+        id
+    }
+
+    /// In the game, one camp starts a short walk from where players appear,
+    /// already knowing of clay close by, so there is something to find.
+    fn camp_near_players(&mut self) {
+        let (mid, w) = (self.map.cfg.world.size / 2, self.map.cfg.world.clone());
+        let near = |w: &mut World, from: Pos, least: i64, most: i64| {
+            for reach in 0..200 {
+                let d = least + w.rng.below(most - least + 1) + reach * 2;
+                let o = w.rng.offset(d);
+                let p = (from.0 + o.0, from.1 + o.1);
+                if w.map.is_land(p) {
+                    return p;
+                }
+            }
+            (from.0 + least, from.1)
+        };
+        let pos = near(self, (mid, mid), 70, 110);
+        let clay = near(self, pos, 32, 48);
+        let dep = self.add_deposit(clay, 90 * crate::BLOCK);
+        let camp = self.found_camp(pos, w.camp_soldiers, w.starter_pieces);
+        self.cities[camp as usize].learn(dep);
     }
 
     /// The camps a new world begins with, placed near clay.
     pub(crate) fn starting_camps(&mut self) {
         let w = self.map.cfg.world.clone();
         let mut spacing = w.camp_spacing;
+        if self.map.land.is_some() {
+            self.camp_near_players();
+        }
         while self.cities.len() < w.starting_camps {
             let mut placed = false;
             for _ in 0..500 {

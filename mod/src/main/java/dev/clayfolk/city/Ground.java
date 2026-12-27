@@ -1,0 +1,61 @@
+package dev.clayfolk.city;
+
+import dev.clayfolk.mini.MiniContent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/** Finds natural ground, looking past trees and plants. */
+public final class Ground {
+    /** Returned where there is water or nothing to stand on. */
+    public static final int NONE = Integer.MIN_VALUE;
+
+    private Ground() {}
+
+    public static boolean loaded(Level level, int x, int z) {
+        return level.hasChunk(x >> 4, z >> 4);
+    }
+
+    /** The first open y above solid ground. The chunk must be loaded. */
+    public static int top(Level level, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
+        for (int i = 0; i < 40; i++, p.move(Direction.DOWN)) {
+            BlockState s = level.getBlockState(p);
+            if (!s.getFluidState().isEmpty()) return NONE;
+            if (s.isAir() || s.canBeReplaced() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || s.is(MiniContent.MINI_BLOCK)) continue;
+            if (s.isFaceSturdy(level, p, Direction.UP)) return p.getY() + 1;
+        }
+        return NONE;
+    }
+
+    /** No trunk or player's block standing on this spot. */
+    static boolean clear(Level level, int x, int y, int z, int height) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < height; i++) {
+            BlockState s = level.getBlockState(p.set(x, y + i, z));
+            if (!s.isAir() && !s.canBeReplaced()) return false;
+            if (!s.getFluidState().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** The height tiny feet stand at, near {@code hint}. Works on stairs, slabs and mini blocks. */
+    public static double feet(Level level, double x, double z, double hint) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        if (!loaded(level, bx, bz)) return hint;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int y = (int) Math.floor(hint + 1.2); y >= hint - 4; y--) {
+            BlockState s = level.getBlockState(p.set(bx, y, bz));
+            if (!s.getFluidState().isEmpty()) return y + s.getFluidState().getHeight(level, p);
+            VoxelShape shape = s.getCollisionShape(level, p);
+            if (shape.isEmpty() || s.is(BlockTags.LEAVES)) continue;
+            double top = shape.max(Direction.Axis.Y, x - bx, z - bz);
+            if (top > -1 && y + top <= hint + 1.3) return y + top;
+        }
+        return hint;
+    }
+}

@@ -1,0 +1,173 @@
+package dev.clayfolk.client;
+
+import dev.clayfolk.city.Ground;
+import dev.clayfolk.city.Scene;
+import dev.clayfolk.city.Soldier;
+import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.net.Packets;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** Acts out every city's orders with soldiers that exist only on this client. */
+public final class ClientFolk {
+    private static final double SHOWN = 72;
+    private static final double WADE = 0.12;
+
+    private record Key(int city, long soldier) {}
+
+    private static final class City {
+        Scene scene;
+        List<Soldier> soldiers;
+        long ahead;
+    }
+
+    private static final Map<Integer, City> CITIES = new HashMap<>();
+    private static final Map<Key, SoldierMob> PICTURES = new HashMap<>();
+    private static final Map<Integer, Key> BY_ID = new HashMap<>();
+    /** Just hit or picked up, so not drawn again before the server says so. */
+    private static final Map<Key, Integer> TAKEN = new HashMap<>();
+    private static ClientLevel shownIn;
+    private static int nextId = -1_000_000;
+
+    private ClientFolk() {}
+
+    static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(Packets.City.TYPE, (p, c) -> {
+            Packets.Seen seen = Packets.read(p.body());
+            City city = CITIES.computeIfAbsent(seen.scene().city(), k -> new City());
+            city.scene = seen.scene();
+            city.soldiers = seen.soldiers();
+            city.ahead = p.ahead();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Packets.Gone.TYPE, (p, c) -> CITIES.remove(p.city()));
+        ClientPlayNetworking.registerGlobalReceiver(Packets.Card.TYPE, (p, c) -> c.client().gui.setScreen(new CityScreen(p)));
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> clear());
+        ClientTickEvents.END_LEVEL_TICK.register(ClientFolk::tick);
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> touch(entity, true));
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+                hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty() ? touch(entity, false)
+                        : level.isClientSide() && BY_ID.containsKey(entity.getId()) ? InteractionResult.FAIL : InteractionResult.PASS);
+    }
+
+    /** How many are on show, for tests. */
+    public static int shown() {
+        return PICTURES.size();
+    }
+
+    /** One of the pictures nearest to the player, for tests. */
+    public static SoldierMob nearest(LocalPlayer player) {
+        return PICTURES.values().stream().min((a, b) -> Double.compare(a.distanceToSqr(player), b.distanceToSqr(player))).orElse(null);
+    }
+
+    private static void clear() {
+        CITIES.clear();
+        PICTURES.clear();
+        BY_ID.clear();
+        TAKEN.clear();
+        shownIn = null;
+    }
+
+    private static InteractionResult touch(Entity entity, boolean hit) {
+        Key key = entity.level().isClientSide() ? BY_ID.get(entity.getId()) : null;
+        if (key == null) return InteractionResult.PASS;
+        ClientPlayNetworking.send(new Packets.Touch(key.city, (int) (key.soldier >> 32), (int) key.soldier, hit));
+        TAKEN.put(key, 30);
+        remove(key);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) player.swing(InteractionHand.MAIN_HAND, ItemStack.EMPTY.getAttackAnimation(), true);
+        return InteractionResult.FAIL; // the server has never heard of this entity
+    }
+
+    private static void remove(Key key) {
+        SoldierMob m = PICTURES.remove(key);
+        if (m == null) return;
+        BY_ID.remove(m.getId());
+        if (shownIn != null) shownIn.removeEntity(m.getId(), Entity.RemovalReason.DISCARDED);
+    }
+
+    private static void tick(ClientLevel level) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return;
+        if (level != shownIn) {
+            PICTURES.clear();
+            BY_ID.clear();
+            shownIn = level;
+        }
+        TAKEN.replaceAll((k, t) -> t - 1);
+        TAKEN.values().removeIf(t -> t <= 0);
+        Set<Key> still = new HashSet<>();
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            for (City c : CITIES.values()) {
+                long now = level.getGameTime() + c.ahead;
+                for (Soldier s : c.soldiers) {
+                    Key key = new Key(c.scene.city(), s.key());
+                    if (!TAKEN.containsKey(key) && show(level, player, c.scene, s, key, now)) still.add(key);
+                }
+            }
+        }
+        for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
+    }
+
+    private static boolean show(ClientLevel level, LocalPlayer player, Scene scene, Soldier s, Key key, long now) {
+        Scene.Pose p = scene.pose(s, now);
+        if (p.act() == Scene.Act.HIDDEN || Math.hypot(p.x() - player.getX(), p.z() - player.getZ()) > SHOWN) return false;
+        int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
+        if (!Ground.loaded(level, x, z)) return false;
+        SoldierMob m = PICTURES.get(key);
+        double hint = p.y();
+        if (Double.isNaN(hint)) hint = m != null && Math.abs(m.getX() - p.x()) + Math.abs(m.getZ() - p.z()) < 2 ? m.getY() : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        double y = Ground.feet(level, p.x(), p.z(), hint);
+        if (!level.getFluidState(net.minecraft.core.BlockPos.containing(p.x(), y - 0.05, p.z())).isEmpty()) y -= WADE;
+        if (m == null) {
+            m = FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);
+            if (m == null) return false;
+            m.puppet = true;
+            m.setId(nextId--);
+            m.setFaction(scene.faction());
+            m.snapTo(p.x(), y, p.z(), s.roll(12) * 360, 0);
+            m.yBodyRot = m.yHeadRot = m.getYRot();
+            PICTURES.put(key, m);
+            BY_ID.put(m.getId(), key);
+            level.addEntity(m);
+        }
+        m.pose(p.x(), y, p.z(), true);
+        hold(m, EquipmentSlot.MAINHAND, switch (p.carry()) {
+            case NONE -> null;
+            case CLAY -> Items.CLAY_BALL;
+            case BRICK -> Items.BRICK;
+            case TOOL -> Items.STONE_SHOVEL;
+            case TORCH -> Items.TORCH;
+            case SPYGLASS -> Items.SPYGLASS;
+        });
+        hold(m, EquipmentSlot.HEAD, scene.raining() ? FolkContent.LEAF_HAT : null);
+        boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
+        if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
+        return true;
+    }
+
+    private static void hold(SoldierMob m, EquipmentSlot slot, Item item) {
+        ItemStack has = m.getItemBySlot(slot);
+        if (item == null ? !has.isEmpty() : !has.is(item)) m.setItemSlot(slot, item == null ? ItemStack.EMPTY : new ItemStack(item));
+    }
+}

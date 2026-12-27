@@ -55,6 +55,7 @@ build_ticks = 600
 birth_ticks = 2400
 idle_ticks = 1200
 hungry_slow_percent = 150    # trip time while unpaid
+rain_slow_percent = 130      # trip time in the rain
 
 [scouting]
 min_distance = 100
@@ -99,34 +100,51 @@ attack = 70
 founders = 4                 # needed to start a camp
 found_percent = 50
 
+[giants]                     # how cities treat players
+alarm_ticks = 400            # everyone hides this long at a first meeting
+study_ticks = 1200           # then they watch before settling on a theory
+patience = 2                 # tries before an approach that does nothing counts as a failure
+trust_fades_days = 2         # days for trust or a grudge to fade by one
+news_range = 1500            # how far news of a giant travels in a faction
+befriend_trust = 25          # someone brave volunteers to ride along
+forgive_trust = -10          # below this they stay hostile or in hiding
+
 [war]
 min_population = 10
 party_percent = 60
 defend_percent = 40
 retreat_percent = 40         # a side breaks at this share of its start
-cooldown_days = 8
+cooldown_days = 6
 loot_pieces = 16             # per surviving raider
 
 [[factions]]
 name = "Brick"
-raid_percent = 25
+raid_percent = 50
 attack = 90
 defense = 135
+approaches = ["avoid", "drive_off", "study", "trade", "appease"]
+stubborn = 3
 
 [[factions]]
 name = "Terracotta"
-raid_percent = 35
+raid_percent = 50
 attack = 95
 defense = 100
+approaches = ["trade", "study", "avoid", "drive_off", "appease"]
+stubborn = 2
 
 [[factions]]
 name = "Mud"
-raid_percent = 90
+raid_percent = 100
 attack = 115
 defense = 90
+approaches = ["kill", "drive_off", "appease", "avoid", "trade"]
+stubborn = 4
 
 [[factions]]
 name = "Porcelain"
-raid_percent = 15
+raid_percent = 20
 attack = 80
 defense = 100
+approaches = ["study", "trade", "avoid", "appease"]
+stubborn = 1

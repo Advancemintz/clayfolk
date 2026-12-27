@@ -1,10 +1,17 @@
 package dev.clayfolk.client;
 
+import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.mini.MiniContent;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.core.Registry;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 public final class ClayfolkClient implements ClientModInitializer {
     @Override
@@ -12,5 +19,17 @@ public final class ClayfolkClient implements ClientModInitializer {
         Registry.register(BuiltInClientRegistries.ITEM_MODEL_TYPE, MiniContent.id("piece"), PieceItemModel.Unbaked.CODEC);
         ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) ->
                 context.state().is(MiniContent.MINI_BLOCK) ? new MiniBlockModel(model) : model));
+        ModelLayerRegistry.registerModelLayer(SoldierRenderer.LAYER, SoldierRenderer::layer);
+        draw("soldier", FolkContent.SOLDIER, SoldierRenderer::new);
+        draw("thrown_soldier", FolkContent.THROWN_RIDER, c -> new ThrownItemRenderer<>(c, 1, false));
+        draw("tiny_arrow", FolkContent.TINY_ARROW, c -> new ThrownItemRenderer<>(c, 0.35f, false));
+        BlockEntityRendererProvider<dev.clayfolk.folk.TradeMatEntity, TradeMatRenderer.State> mat = TradeMatRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, MiniContent.id("trade_mat"), mat);
+        ClientFolk.register();
+    }
+
+    /** Renderers share their entity's name. */
+    private static <T extends Entity> void draw(String name, EntityType<T> type, EntityRendererProvider<T> renderer) {
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id(name), renderer);
     }
 }

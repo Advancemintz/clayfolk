@@ -1,0 +1,29 @@
+{
+	"note": "Cloth over sticks. Free with every camp",
+	"layers": [
+		[
+			"cccccc",
+			"c....c",
+			"c....c",
+			"c....c",
+			"c....c",
+			"c....c"
+		],
+		[
+			".cccc.",
+			".c..c.",
+			".c..c.",
+			".c..c.",
+			".c..c.",
+			".c..c."
+		],
+		[
+			"..cc..",
+			"..cc..",
+			"..cc..",
+			"..cc..",
+			"..cc..",
+			"..cc.."
+		]
+	]
+}
