@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 
@@ -19,13 +20,62 @@ public final class Ring {
     int from, done;
     /** Where to look next for holes. Not saved. */
     int looked;
+    private List<Gate> gates;
 
     Ring(int tier, int radius, List<Wall.Column> columns, int from, int done) {
         this.tier = tier;
         this.radius = radius;
-        this.columns = List.copyOf(columns);
+        this.columns = new ArrayList<>(columns);
         this.from = from;
         this.done = Math.min(done, columns.size());
+    }
+
+    /** A path came through here, so it becomes a gate. */
+    void open(int i) {
+        columns.set(i, columns.get(i).opened());
+        gates = null;
+    }
+
+    /** Somebody hung the gate in column {@code i} again, so look at it afresh. */
+    void touched(int i) {
+        for (Gate g : gates()) if (g.columns.contains(i)) g.open = null;
+    }
+
+    /** One gate: some columns in a row, and how it was last seen. */
+    static final class Gate {
+        final List<Integer> columns = new ArrayList<>();
+        /** Null until somebody looks. */
+        Boolean open;
+    }
+
+    /** Every gate, whether or not it is hung yet. */
+    List<Gate> gates() {
+        if (gates != null) return gates;
+        List<Gate> out = new ArrayList<>();
+        int n = columns.size(), start = 0;
+        // Begin where no gate goes on across the end of the list.
+        while (start < n && columns.get(start).gate()) start++;
+        Gate now = null;
+        for (int k = 0; k < n; k++) {
+            int i = (start + k) % n;
+            if (!columns.get(i).gate()) {
+                now = null;
+                continue;
+            }
+            if (now == null) out.add(now = new Gate());
+            now.columns.add(i);
+        }
+        return gates = out;
+    }
+
+    /** The side the door in column {@code i} is hung on. */
+    int hinge(int i) {
+        int n = columns.size();
+        return Wall.hinge(columns.get(i), columns.get(Math.floorMod(i - 1, n)), columns.get((i + 1) % n));
+    }
+
+    boolean up(int i) {
+        return i >= from && i < done;
     }
 
     public boolean finished() {

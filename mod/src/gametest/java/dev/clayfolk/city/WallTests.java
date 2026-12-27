@@ -92,7 +92,7 @@ public final class WallTests {
             BlockPos p = next.poll();
             if (s.distanceTo(p.getX(), p.getZ()) > far) return true;
             for (BlockPos q : List.of(p.north(), p.east(), p.south(), p.west())) {
-                boolean clear = (level.getBlockState(q).isAir() || Road.is(level.getBlockState(q))) && !shut.contains(Wall.key(q.getX(), q.getZ()));
+                boolean clear = (level.getBlockState(q).isAir() || Road.is(level.getBlockState(q)) || Wall.isGate(level.getBlockState(q))) && !shut.contains(Wall.key(q.getX(), q.getZ()));
                 if (clear && seen.add(Wall.key(q.getX(), q.getZ()))) next.add(q);
             }
         }
@@ -113,8 +113,8 @@ public final class WallTests {
         double slowest = build(test, () -> walls.work(level, s, city(Wall.FENCE, 100), clock++), () -> s.ring() != null && s.ring().finished());
         Ring ring = s.ring();
         for (Wall.Column c : ring.columns) {
-            boolean up = level.getBlockState(c.pos()).is(MiniContent.MINI_BLOCK);
-            test.assertTrue(up != c.gate(), (c.gate() ? "gate shut at " : "hole at ") + c.pos());
+            var part = dev.clayfolk.mini.MiniBlock.part(level.getBlockState(c.pos()));
+            test.assertTrue(part == (c.gate() ? dev.clayfolk.mini.MiniBlock.Part.GATE : dev.clayfolk.mini.MiniBlock.Part.WALL), part + " at " + c.pos());
         }
         for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()), "changed " + e);
         for (BlockPos p : minis(level, at, 34)) {

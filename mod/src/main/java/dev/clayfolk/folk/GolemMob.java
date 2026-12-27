@@ -2,6 +2,7 @@ package dev.clayfolk.folk;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Ground;
+import dev.clayfolk.mini.MiniBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * while a player is near, so it is never saved. It has one health bar and
  * simply dies when that is empty.
  */
-public final class GolemMob extends PathfinderMob {
+public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     /** In the core's order. */
     public enum Kind {
         BRUTE(4, 0.4, 0.25, 0.27, 1.1, 24),
@@ -128,6 +130,24 @@ public final class GolemMob extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
         data.define(FACTION, 0);
+    }
+
+    // ---- Walls ----
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new WallPaths(this, level);
+    }
+
+    @Override
+    public boolean welcome(int faction) {
+        return getFaction() == faction;
+    }
+
+    /** They step over what they can, wherever it is. */
+    @Override
+    public boolean small() {
+        return false;
     }
 
     // ---- Fighting ----

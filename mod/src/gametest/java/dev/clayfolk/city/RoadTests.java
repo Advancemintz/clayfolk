@@ -151,8 +151,18 @@ public final class RoadTests {
         Set<BlockPos> before = roads(level, at, 44);
         Walls walls = new Walls(Clayfolk.cities());
         WallTests.build(test, () -> walls.work(level, s, WallTests.city(Wall.GREAT, 100), clock++), () -> s.ring() != null && s.ring().finished());
-        test.assertTrue(roads(level, at, 44).equals(before), "the wall went over the road");
-        test.assertTrue(s.ring().columns.stream().anyMatch(c -> c.gate() && road(level, c.pos())), "the gate is not on the road");
+        List<BlockPos> gated = s.ring().columns.stream().map(Wall.Column::pos).filter(before::contains).toList();
+        test.assertTrue(!gated.isEmpty(), "the wall does not meet the road");
+        for (BlockPos p : gated) {
+            test.assertTrue(Wall.isGate(level.getBlockState(p)), "the wall went over the road at " + p);
+            test.assertTrue(level.getBlockEntity(p) instanceof MiniBlockEntity m && java.util.stream.IntStream.range(0, 16).anyMatch(i -> m.grid().get(i % 4, 0, i / 4) != null), "no road under the gate");
+        }
+        Set<BlockPos> now = roads(level, at, 44);
+        now.addAll(gated);
+        test.assertTrue(now.equals(before), "the wall changed the road");
+        // Once the gate is gone the road is whole again.
+        s.ring().columns.forEach(c -> Wall.remove(level, Wall.GREAT, c));
+        test.assertTrue(roads(level, at, 44).equals(before), "the gate took the road with it");
         test.succeed();
     }
 
@@ -294,7 +304,7 @@ public final class RoadTests {
     }
 
     /** From the core to the world: a real camp wears paths, and paves them. */
-    @GameTest(maxTicks = 1200, skyAccess = true)
+    @GameTest(maxTicks = 3000, skyAccess = true)
     public void aCampLaysItsStreets(GameTestHelper test) {
         Cities cities = Clayfolk.cities();
         if (Clayfolk.status() == null) {

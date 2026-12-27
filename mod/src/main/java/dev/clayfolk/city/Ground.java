@@ -1,6 +1,9 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.mini.MiniContent;
+import dev.clayfolk.mini.Piece;
+import dev.clayfolk.mini.PieceGrid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -56,12 +59,12 @@ public final class Ground {
         return y == NONE ? water(level, x, z) : y;
     }
 
-    /** No trunk or player's block standing on this spot. Roads do not count. */
+    /** No trunk or player's block standing on this spot. Roads and gates do not count. */
     static boolean clear(Level level, int x, int y, int z, int height) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int i = 0; i < height; i++) {
             BlockState s = level.getBlockState(p.set(x, y + i, z));
-            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s)) return false;
+            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s) && !Wall.isGate(s)) return false;
             if (!s.getFluidState().isEmpty()) return false;
         }
         return true;
@@ -75,6 +78,13 @@ public final class Ground {
         for (int y = (int) Math.floor(hint + 1.2); y >= hint - 4; y--) {
             BlockState s = level.getBlockState(p.set(bx, y, bz));
             if (!s.getFluidState().isEmpty()) return y + s.getFluidState().getHeight(level, p);
+            if (Wall.isGate(s)) {
+                // It opens for them, so they walk on the sill.
+                int cx = (int) ((x - bx) * PieceGrid.SIZE), cz = (int) ((z - bz) * PieceGrid.SIZE);
+                Piece sill = level.getBlockEntity(p) instanceof MiniBlockEntity m ? m.grid().get(cx, 0, cz) : null;
+                if (sill == null || Wall.isGate(level.getBlockState(p.below()))) continue;
+                return y + sill.shape().y1 / PieceGrid.SIZE;
+            }
             VoxelShape shape = s.getCollisionShape(level, p);
             if (shape.isEmpty() || s.is(BlockTags.LEAVES)) continue;
             double top = shape.max(Direction.Axis.Y, x - bx, z - bz);

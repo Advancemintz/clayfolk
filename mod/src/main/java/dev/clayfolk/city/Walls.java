@@ -51,7 +51,7 @@ final class Walls {
 
     void work(ServerLevel level, Site s, CoreView.City c, long now) {
         CoreView.Wall w = c.wall();
-        if (w.tier() == 0 || w.most() == 0) return;
+        if (w.tier() == 0 || w.most() == 0 || s.siege) return;
         Ring ring = s.ring();
         if (ring == null || ring.tier < w.tier()) {
             if (s.rings.size() > 1) strip(level, s, s.rings.getFirst().columns.size());
@@ -68,18 +68,31 @@ final class Walls {
         boolean hurry = behind > 6;
         if (behind > 0 && (hurry || now % 20 == 0)) {
             for (int i = 0; i < (hurry ? PER_TICK : 1); i++) {
-                Wall.Column next = ring.columns.get(ring.done);
-                if (!crossed(level, next) && !Wall.raise(level, ring.tier, next, stuff(s, s.folk(), ring.tier), !hurry)) break;
+                if (!raise(level, s, ring, ring.done, !hurry)) break;
                 ring.done++;
             }
         }
         // Someone made a hole. It is only earth and stone from nearby, so they just fill it.
         if (now % 5 == 0 && ring.done > ring.from) {
-            Wall.Column c0 = ring.columns.get(ring.from + ring.looked++ % ring.standing());
-            if (Wall.holed(level, ring.tier, c0) && !crossed(level, c0)) Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier));
+            int i = ring.from + ring.looked++ % ring.standing();
+            Wall.Column c0 = ring.columns.get(i);
+            if (!Wall.holed(level, ring.tier, c0)) Wall.adopt(level, ring.tier, c0, s.faction);
+            else if (c0.gate() || crossed(level, c0)) raise(level, s, ring, i, false);
+            else Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier), s.faction);
         }
         // The old one is taken down as the new one goes up.
         if (s.rings.size() > 1) strip(level, s, all == 0 ? Integer.MAX_VALUE : s.rings.getFirst().columns.size() * ring.done / all);
+    }
+
+    /** Puts up one column. It becomes a gate where people walk already. */
+    private boolean raise(ServerLevel level, Site s, Ring ring, int i, boolean noisy) {
+        if (!ring.columns.get(i).gate() && crossed(level, ring.columns.get(i))) ring.open(i);
+        Wall.Column c = ring.columns.get(i);
+        if (c.gate()) {
+            ring.touched(i);
+            return Wall.hang(level, ring.tier, c, ring.hinge(i), false, s.folk(), s.faction);
+        }
+        return Wall.raise(level, ring.tier, c, stuff(s, s.folk(), ring.tier), s.faction, noisy);
     }
 
     private void strip(ServerLevel level, Site s, int to) {
@@ -303,8 +316,8 @@ final class Walls {
     }
 
     private void put(ServerLevel level, Site home, int faction, Wall.Column c, int tries) {
-        if (!Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(level, c)) return;
-        if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), false) && tries < 200) {
+        if (c.gate() || !Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(level, c)) return;
+        if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), faction, false) && tries < 200) {
             todo.add(() -> put(level, home, faction, c, tries + 1));
         }
     }

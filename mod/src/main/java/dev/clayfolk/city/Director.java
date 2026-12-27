@@ -96,6 +96,7 @@ final class Director {
     /** When each city was last raided. */
     private final Map<Integer, Long> raided = new HashMap<>();
     private final Map<GolemMob, Long> golemShows = new HashMap<>();
+    private final List<Siege> sieges = new ArrayList<>();
 
     Director(Cities cities) {
         this.cities = cities;
@@ -109,6 +110,8 @@ final class Director {
         gone.clear();
         raided.clear();
         golemShows.clear();
+        sieges.forEach(Siege::end);
+        sieges.clear();
     }
 
     // ---- Deciding, once a second ----
@@ -210,7 +213,7 @@ final class Director {
             return c == null || c.golems().stream().noneMatch(g -> g.id() == (int) (long) k);
         });
         golemShows.entrySet().removeIf(e -> {
-            if (now < e.getValue() && e.getKey().isFighting()) return false;
+            if (now < e.getValue() && (e.getKey().isFighting() || sieges.stream().anyMatch(x -> x.waiting(e.getKey())))) return false;
             if (e.getKey().isAlive()) e.getKey().discard();
             return true;
         });
@@ -242,11 +245,11 @@ final class Director {
     }
 
     /** The giants of a city that are here and able to fight. */
-    private List<GolemMob> golemsOf(Site s) {
+    List<GolemMob> golemsOf(Site s) {
         return golems.getOrDefault(s.city, Map.of()).values().stream().filter(m -> !m.isRemoved() && m.isAlive()).toList();
     }
 
-    private void horn(Site s, float pitch) {
+    void horn(Site s, float pitch) {
         cities.level().playSound(null, s.center, SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(2).value(), SoundSource.NEUTRAL, 1.2f, pitch);
     }
 
@@ -331,6 +334,7 @@ final class Director {
 
     void tick() {
         ServerLevel level = cities.level();
+        sieges.removeIf(x -> !x.tick(level));
         if (level.getGameTime() % 10 != 0) return;
         for (Contact k : contacts.values()) {
             if (k.mission == null) continue;
@@ -542,14 +546,32 @@ final class Director {
         ServerLevel level = cities.level();
         boolean won = n.get("won").getAsBoolean(); // by the attackers
         raided.put(s.city, level.getGameTime());
-        cities.near(s, 96, Component.translatable(won ? "message.clayfolk.raid_lost" : "message.clayfolk.raid_won", s.name()));
-        if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) return;
-        horn(s, 1.4f);
+        boolean fooled = n.has("fooled") && n.get("fooled").getAsBoolean();
+        String trick = n.has("way") ? n.get("way").getAsString() : "gate";
+        if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) {
+            tellRaid(s, trick, won, fooled);
+            return;
+        }
         int from = -1;
+        Vec3 came = null;
         if (!n.get("from").isJsonNull()) {
             int id = n.get("from").getAsInt();
-            if (id < cities.view().all().size()) from = cities.view().all().get(id).faction();
+            if (id < cities.view().all().size()) {
+                CoreView.Brief b = cities.view().all().get(id);
+                from = b.faction();
+                came = cities.place(b.x(), b.z());
+            }
         }
+        // One at a time. A second band finds the gate broken already.
+        if (!s.siege && s.ring() != null) {
+            Siege siege = Siege.lay(cities, this, s, from, came, trick, won, fooled, n);
+            if (siege != null) {
+                sieges.add(siege);
+                return;
+            }
+        }
+        tellRaid(s, trick, won, fooled);
+        horn(s, 1.4f);
         int a = Math.min(6, Math.max(2, n.get("attackers").getAsInt())), d = Math.min(6, Math.max(2, n.get("defenders").getAsInt()));
         double way = level.getRandom().nextDouble() * Math.PI * 2;
         List<SoldierMob> theirs = new ArrayList<>(), ours = new ArrayList<>();
@@ -572,12 +594,20 @@ final class Director {
         if (big != null) big.fight(prey, 600);
     }
 
+    void tellRaid(Site s, String way, boolean won, boolean fooled) {
+        String how = !won ? "raid_won" : !fooled ? "raid_lost" : "raid_" + way;
+        cities.near(s, 96, Component.translatable("message.clayfolk." + how, s.name()));
+    }
+
     /** The biggest giant on one side of a battle, for show. Null if there is none. */
     private GolemMob extra(Site s, int faction, double way, double reach, JsonArray kinds, boolean wins, int city) {
+        return giant(Vec3.atBottomCenterOf(s.center).add(Math.cos(way) * reach, 0, Math.sin(way) * reach), faction, kinds, wins, city);
+    }
+
+    GolemMob giant(Vec3 at, int faction, JsonArray kinds, boolean wins, int city) {
         int kind = -1;
         for (var k : kinds) kind = Math.max(kind, k.getAsInt());
         if (kind < 0) return null;
-        Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(way) * reach, 0, Math.sin(way) * reach);
         GolemMob m = GolemMob.send(cities.level(), at, GolemMob.Kind.of(kind), Math.max(0, faction), city, wins ? 80 : 20, 80);
         if (m != null) golemShows.put(m, cities.level().getGameTime() + 600);
         return m;
@@ -586,12 +616,18 @@ final class Director {
     private void extra(List<SoldierMob> side, Site s, int faction, double way, double reach, int i, int health, int city) {
         double w = way + (i - 2.5) * 0.12;
         Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(w) * reach, 0, Math.sin(w) * reach);
+        SoldierMob m = fighter(at, faction, i, health, city, 600);
+        if (m != null) side.add(m);
+    }
+
+    /** Someone who only acts out a battle, for this many ticks at most unless it goes on. */
+    SoldierMob fighter(Vec3 at, int faction, int i, int health, int city, int ticks) {
         SoldierMob m = SoldierMob.send(cities.level(), at, i % 3 == 2 ? Role.ARCHER : Role.WARRIOR, faction, city, false);
-        if (m == null) return;
+        if (m == null) return null;
         m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(health);
         m.setHealth(health);
         m.setDropChance(EquipmentSlot.MAINHAND, 0);
-        side.add(m);
-        shows.put(m, cities.level().getGameTime() + 600);
+        shows.put(m, cities.level().getGameTime() + ticks);
+        return m;
     }
 }

@@ -89,6 +89,7 @@ public final class Cities {
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
+    private final Gates gates = new Gates(this);
     private final Roads roads = new Roads(this);
 
     // ---- Starting, stopping and saving ----
@@ -295,6 +296,7 @@ public final class Cities {
             wildlife.tick(level);
             pace.lap("wildlife");
             walls.tick();
+            gates.tick(level);
             roads.tick(level, save.roads);
             pace.lap("walls and roads");
         } catch (IllegalStateException e) {
@@ -981,6 +983,12 @@ public final class Cities {
         return s == null ? null : director.defend(s, against, count);
     }
 
+    /** How far from the fire a stray that means trouble gets before anyone minds: the wall, if there is one. */
+    public double edge(BlockPos camp) {
+        Site s = siteAt(camp);
+        return s == null || s.ring() == null ? 14 : Math.max(14, s.ring().radius + 4);
+    }
+
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */
     public boolean found(double x, double z, int count, boolean made) {
         int apart = made ? 90 : 250;
@@ -1033,7 +1041,7 @@ public final class Cities {
     }
 
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
-    public boolean raid(ServerPlayer p) {
+    public boolean raid(ServerPlayer p, String way) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         Site s = siteAt(at);
@@ -1044,6 +1052,7 @@ public final class Cities {
         JsonObject o = act("raid");
         o.addProperty("from", from.id());
         o.addProperty("to", s.city);
+        if (way != null) o.addProperty("way", way);
         acts.add(o);
         return true;
     }

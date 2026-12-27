@@ -1,0 +1,242 @@
+package dev.clayfolk.city;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.mini.MiniBlock;
+import dev.clayfolk.mini.MiniBlockEntity;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Who gets past a city wall, and how. These hold with the core missing too. */
+public final class GateTests {
+    private static final int RIVAL = 2;
+    private long clock;
+
+    private Site walled(GameTestHelper test, BlockPos at, int tier) {
+        Site s = WallTests.site(at);
+        Walls walls = new Walls(Clayfolk.cities());
+        WallTests.build(test, () -> walls.work(test.getLevel(), s, WallTests.city(tier, 100), clock++), () -> s.ring() != null && s.ring().finished());
+        return s;
+    }
+
+    /** The middle of a gate, and the way out of it. */
+    private static Vec3[] gate(Site s, int which) {
+        Ring r = s.ring();
+        Vec3 sum = Vec3.ZERO;
+        var g = r.gates().get(which);
+        for (int i : g.columns) sum = sum.add(Vec3.atBottomCenterOf(r.columns.get(i).pos()));
+        Vec3 at = sum.scale(1.0 / g.columns.size());
+        return new Vec3[] {at, at.subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize()};
+    }
+
+    private static SoldierMob soldier(ServerLevel level, Vec3 at, int faction) {
+        return SoldierMob.send(level, at, SoldierMob.Role.WARRIOR, faction, -2, false);
+    }
+
+    private static boolean inside(Site s, LivingEntity m) {
+        return s.distanceTo(m.getX(), m.getZ()) < s.ring().radius - 3;
+    }
+
+    /** The lowest wall is no easier than the highest, from any side. */
+    private void nobodyClimbs(GameTestHelper test, int x, int tier) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, x, 9600, 48);
+        Site s = walled(test, at, tier);
+        List<SoldierMob> rivals = new ArrayList<>(), own = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6;
+            Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+            rivals.add(soldier(level, Vec3.atBottomCenterOf(at).add(out.scale(s.ring().radius + 7)), RIVAL));
+        }
+        for (int g = 0; g < 4; g++) {
+            Vec3[] w = gate(s, g);
+            own.add(soldier(level, w[0].add(w[1].scale(5)), s.faction));
+        }
+        for (SoldierMob m : rivals) m.post = Vec3.atBottomCenterOf(at);
+        for (SoldierMob m : own) m.post = Vec3.atBottomCenterOf(at);
+        test.onEachTick(() -> {
+            for (SoldierMob m : rivals) {
+                test.assertTrue(!inside(s, m), "a rival got over a wall of kind " + tier + " at " + m.position());
+                // Hopping does not help either.
+                if (m.tickCount % 15 == 0 && m.onGround()) m.setDeltaMovement(m.getDeltaMovement().add(0, 0.42, 0));
+            }
+        });
+        test.runAfterDelay(400, () -> {
+            for (SoldierMob m : own) test.assertTrue(inside(s, m), "locked out of their own city, at " + m.position().subtract(Vec3.atBottomCenterOf(at)) + " by a wall of kind " + tier);
+            test.assertTrue(rivals.stream().anyMatch(m -> s.distanceTo(m.getX(), m.getZ()) < s.ring().radius + 4), "they never tried");
+            rivals.forEach(SoldierMob::discard);
+            own.forEach(SoldierMob::discard);
+            test.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 500)
+    public void aFenceStopsRivals(GameTestHelper test) {
+        nobodyClimbs(test, 6000, Wall.FENCE);
+    }
+
+    @GameTest(maxTicks = 500)
+    public void anEarthWallStopsRivals(GameTestHelper test) {
+        nobodyClimbs(test, 6400, Wall.EARTH);
+    }
+
+    @GameTest(maxTicks = 500)
+    public void aStoneWallStopsRivals(GameTestHelper test) {
+        nobodyClimbs(test, 6800, Wall.STONE);
+    }
+
+    @GameTest(maxTicks = 500)
+    public void aGreatWallStopsRivals(GameTestHelper test) {
+        nobodyClimbs(test, 7200, Wall.GREAT);
+    }
+
+    /** A hole is a way in. */
+    @GameTest(maxTicks = 400)
+    public void aBrokenGateStopsNobody(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 7600, 9600, 48);
+        Site s = walled(test, at, Wall.STONE);
+        Vec3[] w = gate(s, 0);
+        for (int i : s.ring().gates().getFirst().columns) Wall.smash(level, s.ring().tier, s.ring().columns.get(i));
+        SoldierMob m = soldier(level, w[0].add(w[1].scale(5)), RIVAL);
+        m.post = Vec3.atBottomCenterOf(at);
+        test.succeedWhen(() -> {
+            test.assertTrue(inside(s, m), "still outside");
+            m.discard();
+        });
+    }
+
+    private static int across(ServerLevel level, BlockPos p) {
+        // Pieces of the door that stand in the middle of the way.
+        int n = 0;
+        if (level.getBlockEntity(p) instanceof MiniBlockEntity m) for (int i = 0; i < 16; i++) if ((i % 4 == 1 || i / 4 == 1) && m.grid().get(i % 4, 1, i / 4) != null) n++;
+        return n;
+    }
+
+    @GameTest(maxTicks = 100)
+    public void gatesSwing(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 8000, 9600, 48);
+        Site s = walled(test, at, Wall.GREAT);
+        BlockPos g = s.ring().columns.get(s.ring().gates().getFirst().columns.getFirst()).pos();
+        int shut = across(level, g);
+        test.assertTrue(shut >= 3, "a shut gate with " + shut + " pieces across");
+        Gates.tend(level, s, List.of(Vec3.atBottomCenterOf(g)));
+        test.assertTrue(across(level, g) < shut && s.ring().gates().stream().filter(x -> x.open).count() == 1, "it did not open, or others did");
+        Gates.tend(level, s, List.of());
+        test.assertTrue(across(level, g) == shut, "it did not shut");
+        // One that is broken down stays down until it is mended.
+        Wall.smash(level, Wall.GREAT, s.ring().columns.get(s.ring().gates().getFirst().columns.getFirst()));
+        Gates.tend(level, s, List.of(Vec3.atBottomCenterOf(g)));
+        Gates.tend(level, s, List.of());
+        test.assertTrue(level.getBlockState(g).isAir(), "it mended itself");
+        Walls walls = new Walls(Clayfolk.cities());
+        for (int i = 0; i < s.ring().columns.size() * 5 + 10; i++) walls.work(level, s, WallTests.city(Wall.GREAT, 100), clock++);
+        test.assertTrue(across(level, g) == shut, "nobody mended it");
+        test.succeed();
+    }
+
+    /** Walls built before they stopped anyone get to work too, but not what players made. */
+    @GameTest(maxTicks = 100)
+    public void oldWallsAreTakenOver(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 8400, 9600, 48);
+        Site s = walled(test, at, Wall.EARTH);
+        for (Wall.Column c : s.ring().columns) {
+            var state = level.getBlockState(c.pos());
+            if (c.gate()) level.removeBlock(c.pos(), false);
+            else level.setBlockAndUpdate(c.pos(), state.setValue(MiniBlock.PART, MiniBlock.Part.NONE));
+        }
+        Walls walls = new Walls(Clayfolk.cities());
+        for (int i = 0; i < s.ring().columns.size() * 5 + 10; i++) walls.work(level, s, WallTests.city(Wall.EARTH, 100), clock++);
+        for (Wall.Column c : s.ring().columns) {
+            test.assertTrue(MiniBlock.part(level.getBlockState(c.pos())) == (c.gate() ? MiniBlock.Part.GATE : MiniBlock.Part.WALL), "not taken over at " + c.pos());
+        }
+        // And a dead city's wall is only rubble.
+        Walls.decay(level, s, level.getRandom());
+        for (Wall.Column c : s.ring().columns) test.assertTrue(MiniBlock.part(level.getBlockState(c.pos())) == MiniBlock.Part.NONE, "still guarded at " + c.pos());
+        test.succeed();
+    }
+
+    // ---- Raids ----
+
+    private void raid(GameTestHelper test, int x, String way, boolean won, boolean fooled) {
+        Cities cities = Clayfolk.cities();
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, x, 9600, 48);
+        Site s = walled(test, at, Wall.STONE);
+        JsonObject n = JsonParser.parseString("{\"attackers\":6,\"defenders\":6,\"attacking_golems\":[],\"defending_golems\":[]}").getAsJsonObject();
+        ServerPlayer p = test.makeMockServerPlayerInLevel();
+        p.teleportTo(at.getX(), at.getY() + 20, at.getZ());
+        Director director = new Director(cities);
+        Siege siege = Siege.lay(cities, director, s, RIVAL, null, way, won, fooled, n);
+        test.assertTrue(siege != null && s.siege, "no siege");
+        boolean[] seen = new boolean[3]; // someone got in, a horse was there, everything over
+        AABB all = new AABB(at).inflate(48, 20, 48);
+        long began = level.getGameTime();
+        test.onEachTick(() -> {
+            if (seen[2]) return;
+            boolean on = siege.tick(level);
+            var rivals = level.getEntitiesOfClass(SoldierMob.class, all, m -> m.getFaction() == RIVAL && m.isAlive());
+            seen[0] |= rivals.stream().anyMatch(m -> inside(s, m));
+            seen[1] |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty();
+            if (on) return;
+            seen[2] = true;
+            long down = s.ring().columns.stream().filter(c -> level.getBlockState(c.pos()).isAir()).count();
+            long gates = s.ring().columns.stream().filter(c -> c.gate() && level.getBlockState(c.pos()).isAir()).count();
+            Clayfolk.LOG.info("Raid by {}: over after {} ticks, {} columns down, left: {}", way, level.getGameTime() - began, down, level.getEntitiesOfClass(SoldierMob.class, all, LivingEntity::isAlive).stream()
+                    .map(m -> m.getFaction() + " " + m.role + " " + m.blockPosition().subtract(at).toShortString()).toList());
+            int losers = won ? s.faction : RIVAL;
+            test.assertTrue(level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.getFaction() == losers).isEmpty(), "the wrong side won, or nobody did");
+            test.assertTrue(seen[0] == won, won ? "they never got in" : "they got in though they lost");
+            test.assertTrue((down > 0) == (won && !fooled), down + " columns down");
+            test.assertTrue((gates > 0) == (won && !fooled && !way.equals("wall")), gates + " gate columns down");
+            test.assertTrue(seen[1] == way.equals("gift"), "horse: " + seen[1]);
+            test.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty(), "the horse is still there");
+            test.assertTrue(!s.siege, "nobody may mend the wall");
+            level.getEntitiesOfClass(SoldierMob.class, all).forEach(SoldierMob::discard);
+            dev.clayfolk.test.Steps.leave(p);
+            test.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void raidersBreakAGate(GameTestHelper test) {
+        raid(test, 9000, "gate", true, false);
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aGateHolds(GameTestHelper test) {
+        raid(test, 9400, "gate", false, false);
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void raidersBreakTheWall(GameTestHelper test) {
+        raid(test, 9800, "wall", true, false);
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aHorseIsLetIn(GameTestHelper test) {
+        raid(test, 10_200, "gift", true, true);
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aHorseIsLeftOutside(GameTestHelper test) {
+        raid(test, 10_600, "gift", false, false);
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void falseFriendsAreLetIn(GameTestHelper test) {
+        raid(test, 11_000, "guests", true, true);
+    }
+}

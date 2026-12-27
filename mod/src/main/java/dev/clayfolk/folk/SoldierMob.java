@@ -4,6 +4,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Faction;
 import dev.clayfolk.city.Ground;
+import dev.clayfolk.mini.MiniBlock;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -28,12 +29,14 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -44,7 +47,7 @@ import net.minecraft.world.phys.Vec3;
  * anyone dealing with a player: scouts, envoys, war parties, strays and
  * companions.
  */
-public final class SoldierMob extends PathfinderMob {
+public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker {
     public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD }
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
@@ -56,8 +59,14 @@ public final class SoldierMob extends PathfinderMob {
     public boolean counted;
     /** Shoots near, not at. */
     public boolean warning;
-    /** Where a scout or envoy should stand. */
+    /** Where a scout or envoy should stand, or a raider before the fight. */
     public Vec3 post;
+    /** Part of a wall to beat on from there. */
+    public BlockPos batter;
+    /** An archer who does not back away. */
+    public boolean holds;
+    /** The faction that takes this one for a guest, or -1. */
+    public int guestOf = -1;
     public UUID owner;
     /** A volunteer waits to be picked up instead of jumping into a hand. */
     private boolean waiting;
@@ -127,6 +136,12 @@ public final class SoldierMob extends PathfinderMob {
         setCustomName(Component.literal(name));
     }
 
+    /** Takes up arms, or lays them down. */
+    public void arm(boolean armed) {
+        if (armed) equip();
+        else setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+    }
+
     private void equip() {
         ItemStack hand = switch (role) {
             case WARRIOR -> new ItemStack(getFaction() == Faction.MUD.ordinal() ? Items.STICK : Items.STONE_SWORD);
@@ -173,6 +188,24 @@ public final class SoldierMob extends PathfinderMob {
 
     public void setBubble(ItemStack stack) {
         entityData.set(BUBBLE, stack);
+    }
+
+    // ---- Walls ----
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new WallPaths(this, level);
+    }
+
+    /** Their own people, players' companions, guests, and strays who come to join. */
+    @Override
+    public boolean welcome(int faction) {
+        return getFaction() == faction || guestOf == faction || role == Role.COMPANION || role == Role.STRAY && !bold() && foe == null;
+    }
+
+    @Override
+    public boolean small() {
+        return true;
     }
 
     // ---- Client pictures ----
@@ -248,8 +281,9 @@ public final class SoldierMob extends PathfinderMob {
         BlockPos home = Clayfolk.cities().center(city);
         if (home == null) {
             // The city is gone, or this is a show fight that is over.
-            if (foe == null && tickCount % 100 == 0) leave(level);
-            else if (foe != null) battle(level);
+            if (foe != null) battle(level);
+            else if (post != null) stand(level);
+            else if (tickCount % 100 == 0) leave(level);
             return;
         }
         if (goingHome) {
@@ -261,21 +295,36 @@ public final class SoldierMob extends PathfinderMob {
         } else if (role == Role.GUARD) {
             patrol(home);
         } else if (post != null) {
-            double left = distanceToSqr(post);
-            if (left > 2.5) {
-                if (tickCount % 10 == 0) walk(post, 1.2);
-            } else if (left > 0.1) {
-                // Paths end at the middle of a block. The last step is on foot.
-                getNavigation().stop();
-                getMoveControl().setWantedPosition(post.x, post.y, post.z, 0.8);
-            } else {
-                getNavigation().stop();
-            }
-            Player near = level.getNearestPlayer(this, 24);
-            if (near != null) getLookControl().setLookAt(near);
+            stand(level);
         } else if (tickCount % 20 == 0) {
             goHome();
         }
+    }
+
+    /** Goes to the post and waits there, or beats on whatever is in the way. */
+    private void stand(ServerLevel level) {
+        double left = distanceToSqr(post);
+        if (left > 2.5) {
+            if (tickCount % 10 == 0) walk(post, 1.2);
+        } else if (left > 0.1) {
+            // Paths end at the middle of a block. The last step is on foot.
+            getNavigation().stop();
+            getMoveControl().setWantedPosition(post.x, post.y, post.z, 0.8);
+        } else {
+            getNavigation().stop();
+        }
+        if (batter != null) {
+            getLookControl().setLookAt(Vec3.atCenterOf(batter));
+            BlockState s = level.getBlockState(batter);
+            if (left > 2.5 || tickCount < nextBlow || MiniBlock.part(s) == MiniBlock.Part.NONE) return;
+            nextBlow = tickCount + 16 + random.nextInt(10);
+            swingForAttack(InteractionHand.MAIN_HAND);
+            level.playSound(null, batter, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, SoundSource.HOSTILE, 0.25f, 1.7f);
+            level.sendParticles(ParticleTypes.CRIT, batter.getX() + 0.5, batter.getY() + 0.4, batter.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0.05);
+            return;
+        }
+        Player near = level.getNearestPlayer(this, 24);
+        if (near != null) getLookControl().setLookAt(near);
     }
 
     private void walk(Vec3 to, double speed) {
@@ -295,7 +344,7 @@ public final class SoldierMob extends PathfinderMob {
         if (role == Role.ARCHER) {
             if (tickCount % 10 == 0) {
                 if (d > 11) getNavigation().moveTo(foe, 1.2);
-                else if (d < 5) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
+                else if (d < 5 && !holds) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
                 else getNavigation().stop();
             }
             if (d < 16 && tickCount >= nextBlow && hasLineOfSight(foe)) {
@@ -304,7 +353,12 @@ public final class SoldierMob extends PathfinderMob {
             }
             return;
         }
-        if (tickCount % 5 == 0) getNavigation().moveTo(foe, 1.35);
+        if (d < 2.5 && getNavigation().isDone()) {
+            // Paths end a block short. The last step is on foot.
+            getMoveControl().setWantedPosition(foe.getX(), foe.getY(), foe.getZ(), 1.35);
+        } else if (tickCount % 5 == 0) {
+            getNavigation().moveTo(foe, 1.35);
+        }
         if (d < 0.7 + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
             nextBlow = tickCount + 20;
             swingForAttack(InteractionHand.MAIN_HAND);
@@ -380,7 +434,7 @@ public final class SoldierMob extends PathfinderMob {
                 cities.join(cities.cityAt(camp), 1);
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.4, getZ(), 5, 0.2, 0.2, 0.2, 0);
                 discard();
-            } else if (bold() && camp.closerToCenterThan(position(), 14)) {
+            } else if (bold() && camp.closerToCenterThan(position(), cities.edge(camp))) {
                 foe = cities.defend(level, camp, this, 1);
                 if (foe == null) walk(Vec3.atBottomCenterOf(camp), 1);
             } else {

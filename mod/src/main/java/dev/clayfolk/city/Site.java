@@ -106,6 +106,10 @@ public final class Site {
     long hiddenFrom, hiddenUntil;
     final Map<Integer, Route> routes = new HashMap<>();
     boolean raining;
+    /** Raiders are at the wall, so nobody works on it. */
+    boolean siege;
+    /** Something other than people that a gate opens for. */
+    net.minecraft.world.phys.Vec3 cart;
     /** At least this kind of street, whatever the stage. */
     int paved;
     /** The building looked over last, and gaps too small to be worth a piece of clay. */
