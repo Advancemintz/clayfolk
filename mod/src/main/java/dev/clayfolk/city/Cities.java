@@ -926,6 +926,10 @@ public final class Cities {
         return level;
     }
 
+    Director director() {
+        return director;
+    }
+
     CoreView view() {
         return view;
     }

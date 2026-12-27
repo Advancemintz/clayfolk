@@ -66,7 +66,21 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - A new city starts on its great wall within a couple of days, even if the old wall is not finished. The first third does not wait for a full store of clay. Cobblestone you give makes it go faster.
 - Walls have four gates, two blocks wide, and go around anything you built. They never replace your blocks.
 - Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
-- Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended. So does any whole block you knock out.
+- Soldiers of other factions cannot step or jump over a wall or fence, however low it looks. They have to break it. Giants can still step over the lower ones.
+- City gates are real doors. They open for the city's own people and shut behind them. They open for you too, unless the city wants you gone. Long walls between cities keep open gaps for travellers.
+- Walls help defenders against soldiers but not against giants. Raiders who break in leave a hole, which gets mended. So does any whole block you knock out.
+
+If you are near a raid on a walled city, you see it happen at the wall. Raiders try one of four ways in, a little over half the time the gate:
+
+| Way | What happens |
+|---|---|
+| Gate | They break down the gate nearest to their home |
+| Wall | They break a hole a little way along from it |
+| Wooden horse | They leave a horse outside. If the city falls for it, it is rolled in and raiders jump out |
+| False friends | They come with flowers, or during a truce, and are let in |
+
+A trick that works makes the wall useless, but leaves it standing. It works about half the time, more often for a city they had a truce with. After any trick the city trusts no gifts or visitors for 30 days, and it does not make a truce with false friends for 40.
+
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
@@ -109,7 +123,7 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
 | `/clayfolk goto` | Takes you to the nearest camp |
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
-| `/clayfolk raid` | Sends raiders to the nearest camp |
+| `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse) or `guests` to choose how they get in |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
@@ -257,7 +271,8 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
-- Raids are still shown near the fire, not at the wall. Nobody patrols, shuts or climbs walls yet.
+- Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
+- Most soldiers you see are only pictures of the simulation and walk where it says. Those of a city use its gates or a gate made where their path was. Travellers from other cities are not stopped by a wall in their way. Only real soldiers are: raiders, scouts, strays, and anyone fighting.
 - Truces are the only diplomacy so far. Envoys cannot be seen walking, and players cannot carry messages.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
