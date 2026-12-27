@@ -1,4 +1,5 @@
 //! Rivals who talk instead of fighting, for a while.
+use clay_core::city::siege::Way;
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -47,7 +48,7 @@ fn a_quarrel_ends_in_a_truce() {
     let mut w = rivals(0);
     w.run_until(w.now + 10 * DAY);
     assert!(w.truces().is_empty(), "nothing to make peace about");
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     let end = w.now + 40 * DAY;
     while w.truces().is_empty() && w.now < end {
         w.run_until(w.now + 1000);
@@ -91,7 +92,7 @@ fn whoever_breaks_one_is_not_believed_again() {
     let mut w = rivals(0);
     w.map.cfg.diplomacy.ask_percent = 100;
     w.act(Act::Truce { a: 0, b: 1 });
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     assert!(w.truces().is_empty() && w.cities[0].totals.truces_broken == 1);
     let wary = w.map.cfg.diplomacy.wary_days;
     w.run_until(w.now + DAY * (wary - 1));
@@ -106,7 +107,7 @@ fn whoever_breaks_one_is_not_believed_again() {
 fn raiders_on_their_way_turn_back() {
     let mut w = rivals(0);
     let people = w.cities[0].population();
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     w.act(Act::Truce { a: 0, b: 1 });
     w.run_until(w.now + 2 * DAY);
     assert_eq!((raids(&w), w.truces().len()), (0, 1));

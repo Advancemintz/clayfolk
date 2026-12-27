@@ -4,6 +4,7 @@ mod giants;
 pub mod golems;
 mod growth;
 mod jobs;
+pub mod siege;
 pub mod status;
 pub mod truce;
 pub mod walls;
@@ -11,6 +12,7 @@ mod war;
 
 pub use giants::CityView;
 use golems::{Force, Golem, Moulding};
+use siege::Way;
 use status::{Plan, Refugees};
 use truce::Dealing;
 use walls::Wall;
@@ -67,6 +69,11 @@ pub struct Raid {
     attack: i64,
     #[serde(default)]
     golems: Vec<Golem>,
+    #[serde(default)]
+    way: Way,
+    /// They set out while there was still a truce.
+    #[serde(default)]
+    friends: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -275,6 +282,9 @@ pub struct City {
     /// When raiders last won here.
     #[serde(default)]
     beaten_at: Option<u64>,
+    /// After a trick, no present or guest is trusted before this.
+    #[serde(default)]
+    wise_until: u64,
     /// Waiting to hear of a friend to join.
     #[serde(default)]
     seeking: bool,
@@ -300,7 +310,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
-            plan: Plan::default(), failing_days: 0, beaten_at: None, seeking: false, bound_for: None, dealings: Vec::new(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -568,7 +578,7 @@ impl City {
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
         self.feed_dealings(add);
-        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage] {
+        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.wise_until as i64] {
             add(v);
         }
         for h in &self.holdings {

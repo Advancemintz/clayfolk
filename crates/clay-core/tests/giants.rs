@@ -1,4 +1,5 @@
 //! What players do to cities, through the same calls the game makes.
+use clay_core::city::siege::Way;
 use clay_core::game::{Act, Ask};
 use clay_core::opinion::{Approach, Deed, Theory};
 use clay_core::world::Land;
@@ -45,7 +46,7 @@ fn every_act_keeps_the_clay_books_straight() {
         Act::Mine { deposit: 1_000_000, pieces: 64, player: None },
         Act::Found { x: 5000, z: 5000, count: 4, made: true },
         Act::Found { x: 0, z: 9_999, count: 4, made: true }, // a corner of the map
-        Act::Raid { from: 1, to: 2 },
+        Act::Raid { from: 1, to: 2, way: Some(Way::Gate) },
         Act::Rain { cities: vec![0, 1, 999], raining: true },
         Act::Give { city: 999, pieces: 64 },
         Act::Mould { city: 0, kind: 1 },
