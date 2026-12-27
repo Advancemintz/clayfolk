@@ -3,6 +3,8 @@ use super::*;
 
 /// `target` for builders working inside the city rather than at an outpost.
 const HOME: usize = u32::MAX as usize;
+/// One in this many in a city sees to the walls before the houses.
+const WALLERS: usize = 2;
 
 impl City {
     pub(super) fn finish_job(&mut self, map: &Map, i: usize) {
@@ -164,6 +166,13 @@ impl City {
                 self.carried += load;
                 return self.start(cfg, i, Job::Build, t, load, ticks);
             }
+            // In a city there is always another district to build, so some keep
+            // to the walls. Repairs still come first.
+            if self.stage == CITY && self.damage == 0 && i.is_multiple_of(WALLERS)
+                && let Some((what, load)) = self.wall_work(cfg)
+            {
+                return self.start(cfg, i, Job::Build, what, load, w.build_ticks);
+            }
             let need = self.building_wanted(cfg) - self.build_reserved;
             if need > 0 {
                 let load = w.build_pieces.min(need).min(spare);
@@ -186,7 +195,7 @@ impl City {
             return self.start(cfg, i, Job::Dig, t, load, ticks);
         }
 
-        let makers = self.pop * cfg.clay.renew_worker_percent / 100;
+        let makers = self.makers(cfg);
         if room && self.stage >= TOWN && self.jobs[Job::Renew as usize] < makers {
             return self.start(cfg, i, Job::Renew, 0, 0, cfg.clay.renew_ticks);
         }

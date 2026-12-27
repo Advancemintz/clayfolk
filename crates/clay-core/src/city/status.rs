@@ -108,7 +108,7 @@ impl City {
     /// Whether this city would take in that many from a friend.
     pub(crate) fn has_room(&self, cfg: &Config, members: i64) -> bool {
         self.collapsed_at.is_none() && !self.marching && self.pop > 0 && self.hungry_days == 0 && self.plan != Plan::Join
-            && self.population() + self.births + members <= cfg.population_cap(self.stage)
+            && self.population() + self.births + members <= self.homes_for(cfg)
             && self.status(cfg).health >= cfg.status.host_health
     }
 
@@ -142,7 +142,7 @@ impl City {
             return self.turn_out(r.members, r.stock);
         }
         // Others may have moved in first. Whoever does not fit walks on.
-        let room = (cfg.population_cap(self.stage) - self.population() - self.births).clamp(0, r.members);
+        let room = (self.homes_for(cfg) - self.population() - self.births).clamp(0, r.members);
         for _ in 0..room {
             self.add_soldier();
         }

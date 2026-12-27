@@ -133,7 +133,7 @@ impl City {
         if raid.won {
             self.totals.raids_won += 1;
             let far = distance(self.pos, map.deposits[raid.dep as usize].pos);
-            if far <= map.cfg.stages.reach[self.stage].max(map.cfg.stages.reach[VILLAGE]) {
+            if far <= self.reach(&map.cfg).max(map.cfg.stages.reach[VILLAGE]) {
                 self.add_holding(map, raid.dep, raid.pieces);
             } else {
                 // Too far to dig there. It was only ever about the loot.

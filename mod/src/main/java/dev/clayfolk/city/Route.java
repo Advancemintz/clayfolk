@@ -47,6 +47,10 @@ public final class Route {
         return (int) points.stream().filter(p -> level.getFluidState(BlockPos.containing(p.x, p.y - 0.5, p.z)).is(net.minecraft.tags.FluidTags.LAVA)).count();
     }
 
+    double length() {
+        return at[at.length - 1];
+    }
+
     public Vec3 end() {
         return points.getLast();
     }

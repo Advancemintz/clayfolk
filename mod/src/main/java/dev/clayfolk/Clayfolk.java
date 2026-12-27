@@ -105,6 +105,9 @@ public final class Clayfolk implements ModInitializer {
                 walls.then(Commands.literal(w).executes(c -> CITIES.wall(c.getSource().getPosition().x, c.getSource().getPosition().z, tier, w.equals("long"))
                         ? say(c.getSource(), "The nearest camp puts up its wall") : fail(c.getSource(), "There is no camp within 200 blocks")));
             }
+            var grow = Commands.literal("grow").requires(admin).then(Commands.argument("districts", IntegerArgument.integer(0, 10)).executes(c ->
+                    CITIES.grow(c.getSource().getPosition().x, c.getSource().getPosition().z, IntegerArgument.getInteger(c, "districts"))
+                            ? say(c.getSource(), "The nearest camp is a city now, and builds its districts") : fail(c.getSource(), "There is no camp within 200 blocks")));
             var streets = Commands.literal("streets").requires(admin);
             for (String w : List.of("trail", "gravel", "stone")) {
                 int tier = List.of("trail", "gravel", "stone").indexOf(w) + 1;
@@ -124,7 +127,7 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp makes peace with a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(giants)
                     .then(walls)
-                    .then(streets)
+                    .then(streets).then(grow)
                     .then(attempts)
                     .then(Commands.literal("village").requires(admin).executes(c -> {
                         BlockPos at = BlockPos.containing(c.getSource().getPosition()).offset(2, 0, 2);

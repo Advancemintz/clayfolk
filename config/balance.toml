@@ -23,14 +23,28 @@ work_ticks = 12000           # new trips only start in daytime
 # One entry per stage: camp, settlement, village, town, city
 [stages]
 soldiers = [5, 12, 30, 60, 120]
-total_blocks = [5, 15, 50, 105, 220]   # soldiers plus buildings
+total_blocks = [5, 15, 50, 105, 320]   # soldiers plus buildings
 max_population = 160
 storage_blocks = [10, 20, 50, 120, 250]
 max_holdings = [1, 2, 3, 5, 8]
 reach = [200, 300, 450, 700, 1200]     # how far away a deposit can be worked
 town_deposits = 3            # deposits ever claimed before becoming a town
-city_outposts = 2            # outposts ever built before becoming a city
+city_outposts = 5            # outposts ever built before becoming a city
 demote_percent = 50          # drop a stage below this share of its soldiers
+
+# Cities never stop growing. They add districts, each dearer than the last.
+[districts]
+people = 50                  # homes in each
+renew_people = 32            # more who can live by mud, for each
+blocks = 70                  # clay in the buildings of the first one
+dearer_percent = 135         # each costs this much of the one before
+storage_blocks = 60
+reach = 150                  # blocks farther a city will dig, for each
+full_percent = 90            # homes taken before it opens another
+# Pieces to show in a new city, and in each district however dear it was.
+city_pieces = 12800
+pieces = 6400
+great = 3                    # this many make a great city, able to do great things
 
 [clay]
 soldier_pieces = 64
@@ -40,10 +54,11 @@ crack_days = 5               # days without upkeep before soldiers leave
 leave_percent = 10           # share leaving each day after that
 reserve_days = 6             # upkeep kept back before spending on growth
 # Grow only if known clay lasts this many days. Small camps take more risks.
-lookahead_days = [30, 60, 90, 90, 90]
+lookahead_days = [30, 60, 90, 120, 90]
 renew_pieces = 16            # clay a town worker makes from mud per job
 renew_ticks = 4000
 renew_worker_percent = 10
+renew_people = 40            # most that can live by it. More than this need real clay
 
 [work]
 ticks_per_block = 10

@@ -8,6 +8,9 @@ pub enum News {
     Born { city: u32 },
     Eaten { city: u32 },
     Stage { city: u32, stage: usize },
+    /// A city opened another district. It never had so many before. `great` if
+    /// that made it a great city, for the first time.
+    District { city: u32, districts: u32, great: bool },
     Moved { city: u32 },
     Fell { city: u32 },
     /// Set out to live with a friend.

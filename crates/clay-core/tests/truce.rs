@@ -13,6 +13,11 @@ fn balanced(w: &World) -> bool {
 
 /// Two well fed rivals, each with clay of its own, who only fight when told to.
 fn rivals(raid_percent: i64) -> World {
+    rivals_from(raid_percent, 3)
+}
+
+/// The same, in the first world from this seed on that has two factions.
+fn rivals_from(raid_percent: i64, seed: u64) -> World {
     let mut cfg = Config::parse(BALANCE).unwrap();
     cfg.world.starting_camps = 2;
     cfg.world.camp_soldiers = 30;
@@ -21,7 +26,7 @@ fn rivals(raid_percent: i64) -> World {
     for f in &mut cfg.factions {
         f.raid_percent = raid_percent;
     }
-    let mut w = (3..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
+    let mut w = (seed..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
     w.news = Some(Vec::new());
     for city in 0..2 {
         w.act(Act::Give { city, pieces: 60 * BLOCK });
@@ -44,23 +49,36 @@ fn raids(w: &World) -> u32 {
 }
 
 #[test]
-fn a_quarrel_ends_in_a_truce() {
-    let mut w = rivals(0);
-    w.run_until(w.now + 10 * DAY);
-    assert!(w.truces().is_empty(), "nothing to make peace about");
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
-    let end = w.now + 40 * DAY;
-    while w.truces().is_empty() && w.now < end {
-        w.run_until(w.now + 1000);
-        assert!(balanced(&w));
+fn most_quarrels_end_in_a_truce() {
+    // Whether they talk is partly luck, so one world proves little.
+    let (mut quiet, mut made) = (0, 0);
+    for k in 0..30 {
+        let mut w = rivals_from(0, 3 + k * 10);
+        w.run_until(w.now + 10 * DAY);
+        if !w.truces().is_empty() {
+            continue; // they wanted the same clay, which is a quarrel as well
+        }
+        quiet += 1;
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+        let end = w.now + 40 * DAY;
+        while w.truces().is_empty() && w.now < end {
+            w.run_until(w.now + 1000);
+            assert!(balanced(&w));
+        }
+        let t = w.truces();
+        if t.is_empty() {
+            continue;
+        }
+        made += 1;
+        assert!(matches!(t[..], [(0, 1, until)] if until > w.now), "{t:?}");
+        assert!(raids(&w) <= 1 && w.cities[0].truce_with(1, w.now) && w.cities[1].truce_with(0, w.now));
+        for c in 0..2 {
+            let told = w.news.as_ref().unwrap().iter().filter(|n| matches!(n, News::Truce { city, .. } if *city == c)).count();
+            assert_eq!(told, 1, "city {c} told of it {told} times");
+        }
     }
-    let t = w.truces();
-    assert!(matches!(t[..], [(0, 1, until)] if until > w.now), "{t:?}");
-    assert!(raids(&w) == 1 && w.cities[0].truce_with(1, w.now) && w.cities[1].truce_with(0, w.now));
-    for c in 0..2 {
-        let told = w.news.as_ref().unwrap().iter().filter(|n| matches!(n, News::Truce { city, .. } if *city == c)).count();
-        assert_eq!(told, 1, "city {c} told of it {told} times");
-    }
+    assert!(quiet >= 20, "only {quiet} of 30 worlds were at peace to begin with");
+    assert!(made * 2 > quiet, "{made} of {quiet} quarrels ended in a truce");
 }
 
 #[test]

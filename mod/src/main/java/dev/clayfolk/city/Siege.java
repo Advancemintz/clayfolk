@@ -58,11 +58,11 @@ final class Siege {
     private Stage stage;
     private long since, began;
 
-    private Siege(Cities cities, Director director, Site s, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n) {
+    private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n) {
         this.cities = cities;
         this.director = director;
         this.site = s;
-        this.ring = s.ring();
+        this.ring = ring;
         this.aim = aim;
         this.faction = faction;
         this.way = way;
@@ -85,10 +85,9 @@ final class Siege {
         return from.subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize();
     }
 
-    /** Starts one at the gate nearest to where they come from. Null if there is no good gate to go for. */
-    static Siege lay(Cities cities, Director director, Site s, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n) {
+    /** Starts one at the gate of {@code ring} nearest to where they come from. Null if there is no good gate to go for. */
+    static Siege lay(Cities cities, Director director, Site s, Ring ring, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n) {
         ServerLevel level = cities.level();
-        Ring ring = s.ring();
         Vec3 hearth = Vec3.atBottomCenterOf(s.center);
         double a = level.getRandom().nextDouble() * Math.PI * 2;
         Vec3 to = came == null ? new Vec3(Math.cos(a), 0, Math.sin(a)) : came.subtract(hearth).multiply(1, 0, 1).normalize();
@@ -108,7 +107,7 @@ final class Siege {
             List<Integer> soft = beside(level, s, ring, best);
             if (soft != null) best = soft;
         }
-        Siege x = new Siege(cities, director, s, List.copyOf(best), faction, way, won, fooled, n);
+        Siege x = new Siege(cities, director, s, ring, List.copyOf(best), faction, way, won, fooled, n);
         x.begin(level);
         return x;
     }
@@ -263,7 +262,7 @@ final class Siege {
     /** False once it is over. */
     boolean tick(ServerLevel level) {
         long now = level.getGameTime(), t = now - since;
-        if (site.ruin || site.ring() != ring || now - began > LAST || t > 200 && level.players().stream().noneMatch(p -> site.distanceTo(p.getX(), p.getZ()) < 128)) {
+        if (site.ruin || !site.walls().contains(ring) || now - began > LAST || t > 200 && level.players().stream().noneMatch(p -> site.distanceTo(p.getX(), p.getZ()) < 128)) {
             end();
             return false;
         }

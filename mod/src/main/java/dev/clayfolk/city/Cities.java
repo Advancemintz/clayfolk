@@ -61,6 +61,8 @@ public final class Cities {
     private static final int LAND_CELLS = 100, LOOK_EVERY = 10, DAY = 24_000;
     /** The most time a tick may spend on catching up with buildings, and on one of the {@link #bigJobs}. */
     private static final long BUILD_NANOS = 1_500_000, SLICE_NANOS = 1_000_000;
+    /** What a great city is called, after the stages. */
+    private static final int GREAT = 5;
     private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
 
     private ClayCore core;
@@ -120,7 +122,7 @@ public final class Cities {
     private CoreView ready() {
         Builder.ready();
         Soldier someone = new Soldier(0, 0, Soldier.REST, -1, 0, 0, 1);
-        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(Vec3.ZERO), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
+        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(Vec3.ZERO))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
         nowhere.pose(someone, 0);
         Packets.write(nowhere, List.of(someone));
         new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
@@ -274,13 +276,14 @@ public final class Cities {
             for (Site s : sites()) {
                 CoreView.City c = view.cities().get(s.city);
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
-                int lost = Repair.work(level, s, c.damage(), now);
+                int lost = Repair.work(level, s, c.damage(), c.perClay(), now);
                 if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 Builder.work(level, s, c, until);
                 pace.lap("building");
                 walls.work(level, s, c, now);
+                pace.lap("walls");
                 roads.work(level, s, c, now);
-                pace.lap("walls and roads");
+                pace.lap("streets");
                 if (now % 10 == 5) route(s, c);
                 pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
@@ -296,9 +299,11 @@ public final class Cities {
             wildlife.tick(level);
             pace.lap("wildlife");
             walls.tick();
+            pace.lap("long walls");
             gates.tick(level);
+            pace.lap("gates");
             roads.tick(level, save.roads);
-            pace.lap("walls and roads");
+            pace.lap("roads");
         } catch (IllegalStateException e) {
             pause(e.getMessage(), e);
         }
@@ -313,8 +318,8 @@ public final class Cities {
     private void smoke(Site s) {
         for (ServerPlayer p : level.players()) {
             if (s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
-            level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, true,
-                    s.center.getX() + 0.5, s.center.getY() + 0.5, s.center.getZ() + 0.5, 0, 0, 1, 0, 0.09);
+            for (BlockPos f : s.fires()) level.sendParticles(p, net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, true,
+                    f.getX() + 0.5, f.getY() + 0.5, f.getZ() + 0.5, 0, 0, 1, 0, 0.09);
         }
     }
 
@@ -369,8 +374,9 @@ public final class Cities {
         dig();
         pace.lap("clay pits");
         walls.extend(level, save.longWalls, view.longWalls());
+        pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces());
-        pace.lap("walls and roads");
+        pace.lap("roads");
         weather();
         Map<Integer, byte[]> bodies = new HashMap<>();
         for (ServerPlayer p : players) send(p, bodies);
@@ -392,7 +398,7 @@ public final class Cities {
             s.ruin = true;
             walls.forget(s);
             save.setDirty();
-            if (loaded(s.center, Builder.RADIUS)) {
+            if (s.fires().stream().allMatch(f -> loaded(f, Builder.RADIUS)) && (s.outer == null || loaded(s.center, s.outer.radius + 8))) {
                 Builder.decay(level, s);
                 it.remove();
             }
@@ -525,12 +531,19 @@ public final class Cities {
         }
     }
 
-    Scene scene(Site s, CoreView.City c) {
-        List<Vec3> doors = new ArrayList<>();
+    public Scene scene(Site s, CoreView.City c) {
+        Map<BlockPos, List<Vec3>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
             if (b.finished() && !b.plan.startsWith("mural") && !b.plan.equals("store") && !b.plan.equals("tower")) {
-                doors.add(new Vec3(b.doorX(), b.corner.getY(), b.doorZ()));
+                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(new Vec3(b.doorX(), b.corner.getY(), b.doorZ()));
             }
+        }
+        List<Scene.Home> homes = new ArrayList<>();
+        homes.add(new Scene.Home(s.center, Scene.Home.HERE, doors.getOrDefault(s.center, List.of())));
+        // People move in once there is a way to walk there.
+        for (BlockPos f : s.quarters) {
+            Route way = roads.avenue(s, f);
+            if (way != null && doors.containsKey(f)) homes.add(new Scene.Home(f, way, doors.get(f)));
         }
         Site.Building now = s.current();
         Vec3 wall = Walls.post(s), work = now == null ? Vec3.atBottomCenterOf(s.center) : new Vec3(now.doorX(), now.corner.getY(), now.doorZ());
@@ -546,7 +559,7 @@ public final class Cities {
             alarm = s.hiddenUntil;
         }
         CoreView.March m = c.march();
-        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, doors, Map.copyOf(s.routes),
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
                 m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
     }
 
@@ -570,6 +583,10 @@ public final class Cities {
                 int stage = n.get("stage").getAsInt();
                 near(s, 96, Component.translatable("message.clayfolk.stage", s.name(), Component.translatable("stage.clayfolk." + stage)));
             }
+            case "district" -> {
+                near(s, 96, Component.translatable("message.clayfolk.district", s.name(), n.get("districts").getAsInt() + 1));
+                if (n.get("great").getAsBoolean()) near(s, 160, Component.translatable("message.clayfolk.stage", s.name(), Component.translatable("stage.clayfolk." + GREAT)));
+            }
             case "moved" -> near(s, 128, Component.translatable("message.clayfolk.moved", s.name()));
             case "leaving" -> near(s, 128, Component.translatable("message.clayfolk.leaving", s.name(), name(n.get("to").getAsInt())));
             case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
@@ -579,7 +596,8 @@ public final class Cities {
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> {
-                s.razed += n.get("razed").getAsInt() * Builder.PIECES_PER_CLAY;
+                CoreView.City c = view.cities().get(id);
+                s.razed += (int) Math.round(n.get("razed").getAsInt() * (c == null ? Builder.PIECES_PER_CLAY : c.perClay()));
                 director.battle(s, n);
             }
             case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
@@ -674,6 +692,14 @@ public final class Cities {
         }
         if (to < 0) cityAct("wall", city, "tier", tier);
         else cityAct("wall", city, "tier", tier, "to", to);
+        return true;
+    }
+
+    /** For trying things out: the nearest camp becomes a city with this many districts beyond the first. */
+    public boolean grow(double x, double z, int districts) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("expand", cityAt(at), "districts", districts);
         return true;
     }
 
@@ -783,10 +809,11 @@ public final class Cities {
             return;
         }
         for (Site s : sites()) {
-            boolean wall = s.ring() != null && s.ring().covers(pos.getX(), pos.getZ(), pos.getX(), pos.getZ());
-            if (!s.ruin && (wall || s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS) && Math.abs(pos.getY() - s.center.getY()) < 10) {
+            boolean wall = s.walls().stream().anyMatch(r -> r.covers(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+            if (!s.ruin && (wall || s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS) && Math.abs(pos.getY() - s.fire(pos.getX(), pos.getZ()).getY()) < 10) {
                 deed(player, s.city, "break", 1);
-                int lost = Repair.broken(level, s, pos);
+                CoreView.City c = view.cities().get(s.city);
+                int lost = Repair.broken(level, s, pos, c == null ? Builder.PIECES_PER_CLAY : c.perClay());
                 if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 return;
             }
@@ -889,7 +916,7 @@ public final class Cities {
         }
         CoreView.Relation r = c.relations().get(p.getStringUUID());
         CoreView.Status h = c.status();
-        ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
+        ServerPlayNetworking.send(p, new Packets.Card(s.name(), c.faction(), c.great() ? GREAT : c.stage(), c.people(), (int) (c.stock() / BLOCK), s.piecesUp(),
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
                 Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
@@ -953,7 +980,7 @@ public final class Cities {
     }
 
     private Site siteAt(BlockPos hearth) {
-        for (Site s : sites()) if (s.center.equals(hearth) && !s.ruin) return s;
+        for (Site s : sites()) if (s.fires().contains(hearth) && !s.ruin) return s;
         return null;
     }
 
@@ -990,7 +1017,8 @@ public final class Cities {
     /** How far from the fire a stray that means trouble gets before anyone minds: the wall, if there is one. */
     public double edge(BlockPos camp) {
         Site s = siteAt(camp);
-        return s == null || s.ring() == null ? 14 : Math.max(14, s.ring().radius + 4);
+        Ring r = s == null ? null : s.outer != null && s.outer.finished() ? s.outer : s.ring();
+        return r == null ? 14 : Math.max(14, r.radius + 4);
     }
 
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */

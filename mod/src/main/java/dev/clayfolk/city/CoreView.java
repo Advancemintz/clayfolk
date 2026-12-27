@@ -13,8 +13,14 @@ import java.util.Map;
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<JsonObject> news) {
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
-    public record City(int id, int faction, long x, long z, int stage, int people, long stock, long buildings, long damage, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations) {}
+    public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations) {
+        /** Visible pieces for each piece of clay in the buildings. */
+        double perClay() {
+            long clay = buildings + damage;
+            return clay <= 0 ? Builder.PIECES_PER_CLAY : (double) shown / clay;
+        }
+    }
 
     /** How a city is doing, each from 0 to 100, and what it has decided to do: grow, hold, gather, recover or join. */
     public record Status(int health, int people, int food, int supply, int homes, int safety, String plan) {}
@@ -26,8 +32,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
     public record Golem(int id, int kind, int health, int most, int remains) {}
 
-    /** {@code tier} is 0 for none. {@code most} is the pieces in a whole one, and the last two are donations waiting. */
-    public record Wall(int tier, long pieces, long most, long stone, long wood) {}
+    /**
+     * {@code tier} is 0 for none. {@code most} is the pieces in a whole one, then come donations waiting. A great city has
+     * a second wall, and then {@code inner} is the pieces in the first.
+     */
+    public record Wall(int tier, long pieces, long most, long stone, long wood, long inner) {}
 
     /** A wall from one city to another. */
     public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
@@ -113,9 +122,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                     r.get("trust").getAsInt(), r.get("met_at").getAsLong(), r.get("alarm_until").getAsLong()));
         }
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
-                o.get("stage").getAsInt(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(),
+                o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4)), status, relations);
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations);
     }
 
     private static int i(JsonArray a, int i) {

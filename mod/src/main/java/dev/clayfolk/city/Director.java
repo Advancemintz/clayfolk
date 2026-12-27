@@ -563,8 +563,9 @@ final class Director {
             }
         }
         // One at a time. A second band finds the gate broken already.
-        if (!s.siege && s.ring() != null) {
-            Siege siege = Siege.lay(cities, this, s, from, came, trick, won, fooled, n);
+        // The outermost wall comes first.
+        for (Ring ring : s.siege ? List.<Ring>of() : s.walls().reversed()) {
+            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n);
             if (siege != null) {
                 sieges.add(siege);
                 return;

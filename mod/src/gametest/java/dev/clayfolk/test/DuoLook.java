@@ -77,7 +77,7 @@ final class DuoLook {
             Scene s = seen.scene();
             if (!s.center().closerThan(center, 100)) continue; // others come and go with distance
             out.add("camp " + s.city() + " faction " + s.faction() + " stage " + s.stage() + " at " + s.center().toShortString() + " people " + seen.soldiers().size()
-                    + " doors " + s.doors().size() + " routes " + s.routes().size() + " hidden " + s.hiddenUntil() + " rain " + s.raining());
+                    + " doors " + s.homes().getFirst().doors().size() + " routes " + s.routes().size() + " hidden " + s.hiddenUntil() + " rain " + s.raining());
             for (Soldier it : seen.soldiers()) {
                 Scene.Pose p = s.pose(it, clock);
                 double y = Double.isNaN(p.y()) || !Ground.loaded(level, (int) Math.floor(p.x()), (int) Math.floor(p.z())) ? 0 : Ground.feet(level, p.x(), p.z(), p.y());

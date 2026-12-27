@@ -11,11 +11,16 @@ pub struct CityView<'a> {
     x: i64,
     z: i64,
     stage: usize,
+    /// Beyond the first.
+    districts: u32,
+    great: bool,
     pop: i64,
     stock: i64,
     buildings: i64,
     /// Clay knocked out of them and not yet put back.
     damage: i64,
+    /// Visible pieces in the buildings once nothing is damaged.
+    shown: i64,
     hungry: i64,
     known: usize,
     alive: bool,
@@ -28,8 +33,9 @@ pub struct CityView<'a> {
     golems: Vec<(u32, usize, i64, i64, i64)>,
     /// The one being shaped: kind, start, end
     moulding: Option<(usize, u64, u64)>,
-    /// stage it is for, pieces up, pieces in all, donated stone and wood waiting
-    wall: (usize, i64, i64, i64, i64),
+    /// stage it is for, pieces up, pieces in all, donated stone and wood waiting,
+    /// and pieces in the inner one
+    wall: (usize, i64, i64, i64, i64, i64),
     status: super::status::Status,
     relations: &'a [Relation],
 }
@@ -38,8 +44,8 @@ impl City {
     pub fn view(&self, map: &Map) -> CityView<'_> {
         let s = &self.soldiers;
         CityView {
-            id: self.id, faction: self.faction, x: self.pos.0, z: self.pos.1, stage: self.stage, pop: self.pop,
-            stock: self.stock, buildings: self.buildings, damage: self.damage, hungry: self.hungry_days, known: self.known.len(),
+            id: self.id, faction: self.faction, x: self.pos.0, z: self.pos.1, stage: self.stage, districts: self.districts, great: self.districts >= map.cfg.districts.great, pop: self.pop,
+            stock: self.stock, buildings: self.buildings, damage: self.damage, shown: map.cfg.shown(self.buildings + self.damage), hungry: self.hungry_days, known: self.known.len(),
             alive: self.collapsed_at.is_none(), march: self.march,
             soldiers: (0..s.job.len()).filter(|&i| s.job[i] != Job::Dead)
                 .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i])).collect(),
@@ -49,7 +55,7 @@ impl City {
             }).collect(),
             golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
-            wall: (self.wall.tier, self.wall.pieces, map.cfg.walls.pieces[self.wall.tier], self.wall.stone, self.wall.wood),
+            wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),
             status: self.status(&map.cfg),
             relations: &self.relations,
         }

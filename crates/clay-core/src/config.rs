@@ -16,6 +16,7 @@ section!(Config {
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy,
+    #[serde(default)] districts: Districts,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -32,7 +33,7 @@ section!(Stages {
 section!(Clay {
     soldier_pieces: i64, fallen_pieces: i64, upkeep_days: i64, crack_days: i64,
     leave_percent: i64, reserve_days: i64, lookahead_days: [i64; 5], renew_pieces: i64,
-    renew_ticks: i64, renew_worker_percent: i64,
+    renew_ticks: i64, renew_worker_percent: i64, renew_people: i64,
 });
 section!(Work {
     ticks_per_block: i64, dig_pieces: i64, dig_ticks_per_piece: i64, haul_pieces: i64,
@@ -93,7 +94,7 @@ impl Default for Golems {
 // be left out of the file too.
 section!(Walls {
     pieces: [i64; 5], defense_percent: [i64; 5], breach_percent: i64, store_percent: i64, start_percent: i64,
-    builders_percent: i64, links: usize, link_reach: i64, link_pieces: i64,
+    builders_percent: i64, links: usize, link_reach: i64, link_pieces: i64, outer_percent: i64,
 });
 
 impl Default for Walls {
@@ -108,7 +109,8 @@ impl Default for Walls {
             builders_percent: 25, // of the soldiers, at most
             links: 3,             // long walls per city
             link_reach: 2500,     // blocks
-            link_pieces: 60,      // per block of length
+            link_pieces: 12,      // per block of length
+            outer_percent: 350,   // both walls of a great city, next to one alone
         }
     }
 }
@@ -177,6 +179,41 @@ impl Default for Diplomacy {
     }
 }
 
+// How cities keep growing. This section may be left out of the file too.
+section!(Districts {
+    people: i64, renew_people: i64, blocks: i64, dearer_percent: i64, storage_blocks: i64, reach: i64, full_percent: i64,
+    great: u32, city_pieces: i64, pieces: i64,
+});
+
+impl Default for Districts {
+    fn default() -> Self {
+        Districts {
+            people: 50,          // homes in each
+            renew_people: 32,    // more who can live by mud, for each
+            blocks: 70,          // clay in the buildings of the first one
+            dearer_percent: 135, // each costs this much of the one before
+            storage_blocks: 60,
+            reach: 150,          // blocks farther that a city will dig, for each
+            full_percent: 90,    // homes taken before it opens another
+            great: 3,            // districts that make a great city
+            city_pieces: 12_800, // visible pieces in a new city
+            pieces: 6400,        // and in each district, however dear it was
+        }
+    }
+}
+
+impl Districts {
+    /// Pieces of clay in the buildings of the first `n`.
+    pub fn cost(&self, n: u32) -> i64 {
+        let (mut sum, mut one) = (0, self.blocks * crate::BLOCK);
+        for _ in 0..n {
+            sum += one;
+            one = one * self.dearer_percent / 100;
+        }
+        sum
+    }
+}
+
 impl Golems {
     /// Pieces of clay in a new one.
     pub fn cost(&self, kind: usize) -> i64 {
@@ -205,12 +242,13 @@ impl Config {
             (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
-            (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0, "wall sizes are wrong, or a camp has a wall"),
+            (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
+            (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
             (self.clay.fallen_pieces <= self.clay.soldier_pieces, "fallen soldiers cannot leave more clay than they cost"),
             (self.stages.soldiers.is_sorted() && self.stages.total_blocks.is_sorted(), "stages must grow"),
@@ -229,6 +267,23 @@ impl Config {
     /// Clay that must be in buildings to hold a stage.
     pub fn buildings_needed(&self, stage: usize) -> i64 {
         self.stages.total_blocks[stage] * 64 - self.stages.soldiers[stage] * self.clay.soldier_pieces
+    }
+    /// Visible pieces in buildings that took this much clay. Two for each at
+    /// first. Later more goes into each piece, so that a great city is not
+    /// too much for the game to show.
+    pub fn shown(&self, clay: i64) -> i64 {
+        let d = &self.districts;
+        let (mut from, mut shown) = (self.buildings_needed(3), 2 * self.buildings_needed(3));
+        if clay <= from {
+            return 2 * clay.max(0);
+        }
+        let (mut to, mut n) = (self.buildings_needed(4), 0);
+        let mut more = (d.city_pieces - shown).max(0);
+        while clay > to {
+            (from, shown, more, n) = (to, shown + more, d.pieces, n + 1);
+            to = self.buildings_needed(4) + d.cost(n);
+        }
+        shown + more * (clay - from) / (to - from).max(1)
     }
     /// Population limit while at a stage.
     pub fn population_cap(&self, stage: usize) -> i64 {

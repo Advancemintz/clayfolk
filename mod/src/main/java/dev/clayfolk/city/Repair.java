@@ -42,25 +42,34 @@ final class Repair {
      * core to hear of. {@code damage} is the clay it still has to put back.
      */
     static int work(ServerLevel level, Site site, long damage, long now) {
+        return work(level, site, damage, Builder.PIECES_PER_CLAY, now);
+    }
+
+    /** {@code per} is the visible pieces for each piece of clay. */
+    static int work(ServerLevel level, Site site, long damage, double per, long now) {
         if (site.razed > 0) {
             if (now % BLOW == 0) blow(level, site);
             return 0;
         }
         int lost = 0;
         if (now % LOOK == 0 && !site.buildings.isEmpty()) {
-            lost = look(level, site, site.buildings.get(site.looked++ % site.buildings.size()));
+            lost = look(level, site, site.buildings.get(site.looked++ % site.buildings.size()), per);
         }
-        if (now % MEND == 0) mend(level, site, damage * Builder.PIECES_PER_CLAY);
+        if (now % MEND == 0) mend(level, site, Math.round(damage * per));
         return lost;
     }
 
     /** A block was just broken here. */
     static int broken(ServerLevel level, Site site, BlockPos pos) {
+        return broken(level, site, pos, Builder.PIECES_PER_CLAY);
+    }
+
+    static int broken(ServerLevel level, Site site, BlockPos pos, double per) {
         int lost = 0;
         for (Site.Building b : site.buildings) {
             BlockPos c = b.corner;
             if (pos.getX() >= c.getX() && pos.getX() < c.getX() + b.blueprint().blocksX(b.turns)
-                    && pos.getZ() >= c.getZ() && pos.getZ() < c.getZ() + b.blueprint().blocksZ(b.turns)) lost += look(level, site, b);
+                    && pos.getZ() >= c.getZ() && pos.getZ() < c.getZ() + b.blueprint().blocksZ(b.turns)) lost += look(level, site, b, per);
         }
         return lost;
     }
@@ -79,7 +88,8 @@ final class Repair {
     }
 
     /** Checks one building, and returns the clay that new gaps are worth. */
-    private static int look(ServerLevel level, Site site, Site.Building b) {
+    private static int look(ServerLevel level, Site site, Site.Building b, double per) {
+        if (!Builder.loaded(level, b)) return 0;
         int found = 0;
         for (int i = 0; i < b.done; i++) {
             boolean gone = missing(level, cell(b, i));
@@ -88,8 +98,8 @@ final class Repair {
         }
         if (found == 0 || free(b)) return 0;
         site.loose += found;
-        int clay = site.loose / Builder.PIECES_PER_CLAY;
-        site.loose %= Builder.PIECES_PER_CLAY;
+        int clay = (int) (site.loose / per);
+        site.loose -= (int) (clay * per);
         return clay;
     }
 
@@ -99,7 +109,7 @@ final class Repair {
         for (Site.Building b : site.buildings) if (!free(b)) gaps += b.gaps.size();
         long ready = gaps - owed;
         for (Site.Building b : site.buildings) {
-            if (b.gaps.isEmpty() || ready <= 0 && !free(b)) continue;
+            if (b.gaps.isEmpty() || ready <= 0 && !free(b) || !Builder.loaded(level, b)) continue;
             // Faster if it was paid for long ago, while nobody was here to see.
             int n = ready > 400 ? 16 : ready > 60 ? 4 : 1;
             if (b.gaps.size() == b.done) Builder.footing(level, site, b);
@@ -120,7 +130,7 @@ final class Repair {
         RandomSource random = level.getRandom();
         Site.Building b = null;
         for (Site.Building x : site.buildings) {
-            boolean stands = !free(x) && x.finished() && (x.done - x.gaps.size()) * 100 > x.done * SPARED;
+            boolean stands = !free(x) && x.finished() && Builder.loaded(level, x) && (x.done - x.gaps.size()) * 100 > x.done * SPARED;
             // Finish one already begun before the next.
             if (stands && (b == null || x.gaps.size() > b.gaps.size() || x.gaps.isEmpty() && b.gaps.isEmpty() && random.nextInt(3) == 0)) b = x;
         }

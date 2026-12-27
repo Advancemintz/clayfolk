@@ -30,7 +30,7 @@ final class Gates {
     void tick(ServerLevel level) {
         if (level.getGameTime() % EVERY != 0) return;
         for (Site s : cities.sites()) {
-            if (s.ruin || s.rings.isEmpty()) continue;
+            if (s.ruin || s.edge() == null) continue;
             if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < SEEN)) continue;
             tend(level, s, passers(level, s));
         }
@@ -38,7 +38,7 @@ final class Gates {
 
     /** Swings every gate to how it should be with these people about. */
     static void tend(ServerLevel level, Site s, List<Vec3> passers) {
-        for (Ring r : s.rings) {
+        for (Ring r : s.walls()) {
             for (Ring.Gate g : r.gates()) {
                 boolean open = g.columns.stream().map(i -> r.columns.get(i).pos()).anyMatch(p -> passers.stream()
                         .anyMatch(v -> Math.hypot(v.x - p.getX() - 0.5, v.z - p.getZ() - 0.5) < NEAR && Math.abs(v.y - p.getY()) < 4));
@@ -65,17 +65,16 @@ final class Gates {
         List<Vec3> out = new ArrayList<>();
         CoreView.City c = cities.view().cities().get(s.city);
         double r = 0;
-        for (Ring ring : s.rings) r = Math.max(r, ring.radius);
+        for (Ring ring : s.walls()) r = Math.max(r, ring.radius);
         if (s.cart != null) out.add(s.cart);
         if (c != null) {
             Scene scene = cities.scene(s, c);
             for (Soldier it : c.soldiers()) {
                 Scene.Pose p = scene.pose(it, cities.clock());
-                double d = s.distanceTo(p.x(), p.z());
-                if (p.act() != Scene.Act.HIDDEN && d > 8 && d < r + 12) out.add(new Vec3(p.x(), Double.isNaN(p.y()) ? s.center.getY() : p.y(), p.z()));
+                if (p.act() != Scene.Act.HIDDEN && s.distanceTo(p.x(), p.z()) > 8 && s.fromCenter(p.x(), p.z()) < r + 12) out.add(new Vec3(p.x(), Double.isNaN(p.y()) ? s.center.getY() : p.y(), p.z()));
             }
         }
-        AABB all = new AABB(s.center).inflate(r + 12, 16, r + 12);
+        AABB all = new AABB(s.center).inflate(r + 12, 24, r + 12);
         for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
         for (GolemMob m : level.getEntitiesOfClass(GolemMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
         for (ServerPlayer p : level.players()) if (!p.isSpectator() && welcome(c == null ? null : c.relations().get(p.getStringUUID()))) out.add(p.position());

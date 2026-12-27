@@ -244,6 +244,15 @@ pub struct City {
     buildings: i64,
     outposts: i64,
     build_reserved: i64,
+    /// Parts of the city beyond the first, each with homes of its own.
+    #[serde(default)]
+    pub districts: u32,
+    /// The most it ever had.
+    #[serde(default)]
+    pub peak_districts: u32,
+    /// When it first became a great city.
+    #[serde(default)]
+    pub great_at: Option<u64>,
     /// Clay knocked out of the buildings and not yet put back.
     #[serde(default)]
     damage: i64,
@@ -306,7 +315,7 @@ impl City {
             totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
             pop: 0, births: 0, away: 0, jobs: [0; 8], stock,
-            carried: 0, buildings: 0, outposts: 0, build_reserved: 0, damage: 0, holdings: Vec::new(),
+            carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
@@ -578,7 +587,7 @@ impl City {
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
         self.feed_dealings(add);
-        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.wise_until as i64] {
+        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.wise_until as i64, self.districts as i64] {
             add(v);
         }
         for h in &self.holdings {
@@ -606,6 +615,23 @@ impl City {
         self.holdings.iter().filter(|h| h.active).count()
     }
     fn storage(&self, cfg: &Config) -> i64 {
-        cfg.stages.storage_blocks[self.stage] * 64
+        (cfg.stages.storage_blocks[self.stage] + self.districts as i64 * cfg.districts.storage_blocks) * 64
+    }
+    /// How many can live here.
+    pub fn homes_for(&self, cfg: &Config) -> i64 {
+        cfg.population_cap(self.stage) + self.districts as i64 * cfg.districts.people
+    }
+    /// How far away it will dig.
+    fn reach(&self, cfg: &Config) -> i64 {
+        cfg.stages.reach[self.stage] + self.districts as i64 * cfg.districts.reach
+    }
+    /// How many can make clay from mud. There is only so much mud about, so big
+    /// cities depend on real clay.
+    fn makers(&self, cfg: &Config) -> i64 {
+        self.pop.min(cfg.clay.renew_people + self.districts as i64 * cfg.districts.renew_people) * cfg.clay.renew_worker_percent / 100
+    }
+    /// Clay the buildings need for so many districts.
+    fn district_buildings(&self, cfg: &Config, n: u32) -> i64 {
+        cfg.buildings_needed(CITY) + cfg.districts.cost(n)
     }
 }

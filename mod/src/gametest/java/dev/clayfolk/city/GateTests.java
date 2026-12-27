@@ -179,7 +179,7 @@ public final class GateTests {
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY() + 20, at.getZ());
         Director director = new Director(cities);
-        Siege siege = Siege.lay(cities, director, s, RIVAL, null, way, won, fooled, n);
+        Siege siege = Siege.lay(cities, director, s, s.ring(), RIVAL, null, way, won, fooled, n);
         test.assertTrue(siege != null && s.siege, "no siege");
         boolean[] seen = new boolean[3]; // someone got in, a horse was there, everything over
         AABB all = new AABB(at).inflate(48, 20, 48);

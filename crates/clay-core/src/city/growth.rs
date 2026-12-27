@@ -88,7 +88,7 @@ impl City {
         if self.collapsed_at.is_some() || self.hungry_days > 0 {
             return self.turn_out(members, stock);
         }
-        let room = (cfg.population_cap(self.stage) - self.population() - self.births).clamp(0, members);
+        let room = (self.homes_for(cfg) - self.population() - self.births).clamp(0, members);
         if room == 0 {
             return self.turn_out(members, stock);
         }
@@ -111,6 +111,7 @@ impl City {
         self.collapsed_at = Some(self.now);
         self.bound_for = None;
         self.stage = 0;
+        self.districts = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay()
@@ -137,6 +138,27 @@ impl City {
         while self.stage > 0 && self.population() * 100 < s.soldiers[self.stage] * s.demote_percent {
             self.stage -= 1;
         }
+        let d = &cfg.districts;
+        let (people, had) = (self.population(), self.districts);
+        if self.stage < CITY {
+            self.districts = 0;
+        }
+        while self.stage == CITY && people * 100 >= self.homes_for(cfg) * d.full_percent
+            && self.buildings >= self.district_buildings(cfg, self.districts + 1)
+        {
+            self.districts += 1;
+        }
+        while self.districts > 0 && people * 100 < self.homes_for(cfg) * s.demote_percent {
+            self.districts -= 1;
+        }
+        if self.districts > had && self.districts > self.peak_districts {
+            self.peak_districts = self.districts;
+            let great = self.districts >= d.great && self.great_at.is_none();
+            if great {
+                self.great_at = Some(self.now);
+            }
+            self.news.push(News::District { city: self.id, districts: self.districts, great });
+        }
         if self.stage != before {
             self.news.push(News::Stage { city: self.id, stage: self.stage });
         }
@@ -150,8 +172,7 @@ impl City {
     pub(super) fn prospects(&self, cfg: &Config, days: i64) -> i64 {
         let mut clay = self.stock + self.held_clay();
         if self.stage >= TOWN {
-            let makers = self.pop * cfg.clay.renew_worker_percent / 100;
-            clay += makers * (cfg.world.work_ticks as i64 / cfg.clay.renew_ticks) * cfg.clay.renew_pieces * days;
+            clay += self.makers(cfg) * (cfg.world.work_ticks as i64 / cfg.clay.renew_ticks) * cfg.clay.renew_pieces * days;
         }
         clay
     }
@@ -162,7 +183,7 @@ impl City {
             && self.hungry_days == 0
             && self.pop > 0
             && self.births < 1 + self.pop / 20
-            && self.population() + self.births < cfg.population_cap(self.stage)
+            && self.population() + self.births < self.homes_for(cfg)
             && self.stock >= body + self.reserve(cfg)
             && self.prospects(cfg, cfg.clay.lookahead_days[self.stage]) - body
                 >= self.upkeep(cfg, self.pop + self.births + 1, cfg.clay.lookahead_days[self.stage])
@@ -177,12 +198,38 @@ impl City {
     /// homes are full, or when the store is nearly full and there is nothing
     /// better to do.
     pub(super) fn building_wanted(&self, cfg: &Config) -> i64 {
-        let homes_full = self.population() + self.births >= cfg.population_cap(self.stage);
+        let homes_full = self.population() + self.births >= self.homes_for(cfg);
         let store_full = self.stock * 4 >= self.storage(cfg) * 3;
-        if self.stage == CITY || !(homes_full || store_full) {
+        // A city makes itself safe before it opens another district.
+        let unsafe_yet = self.stage == CITY && !(self.wall.tier == CITY && self.wall.finished(&cfg.walls));
+        if unsafe_yet || !(homes_full || store_full) {
             return self.damage;
         }
-        (cfg.buildings_needed(self.stage + 1) - self.buildings).max(self.damage)
+        let next = if self.stage == CITY { self.district_buildings(cfg, self.districts + 1) } else { cfg.buildings_needed(self.stage + 1) };
+        (next - self.buildings).max(self.damage)
+    }
+
+    /// A city with this many districts out of nowhere. Returns the clay it brought.
+    pub(crate) fn expand(&mut self, cfg: &Config, districts: u32) -> i64 {
+        if self.marching || self.pop == 0 {
+            return 0;
+        }
+        for s in self.stage + 1..=CITY {
+            self.reached[s].get_or_insert(self.now);
+        }
+        self.stage = CITY;
+        self.districts = self.districts.max(districts);
+        let clay = (self.district_buildings(cfg, self.districts) - self.buildings).max(0);
+        let stock = (self.storage(cfg) / 2 - self.stock).max(0);
+        let people = (self.homes_for(cfg) * cfg.districts.full_percent / 100 - self.population()).max(0);
+        self.buildings += clay;
+        self.stock += stock;
+        for _ in 0..people {
+            self.add_soldier();
+        }
+        self.news.push(News::Stage { city: self.id, stage: CITY });
+        self.update_stage(cfg);
+        clay + stock + people * cfg.clay.soldier_pieces
     }
 
     /// Clay in the buildings.
@@ -200,9 +247,9 @@ impl City {
 
     pub(super) fn wants_clay(&self, cfg: &Config) -> bool {
         let days = cfg.clay.lookahead_days[self.stage];
-        let cap = cfg.population_cap(self.stage);
+        let cap = self.homes_for(cfg);
         let growth = (cap - self.pop).max(0) * cfg.clay.soldier_pieces + self.building_wanted(cfg);
-        self.active_holdings() < cfg.stages.max_holdings[self.stage]
+        self.active_holdings() < cfg.stages.max_holdings[self.stage] + self.districts as usize
             && self.prospects(cfg, days) < self.upkeep(cfg, cap, days) + growth
     }
 
@@ -211,7 +258,7 @@ impl City {
         if self.claiming || self.marching || self.pop == 0 || !self.wants_clay(cfg) {
             return;
         }
-        let reach = cfg.stages.reach[self.stage];
+        let reach = self.reach(cfg);
         if let Some(dep) = self.best_known(map, 0, reach) {
             self.claiming = true;
             return self.send(Msg::Claim(dep));
@@ -282,6 +329,7 @@ impl City {
         self.at(arrive, Kind::Arrive);
         self.march = Some((from, self.now, arrive));
         self.stage = 0;
+        self.districts = 0;
         self.wildness = self.rng.below(201);
         self.war_target = None;
     }

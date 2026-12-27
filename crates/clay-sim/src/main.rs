@@ -9,16 +9,18 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --days N      in-game days (default 200)
   --threads N   worker threads (default: all cores)
   --config F    balance file (default config/balance.toml)
+  --great       with --seeds, how many cities grow great, and when
   --stress      time 5,000 and 10,000 active soldiers instead";
 
-struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool }
+struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool }
 
 fn args() -> Result<Args, String> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false };
+    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         if k == "--stress" { a.stress = true; continue; }
+        if k == "--great" { a.great = true; continue; }
         if k == "--help" || k == "-h" { println!("{HELP}"); std::process::exit(0); }
         let v = it.next().ok_or(format!("{k} needs a value\n\n{HELP}"))?;
         let n = || v.parse::<u64>().map_err(|_| format!("{k} needs a number, not {v}"));
@@ -128,6 +130,76 @@ fn many(a: &Args, cfg: Config) -> Result<(), String> {
     Ok(())
 }
 
+fn median(v: &mut [u64]) -> String {
+    v.sort();
+    if v.is_empty() { "-".into() } else { v[v.len() / 2].to_string() }
+}
+
+/// How many cities grow great with no player to help them, and how hard they
+/// are to find. Worlds run side by side, each on one thread.
+fn great(a: &Args, cfg: Config) -> Result<(), String> {
+    const EVERY: u64 = 20;
+    let day = cfg.world.day_ticks;
+    // For each world and time: people, settled places, cities, great cities, most
+    // districts, largest city, and blocks from the start to the nearest great one.
+    type Look = [i64; 7];
+    let run = |seed: u64| -> Result<(Vec<Look>, World), String> {
+        let mut w = World::new(cfg.clone(), seed, 1);
+        let mut looks = Vec::new();
+        for d in (EVERY..=a.days).step_by(EVERY as usize) {
+            w.run_until(d * day);
+            let live = || w.cities.iter().filter(|c| c.collapsed_at.is_none());
+            let great = |c: &&clay_core::city::City| c.districts >= cfg.districts.great;
+            let mid = cfg.world.size / 2;
+            looks.push([w.population(), live().filter(|c| c.stage > 0).count() as i64, live().filter(|c| c.stage == 4).count() as i64,
+                live().filter(great).count() as i64, live().map(|c| c.districts).max().unwrap_or(0) as i64,
+                live().map(|c| c.population()).max().unwrap_or(0),
+                live().filter(great).map(|c| clay_core::world::distance((mid, mid), c.pos)).min().unwrap_or(-1)]);
+        }
+        check(&w)?;
+        Ok((looks, w))
+    };
+    let next = std::sync::atomic::AtomicU64::new(0);
+    let mut worlds: Vec<(u64, Vec<Look>, World)> = std::thread::scope(|s| {
+        let hands: Vec<_> = (0..a.threads).map(|_| s.spawn(|| {
+            let mut mine = Vec::new();
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= a.seeds { return Ok(mine); }
+                let (l, w) = run(a.seed + i)?;
+                mine.push((i, l, w));
+            }
+        })).collect();
+        hands.into_iter().map(|h| h.join().expect("a world crashed")).collect::<Result<Vec<_>, String>>()
+    })?.into_iter().flatten().collect();
+    worlds.sort_by_key(|w| w.0);
+    let n = worlds.len() as f64;
+    println!("{} worlds of {} days. Great means {} districts beyond the first. Averages, except where it says", a.seeds, a.days, cfg.districts.great);
+    println!("  day  people settled cities  great  worlds with one  most districts  largest  nearest great one (median blocks)");
+    for t in 0..(a.days / EVERY) as usize {
+        let mean = |k: usize| worlds.iter().map(|w| w.1[t][k] as f64).sum::<f64>() / n;
+        let with = worlds.iter().filter(|w| w.1[t][3] > 0).count();
+        let mut near: Vec<u64> = worlds.iter().filter(|w| w.1[t][6] >= 0).map(|w| w.1[t][6] as u64).collect();
+        println!("{:>5} {:>7.0} {:>7.1} {:>6.1} {:>6.2} {:>13} {:>15.1} {:>8.0} {:>8}", (t as u64 + 1) * EVERY,
+            mean(0), mean(1), mean(2), mean(3), format!("{with}/{}", a.seeds), mean(4), mean(5), median(&mut near));
+    }
+    let all = || worlds.iter().flat_map(|w| w.2.cities.iter());
+    let (camps, cities, ever) = (all().count(), all().filter(|c| c.peak_stage == 4).count(), all().filter(|c| c.great_at.is_some()).count());
+    println!("Of {camps} camps ever founded, {cities} became cities ({:.1}%) and {ever} great cities ({:.1}%)",
+        100.0 * cities as f64 / camps as f64, 100.0 * ever as f64 / camps as f64);
+    for (what, g) in [("town", 3), ("city", 4)] {
+        let mut first: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.reached[g]).min()).map(|t| t / day).collect();
+        let mut age: Vec<u64> = all().filter_map(|c| Some((c.reached[g]? - c.founded_at) / day)).collect();
+        println!("First {what} on day {}, typical age of a new {what} {} days (medians)", median(&mut first), median(&mut age));
+    }
+    let mut first: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.great_at).min()).map(|t| t / day).collect();
+    let mut age: Vec<u64> = all().filter_map(|c| Some((c.great_at? - c.founded_at) / day)).collect();
+    println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
+    let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;
+    println!("Raids per world {:.0} ({:.0} won)", sum(|t| t.raids_sent), sum(|t| t.raids_won));
+    Ok(())
+}
+
 fn row(name: &str, people: String, v: [f64; 11]) {
     let v = v.map(|x| if x.fract() == 0.0 { format!("{x}") } else { format!("{x:.1}") });
     println!("{name:>5} {people:>7}  {:>5} {:>6} {:>7} {:>4} {:>4} {:>4} | {:>4} {:>7} {:>5} {:>6} {:>6}",
@@ -171,7 +243,7 @@ fn main() {
         let a = args()?;
         let text = std::fs::read_to_string(&a.config).map_err(|e| format!("cannot read {}: {e}", a.config))?;
         let cfg = Config::parse(&text)?;
-        if a.stress { stress(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
+        if a.stress { stress(&a, cfg) } else if a.great { great(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
     };
     if let Err(e) = go() {
         eprintln!("{e}");
