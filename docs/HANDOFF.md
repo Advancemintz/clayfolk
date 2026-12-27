@@ -369,6 +369,8 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **Built:** `city/walls.rs` in the core counts how much of a wall is up and what it is made of. The mod decides where it stands: `Wall.java` (looks and pathfinding), `Ring.java` (one city's wall), `Walls.java` (building it) and `LongWall.java`. Long walls are built in 24-block legs, only near players. Heights are lower than proposed below: 1/2, 3/4, 1 1/4 and 1 1/2 blocks, about three soldiers tall at most. **Not built:** signal fires, patrols, tolls, closing gates, and siege tools other than giants. Balance numbers have defaults in `config.rs` until `[walls]` is added to `balance.toml`.
 
+**Streets and roads, also built:** Java only, since they cost no clay. `Road.java` is one stretch (looks and laying), `Roads.java` decides where they go, and `Highway.java` saves the road between two settlements in 24-block legs. Road blocks are mini blocks with the `path` block state, which goes off when a player edits one. Buildings avoid them, and walls leave an opening for them.
+
 | Stage | Wall | Height |
 |---|---|---|
 | Settlement | Stick fence | 0.5 block |

@@ -68,7 +68,7 @@ final class Walls {
         if (behind > 0 && (hurry || now % 20 == 0)) {
             for (int i = 0; i < (hurry ? PER_TICK : 1); i++) {
                 Wall.Column next = ring.columns.get(ring.done);
-                if (!crossed(next) && !Wall.raise(level, ring.tier, next, stuff(s, s.folk(), ring.tier), !hurry)) break;
+                if (!crossed(level, next) && !Wall.raise(level, ring.tier, next, stuff(s, s.folk(), ring.tier), !hurry)) break;
                 ring.done++;
             }
         }
@@ -91,7 +91,8 @@ final class Walls {
     }
 
     /** Soldiers keep the paths they already use. */
-    private boolean crossed(Wall.Column c) {
+    private boolean crossed(ServerLevel level, Wall.Column c) {
+        if (Road.is(level.getBlockState(c.pos()))) return true;
         double x = c.pos().getX() + 0.5, z = c.pos().getZ() + 0.5;
         for (Site s : cities.sites()) {
             if (s.distanceTo(x, z) > 300) continue;
@@ -188,7 +189,17 @@ final class Walls {
             List<BlockPos> way = Wall.straighten(path);
             List<Wall.Column> wall = Wall.join(way, true);
             for (int i = 1; i < corners.size(); i += 2) Wall.tower(wall, closest(way, corners.get(i)));
-            for (int i = 0; i < corners.size(); i += 4) Wall.gate(wall, closest(way, corners.get(i)));
+            for (int i = 0; i < corners.size(); i += 4) {
+                int at = closest(way, corners.get(i));
+                // Where there is a road already, the gate goes there.
+                for (int k = 0; k <= 16; k++) {
+                    int j = Math.floorMod(at + (k % 2 == 0 ? k / 2 : -k / 2 - 1), way.size());
+                    if (!Road.is(land.level.getBlockState(way.get(j)))) continue;
+                    at = j;
+                    break;
+                }
+                Wall.gate(wall, at);
+            }
             return wall;
         }
 
@@ -286,7 +297,7 @@ final class Walls {
     }
 
     private void put(ServerLevel level, Site home, int faction, Wall.Column c, int tries) {
-        if (!Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(c)) return;
+        if (!Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(level, c)) return;
         if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), false) && tries < 200) {
             todo.add(() -> put(level, home, faction, c, tries + 1));
         }

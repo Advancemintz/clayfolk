@@ -18,7 +18,8 @@ final class ClaySave extends SavedData {
             BlockPos.CODEC.fieldOf("origin").forGetter(s -> s.origin),
             Site.CODEC.listOf().fieldOf("sites").forGetter(s -> s.sites),
             Pit.CODEC.listOf().fieldOf("pits").forGetter(s -> s.pits),
-            LongWall.CODEC.listOf().optionalFieldOf("long_walls", List.of()).forGetter(s -> s.longWalls)).apply(i, ClaySave::new));
+            LongWall.CODEC.listOf().optionalFieldOf("long_walls", List.of()).forGetter(s -> s.longWalls),
+            Highway.CODEC.listOf().optionalFieldOf("roads", List.of()).forGetter(s -> s.roads)).apply(i, ClaySave::new));
     static final SavedDataType<ClaySave> TYPE = new SavedDataType<>(MiniContent.id("cities"), ClaySave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     byte[] core;
@@ -27,17 +28,19 @@ final class ClaySave extends SavedData {
     final List<Site> sites;
     final List<Pit> pits;
     final List<LongWall> longWalls;
+    final List<Highway> roads;
 
     private ClaySave() {
-        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of());
+        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of(), List.of());
     }
 
-    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls) {
+    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads) {
         this.core = new byte[core.remaining()];
         core.duplicate().get(this.core);
         this.origin = origin;
         this.sites = new ArrayList<>(sites);
         this.pits = new ArrayList<>(pits);
         this.longWalls = new ArrayList<>(longWalls);
+        this.roads = new ArrayList<>(roads);
     }
 }

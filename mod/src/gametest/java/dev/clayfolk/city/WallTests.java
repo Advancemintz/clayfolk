@@ -30,7 +30,7 @@ public final class WallTests {
     private long clock;
 
     /** Open country far from the other tests, with its chunks loaded. Returns the first open block in the middle. */
-    private static BlockPos country(GameTestHelper test, int x, int z, int reach) {
+    static BlockPos country(GameTestHelper test, int x, int z, int reach) {
         ServerLevel level = test.getLevel();
         for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) {
             for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) {
@@ -41,21 +41,21 @@ public final class WallTests {
         return new BlockPos(x, Ground.top(level, x, z), z);
     }
 
-    private static Site site(BlockPos at) {
-        return new Site(-7, 1, at, 0, 0, List.of(), 0, false, "", Map.of(), List.of(), List.of());
+    static Site site(BlockPos at) {
+        return new Site(-7, 1, at, 0, 0, List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
     }
 
-    private static CoreView.City city(int tier, int percent) {
+    static CoreView.City city(int tier, int percent) {
         return new CoreView.City(-7, 1, 0, 0, tier, 30, 0, 0, 0, 0, true, null, List.of(), List.of(), List.of(),
                 new CoreView.Wall(tier, percent, 100, 0, 0), Map.of());
     }
 
-    private static void fill(ServerLevel level, BlockPos from, int dx, int dy, int dz, Block b) {
+    static void fill(ServerLevel level, BlockPos from, int dx, int dy, int dz, Block b) {
         for (BlockPos p : BlockPos.betweenClosed(from, from.offset(dx - 1, dy - 1, dz - 1))) level.setBlock(p, b.defaultBlockState(), Block.UPDATE_ALL);
     }
 
     /** Every block nearby that is not air or a piece of wall. */
-    private static Map<BlockPos, BlockState> snapshot(ServerLevel level, BlockPos at, int r) {
+    static Map<BlockPos, BlockState> snapshot(ServerLevel level, BlockPos at, int r) {
         Map<BlockPos, BlockState> out = new HashMap<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -2, -r), at.offset(r, 6, r))) {
             BlockState s = level.getBlockState(p);
@@ -64,14 +64,14 @@ public final class WallTests {
         return out;
     }
 
-    private static Set<BlockPos> minis(ServerLevel level, BlockPos at, int r) {
+    static Set<BlockPos> minis(ServerLevel level, BlockPos at, int r) {
         Set<BlockPos> out = new HashSet<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -2, -r), at.offset(r, 6, r))) if (level.getBlockState(p).is(MiniContent.MINI_BLOCK)) out.add(p.immutable());
         return out;
     }
 
     /** Runs the builders until they are done, and returns the slowest turn in milliseconds. */
-    private static double build(GameTestHelper test, Runnable turn, BooleanSupplier done) {
+    static double build(GameTestHelper test, Runnable turn, BooleanSupplier done) {
         double slowest = 0;
         for (int i = 0; i < 2000; i++) {
             if (done.getAsBoolean()) return slowest;
@@ -79,12 +79,12 @@ public final class WallTests {
             turn.run();
             slowest = Math.max(slowest, (System.nanoTime() - t) / 1e6);
         }
-        test.fail("the wall never got finished");
+        test.fail("it never got finished");
         return slowest;
     }
 
     /** Whether a soldier can walk from the middle to {@code far} blocks away, with the gates open or shut. */
-    private static boolean out(ServerLevel level, Site s, int far, boolean open) {
+    static boolean out(ServerLevel level, Site s, int far, boolean open) {
         Set<Long> shut = new HashSet<>(), seen = new HashSet<>();
         if (!open) for (Wall.Column c : s.ring().columns) if (c.gate()) shut.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         Deque<BlockPos> next = new ArrayDeque<>(List.of(s.center));
@@ -92,7 +92,7 @@ public final class WallTests {
             BlockPos p = next.poll();
             if (s.distanceTo(p.getX(), p.getZ()) > far) return true;
             for (BlockPos q : List.of(p.north(), p.east(), p.south(), p.west())) {
-                boolean clear = level.getBlockState(q).isAir() && !shut.contains(Wall.key(q.getX(), q.getZ()));
+                boolean clear = (level.getBlockState(q).isAir() || Road.is(level.getBlockState(q))) && !shut.contains(Wall.key(q.getX(), q.getZ()));
                 if (clear && seen.add(Wall.key(q.getX(), q.getZ()))) next.add(q);
             }
         }

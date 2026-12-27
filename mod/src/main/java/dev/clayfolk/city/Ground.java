@@ -32,12 +32,12 @@ public final class Ground {
         return NONE;
     }
 
-    /** No trunk or player's block standing on this spot. */
+    /** No trunk or player's block standing on this spot. Roads do not count. */
     static boolean clear(Level level, int x, int y, int z, int height) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int i = 0; i < height; i++) {
             BlockState s = level.getBlockState(p.set(x, y + i, z));
-            if (!s.isAir() && !s.canBeReplaced()) return false;
+            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s)) return false;
             if (!s.getFluidState().isEmpty()) return false;
         }
         return true;

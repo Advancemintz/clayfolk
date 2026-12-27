@@ -149,7 +149,7 @@ public final class Wall {
         for (int up = 0; up < blocks(tier, c); up++) {
             BlockPos p = c.pos.above(up);
             BlockState s = level.getBlockState(p);
-            if (!s.isAir() && !s.canBeReplaced() || !s.getFluidState().isEmpty()) return true;
+            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s) || !s.getFluidState().isEmpty()) return true;
             PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
             if (grid.isEmpty()) continue;
             level.setBlock(p, MiniContent.MINI_BLOCK.defaultBlockState(), FLAGS);
@@ -175,6 +175,7 @@ public final class Wall {
 
     private static void take(ServerLevel level, int tier, Column c, IntUnaryOperator percent, RandomSource random) {
         if (c.gate()) return;
+        if (Road.is(level.getBlockState(c.pos))) return; // a road came through here
         for (int up = 0; up < blocks(tier, c); up++) {
             if (!(level.getBlockEntity(c.pos.above(up)) instanceof MiniBlockEntity m)) continue;
             Piece[] ours = pieces(tier, c, up, k -> Blocks.CLAY), left = new Piece[PieceGrid.CELLS];
@@ -197,12 +198,14 @@ public final class Wall {
     /** Finds places for walls, remembering what it has looked at. Good for one plan. */
     static final class Surveyor {
         private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-        private final Level level;
+        final Level level;
         private final Map<Long, Integer> floors = new HashMap<>();
         /** Columns already spoken for. */
         final Set<Long> taken = new HashSet<>();
         /** Pieces of our own wall it may touch. It keeps away from all others. */
         final Set<Long> joins = new HashSet<>();
+        /** Only for walking on: it needs little headroom, and may pass right beside the city's own buildings. */
+        boolean narrow;
         private final Keep keep;
 
         /** Whether a spot may be used at all, and how unwelcome it is. Below 0 means never. */
@@ -223,13 +226,14 @@ public final class Wall {
         private int look(int x, int z) {
             if (keep.cost(x, z) < 0 || !Ground.loaded(level, x, z)) return Ground.NONE;
             int y = Ground.top(level, x, z);
-            if (y == Ground.NONE || !Ground.clear(level, x, y, z, ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z)))) return Ground.NONE;
+            if (y == Ground.NONE || !Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z)))) return Ground.NONE;
             for (int[] d : SIDES) {
                 if (joins.contains(key(x + d[0], z + d[1]))) continue;
                 if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
                 for (int up = 0; up < 2; up++) {
                     BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));
-                    boolean wild = s.isAir() || s.canBeReplaced() || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS);
+                    boolean wild = s.isAir() || s.canBeReplaced() || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS)
+                            || Road.is(s) || narrow && s.is(MiniContent.MINI_BLOCK);
                     if (!wild) return Ground.NONE;
                 }
             }

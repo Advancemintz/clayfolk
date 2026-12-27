@@ -60,6 +60,18 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Walls help defenders against soldiers but not against giants. Raiders who win leave a hole, which gets mended.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
+They wear paths into the ground, from the fire to every door and out to their clay pits:
+
+| Stage | Streets |
+|---|---|
+| Camp, settlement | Trampled earth |
+| Village | Gravel with earth at the edges |
+| Town, city | Raised stone on a gravel bed, in their own stone |
+
+- Each settlement also has a road to the nearest other one within 1,000 blocks, whoever lives there. It appears as you travel along it, and is as good as the poorer of the two can manage.
+- Paths lie on top of the ground and never replace it or anything you built. If you dig a bit up or change it, they leave it that way.
+- Paths cost no clay. Trails to clay pits stay gravel at best, and roads stop at water.
+
 | Command | What it does |
 |---|---|
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
@@ -69,6 +81,7 @@ They also wall in their cities, at their own size. A better stage brings a bette
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
+| `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
 | `/clayfolk village` | Builds the sample village |
 
 All but the first need cheats.

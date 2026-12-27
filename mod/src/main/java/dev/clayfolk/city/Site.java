@@ -66,7 +66,8 @@ public final class Site {
             Codec.STRING.optionalFieldOf("mural", "").forGetter(s -> s.mural),
             Codec.unboundedMap(BuiltInRegistries.BLOCK.byNameCodec(), Codec.INT).fieldOf("donated").forGetter(s -> s.donated),
             Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers)),
-            Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings)).apply(i, Site::new));
+            Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings),
+            Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets)).apply(i, Site::new));
 
     public final int city;
     public final int faction;
@@ -85,14 +86,18 @@ public final class Site {
     final Set<String> volunteers;
     /** The wall, last. Before it comes an older one still being taken down. */
     public final List<Ring> rings;
+    /** Paths around the fire, to doors and to clay pits. */
+    public final List<Road> streets;
 
     // Not saved.
     long hiddenFrom, hiddenUntil;
     final Map<Integer, Route> routes = new HashMap<>();
     boolean raining;
+    /** At least this kind of street, whatever the stage. */
+    int paved;
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
-         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings) {
+         String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
         this.city = city;
         this.faction = faction;
         this.center = center;
@@ -105,6 +110,7 @@ public final class Site {
         this.donated = new HashMap<>(donated);
         this.volunteers = new HashSet<>(volunteers);
         this.rings = new ArrayList<>(rings);
+        this.streets = new ArrayList<>(streets);
     }
 
     public Faction folk() {

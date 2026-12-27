@@ -60,7 +60,7 @@ final class Builder {
             }
         }
         if (best == null) return null; // all water: they stay out of sight
-        return new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of());
+        return new Site(city.id(), city.faction(), best, city.x(), city.z(), List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
     }
 
     /** Adds what is missing. Slowly when watched, quickly when catching up. */
@@ -133,6 +133,12 @@ final class Builder {
 
     /** The nearest open spot, with its door towards the hearth. */
     private static Site.Building place(ServerLevel level, Site site, String plan, double from) {
+        // Not on a street, unless there is nowhere else.
+        Site.Building b = place(level, site, plan, from, true);
+        return b != null ? b : place(level, site, plan, from, false);
+    }
+
+    private static Site.Building place(ServerLevel level, Site site, String plan, double from, boolean clear) {
         Blueprint bp = Blueprint.get(plan);
         RandomSource random = RandomSource.create(site.center.asLong() * 31 + site.buildings.size());
         double start = random.nextDouble() * Math.PI * 2;
@@ -144,7 +150,7 @@ final class Builder {
                 int turns = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
                 int w = bp.blocksX(turns), d = bp.blocksZ(turns);
                 int x = site.center.getX() + (int) Math.round(dx - w / 2.0), z = site.center.getZ() + (int) Math.round(dz - d / 2.0);
-                int y = fits(level, site, x, z, w, d, (bp.height() + 3) / 4);
+                int y = fits(level, site, x, z, w, d, (bp.height() + 3) / 4, clear);
                 if (y != Ground.NONE) return new Site.Building(plan, new BlockPos(x, y, z), turns, 0);
             }
         }
@@ -152,7 +158,7 @@ final class Builder {
     }
 
     /** The floor height for a building here, or NONE. */
-    private static int fits(ServerLevel level, Site site, int x, int z, int w, int d, int height) {
+    private static int fits(ServerLevel level, Site site, int x, int z, int w, int d, int height, boolean clear) {
         BlockPos c = site.center;
         if (c.getX() >= x - 2 && c.getX() <= x + w + 1 && c.getZ() >= z - 2 && c.getZ() <= z + d + 1) return Ground.NONE;
         for (Site.Building b : site.buildings) {
@@ -167,7 +173,7 @@ final class Builder {
             for (int dz = 0; dz < d; dz++) {
                 if (!Ground.loaded(level, x + dx, z + dz)) return Ground.NONE;
                 int y = Ground.top(level, x + dx, z + dz);
-                if (y == Ground.NONE) return Ground.NONE;
+                if (y == Ground.NONE || clear && Road.is(level.getBlockState(new BlockPos(x + dx, y, z + dz)))) return Ground.NONE;
                 low = Math.min(low, y);
                 high = Math.max(high, y);
             }
@@ -247,16 +253,17 @@ final class Builder {
 
     private static boolean free(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
-        return (s.isAir() || s.canBeReplaced()) && s.getFluidState().isEmpty();
+        return (s.isAir() || s.canBeReplaced() || Road.is(s)) && s.getFluidState().isEmpty();
     }
 
     /** False only if a player is in the way right now. Blocked cells are skipped for good. */
     private static boolean put(ServerLevel level, Cell cell, Piece piece) {
         BlockState s = level.getBlockState(cell.block());
-        boolean mini = s.is(MiniContent.MINI_BLOCK);
+        boolean road = Road.is(s), mini = s.is(MiniContent.MINI_BLOCK) && !road;
         if (!mini && !free(level, cell.block())) return true;
         AABB box = new AABB(cell.block()).inflate(0.1);
         for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return false;
+        if (road) level.removeBlock(cell.block(), false);
         if (!mini) level.setBlock(cell.block(), MiniContent.MINI_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         if (level.getBlockEntity(cell.block()) instanceof MiniBlockEntity m && m.grid().get(cell.x(), cell.y(), cell.z()) == null) {
             m.setGrid(m.grid().with(cell.x(), cell.y(), cell.z(), piece));
@@ -288,6 +295,7 @@ final class Builder {
             }
         }
         Walls.decay(level, site, random);
+        Roads.decay(level, site, random);
         if (level.getBlockState(site.center).is(FolkContent.HEARTH)) level.removeBlock(site.center, false);
     }
 }

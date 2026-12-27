@@ -76,6 +76,7 @@ public final class Cities {
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
+    private final Roads roads = new Roads(this);
 
     // ---- Starting, stopping and saving ----
 
@@ -151,6 +152,7 @@ public final class Cities {
         director.clear();
         wildlife.clear();
         walls.clear();
+        roads.clear();
         raining = false;
         ticks = spent = slowest = 0;
         lastDaytime = -1;
@@ -229,6 +231,7 @@ public final class Cities {
                 if (c == null || !c.alive() || s.ruin || !loaded(s.center, Builder.RADIUS)) continue;
                 Builder.work(level, s, c);
                 walls.work(level, s, c, now);
+                roads.work(level, s, c, now);
                 if (now % 10 == 5) route(s, c);
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
@@ -238,6 +241,7 @@ public final class Cities {
             director.tick();
             wildlife.tick(level);
             walls.tick();
+            roads.tick(level, save.roads);
         } catch (IllegalStateException e) {
             pause(e.getMessage(), e);
         }
@@ -289,6 +293,7 @@ public final class Cities {
         settle(players);
         dig();
         walls.extend(level, save.longWalls, view.longWalls());
+        roads.extend(level, save.roads, view.all());
         weather();
         for (ServerPlayer p : players) send(p);
         sent.keySet().removeIf(id -> level.getPlayerByUUID(id) == null);
@@ -516,6 +521,15 @@ public final class Cities {
         }
         if (to < 0) cityAct("wall", city, "tier", tier);
         else cityAct("wall", city, "tier", tier, "to", to);
+        return true;
+    }
+
+    /** For trying things out: the nearest city gets at least this kind of street. */
+    public boolean pave(double x, double z, int tier) {
+        BlockPos at = nearestCamp(x, z, 200);
+        Site s = at == null ? null : site(cityAt(at));
+        if (s == null) return false;
+        s.paved = tier;
         return true;
     }
 

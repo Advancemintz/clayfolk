@@ -92,6 +92,7 @@ public final class ChiselItem extends Item {
         Piece piece = mini.grid().get(cell.x(), cell.y(), cell.z());
         if (piece == null) return false;
         level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, cell.block(), Block.getId(piece.material().defaultBlockState()));
+        MiniBlock.claim(level, cell.block());
         mini.setGrid(mini.grid().with(cell.x(), cell.y(), cell.z(), null));
         if (!player.hasInfiniteMaterials()) Block.popResource(level, cell.block(), PieceItem.stack(piece, 1));
         return true;

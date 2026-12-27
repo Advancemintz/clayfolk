@@ -27,6 +27,10 @@ public final class Route {
         for (int i = 1; i < at.length; i++) at[i] = at[i - 1] + points.get(i).distanceTo(points.get(i - 1));
     }
 
+    List<Vec3> points() {
+        return points;
+    }
+
     public Vec3 end() {
         return points.getLast();
     }
