@@ -61,6 +61,27 @@ fn walls_grow_with_the_city_and_reach_for_friends() {
     assert!(w.cities.iter().any(|c| c.wall().links.iter().any(|l| l.pieces >= l.total)), "none finished");
 }
 
+/// Whatever the state of the old wall, and even with little clay to spare.
+#[test]
+fn every_city_starts_on_a_great_wall() {
+    let mut cities = 0;
+    for seed in 500..506 {
+        let mut w = world(seed);
+        for day in 1..=200 {
+            w.run_until(day * DAY);
+            for c in w.cities.iter().filter(|c| c.stage == 4) {
+                let since = w.now - c.reached[4].unwrap();
+                if since < 5 * DAY {
+                    continue;
+                }
+                assert!(c.wall().tier == 4 && c.wall().pieces > 0, "seed {seed}, city {} after {} days: {:?}", c.id, since / DAY, c.wall());
+                cities += (since < 6 * DAY) as u32;
+            }
+        }
+    }
+    assert!(cities > 20, "only {cities} cities");
+}
+
 #[test]
 fn donated_stone_and_wood_go_into_the_wall() {
     let built = |stone, wood, days| {

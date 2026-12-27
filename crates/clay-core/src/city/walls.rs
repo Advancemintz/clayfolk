@@ -1,6 +1,7 @@
 //! City walls. The core counts how much of a wall is up; the game decides
 //! where it stands. A better stage brings a better wall, partly made from the
-//! old one. A city whose ring is finished builds on towards its friends.
+//! old one. A new city starts on its great wall at once, whatever state the old
+//! one is in. A city whose ring is finished builds on towards its friends.
 //!
 //! Walls are counted in visible pieces. One piece of clay makes several, since
 //! most of a wall is earth and stone from nearby. A donated piece makes one.
@@ -49,6 +50,10 @@ impl Wall {
     fn need(&self, w: &Walls) -> i64 {
         (self.ring(w) - self.pieces).max(0) + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
     }
+    /// The first part of a great wall, which does not wait for a full store.
+    fn starting(&self, w: &Walls) -> bool {
+        self.tier == CITY && self.pieces * 100 < self.ring(w) * w.start_percent
+    }
     /// How much harder it makes the city to take, in percent.
     fn guard(&self, w: &Walls) -> i64 {
         if self.tier == 0 { 0 } else { w.defense_percent[self.tier] * self.pieces.min(self.ring(w)) / self.ring(w) }
@@ -63,7 +68,8 @@ impl City {
     /// Once a day: plans a better wall, or a longer one.
     pub(super) fn consider_wall(&mut self, cfg: &Config) {
         let w = &cfg.walls;
-        if !self.wall.finished(w) {
+        let great = self.stage == CITY && self.wall.tier < CITY;
+        if !great && !self.wall.finished(w) {
             return;
         }
         if self.stage > self.wall.tier && w.pieces[self.stage] > 0 {
@@ -102,7 +108,7 @@ impl City {
         }
         let load = (need + PER_CLAY - 1) / PER_CLAY;
         let days = cfg.clay.lookahead_days[self.stage];
-        let plenty = self.stock * 100 / w.store_percent.max(1) >= self.storage(cfg)
+        let plenty = (self.wall.starting(w) || self.stock * 100 / w.store_percent.max(1) >= self.storage(cfg))
             && self.stock - load >= self.reserve(cfg)
             && self.prospects(cfg, days) - load >= self.upkeep(cfg, self.pop, days);
         if !plenty {
