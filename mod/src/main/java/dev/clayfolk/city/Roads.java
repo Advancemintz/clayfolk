@@ -19,6 +19,8 @@ import net.minecraft.world.phys.Vec3;
 final class Roads {
     static final int LEG = 24;
     private static final int SIGHT = 112, PER_TICK = 4, REACH = 1000;
+    /** Ticks between looking one street over for holes. */
+    static final int MEND = 60;
     /** Roads run beside the straight line, to leave room for a long wall on it. */
     private static final int ASIDE = 5;
 
@@ -68,6 +70,11 @@ final class Roads {
             }
         }
         if (now % 10 == 2) plan(level, s, tier);
+        if (now % MEND == 7 && !s.siege && !s.streets.isEmpty()) {
+            Road r = s.streets.get((int) (now / MEND % s.streets.size()));
+            BlockPos filled = r.mend(level, s.folk(), p -> s.buildings.stream().anyMatch(b -> b.covers(p)) || s.walls().stream().anyMatch(w -> w.columns.stream().anyMatch(c -> !c.gate() && c.pos().getX() == p.getX() && c.pos().getZ() == p.getZ())));
+            if (filled != null) for (Road other : s.streets) if (other != r) other.join(level, s.folk(), filled);
+        }
     }
 
     /** Works out one more street: first around the fire, then to each door, then to the pits. */
