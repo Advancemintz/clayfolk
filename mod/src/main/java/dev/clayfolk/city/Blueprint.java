@@ -70,7 +70,7 @@ public record Blueprint(int width, int depth, int height, List<Part> parts, List
     private static final Map<String, Blueprint> ALL = new ConcurrentHashMap<>();
 
     public static Blueprint get(String name) {
-        return ALL.computeIfAbsent(name, n -> TreeHome.is(n) ? TreeHome.of(n).draw() : Marvel.is(n) ? Marvel.of(n).draw() : read(n));
+        return ALL.computeIfAbsent(name, n -> TreeHome.is(n) ? TreeHome.of(n).draw() : Bridge.is(n) ? Bridge.of(n).draw() : Marvel.is(n) ? Marvel.of(n).draw() : read(n));
     }
 
     private static Blueprint read(String name) {

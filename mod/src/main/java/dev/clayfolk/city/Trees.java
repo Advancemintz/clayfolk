@@ -142,7 +142,7 @@ final class Trees {
         return s.is(BlockTags.SUBSTRATE_OVERWORLD) || s.is(BlockTags.DIRT) || s.is(BlockTags.MUD);
     }
 
-    private static boolean grown(BlockState s) {
+    static boolean grown(BlockState s) {
         return s.isAir() || s.canBeReplaced() || leaf(s) || s.is(BlockTags.LOGS) || soil(s) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.SAND)
                 || s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty() && !s.hasBlockEntity() && s.getFluidState().isEmpty();
     }

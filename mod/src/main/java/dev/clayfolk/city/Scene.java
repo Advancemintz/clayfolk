@@ -24,8 +24,18 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null);
     }
 
-    /** Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but one has a view. */
-    public record Door(Vec3 at, List<Vec3> way, boolean watch) {
+    /**
+     * Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but one
+     * has a view. {@code visit} leads from there over a bridge to the neighbours, if there is one.
+     */
+    public record Door(Vec3 at, List<Vec3> way, boolean watch, List<Vec3> visit) {
+        Door(Vec3 at, List<Vec3> way, boolean watch) {
+            this(at, way, watch, List.of());
+        }
+
+        /** Ticks they stay with the neighbours, and at least between two visits. */
+        private static final int STAY = 300, BETWEEN = 900;
+
         /** Blocks a tick. */
         private static final double CLIMB = 0.07;
 
@@ -60,6 +70,33 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             return new Pose(at.x, at.y, at.z, Act.HIDDEN, Carry.NONE);
         }
 
+        /** Keeping a lookout since {@code since}, and going to see the neighbours now and then. They are back before dusk. */
+        private Pose lookout(Soldier s, long now, long morning, double since) {
+            if (visit.isEmpty()) return view();
+            double over = 0;
+            for (int i = 1; i < visit.size(); i++) over += visit.get(i).distanceTo(visit.get(i - 1));
+            over /= CLIMB;
+            double each = over * 2 + STAY + BETWEEN, first = morning + 600 + Math.floorMod(s.hash(16), (int) each);
+            double begun = first + Math.floor((now - first) / each) * each, t = now - begun;
+            if (begun < first || begun < since || begun + over * 2 + STAY > morning + WORK || t >= over * 2 + STAY) return view();
+            if (t >= over && t < over + STAY) {
+                Vec3 p = visit.getLast();
+                return new Pose(p.x, p.y, p.z, Act.WATCH, Carry.NONE);
+            }
+            double left = (t < over ? t : over * 2 + STAY - t) * CLIMB;
+            for (int i = 1; i < visit.size(); i++) {
+                Vec3 from = visit.get(i - 1), to = visit.get(i);
+                double d = to.distanceTo(from);
+                if (left < d) {
+                    Vec3 p = from.lerp(to, left / d);
+                    return new Pose(p.x, p.y, p.z, Act.CROSS, Carry.NONE);
+                }
+                left -= d;
+            }
+            Vec3 p = visit.getLast();
+            return new Pose(p.x, p.y, p.z, Act.CROSS, Carry.NONE);
+        }
+
         private Pose view() {
             Vec3 p = way.get(way.size() - 2);
             return new Pose(p.x, p.y, p.z, Act.WATCH, Carry.SPYGLASS);
@@ -78,11 +115,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     public enum Act {
         WALK, IDLE, DIG, BUILD, HIDDEN,
         /** Up in a tree: on the way, and looking out. */
-        CLIMB, WATCH;
+        CLIMB, WATCH,
+        /** On a bridge between two trees. */
+        CROSS;
 
         /** Not on the ground, so the height is exact. */
         public boolean aloft() {
-            return this == CLIMB || this == WATCH;
+            return this == CLIMB || this == WATCH || this == CROSS;
         }
     }
 
@@ -213,7 +252,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     private static boolean looksOut(Soldier s, Door tree) {
-        return tree.watch && Math.floorMod(s.hash(15), 4) == 0;
+        return tree.watch && Math.floorMod(s.hash(15), tree.visit.isEmpty() ? 4 : 2) == 0;
     }
 
     /** They come down in the morning, except for a few who keep a lookout from up there. */
@@ -222,8 +261,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean slept = s.since() < morning;
         if (slept && out < 0) return tree.pose(inside);
         if (looksOut(s, tree)) {
-            if (slept) return out < inside - tree.toView() ? tree.pose(inside - out - 0.01) : tree.view();
-            return now - s.since() < TO_DOOR + tree.toView() ? hide(s, home, hearth, now, s.since()) : tree.view();
+            if (slept) return out < inside - tree.toView() ? tree.pose(inside - out - 0.01) : tree.lookout(s, now, morning, now - out + inside - tree.toView());
+            return now - s.since() < TO_DOOR + tree.toView() ? hide(s, home, hearth, now, s.since()) : tree.lookout(s, now, morning, s.since() + TO_DOOR + tree.toView());
         }
         if (slept && out < inside) return tree.pose(inside - out - 0.01);
         Pose to = stroll(s, now, cx, cy, cz);
@@ -291,6 +330,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 b.writeBoolean(d.watch);
                 b.writeVarInt(d.way.size());
                 d.way.forEach(v -> vec(b, v));
+                b.writeVarInt(d.visit.size());
+                d.visit.forEach(v -> vec(b, v));
             }
         }
         b.writeVarInt(routes.size());
@@ -329,7 +370,9 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 boolean watch = b.readBoolean();
                 List<Vec3> in = new ArrayList<>();
                 for (int j = Math.min(b.readVarInt(), 128); j > 0; j--) in.add(vec(b));
-                doors.add(new Door(at, in, watch));
+                List<Vec3> visit = new ArrayList<>();
+                for (int j = Math.min(b.readVarInt(), 128); j > 0; j--) visit.add(vec(b));
+                doors.add(new Door(at, in, watch, visit));
             }
             homes.add(new Home(fire, way, doors));
         }

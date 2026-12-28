@@ -283,7 +283,7 @@ final class Builder {
 
     static void paint(ServerLevel level, Site site) {
         for (Site.Building b : site.buildings) {
-            if (b.plan.startsWith("mural") && !b.finished() && loaded(level, b)) raise(level, site, b, 2, true, Long.MAX_VALUE);
+            if ((b.plan.startsWith("mural") || Bridge.is(b.plan)) && !b.finished() && loaded(level, b)) raise(level, site, b, 2, true, Long.MAX_VALUE);
         }
     }
 
@@ -333,7 +333,8 @@ final class Builder {
             taken.add(new int[] {c.getX() - 1, c.getZ() - 1, c.getX() + 2, c.getZ() + 2});
             for (Site.Building b : site.buildings) {
                 int x = b.corner.getX(), z = b.corner.getZ();
-                if (Math.abs(x - c.getX()) > SIDE || Math.abs(z - c.getZ()) > SIDE) continue;
+                // There is room below a bridge.
+                if (Math.abs(x - c.getX()) > SIDE || Math.abs(z - c.getZ()) > SIDE || Bridge.is(b.plan)) continue;
                 taken.add(new int[] {x, z, x + b.blueprint().blocksX(b.turns), z + b.blueprint().blocksZ(b.turns)});
             }
         }
@@ -410,6 +411,7 @@ final class Builder {
     static boolean set(ServerLevel level, Site site, Site.Building b, int index, Map<BlockPos, PieceGrid> changed, boolean noisy) {
         Blueprint.Part part = b.blueprint().turned(b.blueprint().parts().get(index), b.turns);
         Cell cell = cell(b, part);
+        if (part.kind() == 'p' && TreeHome.is(b.plan) && Bridges.opens(site, cell)) part = new Blueprint.Part(part.x(), part.y(), part.z(), 's');
         Block material = part.kind() == 't' ? TreeHome.of(b.plan).trunk() : material(site, part.kind());
         if (!put(level, cell, new Piece(material, part.shape()), changed)) return false;
         if (noisy) {
@@ -446,10 +448,14 @@ final class Builder {
         return s.is(BlockTags.LOGS) || s.is(BlockTags.PLANKS);
     }
 
-    /** Fills the gap under a floor on uneven ground. */
+    /** Fills the gap under a floor on uneven ground, or makes room in the trees. */
     static void footing(ServerLevel level, Site site, Site.Building b) {
         if (TreeHome.is(b.plan)) {
             Trees.clear(level, b);
+            return;
+        }
+        if (Bridge.is(b.plan)) {
+            Bridges.clear(level, b);
             return;
         }
         Block material = site.folk().material('b');

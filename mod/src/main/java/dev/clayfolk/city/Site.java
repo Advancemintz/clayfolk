@@ -69,9 +69,9 @@ public final class Site {
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
         }
 
-        /** Drawings and statues, which cost the city no clay, and a wonder, which is paid for by itself. */
+        /** Drawings, statues and bridges, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || wonder();
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridge.is(plan) || wonder();
         }
 
         boolean wonder() {

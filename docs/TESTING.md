@@ -66,6 +66,7 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 cd mod
 CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
 CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest   # a great city; leave the seed out for flat ground
+CLAYFOLK_ONLY=BridgeClientTest ./gradlew runClientGameTest    # bridges between tree homes
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
 CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
@@ -93,6 +94,10 @@ Not done yet. Tick them off as you go.
 | 6 | Start the game on Windows, and on a Mac | `/clayfolk` lists camps and does not say they are paused |
 | 7 | Join a dedicated server with a friend, build and break near a village | You both see the same houses |
 | 8 | Fly over a large village on an ordinary graphics card | It stays smooth |
+
+## Trying tree bridges
+
+`/clayfolk tree bridge` joins two tree homes of the nearest camp at once, if there is room. The camp needs two homes with decks first: `/clayfolk tree ladder`, `stairs`, `string` or `lookout`. Homes up to about ten blocks apart are joined without the command, but it can take a minute. By day, those on the lookout go over to see their neighbors.
 
 ## Trying outposts
 
