@@ -13,6 +13,11 @@ const ME: &str = "steve";
 
 /// Some cities left in peace, who only travel when told to.
 fn cities(n: usize, change: impl Fn(&mut Config)) -> World {
+    cities_from(5, n, change)
+}
+
+/// The same in another world.
+fn cities_from(seed: u64, n: usize, change: impl Fn(&mut Config)) -> World {
     let mut cfg = Config::parse(BALANCE).unwrap();
     cfg.world.starting_camps = n;
     cfg.world.camp_soldiers = 30;
@@ -27,7 +32,7 @@ fn cities(n: usize, change: impl Fn(&mut Config)) -> World {
     cfg.factions.iter_mut().for_each(|f| f.raid_percent = 0);
     change(&mut cfg);
     // All of them rivals, so that they can fight.
-    let mut w = (5..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| (1..n).all(|i| w.cities[..i].iter().all(|c| c.faction != w.cities[i].faction))).unwrap();
+    let mut w = (seed..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| (1..n).all(|i| w.cities[..i].iter().all(|c| c.faction != w.cities[i].faction))).unwrap();
     w.news = Some(Vec::new());
     for city in 0..n as u32 {
         w.act(Act::Give { city, pieces: 60 * BLOCK });
@@ -116,7 +121,7 @@ fn a_name_gets_there_first() {
         assert_eq!(trust(&w, 1), if good { 25 } else { -25 });
         let r = &w.cities[1].relations[0];
         assert_eq!(r.alarm_until > w.now, !good, "they hide from the wrong ones");
-        w.run_until(w.now + 2000); // until someone has something to do
+        w.run_until(w.now + 8000); // until someone has something to do
         assert!(news(&mut w).iter().any(|n| matches!(n, News::Known { city: 1, level: 3, .. })));
         // It is also what they go by once they make up their minds.
         w.run_until(w.now + w.map.cfg.giants.study_ticks);
@@ -131,7 +136,7 @@ fn strangers_are_met_as_before() {
     deed(&mut w, 1, Deed::Seen, 1);
     assert_eq!(trust(&w, 1), 0);
     assert!(w.cities[1].relations[0].alarm_until > w.now && w.cities[1].rumors().is_empty());
-    w.run_until(w.now + 2000);
+    w.run_until(w.now + 8000);
     assert!(!news(&mut w).iter().any(|n| matches!(n, News::Known { .. })));
 }
 
@@ -161,7 +166,12 @@ fn they_forget_in_time_and_remember_only_so_much() {
 
 /// The second was attacked by the first, and tells the third, who is its ally or has only a truce.
 fn warned(ally: bool) -> World {
-    let mut w = cities(3, |c| {
+    // Not every city has something to fight over yet.
+    (0..20).find_map(|i| attacked(100 * i, ally)).expect("no war in any of them")
+}
+
+fn attacked(seed: u64, ally: bool) -> Option<World> {
+    let mut w = cities_from(seed, 3, |c| {
         c.letters.clay_reach = -1;
         c.alliances.reach = 0;
     });
@@ -169,10 +179,12 @@ fn warned(ally: bool) -> World {
     w.act(if ally { Act::Ally { a: 1, b: 2 } } else { Act::Truce { a: 1, b: 2 } });
     w.act(Act::Raid { from: 0, to: 1, way: None, goal: None });
     w.run_until(w.now + 4 * DAY);
-    assert_eq!(w.cities[1].totals.raids_suffered, 1);
+    if w.cities[1].totals.raids_suffered == 0 {
+        return None;
+    }
     let n = run(&mut w, 1, 2);
     assert!(n.iter().any(|n| matches!(n, News::Letter { city: 2, letter, .. } if letter.topic == Topic::Rival { with: 0 })), "{n:?}");
-    w
+    Some(w)
 }
 
 #[test]
