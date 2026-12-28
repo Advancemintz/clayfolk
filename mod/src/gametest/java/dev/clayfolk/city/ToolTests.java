@@ -18,12 +18,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** Tiny tools, as the game sees them. What they do for the city is tested in the core. */
 public final class ToolTests {
+    /** Far from any time at which another test could frighten the city, as everyone hides then. */
+    private static final long LATER = 240_000_000;
+
     private static Soldier who(int job, int target, Tool tool) {
-        return new Soldier(3, 1, job, target, 8, 1000, 3000, tool == null ? 0 : tool.ordinal() + 1);
+        return new Soldier(3, 1, job, target, 8, LATER + 1000, LATER + 3000, tool == null ? 0 : tool.ordinal() + 1);
     }
 
     private static Scene.Pose at(CoreView.City c, Site s, Soldier it, long now) {
-        return Clayfolk.cities().scene(s, c).pose(it, now);
+        return Clayfolk.cities().scene(s, c).pose(it, LATER + now);
     }
 
     @GameTest
