@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -34,16 +35,18 @@ final class Rack {
             r = null;
         }
         if (r == null) {
-            if (kit.idle().stream().allMatch(n -> n == 0)) return;
-            Vec3 at = place(level, s);
+            if (java.util.Arrays.stream(Tool.values()).allMatch(t -> kit.laidOut(t, 1).isEmpty())) return;
+            Vec3 at = place(level, s, Math.PI, 2);
             if (at == null) return;
             rows.put(s.city, r = new Row(at, new Display[KINDS * MOST]));
         }
         for (Tool t : Tool.values()) {
+            List<Fine> out = kit.laidOut(t, MOST);
             for (int i = 0; i < MOST; i++) {
                 int n = t.ordinal() * MOST + i;
-                boolean want = i < kit.idle().get(t.ordinal());
+                boolean want = i < out.size();
                 if (want && r.up[n] == null) r.up[n] = add(level, r.at, t, n);
+                if (want && r.up[n] instanceof Display.ItemDisplay d && !d.getItemStack().is(out.get(i).item(t))) d.setItemStack(new ItemStack(out.get(i).item(t)));
                 if (!want && r.up[n] != null) {
                     r.up[n].discard();
                     r.up[n] = null;
@@ -53,13 +56,20 @@ final class Rack {
     }
 
     /** Flat ground a few steps from the fire with nothing on it, and not in a doorway. */
-    private static Vec3 place(ServerLevel level, Site s) {
-        for (int d = 2; d < 7; d++) {
+    static Vec3 place(ServerLevel level, Site s, double turn, int from) {
+        return place(level, s, turn, from, at -> true);
+    }
+
+    /** The same, away from whatever else is laid out, and only where {@code also} says so. */
+    static Vec3 place(ServerLevel level, Site s, double turn, int from, java.util.function.Predicate<Vec3> also) {
+        for (int d = from; d < from + 7; d++) {
             for (int i = 0; i < 12; i++) {
-                double a = i * Math.PI / 6 + s.city + Math.PI;
+                double a = i * Math.PI / 6 + s.city + turn;
                 int x = (int) Math.floor(s.center.getX() + 0.5 + Math.cos(a) * d), z = (int) Math.floor(s.center.getZ() + 0.5 + Math.sin(a) * d), y = Ground.top(level, x, z);
                 if (s.buildings.stream().anyMatch(b -> Math.hypot(b.doorX() - x - 0.5, b.doorZ() - z - 0.5) < 1.8)) continue;
-                if (y != Ground.NONE && Math.abs(y - s.center.getY()) <= 1 && level.getBlockState(new BlockPos(x, y, z)).isAir()) return new Vec3(x + 0.5, y, z + 0.5);
+                if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 1 || !level.getBlockState(new BlockPos(x, y, z)).isAir()) continue;
+                Vec3 at = new Vec3(x + 0.5, y, z + 0.5);
+                if (also.test(at) && level.getEntitiesOfClass(Display.class, new AABB(at, at).inflate(1, 0.5, 1)).isEmpty()) return at;
             }
         }
         return null;
