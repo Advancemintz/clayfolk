@@ -3,7 +3,7 @@
 
 ## Context
 
-You asked for a plan covering every unbuilt item in "Clayfolk: everything the mod has". `main` has 0.11.0 plus tree homes (PR #7). The walls work (PR #8) is still a draft.
+You asked for a plan covering every unbuilt item in "Clayfolk: everything the mod has". `main` has 0.12.0, with tree homes (PR #7) and walls (PR #8).
 
 Your answers shape the plan:
 - **Order:** small features are mixed in, each before the big feature that needs it. Wonders, then empires, then the colossus stays.

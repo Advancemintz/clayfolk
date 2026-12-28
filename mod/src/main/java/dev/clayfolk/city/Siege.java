@@ -31,7 +31,7 @@ import org.joml.Vector3f;
  * are to lose, the wall holds and the defenders come out to them.
  */
 final class Siege {
-    private static final int RAIDERS = -2, LAST = 1200, BATTER = 120, ROLL = 170, PAUSE = 80;
+    private static final int RAIDERS = -2, LAST = 1200, BATTER = 120, ROLL = 170, PAUSE = 80, ENTER = 300;
     /** Health of those who are to win and to lose. Fighting through a gap is hard, so the difference is large. */
     private static final int STRONG = 40, WEAK = 3;
     /** How far the horse or the guests get before they show what they are. */
@@ -56,7 +56,7 @@ final class Siege {
     private GolemMob big;
     private Horse horse;
     private Stage stage;
-    private long since, began;
+    private long since, began, cleared;
 
     private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n) {
         this.cities = cities;
@@ -282,10 +282,16 @@ final class Siege {
             }
             case FIGHT -> {
                 if (now % 10 == 0) match();
-                if (t > 20 && (theirs.stream().noneMatch(LivingEntity::isAlive) || ours.stream().noneMatch(LivingEntity::isAlive))) {
-                    end();
-                    return false;
+                boolean lost = theirs.stream().noneMatch(LivingEntity::isAlive);
+                if (t <= 20 || !lost && ours.stream().anyMatch(LivingEntity::isAlive)) return true;
+                // If the defenders fell in front of the wall, the winners still have to go in.
+                if (won && !lost && theirs.stream().noneMatch(m -> m.isAlive() && site.fromCenter(m.getX(), m.getZ()) < ring.radius - 4)) {
+                    if (cleared == 0) cleared = now;
+                    walk(theirs, -INSIDE);
+                    if (now - cleared < ENTER) return true;
                 }
+                end();
+                return false;
             }
         }
         return true;
