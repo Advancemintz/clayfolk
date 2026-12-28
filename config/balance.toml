@@ -240,6 +240,20 @@ rob_party = 6
 rob_party_percent = 15
 rob_wait_days = 5
 
+# Runners, and letters that players carry.
+[letters]
+min_people = 12
+reach = 2500
+clay_reach = 600      # clay further from them than this is no use to them
+run_percent = 20      # a day
+wait_days = 3         # between runners from one city
+stay_ticks = 200      # to catch their breath
+trust = 30            # a player needs this much to be given a letter
+hand_days = 2         # between letters handed to players
+carry_days = 4        # before a letter counts as lost
+lost_weight = 2       # of the theft that is held against them, 4 trust each
+opened_percent = 50   # how far an offer of peace is believed with a broken seal
+
 # People shut in behind a rival's wall join the people whose wall it is, or die.
 [boxed]
 patience_ticks = 12000       # half a day for somebody to let them out

@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.12.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.13.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -160,6 +160,29 @@ Rivals fight over clay, but they can also make peace:
 - A city that has run out of clay may break a truce. The other side then turns its envoys away for 40 days.
 - You see a message when you are near, and the city's fire shows who it has a truce with.
 
+Friends trade, and so do rivals during a truce. Each city finds more stone or wood than it needs, and a little of one rare thing.
+
+- Three people carry a load to the other city and bring something back. They swap clay, stone, wood, gunpowder, glowstone, books, gold and copper.
+- Stone and wood go into the wall. A city that still needs a rare thing for its wonder buys it.
+- Rivals without a truce may lie in wait on the open road, up to six of them. Whoever is left after the fight takes the load.
+- If you kill or pick up a carrier, their share drops on the ground.
+
+They also write to each other. A runner brings a friend news of free clay, or of a rival to look out for.
+
+![A letter for you to carry](docs/images/letter.png)
+
+**A city that trusts you may give you a letter to carry.** Someone walks up to you with it. It may be news, or an offer of peace for a rival.
+
+| With a letter | What happens |
+|---|---|
+| Hold it | It points the way, and tells you how far |
+| Right-click the fire it is for | They read it, and both cities like you more for it |
+| Crouch and right-click | You break the seal and read it. They will notice, and an opened offer of peace is only half as likely to be believed |
+| Right-click the fire it came from | They take it back |
+| Keep it more than 4 days | The city gives up on it and trusts you less |
+
+If a rival takes the offer, it gives you its answer to bring home. Without that there is no truce. You can also take a runner's letter by killing or catching them.
+
 | Command | What it does |
 |---|---|
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
@@ -172,6 +195,10 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
 | `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
+| `/clayfolk caravan` | The nearest camp sends a caravan to its neighbour |
+| `/clayfolk robbers` | A rival lies in wait for the nearest camp's caravan |
+| `/clayfolk runner` | The nearest camp sends a runner with a letter to its neighbour |
+| `/clayfolk letter` | The nearest camp gives you a letter to carry |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk grow <districts>` | Makes the nearest camp a city with up to 10 more districts, and the people and clay for them |
 | `/clayfolk tree <kind>` | The nearest camp makes a home in a tree by its fire: `hollow`, `ladder`, `stairs`, `string` or `lookout` |
