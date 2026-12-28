@@ -39,6 +39,11 @@ pub struct CityView<'a> {
     hearts: &'a [super::hearts::Heart],
     /// Diamonds in store and how many an avatar takes, and the player it looks like.
     gems: (i64, i64),
+    /// What the avatar is to bring and how many, the grade of its tools, blocks of stairs down so far, and
+    /// the holes still to be made. Only if there is one at home.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[allow(clippy::type_complexity)]
+    labour: Option<(Option<(avatar::Want, i64)>, usize, i64, [i64; avatar::DIGS])>,
     likeness: Option<&'a str>,
     /// The one being shaped: kind, start, end
     moulding: Option<(usize, u64, u64)>,
@@ -87,6 +92,7 @@ impl City {
             golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains(), g.heart)).collect(),
             hearts: self.hearts(),
             gems: (self.gems, map.cfg.golems.gems),
+            labour: self.avatar().map(|_| (self.avatar_wants(&map.cfg), self.mine.pick, self.labour.stairs, self.labour.owed)),
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),

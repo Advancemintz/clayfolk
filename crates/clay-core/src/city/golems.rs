@@ -158,7 +158,7 @@ impl City {
     }
 
     /// Once a day. A great city that wants an avatar comes across a diamond
-    /// now and then, and one that has an avatar puts it to work.
+    /// now and then.
     pub(super) fn avatar_day(&mut self, cfg: &Config) {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
@@ -166,17 +166,6 @@ impl City {
             && self.gems < g.gems && self.rng.below(g.gem_days) == 0
         {
             self.gems += 1;
-        }
-        let idle = self.avatar().is_some_and(|a| a.engaged <= self.now && a.health * 2 >= g.health[AVATAR]);
-        if idle && !self.marching && self.stock < self.storage(cfg) {
-            // It carries what many soldiers would, from wherever there is most left.
-            let far = self.holdings.iter_mut().filter(|h| h.active).max_by_key(|h| h.ground - h.dig_reserved);
-            if let Some(h) = far {
-                // The diggers close the pit, so the last of it is theirs.
-                let load = (h.ground - h.dig_reserved - crate::BLOCK).min(g.avatar_haul_blocks * crate::BLOCK).max(0);
-                h.ground -= load;
-                self.stock += load;
-            }
         }
     }
 

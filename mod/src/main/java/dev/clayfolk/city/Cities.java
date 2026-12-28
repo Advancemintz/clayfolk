@@ -108,6 +108,7 @@ public final class Cities {
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
+    private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
     private final Map<Integer, Integer> born = new HashMap<>();
@@ -126,6 +127,7 @@ public final class Cities {
             String config = readBalance();
             size = mapSize(config);
             save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
+            labour = new AvatarWork(this, this::cityAct, save.digs);
             boolean fresh = save.core.length == 0;
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
@@ -234,6 +236,7 @@ public final class Cities {
         roads.clear();
         envoys.clear();
         outposts.clear();
+        labour.clear();
         raining = false;
         search = null;
         searcher = null;
@@ -362,6 +365,9 @@ public final class Cities {
             if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
+            pace.lap("dealing with players");
+            labour.tick(level, now);
+            pace.lap("avatars at work");
             pace.lap("dealing with players");
             wildlife.tick(level);
             pace.lap("wildlife");
@@ -1813,6 +1819,14 @@ public final class Cities {
 
     List<Loans.Loan> loans() {
         return save.loans;
+    }
+
+    AvatarWork labour() {
+        return labour;
+    }
+
+    List<Pit> pits() {
+        return save == null ? List.of() : save.pits;
     }
 
     Brigade brigade() {

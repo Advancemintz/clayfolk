@@ -67,6 +67,7 @@ public final class Clayfolk implements ModInitializer {
     public void onInitialize() {
         MiniContent.register();
         FolkContent.register();
+        dev.clayfolk.city.AvatarWork.register();
         Packets.register();
         Placed.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);

@@ -49,6 +49,7 @@ fn grown(seed: u64) -> bool {
     w.map.cfg.trade.reach = 0; // clay only
     w.map.cfg.tools.per_100_people = [0; 3]; // and all of it for homes and walls
     w.map.cfg.posts.least_pieces = i64::MAX;
+    w.map.cfg.avatar.work_ticks = 0; // they would bring stone and wood
     let (mut news, mut whole) = (Vec::new(), false);
     for day in 1..=300 {
         w.run_until(day * DAY);

@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] avatar: AvatarCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
@@ -518,6 +518,25 @@ impl Default for GearCfg {
     }
 }
 
+// What an avatar digs and carries, see `avatar`. This section may be left out of the file too.
+section!(AvatarCfg {
+    work_ticks: i64, trip_ticks: i64, load_blocks: i64, clay_reach: i64, stairs_blocks: [i64; 3], ore_per_1000: [i64; 3], look_again_days: u64,
+});
+
+impl Default for AvatarCfg {
+    fn default() -> Self {
+        AvatarCfg {
+            work_ticks: 10_000,             // a day
+            trip_ticks: 1200,               // there and back, and to unload
+            load_blocks: 2304,              // a player's 36 stacks
+            clay_reach: 2500,               // blocks, for clay that is too far for the others
+            stairs_blocks: [180, 320, 440], // dug on the way down to iron, gold and diamonds
+            ore_per_1000: [65, 15, 13],     // found by digging that many blocks down there, see OreClientTest
+            look_again_days: 3,             // for something there was none of nearby
+        }
+    }
+}
+
 // Their own mines, and what a smith makes from it. This section may be left out of the file too.
 section!(MineCfg {
     people_per_miner: i64, trip_ticks: i64, pick_percent: i64, find: i64, layers: [i64; 3], keep: i64,
@@ -717,6 +736,7 @@ impl Config {
             (self.living.ready_percent >= 0 && (0..100).contains(&self.living.toll_percent), "a toll must leave something of the load"),
             (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
+            (self.avatar.trip_ticks > 0 && self.avatar.load_blocks > 0 && self.avatar.stairs_blocks.iter().all(|n| *n >= 0) && self.avatar.ore_per_1000.iter().all(|n| *n > 0), "an avatar's work must take time and bring something home"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),

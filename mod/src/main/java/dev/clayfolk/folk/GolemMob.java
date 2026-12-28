@@ -104,6 +104,8 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     public int guestOf = -1;
     /** The player it walks with, or null. */
     public UUID friend;
+    /** At work, so it goes where that takes it. */
+    public boolean busy;
     private List<? extends LivingEntity> foes = List.of();
     private int until, nextBlow, hurtAt = -1000;
     /** Ticks until it shouts, or 0, and when it can again. */
@@ -246,7 +248,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         if (foe == null) {
             breath = 0;
             if (!foes.isEmpty()) standDown();
-            if (post == null) return;
+            if (post == null || busy) return;
             if (distanceToSqr(post) <= 9) {
                 if (friend == null) return;
                 getNavigation().stop(); // near enough, and not in the way

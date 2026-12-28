@@ -31,7 +31,7 @@ public final class AnimalTests {
         for (Critter k : kinds) beasts.add(new CoreView.Beast(beasts.size(), k));
         return new CoreView.City(-7, 1, 0, 0, 3, 0, false, 60, 0, 0, 0, 0, 0, 0, true, null, false, List.of(), List.of(), List.of(),
                 new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, null, null, null, null, CoreView.Kit.NONE,
-                new CoreView.Stable(beasts, 6, taming));
+                new CoreView.Stable(beasts, 6, taming), null);
     }
 
     private static ServerPlayer watcher(GameTestHelper test, BlockPos at) {
