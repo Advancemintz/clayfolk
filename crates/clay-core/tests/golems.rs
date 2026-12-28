@@ -38,7 +38,7 @@ fn rivals(seed: u64) -> World {
 }
 /// Sends city 0 against city 1 and waits. True if it won, None if it never came to blows.
 fn raid(w: &mut World) -> Option<bool> {
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     assert!(balanced(w), "while they march");
     w.run_until(w.now + 3 * DAY);
     assert!(balanced(w), "after the fight");
@@ -165,7 +165,7 @@ fn one_busy_with_a_player_stays_off_raids() {
         if busy {
             w.act(Act::Engage { city: 0, golem: id, ticks: 2 * DAY });
         }
-        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
         assert_eq!(w.cities[0].golems().len(), busy as usize);
         assert!(balanced(&w));
     }
@@ -175,7 +175,7 @@ fn one_busy_with_a_player_stays_off_raids() {
 fn raids_with_golems_survive_saving() {
     let mut a = rivals(1);
     a.act(Act::Mould { city: 0, kind: GOLEM });
-    a.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    a.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     let mut b = World::load(a.map.cfg.clone(), &a.save().unwrap(), 1).unwrap();
     a.run_until(20 * DAY);
     b.run_until(20 * DAY);

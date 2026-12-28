@@ -127,7 +127,7 @@ fn a_bell_brings_more_defenders() {
         let mut n = None;
         while n.is_none() && w.now < 30 * DAY {
             // As soon as there is an outpost to march on.
-            w.act(Act::Raid { from: 1, to: 0, way: None });
+            w.act(Act::Raid { from: 1, to: 0, way: None, goal: None });
             let people = w.cities[0].population();
             w.run_until(w.now + 1000);
             n = w.news.as_ref().unwrap().iter().find_map(|n| match n {

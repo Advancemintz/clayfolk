@@ -133,7 +133,7 @@ fn raids(wall: Option<usize>, golem: bool) -> (i32, i32) {
         }
         w.news = Some(Vec::new());
         let whole = w.cities[1].wall().clone();
-        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
         for _ in 0..30 {
             w.run_until(w.now + DAY / 10);
             assert!(balanced(&w));
@@ -171,7 +171,7 @@ fn a_hole_is_mended() {
         let mut w = rivals(seed);
         w.act(Act::Wall { city: 1, tier: 1, to: None });
         w.act(Act::Mould { city: 0, kind: GOLEM });
-        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
         let full = w.cities[1].wall().pieces;
         w.run_until(w.now + 3 * DAY);
         let low = w.cities[1].wall().pieces;
@@ -254,7 +254,7 @@ fn wrecked_homes_are_rebuilt() {
         w.act(Act::Give { city: 1, pieces: 40 * BLOCK });
         let before = homes(&w, 1);
         w.news = Some(Vec::new());
-        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
         w.run_until(w.now + DAY / 4);
         assert!(balanced(&w));
         let razed = w.news.as_ref().unwrap().iter().find_map(|n| match n {

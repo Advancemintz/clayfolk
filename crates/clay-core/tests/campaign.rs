@@ -201,3 +201,20 @@ fn a_war_survives_saving() {
         assert_eq!(a.fingerprint(), b.fingerprint(), "saved after {hours} hours");
     }
 }
+
+/// What the game shows of it.
+#[test]
+fn the_game_can_see_a_war_coming() {
+    let mut w = rivals(1, 150, |_| {});
+    w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days: 3 });
+    w.run_until(w.now + 2 * DAY);
+    let ask = clay_core::game::Ask { cities: vec![0, 1], spots: vec![], range: 0 };
+    let v = serde_json::to_value(w.view(&ask)).unwrap();
+    let war = &v["cities"][0]["campaign"];
+    assert!(war[0] == 1 && war[2] == "rule" && war[5].as_i64().unwrap() > 30, "{war}");
+    w.act(Act::Raid { from: 0, to: 1, way: None, goal: Some(Goal::Deposit) });
+    assert!(until(&mut w, 3, demanded));
+    let v = serde_json::to_value(w.view(&ask)).unwrap();
+    let army = &v["cities"][1]["demand"];
+    assert!(army[0] == 0 && army[1] == "deposit" && army[3].as_i64().unwrap() > 50 && army[5].as_i64().unwrap() > 0, "{army}");
+}

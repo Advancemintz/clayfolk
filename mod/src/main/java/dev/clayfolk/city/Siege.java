@@ -31,9 +31,12 @@ import org.joml.Vector3f;
  * are to lose, the wall holds and the defenders come out to them.
  */
 final class Siege {
-    private static final int RAIDERS = -2, LAST = 1200, BATTER = 120, ROLL = 170, PAUSE = 80, ENTER = 300;
+    static final int RAIDERS = -2;
+    private static final int LAST = 1200, BATTER = 120, ROLL = 170, PAUSE = 80, ENTER = 300;
     /** Health of those who are to win and to lose. Fighting through a gap is hard, so the difference is large. */
-    private static final int STRONG = 40, WEAK = 3;
+    private static final int STRONG = 40, WEAK = 3, EVEN = 16;
+    /** How long they fight before those who lose heart give in. */
+    private static final int YIELD = 160;
     /** How far the horse or the guests get before they show what they are. */
     private static final double INSIDE = 6;
 
@@ -48,17 +51,18 @@ final class Siege {
     private final Vec3 gate, out;
     private final int faction, us;
     private final String way;
-    private final boolean won, fooled;
+    private final boolean won, fooled, yielded;
     private final JsonObject news;
     private final List<SoldierMob> theirs = new ArrayList<>(), ours = new ArrayList<>();
     private final List<GolemMob> home = new ArrayList<>();
     private final int them;
+    private final Host host;
     private GolemMob big;
     private Horse horse;
     private Stage stage;
     private long since, began, cleared;
 
-    private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n) {
+    private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n, Host host) {
         this.cities = cities;
         this.director = director;
         this.site = s;
@@ -69,28 +73,51 @@ final class Siege {
         this.won = won;
         this.fooled = fooled;
         this.news = n;
+        this.host = host;
+        yielded = n.has("yielded") && n.get("yielded").getAsBoolean();
         gate = middle(ring, aim);
         out = away(s, gate);
         them = Math.clamp(n.get("attackers").getAsInt(), 2, 6);
         us = Math.clamp(n.get("defenders").getAsInt(), 2, 6);
     }
 
-    private static Vec3 middle(Ring ring, List<Integer> columns) {
+    static Vec3 middle(Ring ring, List<Integer> columns) {
         Vec3 sum = Vec3.ZERO;
         for (int i : columns) sum = sum.add(Vec3.atBottomCenterOf(ring.columns.get(i).pos()));
         return sum.scale(1.0 / columns.size());
     }
 
-    private static Vec3 away(Site s, Vec3 from) {
+    static Vec3 away(Site s, Vec3 from) {
         return from.subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize();
     }
 
     /** Starts one at the gate of {@code ring} nearest to where they come from. Null if there is no good gate to go for. */
     static Siege lay(Cities cities, Director director, Site s, Ring ring, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n) {
+        return lay(cities, director, s, ring, faction, came, way, won, fooled, n, null);
+    }
+
+    /** The same by an army that has stood outside already, if {@code host} is not null. */
+    static Siege lay(Cities cities, Director director, Site s, Ring ring, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n, Host host) {
         ServerLevel level = cities.level();
-        Vec3 hearth = Vec3.atBottomCenterOf(s.center);
+        List<Integer> best = gate(level, s, ring, toward(level, s, came));
+        if (best == null) return null;
+        if (way.equals("wall")) {
+            List<Integer> soft = beside(level, s, ring, best);
+            if (soft != null) best = soft;
+        }
+        Siege x = new Siege(cities, director, s, ring, List.copyOf(best), faction, way, won, fooled, n, host);
+        x.begin(level);
+        return x;
+    }
+
+    /** The way they come from, seen from the fire. */
+    static Vec3 toward(ServerLevel level, Site s, Vec3 came) {
         double a = level.getRandom().nextDouble() * Math.PI * 2;
-        Vec3 to = came == null ? new Vec3(Math.cos(a), 0, Math.sin(a)) : came.subtract(hearth).multiply(1, 0, 1).normalize();
+        return came == null ? new Vec3(Math.cos(a), 0, Math.sin(a)) : came.subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize();
+    }
+
+    /** The whole gate that faces most that way, with room before and behind it, or null. */
+    static List<Integer> gate(ServerLevel level, Site s, Ring ring, Vec3 to) {
         List<Integer> best = null;
         double most = -2;
         for (Ring.Gate g : ring.gates()) {
@@ -102,14 +129,7 @@ final class Siege {
             most = facing;
             best = g.columns;
         }
-        if (best == null) return null;
-        if (way.equals("wall")) {
-            List<Integer> soft = beside(level, s, ring, best);
-            if (soft != null) best = soft;
-        }
-        Siege x = new Siege(cities, director, s, ring, List.copyOf(best), faction, way, won, fooled, n);
-        x.begin(level);
-        return x;
+        return best;
     }
 
     /** Two plain columns a little way along from a gate. */
@@ -130,7 +150,7 @@ final class Siege {
     }
 
     /** Whether someone could stand this far outside. */
-    private static boolean open(ServerLevel level, Vec3 at, Vec3 out, double far) {
+    static boolean open(ServerLevel level, Vec3 at, Vec3 out, double far) {
         Vec3 p = at.add(out.scale(far));
         int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
         if (!Ground.loaded(level, x, z)) return false;
@@ -140,12 +160,16 @@ final class Siege {
 
     /** A spot {@code far} outside the gate and {@code side} along it, on the ground. */
     private Vec3 spot(double far, double side) {
+        return spot(cities.level(), gate, out, far, side);
+    }
+
+    static Vec3 spot(ServerLevel level, Vec3 gate, Vec3 out, double far, double side) {
         Vec3 p = gate.add(out.scale(far)).add(-out.z * side, 0, out.x * side);
-        int y = Ground.top(cities.level(), (int) Math.floor(p.x), (int) Math.floor(p.z));
+        int y = Ground.top(level, (int) Math.floor(p.x), (int) Math.floor(p.z));
         return new Vec3(p.x, y == Ground.NONE ? gate.y : y, p.z);
     }
 
-    private static double row(int i) {
+    static double row(int i) {
         return (i % 3 - 1) * 0.8;
     }
 
@@ -178,8 +202,12 @@ final class Siege {
     }
 
     private void raiders(double far) {
-        for (int i = 0; i < them; i++) {
-            SoldierMob m = director.fighter(spot(far + i / 3, row(i)), faction, i, won ? STRONG : WEAK, RAIDERS, LAST);
+        if (host != null) {
+            enlist(host.army(), theirs, them + 3, yielded ? EVEN : won ? STRONG : WEAK);
+            big = host.big();
+        }
+        for (int i = theirs.size(); i < them; i++) {
+            SoldierMob m = director.fighter(spot(far + i / 3, row(i)), faction, i, yielded ? EVEN : won ? STRONG : WEAK, RAIDERS, LAST);
             if (m == null) continue;
             m.holds = true;
             theirs.add(m);
@@ -187,9 +215,19 @@ final class Siege {
         if (big == null) big = director.giant(spot(Math.max(far, 0) + 2.5, 0), faction, news.getAsJsonArray("attacking_golems"), won, RAIDERS);
     }
 
+    /** Those who stood there already fight on. Too many would only get in each other's way. */
+    private void enlist(List<SoldierMob> from, List<SoldierMob> side, int most, int health) {
+        for (SoldierMob m : from) {
+            if (!m.isAlive()) continue;
+            if (side.size() >= most) m.discard();
+            else side.add(director.ready(m, health, LAST));
+        }
+    }
+
     private void defenders() {
-        for (int i = 0; i < us; i++) {
-            SoldierMob m = director.fighter(spot(-3.5 - i / 3, row(i)), site.faction, i, won ? WEAK : STRONG, site.city, LAST);
+        if (host != null) enlist(host.guards(), ours, us, yielded ? EVEN : won ? WEAK : STRONG);
+        for (int i = ours.size(); i < us; i++) {
+            SoldierMob m = director.fighter(spot(-3.5 - i / 3, row(i)), site.faction, i, yielded ? EVEN : won ? WEAK : STRONG, site.city, LAST);
             if (m == null) continue;
             m.holds = true;
             ours.add(m);
@@ -233,7 +271,7 @@ final class Siege {
         go(level, Stage.FIGHT);
         for (SoldierMob m : theirs) {
             m.batter = null;
-            m.guestOf = won ? site.faction : -1; // once inside, they can open any gate
+            m.guestOf = won || yielded ? site.faction : -1; // once inside, they can open any gate
             m.setBubble(ItemStack.EMPTY);
             m.arm(true);
         }
@@ -246,7 +284,7 @@ final class Siege {
         }
         home.forEach(m -> m.fight(targets, 600));
         match();
-        director.tellRaid(site, way, won, fooled);
+        director.tellRaid(site, news);
     }
 
     /** Everyone without an opponent takes the nearest. */
@@ -274,7 +312,7 @@ final class Siege {
             }
             case BATTER -> {
                 if (t < BATTER + 40 && !(t >= BATTER && theirs.stream().anyMatch(m -> m.batter != null && m.distanceToSqr(m.post) < 2.5))) return true;
-                if (won) {
+                if (won || yielded) {
                     level.playSound(null, BlockPos.containing(gate), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 0.7f, 1.2f);
                     for (int i : aim) Wall.smash(level, ring.tier, ring.columns.get(i));
                 }
@@ -282,6 +320,10 @@ final class Siege {
             }
             case FIGHT -> {
                 if (now % 10 == 0) match();
+                if (yielded && t > YIELD) {
+                    end();
+                    return false;
+                }
                 boolean lost = theirs.stream().noneMatch(LivingEntity::isAlive);
                 if (t <= 20 || !lost && ours.stream().anyMatch(LivingEntity::isAlive)) return true;
                 // If the defenders fell in front of the wall, the winners still have to go in.

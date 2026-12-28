@@ -105,6 +105,10 @@ final class Director {
     private final Map<Integer, Long> raided = new HashMap<>();
     private final Map<GolemMob, Long> golemShows = new HashMap<>();
     private final List<Siege> sieges = new ArrayList<>();
+    /** Armies waiting outside, by the city they came for, and the giants they brought. */
+    private final Map<Integer, Host> hosts = new HashMap<>();
+    private final Map<Integer, JsonArray> brought = new HashMap<>();
+    private final Arms arms = new Arms();
     /** When each city's avatar next has something for its friend. */
     private final Map<Integer, Long> presents = new HashMap<>();
 
@@ -122,6 +126,10 @@ final class Director {
         golemShows.clear();
         sieges.forEach(Siege::end);
         sieges.clear();
+        hosts.values().forEach(Host::end);
+        hosts.clear();
+        brought.clear();
+        arms.clear();
         presents.clear();
     }
 
@@ -139,7 +147,13 @@ final class Director {
                 meet(s, c, p, d, now);
             }
             patrol(s, c, level);
+            arms.show(level, s, c.campaign());
+            if (c.demand() != null && !hosts.containsKey(s.city) && !s.siege) await(s, c.demand(), level);
         }
+        hosts.forEach((id, h) -> {
+            CoreView.City c = cities.view().cities().get(id);
+            if (c == null || c.demand() == null) h.leave(false);
+        });
         tend(level, now);
         duty(level, now);
         shows.entrySet().removeIf(e -> {
@@ -228,7 +242,7 @@ final class Director {
             return c == null || c.golems().stream().noneMatch(g -> g.id() == (int) (long) k);
         });
         golemShows.entrySet().removeIf(e -> {
-            if (now < e.getValue() && (e.getKey().isFighting() || sieges.stream().anyMatch(x -> x.waiting(e.getKey())))) return false;
+            if (now < e.getValue() && (e.getKey().isFighting() || sieges.stream().anyMatch(x -> x.waiting(e.getKey())) || hosts.values().stream().anyMatch(x -> x.waiting(e.getKey())))) return false;
             if (e.getKey().isAlive()) e.getKey().discard();
             return true;
         });
@@ -438,6 +452,7 @@ final class Director {
     void tick() {
         ServerLevel level = cities.level();
         sieges.removeIf(x -> !x.tick(level));
+        hosts.values().removeIf(x -> !x.tick(level));
         if (level.getGameTime() % 10 != 0) return;
         for (Contact k : contacts.values()) {
             if (k.mission == null) continue;
@@ -644,15 +659,51 @@ final class Director {
         rider.startRiding(c2);
     }
 
+    /** An army has come and says what it wants. */
+    void demand(Site s, JsonObject n) {
+        brought.put(s.city, n.getAsJsonArray("golems"));
+        horn(s, 0.8f);
+    }
+
+    /** It got its answer without a fight. */
+    void answered(int city, boolean pleased) {
+        Host h = hosts.get(city);
+        if (h != null) h.leave(pleased);
+    }
+
+    private void await(Site s, CoreView.Demand d, ServerLevel level) {
+        if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 96) || !cities.loaded(s.center, 48)) return;
+        CoreView.Brief b = d.from() < cities.view().all().size() ? cities.view().all().get(d.from()) : null;
+        if (b == null) return;
+        Host h = Host.raise(cities, this, s, d, b.faction(), cities.place(b.x(), b.z()), brought.getOrDefault(s.city, new JsonArray()));
+        if (h == null) return;
+        hosts.put(s.city, h);
+        // Everybody else gets indoors.
+        s.hiddenFrom = cities.clock();
+        s.hiddenUntil = d.until();
+    }
+
+    /** The army outside a city, for tests. */
+    Host host(int city) {
+        return hosts.get(city);
+    }
+
+    Arms arms() {
+        return arms;
+    }
+
     /** The core has already decided who won. This is what it looked like. */
     void battle(Site s, JsonObject n) {
         ServerLevel level = cities.level();
         boolean won = n.get("won").getAsBoolean(); // by the attackers
         raided.put(s.city, level.getGameTime());
+        Host host = hosts.remove(s.city);
+        brought.remove(s.city);
         boolean fooled = n.has("fooled") && n.get("fooled").getAsBoolean();
         String trick = n.has("way") ? n.get("way").getAsString() : "gate";
         if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) {
-            tellRaid(s, trick, won, fooled);
+            tellRaid(s, n);
+            if (host != null) host.end();
             return;
         }
         int from = -1;
@@ -667,24 +718,30 @@ final class Director {
         }
         // One at a time. A second band finds the gate broken already.
         // The outermost wall comes first.
-        for (Ring ring : s.siege ? List.<Ring>of() : s.walls().reversed()) {
-            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n);
+        // Nothing is left standing of a city that was torn down, so that is a fight in the open.
+        boolean standing = s.city < 0 || s.city >= cities.view().all().size() || cities.view().all().get(s.city).alive();
+        for (Ring ring : s.siege || !standing ? List.<Ring>of() : s.walls().reversed()) {
+            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host);
             if (siege != null) {
                 sieges.add(siege);
                 return;
             }
         }
-        tellRaid(s, trick, won, fooled);
+        tellRaid(s, n);
         horn(s, 1.4f);
         int a = Math.min(6, Math.max(2, n.get("attackers").getAsInt())), d = Math.min(6, Math.max(2, n.get("defenders").getAsInt()));
         double way = level.getRandom().nextDouble() * Math.PI * 2;
         List<SoldierMob> theirs = new ArrayList<>(), ours = new ArrayList<>();
-        for (int i = 0; i < a; i++) extra(theirs, s, from, way, 10, i, won ? 8 : 3, -2);
-        for (int i = 0; i < d; i++) extra(ours, s, s.faction, way, 5, i, won ? 3 : 8, s.city);
+        if (host != null) {
+            host.army().stream().filter(LivingEntity::isAlive).forEach(m -> theirs.add(ready(m, won ? 8 : 3, 600)));
+            host.guards().stream().filter(LivingEntity::isAlive).forEach(m -> ours.add(ready(m, won ? 3 : 8, 600)));
+        }
+        for (int i = theirs.size(); i < a; i++) extra(theirs, s, from, way, 10, i, won ? 8 : 3, -2);
+        for (int i = ours.size(); i < d; i++) extra(ours, s, s.faction, way, 5, i, won ? 3 : 8, s.city);
         for (int i = 0; i < theirs.size() && !ours.isEmpty(); i++) theirs.get(i).fight(ours.get(i % ours.size()));
         for (int i = 0; i < ours.size() && !theirs.isEmpty(); i++) ours.get(i).fight(theirs.get(i % theirs.size()));
 
-        GolemMob big = extra(s, from, way, 11, n.getAsJsonArray("attacking_golems"), won, -2);
+        GolemMob big = host != null && host.big() != null ? host.big() : extra(s, from, way, 11, n.getAsJsonArray("attacking_golems"), won, -2);
         // Their own giants join in if they are standing there already.
         List<GolemMob> home = new ArrayList<>(golemsOf(s));
         if (home.isEmpty()) {
@@ -698,8 +755,10 @@ final class Director {
         if (big != null) big.fight(prey, 600);
     }
 
-    void tellRaid(Site s, String way, boolean won, boolean fooled) {
-        String how = !won ? "raid_won" : !fooled ? "raid_lost" : "raid_" + way;
+    void tellRaid(Site s, JsonObject n) {
+        boolean won = n.get("won").getAsBoolean(), fooled = n.has("fooled") && n.get("fooled").getAsBoolean();
+        String way = n.has("way") ? n.get("way").getAsString() : "gate";
+        String how = n.has("yielded") && n.get("yielded").getAsBoolean() ? "raid_yielded" : !won ? "raid_won" : !fooled ? "raid_lost" : "raid_" + way;
         cities.near(s, 96, Component.translatable("message.clayfolk." + how, s.name()));
     }
 
@@ -727,7 +786,12 @@ final class Director {
     /** Someone who only acts out a battle, for this many ticks at most unless it goes on. */
     SoldierMob fighter(Vec3 at, int faction, int i, int health, int city, int ticks) {
         SoldierMob m = SoldierMob.send(cities.level(), at, i % 3 == 2 ? Role.ARCHER : Role.WARRIOR, faction, city, false);
-        if (m == null) return null;
+        return m == null ? null : ready(m, health, ticks);
+    }
+
+    /** Gets someone who stood about ready to fight, or to stand there. */
+    SoldierMob ready(SoldierMob m, int health, int ticks) {
+        m.setBubble(ItemStack.EMPTY);
         m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(health);
         m.setHealth(health);
         m.setDropChance(EquipmentSlot.MAINHAND, 0);

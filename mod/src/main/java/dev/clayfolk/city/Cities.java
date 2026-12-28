@@ -63,6 +63,8 @@ public final class Cities {
     private static final long BUILD_NANOS = 1_500_000, SLICE_NANOS = 1_000_000;
     /** What a great city is called, after the stages. */
     private static final int GREAT = 5;
+    /** From this much trust on they speak about their plans. */
+    private static final int TOLD = 15;
     private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
 
     private ClayCore core;
@@ -553,6 +555,18 @@ public final class Cities {
         return a >= 0 && b >= 0 && a < all.size() && b < all.size() && all.get(a).friend(all.get(b));
     }
 
+    /** Friends of another faction, who answer to the same city, open their gates too. */
+    private boolean gateOfFriend(long key, int city) {
+        for (Site s : sites()) {
+            if (s.ruin || !friends(s.city, city)) continue;
+            for (Ring r : s.walls()) for (Ring.Gate g : r.gates()) for (int i : g.columns) {
+                BlockPos p = r.columns.get(i).pos();
+                if (Wall.key(p.getX(), p.getZ()) == key) return true;
+            }
+        }
+        return false;
+    }
+
     private boolean longWallOfFriend(long key, int city) {
         LongWall w = Walls.longWall(save.longWalls, key);
         return w != null && friends(w.owner(), city);
@@ -563,7 +577,7 @@ public final class Cities {
     }
 
     private void route(Site s, CoreView.City c) {
-        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city), walls.around(level, save.longWalls, s));
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city) || gateOfFriend(k, s.city), walls.around(level, save.longWalls, s));
         if (search == null) {
             search = boxed.look(s, c, pass);
             searcher = search == null ? null : s;
@@ -745,6 +759,24 @@ public final class Cities {
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
+            case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
+            case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
+            case "demand" -> {
+                near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
+                director.demand(s, n);
+            }
+            case "withdrew" -> {
+                near(s, 128, Component.translatable("message.clayfolk.withdrew", name(n.get("from").getAsInt()), s.name()));
+                director.answered(id, false);
+            }
+            case "yielded" -> {
+                // Whoever has a new ruler says so themselves.
+                if (!n.get("goal").getAsString().equals("rule")) near(s, 128, Component.translatable("message.clayfolk.yielded", s.name(), name(n.get("to").getAsInt())));
+                if (!n.get("fought").getAsBoolean()) director.answered(id, true);
+            }
+            case "bowed" -> near(s, 160, Component.translatable("message.clayfolk.bowed", s.name(), name(n.get("to").getAsInt())));
+            case "tribute" -> near(s, 64, Component.translatable("message.clayfolk.tribute", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
+            case "destroyed" -> near(s, 192, Component.translatable("message.clayfolk.destroyed", name(n.get("from").getAsInt()), s.name()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> {
                 CoreView.City c = view.cities().get(id);
@@ -776,6 +808,8 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed" -> kind;
+            case "bowed" -> stage >= 2 ? kind : null;
+            case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
             default -> null;
@@ -783,7 +817,7 @@ public final class Cities {
         if (what == null) return;
         if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
         List<String> names = new ArrayList<>(List.of(name(id)));
-        for (String other : new String[] {"with", "from"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
+        for (String other : new String[] {"with", "from", "to"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
         Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
         save.setDirty();
     }
@@ -1249,7 +1283,38 @@ public final class Cities {
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
                 c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
                 c.wonder() != null || c.great() || c.treasure().have() > 0 ? c.treasure().kind().id() : "", c.wonder() == null ? -1 : c.wonder().percent(), c.wonder() != null && c.wonder().finished(),
-                c.treasure().have(), c.treasure().need()));
+                c.treasure().have(), c.treasure().need(), war(c, r)));
+    }
+
+    /** What they say about war, and whom they answer to. Only friends hear what they are up to. */
+    private List<Component> war(CoreView.City c, CoreView.Relation r) {
+        List<Component> out = new ArrayList<>();
+        if (c.demand() != null) {
+            CoreView.Demand d = c.demand();
+            out.add(Component.translatable("screen.clayfolk.demand." + d.goal(), name(d.from())));
+            out.add(Component.translatable("screen.clayfolk.demand.might", d.might(), d.home()));
+        } else if (c.campaign() != null) {
+            CoreView.Campaign w = c.campaign();
+            if (r != null && r.trust() >= TOLD) {
+                out.add(Component.translatable("screen.clayfolk.war." + w.goal(), name(w.target())));
+                long days = Math.max(0, Math.ceilDiv(w.leaves() - view.now(), (long) DAY));
+                out.add(Component.translatable("screen.clayfolk.war.ready" + (days < 2 ? "." + days : ""), days, w.armed()));
+            } else {
+                out.add(Component.translatable("screen.clayfolk.war.secret"));
+            }
+        }
+        CoreView.Brief me = c.id() < view.all().size() ? view.all().get(c.id()) : null;
+        if (me != null && out.size() < 2) {
+            long rules = view.all().stream().filter(b -> b.alive() && b.id() != me.id() && b.liege() == me.id()).count();
+            if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));
+            else if (rules > 0) out.add(Component.translatable("screen.clayfolk.rules", rules));
+        }
+        return out;
+    }
+
+    /** A player stands by a city that faces an army. */
+    void stand(int city) {
+        if (city >= 0) cityAct("stand", city);
     }
 
     /** The names of the rivals a city has a truce with. */
@@ -1445,6 +1510,22 @@ public final class Cities {
     public BlockPos where(int city) {
         CoreView.Brief b = view.all().get(city);
         return new BlockPos(worldX(b.x()), 0, worldZ(b.z()));
+    }
+
+    /** For trying things out: the nearest city gets ready for a war on its nearest rival. */
+    public boolean war(ServerPlayer p, String goal, int days) {
+        if (!deal(p, "war", "from", "to")) return false;
+        JsonObject o = acts.get(acts.size() - 1).getAsJsonObject();
+        o.addProperty("goal", goal);
+        o.addProperty("days", days);
+        return true;
+    }
+
+    /** For trying things out: the nearest rival marches on the nearest city, and says what it wants before it fights. */
+    public boolean demand(ServerPlayer p, String goal) {
+        if (!deal(p, "raid", "to", "from")) return false;
+        acts.get(acts.size() - 1).getAsJsonObject().addProperty("goal", goal);
+        return true;
     }
 
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */

@@ -26,8 +26,9 @@ pub enum Act {
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
-    /// For trying things out: one city marches on another at once.
-    Raid { from: u32, to: u32, #[serde(default)] way: Option<Way> },
+    /// For trying things out: one city marches on another at once. With a `goal`
+    /// it stops outside first and says what it wants.
+    Raid { from: u32, to: u32, #[serde(default)] way: Option<Way>, #[serde(default)] goal: Option<Goal> },
     /// For trying things out: one city prepares a war on another for this many days.
     War { from: u32, to: u32, goal: Goal, days: u64 },
     /// A player stands by a city that faces an army.
@@ -274,14 +275,14 @@ impl World {
                     }
                 }
             }
-            Act::Raid { from, to, way } => {
+            Act::Raid { from, to, way, goal } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 let now = self.now;
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
                     self.cities[a].wind(now);
-                    let way = way.unwrap_or_else(|| self.cities[a].choose_way(&self.map.cfg, to));
-                    let war = Campaign { target: to, dep, reason: Reason::Riches, goal: Goal::Deposit, since: now, leaves: now, kit: Kit::default(), seen: 0 };
-                    self.cities[a].march_on(&self.map, war, way, false);
+                    let way = way.unwrap_or_else(|| if goal.is_some() { Way::Gate } else { self.cities[a].choose_way(&self.map.cfg, to) });
+                    let war = Campaign { target: to, dep, reason: Reason::Riches, goal: goal.unwrap_or_default(), since: now, leaves: now, kit: Kit::default(), seen: 0 };
+                    self.cities[a].march_on(&self.map, war, way, goal.is_some());
                     self.deliver();
                 }
             }

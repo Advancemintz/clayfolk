@@ -120,7 +120,7 @@ fn a_lost_raid_is_felt() {
     w.run_until(3 * DAY);
     let before = w.cities[1].status(&w.map.cfg);
     assert_eq!(before.safety, 100);
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     while w.cities[1].totals.raids_suffered == 0 {
         w.run_until(w.now + 100);
         assert!(w.now < 10 * DAY, "the raid never came");

@@ -198,6 +198,9 @@ public final class GateTests {
         BlockPos at = WallTests.country(test, x, 9600, 48);
         Site s = walled(test, at, Wall.STONE);
         JsonObject n = JsonParser.parseString("{\"attackers\":6,\"defenders\":6,\"attacking_golems\":[],\"defending_golems\":[]}").getAsJsonObject();
+        n.addProperty("won", won);
+        n.addProperty("fooled", fooled);
+        n.addProperty("way", way);
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY() + 20, at.getZ());
         Director director = new Director(cities);
