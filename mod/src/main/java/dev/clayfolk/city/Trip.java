@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Envoys, a caravan, robbers, a runner or people from an outpost on their way somewhere, there, or on their way home. Like a
+ * Envoys, caravans, robbers, a runner or people from an outpost on their way somewhere, there, or on their way home. Like a
  * {@link Scene}, it lets the server and every client work out where they are.
  *
  * @param a where the way begins, which is their own city unless {@code back}
@@ -24,7 +24,9 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         /** On the way between a city and its outpost. */
         CREW,
         /** At home at an outpost, which is no trip at all: from the fire at {@code a} to work at {@code b}. */
-        CAMP
+        CAMP,
+        /** With supplies, to one of their own outposts if {@code about} is their own city, or to a friend. */
+        SUPPLY
     }
 
     /** The {@link #ways} of a camp. */
@@ -115,6 +117,9 @@ public record Trip(What what, int city, int faction, int about, long left, long 
             // Someone keeps a hand free on the way home, too.
             case ROBBERS -> load.empty() || who == 0 ? Scene.Carry.SWORD : Scene.Carry.LOAD;
             case CAMP -> Scene.Carry.NONE;
+            // The last one guards the rest. Those who go to help a friend all do.
+            case SUPPLY -> who == party.size() - 1 && who > 1 || load.empty() && about != city && answer < 0 ? Scene.Carry.SWORD
+                    : !load.empty() ? Scene.Carry.LOAD : answer < 0 ? Scene.Carry.TOOL : Scene.Carry.NONE;
         };
     }
 

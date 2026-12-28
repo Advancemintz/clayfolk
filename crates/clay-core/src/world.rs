@@ -1,6 +1,6 @@
 //! The map, deposit claims, time steps and message delivery.
 use crate::city::campaign::{Reason, Report};
-use crate::city::{City, Event, Kind, Msg, letters, outpost, trade};
+use crate::city::{City, Event, Kind, Msg, letters, outpost, supply, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -473,6 +473,11 @@ impl World {
                 Msg::Foray => {
                     if let Some((whose, post, pos)) = outpost::best_prey(&self.cities, &self.map.cfg, from, None, self.now) {
                         self.post(from, self.now, Kind::Prowl { whose, post, pos });
+                    }
+                }
+                Msg::Aid => {
+                    if let Some((to, pos, need)) = supply::neediest(&self.cities, &self.map.cfg, from) {
+                        self.post(from, self.now, Kind::Help { to, pos, need });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
