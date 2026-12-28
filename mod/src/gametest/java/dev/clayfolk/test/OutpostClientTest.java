@@ -63,14 +63,18 @@ public final class OutpostClientTest implements FabricClientGameTest {
             server.runCommand("time set 25000");
             server.runCommand("tp @a " + camp.getX() + " 90 " + camp.getZ());
             game.waitTicks(20);
-            server.runCommand("execute as @p at @s run clayfolk outpost raid");
+            // Someone may have been on their way here already.
+            server.runCommand("clayfolk skip 1");
+            game.waitTicks(20);
             // Nobody hears of them far from their way, so stand by each in turn.
             java.util.List<Vec3> all = server.computeOnServer(s -> Clayfolk.cities().seen().outposts().stream().map(o -> Clayfolk.cities().spot(o.x(), o.z())).toList());
-            for (int i = 0; server.computeOnServer(s -> robbers() == null); i++) {
+            for (int i = 0; server.computeOnServer(s -> robbers() == null || robbers().answer() >= 0); i++) {
                 if (i > 60) throw new AssertionError("nobody goes for it: " + describe(server));
                 Vec3 by = all.get(i % all.size());
                 server.runCommand("tp @a " + by.x + " 90 " + by.z);
                 game.waitTicks(20);
+                // They may be out on some other business, or have made peace, the first time.
+                if (i % 3 == 0) server.runCommand("execute as @p at @s run clayfolk outpost raid");
             }
             Trip r = server.computeOnServer(s -> robbers());
             Vec3 end = r.back() ? r.a() : r.b();
