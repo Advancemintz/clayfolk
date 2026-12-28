@@ -69,7 +69,7 @@ fn tricks_beat_a_wall_when_they_work() {
         let share = |v: &[bool]| percent(v.iter().filter(|w| **w).count(), v.len());
         println!("{way:?}: {} fooled, winning {}%; {} not, winning {}%", fooled.len(), share(&fooled), seen.len(), share(&seen));
         assert!(fooled.len() > 15 && seen.len() > 15);
-        // About 23 more in a hundred. With 100 worlds, chance alone moves that by 10.
+        // About 23 more in a hundred, over 1000 worlds. With 100, chance alone moved that by 10.
         assert!(share(&fooled) > share(&seen) + 15);
     }
 }
