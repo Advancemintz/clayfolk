@@ -13,6 +13,7 @@ pub mod letters;
 pub mod outpost;
 pub mod siege;
 pub mod status;
+pub mod tools;
 pub mod trade;
 pub mod truce;
 pub mod walls;
@@ -29,6 +30,7 @@ use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
+use tools::Tools;
 use trade::{Market, Offer, Robbed, Robbers, Traded, Trading};
 use truce::{Dealing, Mission};
 use walls::Wall;
@@ -273,6 +275,9 @@ struct Soldiers {
     /// When the current job began and ends, so the game can draw it.
     since: Vec<u64>,
     until: Vec<u64>,
+    /// What they hold, see `held`. Shorter than the rest until someone picks up a tool.
+    #[serde(default)]
+    tool: Vec<u8>,
     free: Vec<u32>,
 }
 
@@ -388,6 +393,12 @@ pub struct Totals {
     /// From others, whoever brought them.
     #[serde(default)]
     pub letters_read: u32,
+    /// Made here.
+    #[serde(default)]
+    pub tools: u32,
+    /// Pieces of clay in the ones that broke.
+    #[serde(default)]
+    pub worn: i64,
     /// Outposts of this city that raiders plundered.
     #[serde(default)]
     pub posts_lost: u32,
@@ -530,6 +541,8 @@ pub struct City {
     #[serde(default)]
     post: Post,
     #[serde(default)]
+    tools: Tools,
+    #[serde(default)]
     posts: Posts,
     #[serde(default)]
     aid: Aid,
@@ -552,7 +565,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(), tools: Tools::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -744,6 +757,11 @@ impl City {
             Job::Dig => self.holdings[t].dig_reserved -= load,
             Job::Haul => self.holdings[t].haul_reserved -= load,
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_dropped(t, load),
+            Job::Build if let Some(tool) = tools::made_at(t) => {
+                self.carried -= load;
+                self.stock += load;
+                self.end_tool(tool, false);
+            }
             Job::Build => {
                 self.carried -= load;
                 self.stock += load;
@@ -754,11 +772,13 @@ impl City {
             }
             _ => {}
         }
+        self.put_back(i);
         self.soldiers.generation[i] = self.soldiers.generation[i].wrapping_add(1);
     }
 
     /// Takes a soldier off the books. The caller accounts for the clay.
     fn remove_soldier(&mut self, i: usize) {
+        self.lose_tool(i);
         self.cancel_job(i);
         self.jobs[self.soldiers.job[i] as usize] -= 1;
         self.soldiers.job[i] = Job::Dead;
@@ -821,6 +841,8 @@ impl City {
         l.soldiers += (self.pop + self.births) * body;
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
         l.golems += self.golem_clay();
+        l.tools += self.tools.clay();
+        l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
         l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
         l.used_upkeep += self.totals.upkeep;
@@ -864,6 +886,7 @@ impl City {
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.feed_tools(add);
         self.feed_posts(add);
         self.feed_aid(add);
         self.goods.list().iter().for_each(|n| add(*n));

@@ -143,10 +143,11 @@ fn engines_get_past_walls() {
 
 #[test]
 fn towers_shoot_engines_down() {
-    let all = |tier| (0..80).filter_map(|s| fight(&mut rivals(s, 40, SWORDS, SWORDS, tier, |_| {}), Way::Catapult)).filter(|f| f.wrecked).count();
+    // In fewer worlds than this it is up to luck.
+    let all = |tier| (0..320).filter_map(|s| fight(&mut rivals(s, 40, SWORDS, SWORDS, tier, |_| {}), Way::Catapult)).filter(|f| f.wrecked).count();
     let (stone, great) = (all(3), all(4));
-    println!("shot down from a stone wall {stone}, from a great wall {great} of 80");
-    assert!(stone > 3 && great > stone + 5);
+    println!("shot down from a stone wall {stone}, from a great wall {great} of 320");
+    assert!(stone > 12 && great > stone + 20);
 }
 
 #[test]

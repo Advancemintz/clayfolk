@@ -413,6 +413,9 @@ The rules are in `city/campaign.rs`, the fighting in `city/war.rs`, the numbers 
 
 The rules are in `city/outpost.rs` and `[posts]`, the world side in `Outposts.java`. Those who live there have `Job::Post`, raiders `Job::Foray`, and everyone away from home is covered by `AWAY`. A city finishes its wonder before it opens another district, or some wonders would never get done.
 
+## 14g. Tiny tools
+`city/tools.rs` in the core, `Tool.java` and `Rack.java` in the mod, and `[tools]` in `config/balance.toml`. A tool is one ball of clay. People borrow one when a job starts and put it back when it ends, so nothing moves when there is none. Whoever makes one is a builder whose target number comes just after the wall's. With tools, 60 worlds of 400 days had 4.2 great cities each instead of 3.7.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.

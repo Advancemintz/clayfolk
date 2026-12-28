@@ -11,6 +11,8 @@ pub struct Ledger {
     pub buildings: i64,
     /// Golems at home, and the clay set aside for one being shaped.
     pub golems: i64,
+    /// In hands and on racks.
+    pub tools: i64,
     pub ruins: i64,
     /// Strays and what they carry.
     pub strays: i64,
@@ -18,6 +20,8 @@ pub struct Ledger {
     pub transit: i64,
     pub used_upkeep: i64,
     pub used_fallen: i64,
+    /// Broken tools.
+    pub used_worn: i64,
     /// Renewable clay made by towns.
     pub made: i64,
     /// Brought by strays appearing in the world.
@@ -27,10 +31,10 @@ pub struct Ledger {
 impl Ledger {
     pub fn existing(&self) -> i64 {
         self.ground + self.held + self.stock + self.carried + self.soldiers
-            + self.buildings + self.golems + self.ruins + self.strays + self.transit
+            + self.buildings + self.golems + self.tools + self.ruins + self.strays + self.transit
     }
     pub fn used(&self) -> i64 {
-        self.used_upkeep + self.used_fallen
+        self.used_upkeep + self.used_fallen + self.used_worn
     }
     /// Should always equal the clay the world began with.
     pub fn implied_start(&self) -> i64 {
