@@ -55,7 +55,7 @@ impl Wall {
     pub fn finished(&self, w: &Walls) -> bool {
         self.pieces >= self.ring(w)
     }
-    fn need(&self, w: &Walls) -> i64 {
+    pub(super) fn need(&self, w: &Walls) -> i64 {
         (self.ring(w) - self.pieces).max(0) + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
     }
     /// The first part of a great wall, which does not wait for a full store.

@@ -21,7 +21,8 @@ final class ClaySave extends SavedData {
             LongWall.CODEC.listOf().optionalFieldOf("long_walls", List.of()).forGetter(s -> s.longWalls),
             Highway.CODEC.listOf().optionalFieldOf("roads", List.of()).forGetter(s -> s.roads),
             Chronicle.Entry.CODEC.listOf().optionalFieldOf("chronicle", List.of()).forGetter(s -> s.chronicle),
-            Outposts.Camp.CODEC.listOf().optionalFieldOf("outposts", List.of()).forGetter(s -> s.outposts)).apply(i, ClaySave::new));
+            Outposts.Camp.CODEC.listOf().optionalFieldOf("outposts", List.of()).forGetter(s -> s.outposts),
+            Loans.Loan.CODEC.listOf().optionalFieldOf("loans", List.of()).forGetter(s -> s.loans)).apply(i, ClaySave::new));
     static final SavedDataType<ClaySave> TYPE = new SavedDataType<>(MiniContent.id("cities"), ClaySave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     byte[] core;
@@ -35,11 +36,14 @@ final class ClaySave extends SavedData {
     final List<Chronicle.Entry> chronicle;
     final List<Outposts.Camp> outposts;
 
+    /** Tools that players gave to cities. */
+    final List<Loans.Loan> loans;
+
     private ClaySave() {
-        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
-    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts) {
+    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans) {
         this.core = new byte[core.remaining()];
         core.duplicate().get(this.core);
         this.origin = origin;
@@ -49,5 +53,6 @@ final class ClaySave extends SavedData {
         this.roads = new ArrayList<>(roads);
         this.chronicle = new ArrayList<>(chronicle);
         this.outposts = new ArrayList<>(outposts);
+        this.loans = new ArrayList<>(loans);
     }
 }
