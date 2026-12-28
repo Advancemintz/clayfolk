@@ -250,6 +250,7 @@ impl City {
         }
         self.news.push(News::Stage { city: self.id, stage: CITY });
         self.update_stage(cfg);
+        self.choose_wonder(cfg);
         clay + stock + people * cfg.clay.soldier_pieces
     }
 

@@ -113,7 +113,7 @@ impl City {
     }
 
     /// Picks the one to build next. It may think again until it begins.
-    fn choose_wonder(&mut self, cfg: &Config) {
+    pub(super) fn choose_wonder(&mut self, cfg: &Config) {
         self.dream = if self.stage < CITY || self.wonders.len() >= self.wonders_for(cfg) {
             None
         } else {

@@ -85,6 +85,7 @@ fn it_picks_the_one_it_needs() {
 #[test]
 fn gifts_bring_it_sooner() {
     let mut w = city(1, 3);
+    assert!(w.cities[0].dream().is_some(), "nobody knows yet what to give them");
     w.act(Act::Goods { city: 0, good: Good::Copper, count: 16 });
     for _ in 0..3 {
         live(&mut w);
