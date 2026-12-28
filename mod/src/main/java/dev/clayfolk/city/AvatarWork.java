@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * here afterwards, a little at a time and out of sight.
  */
 public final class AvatarWork {
-    /** The most blocks each may really dig in a day. With 0 they still bring things home, but no land changes. */
+    /** The most blocks each may really dig in a day, and as many again of those it owes. With 0 they still bring things home, but no land changes. */
     public static final GameRule<Integer> LIMIT = GameRuleBuilder.forInteger(2304).minValue(0).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("avatar_digging"));
 
     /** In the core's words. */
@@ -105,19 +105,19 @@ public final class AvatarWork {
         /** Null when it fells trees. */
         final Dig dig;
         final List<BlockPos> logs;
-        final ItemStack[] tools;
+        private final Breaker breaker;
         /** From the fire to the way in, or empty if it is right there. */
         final List<Vec3> road;
         private int passed = -1;
         final Map<Item, Integer> load = new HashMap<>();
         private Phase phase = Phase.OUT;
-        private int at, progress, wait, stowed, stage = -1;
+        private int at, stowed;
         /** Blocks broken so far. */
         int broken;
         private BlockPos cell;
         private double nearest = Double.MAX_VALUE;
         private int since;
-        boolean over;
+        boolean over, called;
 
         private Job(GolemMob m, Want want, int need, int grade, Vec3 home, Dig dig, List<BlockPos> logs, List<Vec3> road) {
             this.road = road;
@@ -127,7 +127,7 @@ public final class AvatarWork {
             this.home = home;
             this.dig = dig;
             this.logs = logs;
-            tools = tools(grade);
+            breaker = new Breaker(m, tools(grade));
             m.busy = true;
         }
 
@@ -146,7 +146,7 @@ public final class AvatarWork {
                 return;
             }
             m.busy = true;
-            if (late && phase.ordinal() < Phase.BACK.ordinal()) back(level);
+            if ((late || called) && phase.ordinal() < Phase.BACK.ordinal()) back(level);
             switch (phase) {
                 case OUT -> {
                     if (dig == null) {
@@ -256,10 +256,7 @@ public final class AvatarWork {
         }
 
         private void dig(ServerLevel level) {
-            if (wait > 0) {
-                wait--;
-                return;
-            }
+            if (breaker.waits()) return;
             if (cell == null) {
                 if (enough() || dugToday(m.city) >= level.getGameRules().get(LIMIT)) {
                     back(level);
@@ -277,7 +274,6 @@ public final class AvatarWork {
                 }
                 if (dig != null && !step(dig.head())) return;
                 cell = left.getFirst();
-                progress = 0;
                 if (dig != null) Dig.dam(level, cell, left);
             }
             BlockState s = level.getBlockState(cell);
@@ -285,39 +281,21 @@ public final class AvatarWork {
                 rest(level);
                 return;
             }
-            ItemStack tool = best(tools, s);
-            if (!ItemStack.isSameItem(tool, m.getMainHandItem())) m.setItemSlot(EquipmentSlot.MAINHAND, tool.copy());
-            m.getLookControl().setLookAt(Vec3.atCenterOf(cell));
-            int all = ticks(level, cell, s, tool);
-            if (progress % 5 == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
-            if (++progress < all) {
-                int now = progress * 10 / all;
-                if (now != stage) level.destroyBlockProgress(m.getId(), cell, stage = now);
-                return;
-            }
-            take(level, cell, s, tool);
-            BlockPos p = cell;
+            if (!breaker.hit(level, cell, this::take)) return;
+            if (dig == null) replant(level, cell, s);
             rest(level);
-            if (s.liquid()) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            else level.destroyBlock(p, false, m);
-            if (dig == null) replant(level, p, s);
             broken++;
             count(m.city, 1);
-            wait = all <= 1 ? 0 : 6;
         }
 
         /** Leaves the block it was at. */
         private void rest(ServerLevel level) {
-            if (cell != null) level.destroyBlockProgress(m.getId(), cell, -1);
+            breaker.rest(level);
             cell = null;
-            stage = -1;
-            progress = 0;
         }
 
-        private void take(ServerLevel level, BlockPos p, BlockState s, ItemStack tool) {
-            for (ItemStack i : Block.getDrops(s, level, p, null, m, tool)) {
-                if (kind(i) != null && (want == Want.STONE || kind(i) != Want.STONE)) load.merge(i.getItem(), i.getCount(), Integer::sum);
-            }
+        private void take(ItemStack i) {
+            if (kind(i) != null && (want == Want.STONE || kind(i) != Want.STONE)) load.merge(i.getItem(), i.getCount(), Integer::sum);
         }
 
         private boolean enough() {
@@ -403,7 +381,8 @@ public final class AvatarWork {
                     road = List.copyOf(r.points());
                     over = true;
                 } else {
-                    if (found != null) found.done = true;
+                    // One it has dug at before may be in reach again another day.
+                    if (found != null && digs.contains(found)) over = true;
                     found = null;
                     tree = null;
                 }
@@ -454,7 +433,7 @@ public final class AvatarWork {
     private final Map<Integer, Search> searches = new HashMap<>();
     /** Holes made since the core was told, by city and kind. */
     private final Map<Integer, int[]> made = new HashMap<>();
-    /** By city: the day, ticks worked and blocks dug on it. */
+    /** By city: the day, ticks worked, blocks dug and holes made afterwards on it. */
     private final Map<Integer, long[]> days = new HashMap<>();
     /** Whether it may dig in a part of the land, and until when that is known. */
     private final Map<BlockPos, long[]> known = new HashMap<>();
@@ -528,6 +507,14 @@ public final class AvatarWork {
         return j;
     }
 
+    /** Whether it is down in its digging, where it is of no use to anyone. Then it is called out of there. */
+    boolean called(GolemMob m) {
+        Job j = jobs.get(m.city);
+        if (j == null || j.m != m || j.over || j.dig == null || j.at == 0) return false;
+        j.called = true;
+        return true;
+    }
+
     /** What this city's avatar is doing, or null. */
     Job job(int city) {
         return jobs.get(city);
@@ -544,13 +531,13 @@ public final class AvatarWork {
         return null;
     }
 
-    /** Today's day, ticks and blocks. */
+    /** Today's. */
     private long[] day(int city) {
         long today = cities.clock() / 24_000;
-        long[] d = days.computeIfAbsent(city, k -> new long[] {today, 0, 0});
+        long[] d = days.computeIfAbsent(city, k -> new long[] {today, 0, 0, 0});
         if (d[0] != today) {
             d[0] = today;
-            d[1] = d[2] = 0;
+            d[1] = d[2] = d[3] = 0;
         }
         return d;
     }
@@ -603,6 +590,8 @@ public final class AvatarWork {
                 made(s.city, k, owed); // no land changes here
                 continue;
             }
+            int may = level.getGameRules().get(LIMIT) - (int) day(s.city)[3];
+            if (may <= 0) return;
             Want want = Want.values()[k == 2 ? 3 : k];
             Dig dig = k == 1 ? null : usable(s.city, want);
             List<BlockPos> tree = null;
@@ -620,7 +609,9 @@ public final class AvatarWork {
                 tree = q.tree;
                 if (dig != null && !digs.contains(dig)) digs.add(dig);
             }
-            made(s.city, k, dig == null ? fell(level, tree) : dig(level, dig, want, Math.min(owed, BATCH)));
+            int n = dig == null ? fell(level, tree) : dig(level, dig, want, Math.min(Math.min(owed, may), BATCH));
+            day(s.city)[3] += n;
+            made(s.city, k, n);
             return;
         }
     }
@@ -673,7 +664,7 @@ public final class AvatarWork {
     // ---- Tools ----
 
     /** A pickaxe, an axe and a shovel, as good as the city's smith makes them. */
-    static ItemStack[] tools(int grade) {
+    public static ItemStack[] tools(int grade) {
         Item[] of = grade >= 3 ? new Item[] {Items.IRON_PICKAXE, Items.IRON_AXE, Items.IRON_SHOVEL}
                 : grade == 2 ? new Item[] {Items.COPPER_PICKAXE, Items.COPPER_AXE, Items.COPPER_SHOVEL}
                 : new Item[] {Items.STONE_PICKAXE, Items.STONE_AXE, Items.STONE_SHOVEL};

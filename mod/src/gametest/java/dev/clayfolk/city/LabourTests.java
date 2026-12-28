@@ -82,6 +82,29 @@ public final class LabourTests {
         });
     }
 
+    /** Called for in the middle of it, it stops, comes out with what it has and puts that away. */
+    @GameTest(maxTicks = 900, padding = 16, skyAccess = true)
+    public void itComesWhenCalled(GameTestHelper test) {
+        box(test, 0, 0, 0, 7, 0, 7, Blocks.STONE);
+        box(test, 0, 1, 4, 7, 6, 7, Blocks.STONE);
+        Map<String, Integer> told = new HashMap<>();
+        AvatarWork w = work(told);
+        GolemMob m = GolemMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 1, 1))), GolemMob.Kind.AVATAR, 0, CITY, 160, 160);
+        var job = w.start(m, AvatarWork.Want.STONE, 60, 3, m.position(), new Dig(CITY, Dig.Kind.QUARRY, Direction.SOUTH, test.absolutePos(new BlockPos(3, 1, 3))), null, List.of());
+        test.assertTrue(!w.called(m), "it is still outside");
+        boolean[] called = {false};
+        test.onEachTick(() -> {
+            if (!job.over) job.tick(test.getLevel(), false);
+            if (job.broken == 25) called[0] |= w.called(m);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(job.over && called[0], "still at it: " + job);
+            test.assertTrue(job.broken == 25 && told.getOrDefault("haul stone", 0) == 25, job.broken + " broken, brought " + told);
+            test.assertTrue(!w.called(m), "it is out again");
+            m.discard();
+        });
+    }
+
     /** A stair with room to walk, no holes in the floor, and what ore there is beside it. */
     @GameTest(maxTicks = 40, padding = 8, skyAccess = true)
     public void aStairGoesDown(GameTestHelper test) {

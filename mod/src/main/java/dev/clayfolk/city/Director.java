@@ -316,6 +316,7 @@ final class Director {
             } else if ((r.is("kill") || r.trust() <= HATED) && home < HUNT && !p.isCreative() && m.getHealth() * 3 > m.getMaxHealth()) {
                 Contact k = contacts.computeIfAbsent(s.city + "/" + p.getUUID(), x -> new Contact());
                 if (k.mission != null || now < k.next) continue;
+                if (cities.labour().called(m)) return;
                 k.next = now + FIGHT + REST;
                 m.friend = null;
                 m.fight(List.of(p), FIGHT);
@@ -325,6 +326,7 @@ final class Director {
                 return;
             }
         }
+        if (friend != null && cities.labour().called(m)) return;
         m.friend = friend == null ? null : friend.getUUID();
         List<LivingEntity> foes = threats(level, m, friend, friend == null ? m.home : friend.position(), friend == null ? 24 : 16);
         if (!foes.isEmpty()) {
