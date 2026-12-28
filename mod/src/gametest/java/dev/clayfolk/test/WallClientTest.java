@@ -93,7 +93,7 @@ public final class WallClientTest implements FabricClientGameTest {
         shoot(game, world, c, far + 7, 5, way, at, "wall-hole");
         // One at a time, and each is about a column.
         server.runOnServer(s -> {
-            Clayfolk.cities().join(site.city, 20); // a camp alone takes most of a day
+            Clayfolk.cities().join(site.city, 20); // a camp alone is slow
             for (int i = 0; i < 4; i++) Clayfolk.cities().offer(s.getPlayerList().getPlayers().getFirst(), c, new ItemStack(Items.COBBLESTONE));
         });
         await(game, server, () -> broken(site) == 0 && hit.stream().noneMatch(p -> server.computeOnServer(s -> s.overworld().getBlockState(p).isAir())), site, "nobody mended the hole");
