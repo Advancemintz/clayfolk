@@ -1,6 +1,6 @@
 # What has been tested
 
-Last updated for version 0.15.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
+Last updated for version 0.16.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
 
 | Question | Result | How it was checked |
 |---|---|---|
@@ -28,6 +28,10 @@ Last updated for version 0.15.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Caravans supply outposts, and soldiers ride small animals | **Pass** | Auto, new in 0.15.0 |
 | Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed |
 | Camps dig tiny mines and make better tools | **Pass** | Auto, new in 0.15.0: a camp made tools by itself and took others from a player. You can lend them real tools, and they put out fires |
+| A crafted colour joins or starts a faction | **Pass** | Auto, new in 0.16.0: stained soldiers set down together, and a town in that colour |
+| People walk on streets, not through houses | **Pass** | Auto, new in 0.16.0: the same people followed for a day on the server and in the game |
+| Rumors travel, and change what strangers think | **Pass** | Simulator and auto, new in 0.16.0. With them there are fewer truces and letters than before: about 70 and 290 per world, from 180 and 680 |
+| The new walls, streets and rumors keep the balance | **Pass** | Simulator, new in 0.16.0: 60 worlds of 400 days had about 4.1 great cities, 0.9 avatars and 1.8 wonders each, and war a tenth of the time |
 | Letters arrive, or are lost, once each | **Pass** | Auto, new in 0.13.0: a runner's letter, one that a player carries, reads or takes back, and an offer of peace with its answer |
 | Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers and all three kinds of giant told to get inside never did, until a hole was made |
 | Long walls have gates | **Pass** | Auto: every gap is a gate, shut to rivals even if there is no way round, and open to envoys and the city's own faction. Walls from older saves got gates in the same places |
