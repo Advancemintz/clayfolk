@@ -129,7 +129,7 @@ public final class TreeTests {
         BlockPos at = WallTests.country(test, 9300, 9400, 48);
         for (int k = 0; k < 12; k++) grow(level, k % 3 == 0 ? "birch" : "oak", at.offset((int) (Math.cos(k * Math.PI / 6) * (10 + k % 2 * 7)), 0, (int) (Math.sin(k * Math.PI / 6) * (10 + k % 2 * 7))));
         Site s = WallTests.site(at);
-        CoreView.City city = new CoreView.City(-7, 1, 0, 0, 1, 0, false, 60, 0, 3500, 0, 3500, 0, 0, true, null, List.of(), List.of(), List.of(),
+        CoreView.City city = new CoreView.City(-7, 1, 0, 0, 1, 0, false, 60, 0, 3500, 0, 3500, 0, 0, true, null, false, List.of(), List.of(), List.of(),
                 new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE);
         double slowest = WallTests.build(test, () -> Builder.work(level, s, city, Long.MAX_VALUE), () -> s.piecesUp() >= city.shown());
         long nests = s.buildings.stream().filter(b -> TreeHome.is(b.plan)).count();

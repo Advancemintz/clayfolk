@@ -10,13 +10,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The walls someone may meet on a long walk, and how to get past them without a
  * search: through the gates of their own city, around other cities, and through
- * the nearest gate of a long wall. The server and every client work out the
+ * the nearest gate of a long wall if it is one of their own. Nobody gets past a
+ * long wall of others here. The server and every client work out the
  * same way from it, so nobody has to send it.
  */
 public final class Around {
     static final Around NOTHING = new Around(List.of(), List.of());
     /** How far to the side of a long wall its gates are looked for, and how far before one a stranger stops. */
-    private static final double ASIDE = 96, SHORT = 4;
+    static final double ASIDE = 96, SHORT = 4;
     private static final int DEEP = 8;
 
     /** A wall around a city. With gates if they may go through it. */
@@ -42,8 +43,8 @@ public final class Around {
 
     private record Asked(double x0, double z0, double x1, double z1, boolean stops) {}
 
-    private final List<Round> rounds;
-    private final List<Line> lines;
+    final List<Round> rounds;
+    final List<Line> lines;
     /** The ways of people who are out now. */
     private final Map<Asked, Way> known = new HashMap<>();
 
@@ -62,8 +63,8 @@ public final class Around {
     }
 
     /**
-     * The way between two places. If {@code stops}, they are not let through the
-     * long walls of others, and go no further than that. Heights are not known.
+     * The way between two places, or as far as the first long wall of others. If
+     * {@code stops}, they do not go into other cities either. Heights are not known.
      */
     Way way(double x0, double z0, double x1, double z1, boolean stops) {
         if (known.size() > 512) known.clear();
@@ -89,7 +90,7 @@ public final class Around {
                 round = r;
             }
             for (Line l : lines) {
-                if (passed.contains(l) || l.gates.isEmpty() && (l.own || !stops)) continue;
+                if (passed.contains(l) || l.gates.isEmpty() && l.own) continue;
                 for (Stretch s : l.stretches) {
                     double t = crosses(s, a, b);
                     if (t >= first) continue;
@@ -103,7 +104,7 @@ public final class Around {
         if (round != null) return past(round, a, b, stops, passed, deep, out);
         if (line == null) return out.add(b);
         Vec3 hit = a.lerp(b, first);
-        if (stops && !line.own) {
+        if (!line.own) {
             out.add(a.lerp(b, Math.max(0, first - SHORT / Math.max(SHORT, a.distanceTo(b)))));
             return false;
         }
@@ -120,7 +121,7 @@ public final class Around {
         return go(beyond, b, stops, cities, now, deep + 1, out);
     }
 
-    private static double off(Round r, Vec3 p) {
+    static double off(Round r, Vec3 p) {
         return Math.hypot(p.x - r.x, p.z - r.z);
     }
 
@@ -137,7 +138,7 @@ public final class Around {
         return edge(r, a, b, in ? 1 : -1);
     }
 
-    private static double nearest(Round r, Vec3 a, Vec3 b) {
+    static double nearest(Round r, Vec3 a, Vec3 b) {
         double dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
         return len == 0 ? 0 : ((r.x - a.x) * dx + (r.z - a.z) * dz) / len;
     }
@@ -148,7 +149,7 @@ public final class Around {
         return Math.clamp(t + side * half / Math.max(1e-6, a.distanceTo(b)), 0, 1);
     }
 
-    private static double crosses(Stretch s, Vec3 a, Vec3 b) {
+    static double crosses(Stretch s, Vec3 a, Vec3 b) {
         double dx = b.x - a.x, dz = b.z - a.z, ex = s.x1 - s.x0, ez = s.z1 - s.z0, det = dx * ez - dz * ex;
         if (Math.abs(det) < 1e-9) return 2;
         double t = ((s.x0 - a.x) * ez - (s.z0 - a.z) * ex) / det, u = ((s.x0 - a.x) * dz - (s.z0 - a.z) * dx) / det;

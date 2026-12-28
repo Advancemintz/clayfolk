@@ -96,7 +96,7 @@ final class Roads {
         }
         for (Route r : s.routes.values()) {
             BlockPos end = BlockPos.containing(r.end());
-            if (!r.complete || !r.found || had.contains(end)) continue;
+            if (!r.complete || !r.found || r.shut != null || had.contains(end)) continue;
             // It stops at the edge of the diggings.
             List<BlockPos> way = r.points().stream().map(BlockPos::containing).filter(p -> !p.closerThan(end, 4) && !p.closerThan(s.center, 1.5)).toList();
             s.streets.add(new Road(end, way, Math.min(tier, Road.GRAVEL)));

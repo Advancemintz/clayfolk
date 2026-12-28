@@ -17,6 +17,12 @@ pub enum News {
     Leaving { city: u32, to: u32 },
     /// Friends moved in.
     Joined { city: u32, from: u32, people: i64 },
+    /// Shut in behind a rival's wall, and waiting to be let out.
+    ShutIn { city: u32, by: u32, people: i64 },
+    /// People from a rival, who were boxed in by a wall, joined this city. `camp` if that was all of them.
+    GaveUp { city: u32, from: u32, people: i64, camp: bool },
+    /// Boxed in by a rival's wall, and would not or could not join them.
+    Perished { city: u32, by: u32, people: i64, camp: bool },
     /// Sent someone to talk peace with a rival.
     Envoys { city: u32, to: u32 },
     /// Made with a rival. Both sides report it.
