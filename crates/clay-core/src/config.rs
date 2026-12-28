@@ -16,7 +16,7 @@ section!(Config {
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg,
-    #[serde(default)] districts: Districts,
+    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -256,6 +256,36 @@ impl Default for TradeCfg {
     }
 }
 
+// The one great building of a great city. This section may be left out of the file too.
+section!(Wonders {
+    blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
+    bell_percent: i64, sight_percent: i64, train_percent: i64, peace_percent: i64,
+});
+
+impl Default for Wonders {
+    fn default() -> Self {
+        Wonders {
+            blocks: 160,
+            days: 20,           // to build one, with clay to spare
+            rare: 16,           // of what its faction's wonder needs
+            find_days: 2,       // for a great city to come across one, on average
+            spoil_percent: 15,  // knocked down by raiders who win
+            works_percent: 50,  // of it must stand for it to do its work
+            bell_percent: 60,   // of the people defend a city with a bell
+            sight_percent: 150, // of how far others scout, from a lighthouse
+            train_percent: 115, // of their skill, with a colosseum
+            peace_percent: 30,  // more ready to make peace, with a library
+        }
+    }
+}
+
+impl Wonders {
+    /// Pieces of clay in a whole one.
+    pub fn cost(&self) -> i64 {
+        self.blocks * crate::BLOCK
+    }
+}
+
 impl Golems {
     /// Pieces of clay in a new one.
     pub fn cost(&self, kind: usize) -> i64 {
@@ -290,6 +320,7 @@ impl Config {
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),

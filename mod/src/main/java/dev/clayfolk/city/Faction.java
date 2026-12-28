@@ -47,6 +47,10 @@ public enum Faction {
             case 'x' -> block("red_concrete");
             case 'n' -> block("blue_concrete");
             case 'q' -> block("white_wool");
+            case 'G' -> block("gold_block");
+            case 'C' -> block("copper_block");
+            case 'L' -> block("glowstone");
+            case 'B' -> block("bookshelf");
             default -> block("clay");
         };
     }

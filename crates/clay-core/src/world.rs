@@ -329,8 +329,8 @@ impl World {
                 Msg::Claim(dep) => {
                     let c = &mut self.claims[dep as usize];
                     let reply = if c.owner != NOBODY && c.owner != from {
-                        let faction = self.cities[c.owner as usize].faction;
-                        Kind::Contested { dep, owner: c.owner, faction }
+                        let owner = &self.cities[c.owner as usize];
+                        Kind::Contested { dep, owner: c.owner, faction: owner.faction, friend: owner.friends_with(&self.cities[from as usize]) }
                     } else if c.ground == 0 {
                         Kind::Empty { dep }
                     } else {
@@ -347,12 +347,13 @@ impl World {
                     }
                 }
                 Msg::Rival { reach, most } => {
-                    let (pos, faction) = (self.cities[from as usize].pos, self.cities[from as usize].faction);
+                    let a = &self.cities[from as usize];
+                    let pos = a.pos;
                     // The most serious rival they dare to face, then the nearest.
                     // Mere camps are beneath them.
                     let best = self.cities.iter()
-                        .filter(|c| c.faction != faction && (1..=most).contains(&c.stage) && c.collapsed_at.is_none())
-                        .filter(|c| !self.cities[from as usize].truce_with(c.id, self.now))
+                        .filter(|c| !a.friends_with(c) && (1..=most).contains(&c.stage) && c.collapsed_at.is_none())
+                        .filter(|c| !a.truce_with(c.id, self.now))
                         .filter_map(|c| Some((std::cmp::Reverse(c.stage), distance(pos, c.pos), c.id, c.any_deposit()?)))
                         .filter(|c| c.1 <= reach).min();
                     if let Some((_, _, owner, dep)) = best {
@@ -364,7 +365,7 @@ impl World {
                     let joined = |a: &City, b: &City| a.wall().links.iter().any(|l| l.to == b.id);
                     // The nearest settled friend not linked already, from either side.
                     let best = self.cities.iter()
-                        .filter(|c| c.id != from && c.faction == a.faction && c.stage > 0 && c.collapsed_at.is_none())
+                        .filter(|c| c.id != from && a.friends_with(c) && c.stage > 0 && c.collapsed_at.is_none())
                         .filter(|c| !joined(a, c) && !joined(c, a))
                         .map(|c| (distance(a.pos, c.pos), c.id, c.pos)).filter(|c| c.0 <= reach).min();
                     if let Some((_, to, end)) = best {
@@ -376,7 +377,7 @@ impl World {
                     let cfg = &self.map.cfg;
                     // The nearest friend who is doing well and has beds for all.
                     let best = self.cities.iter()
-                        .filter(|c| c.id != from && c.faction == a.faction && c.collapsed_at.is_none())
+                        .filter(|c| c.id != from && a.friends_with(c) && c.collapsed_at.is_none())
                         .map(|c| (distance(a.pos, c.pos), c.id)).filter(|c| c.0 <= reach)
                         .filter(|c| self.cities[c.1 as usize].has_room(cfg, a.population())).min();
                     if let Some((_, to)) = best {
@@ -394,7 +395,7 @@ impl World {
                 }
                 Msg::Envoy { to } => {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
-                    if b.collapsed_at.is_none() && a.faction != b.faction {
+                    if b.collapsed_at.is_none() && !a.friends_with(b) {
                         let pos = b.pos;
                         self.post(from, self.now, Kind::Talk { to, pos });
                     }

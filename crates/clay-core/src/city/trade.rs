@@ -6,6 +6,8 @@
 //!
 //! Rivals without a truce may lie in wait on the way. The caravan is lost if
 //! nobody is left to lead it, and whoever is on the spot takes the load.
+use super::goods::Good;
+use super::wonder::Marvel;
 use super::*;
 use crate::BLOCK;
 use crate::config::TradeCfg;
@@ -14,7 +16,7 @@ use crate::config::TradeCfg;
 /// a wall, and everything else one by one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Good {
+pub enum Ware {
     Clay,
     Stone,
     Wood,
@@ -24,20 +26,34 @@ pub enum Good {
     Gold,
     Copper,
 }
-pub const GOODS: [Good; 8] = [Good::Clay, Good::Stone, Good::Wood, Good::Gunpowder, Good::Glowstone, Good::Books, Good::Gold, Good::Copper];
+pub const WARES: [Ware; 8] = [Ware::Clay, Ware::Stone, Ware::Wood, Ware::Gunpowder, Ware::Glowstone, Ware::Books, Ware::Gold, Ware::Copper];
+
+impl Ware {
+    /// The rare ones are kept with the city's other goods.
+    fn rare(self) -> Option<Good> {
+        Some(match self {
+            Ware::Clay | Ware::Stone | Ware::Wood => return None,
+            Ware::Gunpowder => Good::Gunpowder,
+            Ware::Glowstone => Good::Glowstone,
+            Ware::Books => Good::Books,
+            Ware::Gold => Good::Gold,
+            Ware::Copper => Good::Copper,
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Load {
-    pub good: Good,
+    pub good: Ware,
     pub n: i64,
 }
 
 impl Load {
-    pub const NONE: Load = Load { good: Good::Clay, n: 0 };
+    pub const NONE: Load = Load { good: Ware::Clay, n: 0 };
 
     /// For the ledger.
     pub(super) fn clay(&self) -> i64 {
-        if self.good == Good::Clay { self.n } else { 0 }
+        if self.good == Ware::Clay { self.n } else { 0 }
     }
 }
 
@@ -95,8 +111,9 @@ pub struct Ambush {
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Trading {
-    /// One for each of [`GOODS`]. Clay has a store of its own.
-    goods: Vec<i64>,
+    /// To trade with. What is given to the wall is kept there.
+    stone: i64,
+    wood: i64,
     pub caravan: Option<Caravan>,
     pub ambush: Option<Ambush>,
     wait_until: u64,
@@ -146,19 +163,19 @@ pub struct Robbed {
 impl TradeCfg {
     /// Pieces of clay it is worth.
     fn worth(&self, l: Load) -> i64 {
-        if l.good == Good::Clay { l.n } else { l.n * BLOCK / self.per_block[l.good as usize - 1] }
+        if l.good == Ware::Clay { l.n } else { l.n * BLOCK / self.per_block[l.good as usize - 1] }
     }
 
     /// As much as this many pieces of clay will buy.
-    fn worth_of(&self, good: Good, clay: i64) -> Load {
-        Load { good, n: if good == Good::Clay { clay } else { clay * self.per_block[good as usize - 1] / BLOCK } }
+    fn worth_of(&self, good: Ware, clay: i64) -> Load {
+        Load { good, n: if good == Ware::Clay { clay } else { clay * self.per_block[good as usize - 1] / BLOCK } }
     }
 }
 
 /// Whether two cities would let each other's caravans in.
 fn partners(a: &City, b: &City, now: u64) -> bool {
     a.id != b.id && b.collapsed_at.is_none() && !b.marching && b.pop > 0
-        && (a.faction == b.faction || a.truce_with(b.id, now) && b.truce_with(a.id, now))
+        && (a.friends_with(b) || a.truce_with(b.id, now) && b.truce_with(a.id, now))
 }
 
 /// A swap agreed on this very moment: who goes, where to and what for.
@@ -171,8 +188,8 @@ pub(crate) fn best_deal(cities: &[City], cfg: &Config, from: u32, now: u64, book
     // What is promised to caravans on their way there is as good as gone, and
     // what they bring as good as there.
     let room = |c: &City| {
-        let mut spare = GOODS.map(|g| t.worth(Load { good: g, n: c.spare(cfg, g) }));
-        let mut lacks = GOODS.map(|g| t.worth(Load { good: g, n: c.lacks(cfg, g) }));
+        let mut spare = WARES.map(|g| t.worth(Load { good: g, n: c.spare(cfg, g) }));
+        let mut lacks = WARES.map(|g| t.worth(Load { good: g, n: c.lacks(cfg, g) }));
         let on_the_way = cities.iter().filter_map(|x| x.trade.caravan.as_ref()).filter(|x| x.trip.to == c.id && x.dealt.is_none())
             .map(|x| Offer { give: x.trip.load, want: x.want });
         for o in on_the_way.chain(booked.iter().filter(|b| b.1 == c.id).map(|b| b.2)) {
@@ -192,12 +209,12 @@ pub(crate) fn best_deal(cities: &[City], cfg: &Config, from: u32, now: u64, book
             continue;
         }
         let (theirs, need) = room(b);
-        for give in GOODS {
+        for give in WARES {
             let sell = spare[give as usize].min(need[give as usize]);
             if sell < t.least_pieces {
                 continue;
             }
-            for want in GOODS.into_iter().filter(|w| *w != give) {
+            for want in WARES.into_iter().filter(|w| *w != give) {
                 let clay = sell.min(theirs[want as usize]).min(lacks[want as usize]).min(t.load_blocks * BLOCK);
                 if clay >= t.least_pieces && best.is_none_or(|k| (clay, Reverse(far), Reverse(b.id)) > (k.0, Reverse(k.1), Reverse(k.2))) {
                     best = Some((clay, far, b.id, Offer { give: t.worth_of(give, clay), want: t.worth_of(want, clay) }));
@@ -215,7 +232,7 @@ pub(crate) fn best_ambush(cities: &[City], cfg: &Config, from: u32, whose: Optio
     const LOOKS: u64 = 24;
     let (a, t) = (&cities[from as usize], &cfg.trade);
     let mut best: Option<(u64, u32, u64, Pos)> = None;
-    for b in cities.iter().filter(|b| b.faction != a.faction && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id)) {
+    for b in cities.iter().filter(|b| !a.friends_with(b) && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id)) {
         let Some(c) = &b.trade.caravan else { continue };
         let w = &c.trip;
         for i in 0..2 * LOOKS {
@@ -242,29 +259,48 @@ impl City {
     }
 
     /// How much of something is kept to trade with.
-    pub fn goods(&self, good: Good) -> i64 {
-        if good == Good::Clay { self.stock } else { self.trade.goods.get(good as usize).copied().unwrap_or(0) }
+    pub fn ware(&self, ware: Ware) -> i64 {
+        match (ware, ware.rare()) {
+            (_, Some(g)) => self.goods.count(g),
+            (Ware::Stone, _) => self.trade.stone,
+            (Ware::Wood, _) => self.trade.wood,
+            _ => self.stock,
+        }
     }
 
-    fn store(&mut self, good: Good) -> &mut i64 {
-        if good == Good::Clay {
-            return &mut self.stock;
+    fn keep(&mut self, l: Load) {
+        match (l.good, l.good.rare()) {
+            (_, Some(g)) => _ = self.goods.add(g, l.n),
+            (Ware::Stone, _) => self.trade.stone += l.n,
+            (Ware::Wood, _) => self.trade.wood += l.n,
+            _ => self.stock += l.n,
         }
-        let g = &mut self.trade.goods;
-        g.resize(g.len().max(GOODS.len()), 0);
-        &mut g[good as usize]
+    }
+
+    /// Only what is there: see [`City::ware`].
+    fn hand_out(&mut self, l: Load) {
+        match l.good.rare() {
+            Some(g) => _ = self.goods.take(g, l.n),
+            None => self.keep(Load { n: -l.n, ..l }),
+        }
+    }
+
+    /// What it keeps, or still looks for, to build its wonder.
+    fn for_wonder(&self, cfg: &Config, ware: Ware) -> i64 {
+        let needs = self.stage >= CITY && self.wonder.is_none() && ware.rare() == Some(Marvel::of(self.faction).needs());
+        if needs { cfg.wonders.rare } else { 0 }
     }
 
     /// What there is more of around here: one kind of wall, and one rare thing.
-    pub fn plenty(&self) -> (Good, Good) {
+    pub fn plenty(&self) -> (Ware, Ware) {
         let h = (self.pos.0 * 7919 + self.pos.1 * 104_729).rem_euclid(9973);
-        (if h % 2 == 0 { Good::Stone } else { Good::Wood }, GOODS[3 + (h / 2 % 5) as usize])
+        (if h % 2 == 0 { Ware::Stone } else { Ware::Wood }, WARES[3 + (h / 2 % 5) as usize])
     }
 
     /// What it would part with.
-    fn spare(&self, cfg: &Config, good: Good) -> i64 {
-        if good != Good::Clay {
-            return self.goods(good);
+    fn spare(&self, cfg: &Config, good: Ware) -> i64 {
+        if good != Ware::Clay {
+            return (self.ware(good) - self.for_wonder(cfg, good)).max(0);
         }
         if !matches!(self.plan, Plan::Grow | Plan::Hold) || self.hungry_days > 0 {
             return 0;
@@ -275,14 +311,19 @@ impl City {
     }
 
     /// What it would like more of.
-    fn lacks(&self, cfg: &Config, good: Good) -> i64 {
+    fn lacks(&self, cfg: &Config, good: Ware) -> i64 {
         match good {
-            Good::Clay => (self.storage(cfg) * cfg.trade.want_percent / 100 - self.stock).max(0),
+            Ware::Clay => (self.storage(cfg) * cfg.trade.want_percent / 100 - self.stock).max(0),
             // A wall takes either, but the early ones are wooden.
-            Good::Wood if self.wall.tier <= VILLAGE => self.wall.wants(&cfg.walls),
-            Good::Stone if self.wall.tier > VILLAGE => self.wall.wants(&cfg.walls),
-            _ => 0,
+            Ware::Wood if self.wall.tier <= VILLAGE => self.wall.wants(&cfg.walls),
+            Ware::Stone if self.wall.tier > VILLAGE => self.wall.wants(&cfg.walls),
+            _ => (self.for_wonder(cfg, good) - self.ware(good)).max(0),
         }
+    }
+
+    fn find(&mut self, good: Ware, n: i64, most: i64) {
+        let n = n.min(most - self.ware(good)).max(0);
+        self.keep(Load { good, n });
     }
 
     /// Once a day: finds a little, and may send a caravan or a few robbers.
@@ -292,11 +333,9 @@ impl City {
             return;
         }
         let (common, rare) = self.plenty();
-        let n = self.goods(common);
-        *self.store(common) = (n + self.pop * t.find_percent / 100).min(t.most_common).max(n);
+        self.find(common, self.pop * t.find_percent / 100, t.most_common);
         if self.rng.below(t.rare_days) == 0 {
-            let n = self.goods(rare);
-            *self.store(rare) = (n + 1).min(t.most_rare).max(n);
+            self.find(rare, 1, t.most_rare);
         }
         if self.away == 0 && self.trade.caravan.is_none() && self.trade.wait_until <= self.now {
             self.send(Msg::Trade);
@@ -364,9 +403,9 @@ impl City {
     /// Into the store, or straight to the wall if that is what it was bought for.
     fn unload(&mut self, l: Load, bought: bool) {
         match l.good {
-            Good::Stone if bought => self.donate(l.n, 0),
-            Good::Wood if bought => self.donate(0, l.n),
-            good => *self.store(good) += l.n,
+            Ware::Stone if bought => self.donate(l.n, 0),
+            Ware::Wood if bought => self.donate(0, l.n),
+            _ => self.keep(l),
         }
     }
 
@@ -379,10 +418,10 @@ impl City {
 
     pub(super) fn trade_with(&mut self, cfg: &Config, to: u32, end: Pos, offer: Offer) {
         let t = &cfg.trade;
-        if self.marching || self.collapsed_at.is_some() || self.trade.caravan.is_some() || self.pop < t.min_people || self.goods(offer.give.good) < offer.give.n {
+        if self.marching || self.collapsed_at.is_some() || self.trade.caravan.is_some() || self.pop < t.min_people || self.ware(offer.give.good) < offer.give.n {
             return;
         }
-        *self.store(offer.give.good) -= offer.give.n;
+        self.hand_out(offer.give);
         self.trade.wait_until = self.now + t.wait_days * cfg.world.day_ticks;
         let walk = (distance(self.pos, end) * cfg.work.ticks_per_block).max(1) as u64;
         let mut trip = self.walk_out(Job::Trade, t.party, to, end, walk, t.stay_ticks);
@@ -424,12 +463,13 @@ impl City {
         let (t, Offer { give, want }) = (&cfg.trade, m.offer);
         // Some of it may have been lost on the way.
         let pay = t.worth_of(want.good, t.worth(give)).n.min(want.n);
-        let have = if want.good == Good::Clay { self.stock - self.reserve(cfg) } else { self.goods(want.good) };
+        let have = if want.good == Ware::Clay { self.stock - self.reserve(cfg) } else { self.ware(want.good) };
         let dealt = self.collapsed_at.is_none() && !self.marching && self.pop > 0 && pay > 0 && have >= pay;
         let load = if dealt {
-            *self.store(want.good) -= pay;
+            let paid = Load { good: want.good, n: pay };
+            self.hand_out(paid);
             self.unload(give, true);
-            Load { good: want.good, n: pay }
+            paid
         } else {
             give
         };
@@ -557,9 +597,9 @@ impl City {
     /// For trying things out: a full load of what there is most of here, out of
     /// nowhere, and what it costs.
     pub(crate) fn sample(&mut self, cfg: &Config) -> Offer {
-        let give = Load { good: Good::Clay, n: cfg.trade.load_blocks * BLOCK };
+        let give = Load { good: Ware::Clay, n: cfg.trade.load_blocks * BLOCK };
         let want = cfg.trade.worth_of(self.plenty().0, give.n);
-        *self.store(want.good) += want.n;
+        self.keep(want);
         Offer { give, want }
     }
 
@@ -568,7 +608,8 @@ impl City {
     }
 
     pub(super) fn feed_trade(&self, add: &mut impl FnMut(i64)) {
-        self.trade.goods.iter().for_each(|g| add(*g));
+        add(self.trade.stone);
+        add(self.trade.wood);
         add(self.trade.wait_until as i64);
         add(self.trade.rob_after as i64);
         for w in [self.trade.caravan.as_ref().map(|c| &c.trip), self.trade.ambush.as_ref().map(|a| &a.trip)].into_iter().flatten() {

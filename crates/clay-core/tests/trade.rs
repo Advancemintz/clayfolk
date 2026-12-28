@@ -1,5 +1,5 @@
 //! Caravans, and those who rob them.
-use clay_core::city::{status::Plan, trade::Good};
+use clay_core::city::{goods::Good, status::Plan, trade::Ware};
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -57,7 +57,7 @@ fn a_caravan_swaps_clay_for_stone_or_wood() {
     assert!(t.len() == 1 && t[0]["what"] == "caravan" && t[0]["load"]["good"] == "clay" && number(&t[0]["load"], "n") == 192, "{t:?}");
     assert_eq!(party(&t[0]).len(), 3);
     let (good, _) = w.cities[1].plenty();
-    let had = w.cities[1].goods(good);
+    let had = w.cities[1].ware(good);
     let (walk, stay, left) = (number(&t[0], "walk"), number(&t[0], "stay"), number(&t[0], "left"));
     while w.now < left + walk + stay {
         assert!(balanced(&w));
@@ -65,7 +65,7 @@ fn a_caravan_swaps_clay_for_stone_or_wood() {
     }
     let t = trips(&mut w);
     assert!(t[0]["agreed"] == true && number(&t[0]["load"], "n") == 1536 && t[0]["load"]["good"] == serde_json::to_value(good).unwrap(), "{t:?}");
-    assert!(had - w.cities[1].goods(good) > 1300, "it was not paid for");
+    assert!(had - w.cities[1].ware(good) > 1300, "it was not paid for");
     let wall = |w: &World| w.cities[0].wall().stone + w.cities[0].wall().wood + w.cities[0].wall().pieces;
     let before = wall(&w);
     w.run_until(left + 2 * walk + stay + 100);
@@ -120,7 +120,7 @@ fn robbers_take_the_load_home() {
     let (w, news) = robbery(1_000_000);
     let Some(News::Robbed { city: 0, by: 1, won: true, load, .. }) = news.iter().find(|n| matches!(n, News::Robbed { .. })) else { panic!("{news:?}") };
     assert!(load.n > 0 && w.cities[0].totals.robbed == 1 && w.cities[0].totals.trades == 0);
-    let kept = if load.good == Good::Clay { load.n } else { w.cities[1].goods(load.good) };
+    let kept = if load.good == Ware::Clay { load.n } else { w.cities[1].ware(load.good) };
     assert!(kept >= load.n && w.cities[1].trade().ambush.is_none());
 }
 
@@ -199,4 +199,28 @@ fn clay_balances_in_a_busy_world() {
     };
     let one = run(1);
     assert!(one == run(4) && one == run(8));
+}
+
+/// A city about to build its wonder buys the rare thing it takes, and does not sell its own.
+#[test]
+fn a_city_buys_what_its_wonder_needs() {
+    // So that the other one always has a use for clay.
+    let mut w = two(false, |cfg| cfg.trade.want_percent = 500);
+    let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
+    let needs: Good = serde_json::from_value(v["cities"][0]["treasure"][0].clone()).unwrap();
+    // Not friends, but one serves the other.
+    w.cities[1].overlord = Some(0);
+    w.act(Act::Expand { city: 0, districts: 0 });
+    w.act(Act::Give { city: 0, pieces: 2000 * BLOCK });
+    w.act(Act::Goods { city: 0, good: needs, count: 5 });
+    w.act(Act::Goods { city: 1, good: needs, count: 60 });
+    let mut had = 5;
+    for _ in 0..12 * DAY / 100 {
+        w.run_until(w.now + 100);
+        let has = w.cities[0].goods.count(needs);
+        assert!(w.cities[0].wonder().is_some() || has >= had, "it sold what it needs");
+        had = has;
+        assert!(balanced(&w));
+    }
+    assert!(w.cities[1].goods.count(needs) < 60 && (had > 8 || w.cities[0].wonder().is_some()), "it has {had}");
 }
