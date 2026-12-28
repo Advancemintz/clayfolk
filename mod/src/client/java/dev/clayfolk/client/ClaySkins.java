@@ -2,7 +2,7 @@ package dev.clayfolk.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.clayfolk.Clayfolk;
-import dev.clayfolk.city.Stain;
+import dev.clayfolk.city.Faction;
 import dev.clayfolk.mini.MiniContent;
 import java.io.IOException;
 import java.io.InputStream;
@@ -58,9 +58,13 @@ public final class ClaySkins {
         return MADE.computeIfAbsent("giant_" + faction + "_" + cracks, k -> upload(body(faction, 0, true), faction, cracks));
     }
 
+    private static int color(int faction) {
+        return faction < 0 ? Faction.STRAY_COLOR : Faction.of(faction).color;
+    }
+
     /** A whole skin of clay, with a face pressed into it and the thumb marks of whoever made it. */
     public static int[] body(int faction, int look, boolean giant) {
-        int color = Stain.color(faction);
+        int color = color(faction);
         float[] light = new float[SIZE * SIZE];
         RandomSource random = RandomSource.create(look * 31L + (giant ? 7 : 1));
         shape(light, HEAD);
@@ -176,7 +180,7 @@ public final class ClaySkins {
     private static Identifier make(Identifier skin, int faction, int cracks) {
         int[] from = skin == null ? null : read(skin);
         if (from == null) return upload(body(faction, 0, false), faction, cracks);
-        for (int i = 0; i < from.length; i++) from[i] = clay(from[i], Stain.color(faction), grain(i % SIZE, i / SIZE));
+        for (int i = 0; i < from.length; i++) from[i] = clay(from[i], color(faction), grain(i % SIZE, i / SIZE));
         return upload(from, faction, cracks);
     }
 
@@ -184,7 +188,7 @@ public final class ClaySkins {
         Identifier id = MiniContent.id("clay/" + made++);
         try (NativeImage image = new NativeImage(SIZE, SIZE, true)) {
             for (int i = 0; i < pixels.length; i++) image.setPixel(i % SIZE, i / SIZE, pixels[i]);
-            crack(image, cracks, Stain.color(faction));
+            crack(image, cracks, color(faction));
             var texture = TextureResources.from2dImage(id::toString, image);
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         }

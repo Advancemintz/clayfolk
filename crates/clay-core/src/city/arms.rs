@@ -9,6 +9,7 @@
 //! clay people with gunpowder who are not meant to come home. All of it is
 //! part of the army's `Kit`, and so of the ledger.
 use super::*;
+use crate::config::style;
 use super::goods::Good;
 use super::siege::Way;
 
@@ -66,6 +67,8 @@ pub struct Kit {
     pub mix: Mix,
     pub fusers: i64,
     pub engine: Option<Engine>,
+    /// Animals are the one thing in here that is not made of clay.
+    pub mounts: Vec<super::animals::Beast>,
 }
 
 impl Kit {
@@ -145,7 +148,7 @@ impl City {
     /// What its soldiers carry, against someone in particular if it has seen them.
     pub fn mix(&self, cfg: &Config, foe: Option<&Foe>) -> Mix {
         let a = &cfg.arms;
-        let mut mix = a.usual[self.faction];
+        let mut mix = a.usual[style(self.faction)];
         // Camps have sticks, settlements bows as well, and villages everything.
         for kind in [Arm::Bow, Arm::Shield, Arm::Pike].into_iter().skip(match self.stage { 0 => 0, 1 => 1, _ => 3 }) {
             mix[Arm::Sword as usize] += std::mem::take(&mut mix[kind as usize]);
@@ -186,7 +189,7 @@ impl City {
                 self.stock -= engine.clay();
             }
         }
-        let most = (party * a.fusers[self.faction] / 100).min(a.most_fusers);
+        let most = (party * a.fusers[style(self.faction)] / 100).min(a.most_fusers);
         let n = (most - war.kit.fusers).min(powder).min(spare / FUSER).min(a.fusers_a_day);
         if village && n > 0 && self.goods.take(Good::Gunpowder, n) {
             war.kit.fusers += n;
@@ -251,7 +254,7 @@ impl City {
             self.totals.fallen += FUSER;
             o.through += 1;
             if wall > 0 && o.guard > 0 {
-                o.guard = (o.guard - a.blast_percent * a.blast_walls[self.faction] / 100).max(0);
+                o.guard = (o.guard - a.blast_percent * a.blast_walls[style(self.faction)] / 100).max(0);
                 continue;
             }
             // Shields take the worst of it.

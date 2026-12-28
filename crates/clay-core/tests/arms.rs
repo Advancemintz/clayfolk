@@ -35,6 +35,9 @@ fn rivals(seed: u64, people: i64, ours: Mix, theirs: Mix, wall: usize, change: i
     cfg.walls.pieces[..if wall > 0 { 4 } else { 5 }].fill(0);
     change(&mut cfg);
     let mut w = World::new(cfg, seed, 1);
+    // One of the first four, so that each has a style of its own.
+    w.cities[0].faction %= 4;
+    w.cities[1].faction %= 4;
     if w.cities[0].faction == w.cities[1].faction {
         w.cities[1].faction = (w.cities[0].faction + 1) % 4;
     }
@@ -172,7 +175,7 @@ fn fusers_blow_up_walls_or_people_but_not_in_the_rain() {
     assert!(wall.1 > 0 && wall.2 < wall.1, "the wall takes it first");
 }
 
-/// Mud makes them, Porcelain does not, and only with gunpowder and for a wall worth an engine.
+/// Those who build in mud make them, those of white clay do not, and only with gunpowder and for a wall worth an engine.
 #[test]
 fn armies_get_ready_for_what_scouts_saw() {
     let mut seen = [false; 4];

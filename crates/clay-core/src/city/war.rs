@@ -107,7 +107,8 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         kit.mix = self.mix(cfg, foe.as_ref());
-        let attack = self.attack(cfg, kit.arms, party);
+        kit.mounts = self.saddle(cfg, party);
+        let attack = self.attack(cfg, kit.arms, party) * animals::mounted(cfg, kit.mounts.iter(), party) / 100;
         self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
     }
 
@@ -148,9 +149,17 @@ impl City {
         self.quarrel(from);
         let fooled = self.fooled(cfg, way, friends);
         let start = party.soldiers;
+        let people = self.pop;
+        if !kit.mounts.is_empty() {
+            self.news.push(News::Riding { city: self.id, animals: kit.mounts.iter().map(|b| b.kind).collect() });
+        }
         let terms = (offered && goal != Goal::Destroy).then_some(goal);
         let (opening, mut dropped) = self.open_with(cfg, &mut kit, way, fooled || way == Way::Guests);
+        let climbed = if fooled { 100 } else { animals::over_the_wall(cfg, &kit.mounts, start, self.wall.guard(&cfg.walls) * opening.guard / 100) };
+        let attack = attack * climbed / 100;
         let mix = kit.mix;
+        let riders = animals::mounted(cfg, kit.mounts.iter(), start);
+        let attack = attack * animals::against_pikes(cfg, riders, &self.garrison(cfg)) / riders;
         // For next time.
         let came = Foe { mix, giants: (party.units(cfg) - start) * 100 / party.units(cfg).max(1), guard: 0 };
         let (party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening });
@@ -159,6 +168,7 @@ impl City {
         if end == End::Held {
             dropped += kit.leave_engine();
         }
+        let sly = self.after_fight(cfg, from, &mut kit.mounts, (party.soldiers, start), (self.pop, people), end == End::Lost);
         let mut back = RaidBack { survivors: party.soldiers, dep, won: end == End::Lost, kept: goal == Goal::Rule, kit, ..Default::default() };
         match end {
             End::Yielded => return self.submit(map, from, party, dep, goal, back.kit, dropped),
@@ -172,7 +182,7 @@ impl City {
                 if goal == Goal::Destroy {
                     back.more = self.hand_over_rest(from);
                 }
-                back.loot = dropped + if goal == Goal::Destroy {
+                back.loot = dropped + sly + if goal == Goal::Destroy {
                     self.sack(cfg, &party, from)
                 } else {
                     let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
@@ -215,6 +225,7 @@ impl City {
         self.hoard(raid.gems);
         self.stock += raid.loot;
         self.unpack(&raid.kit);
+        self.unsaddle(&map.cfg, raid.kit.mounts.clone());
         if raid.won {
             self.totals.raids_won += 1;
         }
@@ -237,7 +248,7 @@ impl City {
     /// With `terms`, it can still give in to what the attackers want.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, how: Assault) -> (Force, i64, End) {
         let Assault { attack, way, fooled, mut terms, mix, opening } = how;
-        let skill = self.trained(cfg, cfg.factions[self.faction].defense);
+        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
         let garrison = self.garrison(cfg);
         // On the march nobody is ready to fight, big or small.

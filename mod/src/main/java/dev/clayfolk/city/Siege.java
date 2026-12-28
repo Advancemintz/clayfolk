@@ -59,6 +59,9 @@ final class Siege {
     private final List<GolemMob> home = new ArrayList<>();
     private final int them;
     private final Host host;
+    /** What they ride, and those who do. */
+    private final List<Critter> mounts;
+    private Riders riders;
     private GolemMob big;
     private Rig horse, engine, ballista;
     private final List<SoldierMob> fusers = new ArrayList<>();
@@ -69,7 +72,7 @@ final class Siege {
     private Stage stage;
     private long since, began, cleared;
 
-    private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n, Host host) {
+    private Siege(Cities cities, Director director, Site s, Ring ring, List<Integer> aim, int faction, String way, boolean won, boolean fooled, JsonObject n, Host host, List<Critter> mounts) {
         this.cities = cities;
         this.director = director;
         this.site = s;
@@ -81,6 +84,7 @@ final class Siege {
         this.fooled = fooled;
         this.news = n;
         this.host = host;
+        this.mounts = mounts;
         wrecked = n.has("wrecked") && n.get("wrecked").getAsBoolean();
         yielded = n.has("yielded") && n.get("yielded").getAsBoolean();
         gate = middle(ring, aim);
@@ -106,6 +110,11 @@ final class Siege {
 
     /** The same by an army that has stood outside already, if {@code host} is not null. */
     static Siege lay(Cities cities, Director director, Site s, Ring ring, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n, Host host) {
+        return lay(cities, director, s, ring, faction, came, way, won, fooled, n, host, List.of());
+    }
+
+    /** The same with some of them on {@code mounts}. */
+    static Siege lay(Cities cities, Director director, Site s, Ring ring, int faction, Vec3 came, String way, boolean won, boolean fooled, JsonObject n, Host host, List<Critter> mounts) {
         ServerLevel level = cities.level();
         List<Integer> best = gate(level, s, ring, toward(level, s, came));
         if (best == null) return null;
@@ -113,7 +122,7 @@ final class Siege {
             List<Integer> soft = beside(level, s, ring, best);
             if (soft != null) best = soft;
         }
-        Siege x = new Siege(cities, director, s, ring, List.copyOf(best), faction, way, won, fooled, n, host);
+        Siege x = new Siege(cities, director, s, ring, List.copyOf(best), faction, way, won, fooled, n, host, mounts);
         x.begin(level);
         return x;
     }
@@ -297,12 +306,17 @@ final class Siege {
         go(level, Stage.BATTER);
         director.horn(site, 1.4f);
         defenders();
+        riders = new Riders(level, theirs, mounts, way.equals("ladder"));
         for (int i = 0; i < theirs.size(); i++) {
             SoldierMob m = theirs.get(i);
             m.setBubble(ItemStack.EMPTY);
             m.arm(true);
             if (m.role == SoldierMob.Role.ARCHER) {
                 m.post = spot(5, row(i));
+                continue;
+            }
+            if (riders.has(m)) {
+                m.post = spot(4.5, i % 2 == 0 ? 2 : -2);
                 continue;
             }
             // Out of the way of stones and blasts, or by the ladder.
@@ -372,7 +386,7 @@ final class Siege {
     private void wreck() {
         engine.burst();
         engine = null;
-        for (int i = 0; i < theirs.size(); i++) if (theirs.get(i).role != SoldierMob.Role.ARCHER) batter(theirs.get(i), i);
+        for (int i = 0; i < theirs.size(); i++) if (theirs.get(i).role != SoldierMob.Role.ARCHER && !riders.has(theirs.get(i))) batter(theirs.get(i), i);
     }
 
     /** Over the wall one by one, up the ladder and down the other side. */
@@ -382,7 +396,7 @@ final class Siege {
         for (int i = 0; i < theirs.size(); i++) {
             SoldierMob m = theirs.get(i);
             long at = t - (long) i * NEXT;
-            if (!m.isAlive() || at >= CLIMB) continue;
+            if (!m.isAlive() || at >= CLIMB || riders.has(m)) continue;
             busy = true;
             if (at < 0) continue;
             Vec3 down = spot(-1.4 - i / 3 * 0.8, row(i));
@@ -419,7 +433,14 @@ final class Siege {
         }
         home.forEach(m -> m.fight(targets, 600));
         match();
+        if (riders != null) riders.cross(level, this::over, won || yielded);
         director.tellRaid(site, news);
+    }
+
+    /** The foot of the wall outside, its top, and the ground inside, for someone this far to the side. */
+    private Vec3[] over(double side) {
+        Vec3 foot = spot(1.1, side), in = spot(-1.6, side), top = gate.add(-out.z * side, 0, out.x * side);
+        return new Vec3[] {foot, new Vec3(top.x, spot(0.9, 0).y + high() + 0.1, top.z), in};
     }
 
     /** Everyone without an opponent takes the nearest. */
@@ -462,6 +483,7 @@ final class Siege {
             }
             case CLIMB -> climb(level, t);
             case FIGHT -> {
+                if (riders != null) riders.tick(level);
                 shots.removeIf(x -> !x.tick());
                 if (now % 10 == 0) match();
                 if (yielded && t > YIELD) {
@@ -542,6 +564,7 @@ final class Siege {
         shots.forEach(Shot::gone);
         shots.clear();
         fusers.forEach(SoldierMob::discard);
+        if (riders != null) riders.stop();
         theirs.forEach(m -> m.setNoAi(false));
         // The show is over for whoever is left.
         for (SoldierMob m : theirs) {

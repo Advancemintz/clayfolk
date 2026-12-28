@@ -2,6 +2,7 @@ package dev.clayfolk.folk;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Cities;
+import dev.clayfolk.city.Critter;
 import dev.clayfolk.city.Faction;
 import dev.clayfolk.city.Ground;
 import dev.clayfolk.mini.MiniBlock;
@@ -30,7 +31,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -148,7 +148,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     private void equip() {
         ItemStack hand = switch (role) {
-            case WARRIOR -> new ItemStack(getFaction() == Faction.MUD.ordinal() ? Items.STICK : Items.STONE_SWORD);
+            case WARRIOR -> new ItemStack(getFaction() >= 0 && Faction.of(getFaction()).style() == Faction.Style.MUD ? Items.STICK : Items.STONE_SWORD);
             case ARCHER -> new ItemStack(Items.BOW);
             case GUARD -> new ItemStack(Items.WOODEN_SPEAR);
             case SHIELD -> new ItemStack(Items.WOODEN_SWORD);
@@ -404,8 +404,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             if (d < 1 + foe.getBbWidth() / 2) blow(level);
             return;
         }
-        // A pike reaches further.
-        if (d < (role == Role.PIKE ? 1.1 : 0.7) + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
+        // A pike reaches further. Whoever rides leans down past the animal, and so do those who fight a rider.
+        double between = foe.getBbWidth() / 2 + (getVehicle() == null ? 0 : getVehicle().getBbWidth() / 2) + (foe.getVehicle() == null ? 0 : foe.getVehicle().getBbWidth() / 2);
+        if (d < (role == Role.PIKE ? 1.1 : 0.7) + between && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
             nextBlow = tickCount + 20;
             swingForAttack(InteractionHand.MAIN_HAND);
             doHurtTarget(level, foe);
@@ -434,7 +435,6 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Back into the simulation. */
     private void leave(ServerLevel level) {
         if (counted) Clayfolk.cities().join(city, 1);
-        if (getVehicle() instanceof Chicken c) c.discard();
         discard();
     }
 
@@ -582,14 +582,24 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
                 return;
             }
             if (source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "kill", 1);
-            // The mount goes with its rider, or every lost patrol would leave a chicken behind.
-            if (getVehicle() instanceof Chicken c) {
-                stopRiding();
-                level.sendParticles(ParticleTypes.POOF, c.getX(), c.getY() + 0.3, c.getZ(), 8, 0.2, 0.2, 0.2, 0.02);
-                c.discard();
-            }
+            dismount(level, true);
         }
         super.die(source);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && level() instanceof ServerLevel level) dismount(level, false);
+        super.remove(reason);
+    }
+
+    /** The mount goes with its rider, or every lost patrol would leave one behind. One from a stable goes back there. */
+    private void dismount(ServerLevel level, boolean fell) {
+        if (!(getVehicle() instanceof net.minecraft.world.entity.Mob m) || !Critter.mount(m)) return;
+        stopRiding();
+        if (Clayfolk.cities().stabled(m)) return;
+        if (fell) level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.3, m.getZ(), 8, 0.2, 0.2, 0.2, 0.02);
+        m.discard();
     }
 
     /** A puff of clay dust. */

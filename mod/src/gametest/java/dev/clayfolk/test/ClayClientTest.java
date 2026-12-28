@@ -2,7 +2,7 @@ package dev.clayfolk.test;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.clayfolk.Clayfolk;
-import dev.clayfolk.city.Stain;
+import dev.clayfolk.city.Faction;
 import dev.clayfolk.client.ClaySkins;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.GolemMob;
@@ -39,7 +39,7 @@ public final class ClayClientTest extends Play {
             run("time set 3000");
             tp(0, FLOOR + 1, Z + 4, 180, 8);
             game.waitTicks(20);
-            int n = Stain.DYES.size();
+            int n = Faction.values().length;
             for (int i = 0; i <= n; i++) {
                 int faction = i == n ? -1 : i;
                 Vec3 at = i < 8 ? new Vec3((i - 3.5) * 0.42, FLOOR, Z) : new Vec3((i - 12) * 0.42, FLOOR, Z - 0.9);
@@ -78,7 +78,7 @@ public final class ClayClientTest extends Play {
     /** Every colour is told apart, everybody is all clay, and no two hands made the same one. */
     private void skins() {
         List<int[]> all = new ArrayList<>();
-        for (int f = -1; f < Stain.DYES.size(); f++) {
+        for (int f = -1; f < Faction.values().length; f++) {
             int faction = f;
             int[] skin = game.computeOnClient(mc -> ClaySkins.body(faction, 0, false));
             check(all.stream().noneMatch(x -> Arrays.equals(x, skin)), "two factions look the same: " + f);

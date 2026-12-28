@@ -126,6 +126,7 @@ bold_ratio = 2               # attack only cities up to this many times their si
 attack = 70
 founders = 4                 # needed to start a camp
 found_percent = 50
+kin_percent = 33             # new camps in the colour of the city nearest to them
 
 [giants]                     # how cities treat players
 alarm_ticks = 400            # everyone hides this long at a first meeting
@@ -327,8 +328,10 @@ tribute_ticks = 2400         # on the road
 
 # `pride` is how hard it is to make them give in. `goals` is how often they go
 # to war for a deposit, to rule a city and to destroy one.
+# One for each of Minecraft's dyes. Never change their order: saves know them by number, and every
+# fourth one builds and fights in the same style (bricks, terracotta, mud, porcelain).
 [[factions]]
-name = "Brick"
+name = "Red"
 raid_percent = 50
 attack = 90
 defense = 135
@@ -338,7 +341,7 @@ pride = 130
 goals = [40, 50, 10]
 
 [[factions]]
-name = "Terracotta"
+name = "Orange"
 raid_percent = 50
 attack = 95
 defense = 100
@@ -348,7 +351,7 @@ pride = 90
 goals = [50, 45, 5]
 
 [[factions]]
-name = "Mud"
+name = "Brown"
 raid_percent = 100
 attack = 115
 defense = 90
@@ -358,7 +361,7 @@ pride = 120
 goals = [25, 40, 35]
 
 [[factions]]
-name = "Porcelain"
+name = "White"
 raid_percent = 20
 attack = 80
 defense = 100
@@ -366,6 +369,126 @@ approaches = ["study", "trade", "avoid", "appease"]
 stubborn = 1
 pride = 60
 goals = [55, 45, 0]
+
+[[factions]]
+name = "Black"
+raid_percent = 90
+attack = 110
+defense = 110
+approaches = ["drive_off", "kill", "avoid", "trade"]
+stubborn = 3
+pride = 130
+goals = [20, 50, 30]
+
+[[factions]]
+name = "Yellow"
+raid_percent = 30
+attack = 85
+defense = 100
+approaches = ["trade", "study", "appease", "avoid"]
+stubborn = 2
+pride = 80
+goals = [55, 45, 0]
+
+[[factions]]
+name = "Green"
+raid_percent = 80
+attack = 110
+defense = 95
+approaches = ["drive_off", "avoid", "study", "trade"]
+stubborn = 3
+pride = 110
+goals = [40, 40, 20]
+
+[[factions]]
+name = "Light gray"
+raid_percent = 10
+attack = 75
+defense = 130
+approaches = ["avoid", "study", "trade"]
+stubborn = 2
+pride = 90
+goals = [60, 40, 0]
+
+[[factions]]
+name = "Purple"
+raid_percent = 70
+attack = 100
+defense = 115
+approaches = ["study", "drive_off", "trade", "kill"]
+stubborn = 4
+pride = 150
+goals = [15, 75, 10]
+
+[[factions]]
+name = "Pink"
+raid_percent = 20
+attack = 80
+defense = 95
+approaches = ["appease", "trade", "study"]
+stubborn = 1
+pride = 50
+goals = [60, 40, 0]
+
+[[factions]]
+name = "Gray"
+raid_percent = 85
+attack = 110
+defense = 110
+approaches = ["kill", "drive_off", "avoid", "study"]
+stubborn = 3
+pride = 140
+goals = [30, 45, 25]
+
+[[factions]]
+name = "Light blue"
+raid_percent = 30
+attack = 85
+defense = 100
+approaches = ["study", "trade", "avoid"]
+stubborn = 2
+pride = 80
+goals = [50, 50, 0]
+
+[[factions]]
+name = "Blue"
+raid_percent = 40
+attack = 90
+defense = 130
+approaches = ["avoid", "trade", "study", "drive_off"]
+stubborn = 3
+pride = 110
+goals = [45, 50, 5]
+
+[[factions]]
+name = "Magenta"
+raid_percent = 70
+attack = 95
+defense = 90
+approaches = ["study", "kill", "trade", "appease"]
+stubborn = 2
+pride = 100
+goals = [50, 30, 20]
+
+[[factions]]
+name = "Lime"
+raid_percent = 100
+attack = 115
+defense = 80
+approaches = ["kill", "trade", "drive_off", "appease"]
+stubborn = 1
+pride = 100
+goals = [40, 25, 35]
+
+[[factions]]
+name = "Cyan"
+raid_percent = 35
+attack = 85
+defense = 105
+approaches = ["trade", "avoid", "study", "appease"]
+stubborn = 1
+pride = 70
+goals = [50, 50, 0]
 
 # Tools of fired clay. Each list is shovels, pots and trowels.
 [tools]
@@ -421,3 +544,27 @@ alarm_days = 15          # after they last won
 aid_reach = 1500
 aid_people = 5
 aid_wait_days = 10
+
+# Animals to ride. Most lists are: chicken, rabbit, cat, fox, frog, spider, bee, axolotl, silverfish.
+[animals]
+stalls = [0, 0, 1, 3, 5]                       # for each stage, and one more for each district
+liking = [2, 3, 3, 2, 3, 3, 3, 2, 2]           # which they would rather have, and four times that for a favorite
+chance = [70, 50, 35, 40, 45, 35, 40, 50, 35]  # percent, each time they try
+favorite_percent = 30                          # better, with a favorite
+tries = 3
+tame_ticks = 9000
+hurt_percent = 15                              # of failures cost a soldier, but never with a favorite
+wait_days = 5                                  # between animals
+bait_pieces = 16
+feed_pieces = 2                                # a day, and half that for a favorite
+strength = [0, 0, 2, 1, 1, 2, 1, 0, 1]         # soldiers that one is worth in a fight
+most_help_percent = 25
+climbers = [0, 0, 0, 0, 2, 4, 4, 0, 3]         # soldiers that one gets over a wall
+loot_pieces = [0, 0, 0, 48, 0, 0, 0, 0, 0]     # that one gets away with, on top of the usual
+guard_percent = [10, 0, 20, 0, 0, 0, 0, 0, 0]  # fewer people eaten, for each
+most_guard_percent = 60
+scout_percent = 60                             # of the time, on a rabbit
+capture_percent = 50                           # of the stable goes to raiders who win
+dig_percent = [0, 0, 0, 0, 0, 0, 0, 5, 4]      # faster digging, for each
+most_dig_percent = 20
+pike_stops_percent = 200                       # of what riders are worth, against nothing but pikes

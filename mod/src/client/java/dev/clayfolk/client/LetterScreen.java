@@ -1,6 +1,6 @@
 package dev.clayfolk.client;
 
-import dev.clayfolk.city.Stain;
+import dev.clayfolk.city.Faction;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.Letter;
 import dev.clayfolk.folk.Rider;
@@ -87,8 +87,8 @@ public final class LetterScreen extends Screen {
     private void band(GuiGraphicsExtractor g, Letter.Place p, int y) {
         Component name = Component.literal(p.name());
         int mid = width / 2, w = font.width(name) / 2 + 6;
-        g.fill(mid - w, y + HEIGHT - 30, mid + w, y + HEIGHT - 16, 0xFF000000 | Stain.color(p.faction()));
-        boolean pale = Stain.pale(p.faction());
+        g.fill(mid - w, y + HEIGHT - 30, mid + w, y + HEIGHT - 16, 0xFF000000 | Faction.of(p.faction()).color);
+        boolean pale = Faction.of(p.faction()).pale();
         g.text(font, name, mid - font.width(name) / 2, y + HEIGHT - 27, pale ? INK : 0xFFFFFFFF, !pale);
     }
 
@@ -128,7 +128,7 @@ public final class LetterScreen extends Screen {
         g.fill(x + w - 6, y + 5, x + w - 3, y + 6, FAINT);
         for (Letter.Place p : new Letter.Place[] {b, a}) {
             int px = p == a ? ax : bx, pz = p == a ? az : bz;
-            g.fill(px - 10, pz + 8, px + 10, pz + 10, 0xFF000000 | Stain.color(p.faction()));
+            g.fill(px - 10, pz + 8, px + 10, pz + 10, 0xFF000000 | Faction.of(p.faction()).color);
             g.item(new ItemStack(Items.CAMPFIRE), px - 8, pz - 8);
         }
         g.item(folk(a), ax - 8, az - 20);

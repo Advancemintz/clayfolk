@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
+use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
 use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
@@ -22,7 +22,14 @@ pub enum Act {
     /// They come home, or strays from the world join.
     Join { city: u32, count: i64 },
     /// Strays in the world start a camp.
-    Found { x: i64, z: i64, count: i64, #[serde(default)] made: bool },
+    Found {
+        x: i64, z: i64, count: i64,
+        #[serde(default)]
+        made: bool,
+        /// Which one they belong to, if that is known already. A player may have dyed them.
+        #[serde(default)]
+        faction: Option<usize>,
+    },
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
@@ -91,6 +98,16 @@ pub enum Act {
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
     Damage { city: u32, pieces: i64 },
+    /// Which animals live around a city, for it to tame.
+    Fauna { city: u32, kinds: Vec<Animal> },
+    /// A tame animal handed over, or just there for trying things out.
+    Beast { city: u32, kind: Animal },
+    /// For trying things out: a city starts to tame one of these.
+    Tame { city: u32, kind: Animal },
+    /// One from the stable was set free or killed.
+    Unleash { city: u32, beast: u32 },
+    /// The one they were breaking in is gone.
+    Shoo { city: u32 },
     /// Building material handed over, in pieces.
     Donate { city: u32, #[serde(default)] stone: i64, #[serde(default)] wood: i64 },
     /// For trying things out: a city with this many districts.
@@ -321,12 +338,12 @@ impl World {
                     self.cities[c].welcome(&self.map.cfg, count);
                 }
             }
-            Act::Found { x, z, count, made } => {
+            Act::Found { x, z, count, made, faction } => {
                 let size = cfg.world.size;
                 if (0..size).contains(&x) && (0..size).contains(&z) && (1..=50).contains(&count) {
                     let stock = cfg.strays.carry_pieces * count;
                     self.arrived += count * body + stock;
-                    let camp = self.found_camp((x, z), count, stock);
+                    let camp = self.found_camp((x, z), count, stock, faction);
                     if made {
                         self.show_clay(camp);
                     }
@@ -508,6 +525,33 @@ impl World {
             Act::Mould { city, kind } if kind < KINDS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
+                }
+            }
+            Act::Fauna { city, kinds } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].fauna(kinds);
+                }
+            }
+            Act::Beast { city, kind } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].stall(&self.map.cfg, kind);
+                }
+            }
+            Act::Tame { city, kind } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wind(self.now);
+                    self.cities[c].try_taming(&self.map.cfg, kind);
+                }
+            }
+            Act::Unleash { city, beast } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].unleash(beast);
+                }
+            }
+            Act::Shoo { city } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wind(self.now);
+                    self.cities[c].scare_off(&self.map.cfg);
                 }
             }
             Act::Gems { city, count } => {

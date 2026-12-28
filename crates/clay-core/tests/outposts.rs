@@ -95,7 +95,8 @@ fn people_live_at_the_pit_and_dig() {
 #[test]
 fn far_clay_gets_an_outpost_by_itself() {
     let mut w = two(true, |c| c.outposts.distance = 30);
-    let news = pass(&mut w, 25 * DAY);
+    // After about 20 days the clay near them runs out, and outposts close again.
+    let news = pass(&mut w, 15 * DAY);
     let homes: Vec<Value> = (0..2).flat_map(|c| posts(&mut w, c)).collect();
     assert!(!homes.is_empty() && homes.iter().all(|p| p["clay"] == 128), "{homes:?}");
     assert!(news.iter().any(|n| matches!(n, News::Outpost { .. })));
