@@ -387,7 +387,9 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 
 **Built in 0.15.0: alliances and tribute.** `city/alliance.rs` and `city/tribute.rs` in the core, `[alliances]` and `[tribute]` in the balance file. A truce renewed twice is an alliance. When an army marches openly, `Msg::Rally` asks the allies, who send people if they can be there in time. A city whose scouts see a much stronger rival prepare may send envoys with clay (`Mission.gift`).
 
-**Not built:** civil wars and rumors.
+**Built in 0.16.0: rumors.** `city/rumors.rs`, `[rumors]` in the balance file. Truces, envoys and caravans pass on what a city knows about players and rivals, a few steps at most and sometimes the wrong way round.
+
+**Not built:** civil wars.
 
 ## 14d. Trade, letters and wonders
 
