@@ -34,10 +34,10 @@ public final class AnimalClientTest implements FabricClientGameTest {
             site = server.computeOnServer(s -> cities().places().getFirst());
             server.runCommand("gamemode spectator @a");
             server.runOnServer(s -> cities().join(site.city, 60));
-            server.runCommand("execute as @p at @s run clayfolk grow 2");
-            until(100, () -> city() != null && city().stable().stalls() >= 6, "room for them");
-            for (String k : new String[] {"cat", "rabbit", "frog", "fox", "spider"}) server.runCommand("execute as @p at @s run clayfolk animal " + k);
-            until(100, () -> stables().out(site.city).size() >= 5, "a stable to see");
+            server.runCommand("execute as @p at @s run clayfolk grow 5");
+            until(100, () -> city() != null && city().stable().stalls() >= 9, "room for them");
+            for (String k : new String[] {"cat", "rabbit", "frog", "fox", "spider", "bee", "axolotl", "silverfish"}) server.runCommand("execute as @p at @s run clayfolk animal " + k);
+            until(100, () -> stables().out(site.city).size() >= 8, "a stable to see");
             game.waitTicks(60);
             Vec3 pen = server.computeOnServer(s -> stables().out(site.city).values().stream().filter(m -> !m.isVehicle()).map(Mob::position).reduce(Vec3.ZERO, Vec3::add)
                     .scale(1.0 / stables().out(site.city).values().stream().filter(m -> !m.isVehicle()).count()));
@@ -60,7 +60,13 @@ public final class AnimalClientTest implements FabricClientGameTest {
             Vec3 a = server.computeOnServer(s -> stables().wild(site.city).position());
             view(a.add(1.2, 4, 1.2), a, "taming-bait", 10);
             server.runOnServer(s -> cities().skipTo(cities().clock() + 4500));
-            until(600, () -> stables().tamer(site.city) != null && stables().tamer(site.city).isPassenger(), "someone who gets on");
+            int[] looks = {0};
+            until(600, () -> {
+                SoldierMob who = stables().tamer(site.city);
+                Mob wild = stables().wild(site.city);
+                if (looks[0]++ % 60 == 0) Clayfolk.LOG.info("Taming: {} at {}, {} at {}, core {} at {}", who, who == null ? null : who.position(), wild, wild == null ? null : wild.position(), city().stable().taming(), cities().view().now());
+                return who != null && who.isPassenger();
+            }, "someone who gets on");
             Vec3 b = server.computeOnServer(s -> stables().wild(site.city).position());
             view(b.add(2.2, 1.6, 2.2), b, "taming-ride", 5);
 

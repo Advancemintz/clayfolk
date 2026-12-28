@@ -64,7 +64,7 @@ public final class AnimalTests {
         test.assertTrue(st.out(s.city).values().containsAll(out), "others took their place");
         // One is led off.
         st.show(level, s, city(null, Critter.CHICKEN, Critter.RABBIT));
-        test.assertTrue(st.out(s.city).size() == 2 && out.stream().filter(Mob::isRemoved).count() == 4, "still there: " + st.out(s.city));
+        test.assertTrue(st.out(s.city).size() == 2 && out.stream().filter(Mob::isRemoved).count() == Critter.values().length - 2, "still there: " + st.out(s.city));
         test.runAfterDelay(60, () -> {
             test.assertTrue(st.out(s.city).values().stream().allMatch(m -> m.isAlive() && s.fromCenter(m.getX(), m.getZ()) < 20), "ran away: " + st.out(s.city));
             st.tidy();
@@ -141,7 +141,7 @@ public final class AnimalTests {
         String line = Stables.line(city(null, Critter.CAT, Critter.FROG, Critter.CAT).stable()).getString();
         test.assertTrue(line.equals("In the stable: Cat (2), Frog"), line);
         line = Stables.line(city(null, Critter.values()).stable()).getString();
-        test.assertTrue(line.equals("Animals in the stable: 6"), line);
+        test.assertTrue(line.equals("Animals in the stable: " + Critter.values().length), line);
         test.succeed();
     }
 

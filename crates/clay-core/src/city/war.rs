@@ -158,6 +158,8 @@ impl City {
         let climbed = if fooled { 100 } else { animals::over_the_wall(cfg, &kit.mounts, start, self.wall.guard(&cfg.walls) * opening.guard / 100) };
         let attack = attack * climbed / 100;
         let mix = kit.mix;
+        let riders = animals::mounted(cfg, kit.mounts.iter(), start);
+        let attack = attack * animals::against_pikes(cfg, riders, &self.garrison(cfg)) / riders;
         // For next time.
         let came = Foe { mix, giants: (party.units(cfg) - start) * 100 / party.units(cfg).max(1), guard: 0 };
         let (party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening });
@@ -246,7 +248,7 @@ impl City {
     /// With `terms`, it can still give in to what the attackers want.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, how: Assault) -> (Force, i64, End) {
         let Assault { attack, way, fooled, mut terms, mix, opening } = how;
-        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * self.cavalry(cfg) / 100;
+        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
         let garrison = self.garrison(cfg);
         // On the march nobody is ready to fight, big or small.

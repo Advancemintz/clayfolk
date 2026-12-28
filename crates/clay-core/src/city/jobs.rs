@@ -203,7 +203,7 @@ impl City {
             let h = &mut self.holdings[t];
             let load = w.dig_pieces.min(h.ground - h.dig_reserved);
             h.dig_reserved += load;
-            let ticks = walk(h.dist) + load * w.dig_ticks_per_piece;
+            let ticks = walk(h.dist) + load * w.dig_ticks_per_piece * 100 / self.digging(cfg);
             return self.start(cfg, i, Job::Dig, t, load, ticks);
         }
 

@@ -9,8 +9,9 @@
 //! loser's home. Animals are not made of clay, so the ledger only sees what
 //! they eat.
 use super::*;
+use super::arms::{Arm, Mix};
 
-pub const KINDS: usize = 6;
+pub const KINDS: usize = 9;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,14 +22,18 @@ pub enum Animal {
     Fox,
     Frog,
     Spider,
+    Bee,
+    Axolotl,
+    Silverfish,
 }
-pub const ALL: [Animal; KINDS] = [Animal::Chicken, Animal::Rabbit, Animal::Cat, Animal::Fox, Animal::Frog, Animal::Spider];
+pub const ALL: [Animal; KINDS] = [Animal::Chicken, Animal::Rabbit, Animal::Cat, Animal::Fox, Animal::Frog, Animal::Spider, Animal::Bee, Animal::Axolotl, Animal::Silverfish];
 
 impl Animal {
-    /// Whether a faction has a way with it: brick with cats, terracotta with
-    /// rabbits and chickens, mud with frogs and spiders. Nobody has with foxes.
+    /// Whether a faction has a way with it: brick with cats and silverfish,
+    /// terracotta with rabbits and chickens, mud with frogs and spiders, and
+    /// porcelain with bees and axolotls. Nobody has with foxes.
     pub fn favorite(self, faction: usize) -> bool {
-        matches!((faction % 4, self), (0, Animal::Cat) | (1, Animal::Rabbit | Animal::Chicken) | (2, Animal::Frog | Animal::Spider))
+        matches!((faction % 4, self), (0, Animal::Cat | Animal::Silverfish) | (1, Animal::Rabbit | Animal::Chicken) | (2, Animal::Frog | Animal::Spider) | (3, Animal::Bee | Animal::Axolotl))
     }
 }
 
@@ -74,7 +79,13 @@ pub(super) fn mounted<'a>(cfg: &Config, mounts: impl Iterator<Item = &'a Beast>,
     100 + (help * 100 / soldiers.max(1)).min(cfg.animals.most_help_percent)
 }
 
-/// Mounts that climb or leap carry some of the attackers over a wall that
+/// What is left of that help, in percent, when some of the other side have
+/// pikes. Against enough of them it is worse than coming on foot.
+pub(super) fn against_pikes(cfg: &Config, help: i64, foe: &Mix) -> i64 {
+    100 + (help - 100) * (100 - foe[Arm::Pike as usize] * cfg.animals.pike_stops_percent / 100) / 100
+}
+
+/// Mounts that climb, leap, fly or dig carry some of the attackers over a wall that
 /// helps this much, in percent. Returns how much better they do for it.
 pub(super) fn over_the_wall(cfg: &Config, mounts: &[Beast], soldiers: i64, guard: i64) -> i64 {
     100 + guard * add(mounts, &cfg.animals.climbers).min(soldiers) / soldiers.max(1)
@@ -94,13 +105,13 @@ impl City {
     }
 
     /// Whether there are any of these to catch around here. Before the game has
-    /// said, and in the simulator, every place has chickens and two others.
+    /// said, and in the simulator, every place has chickens and three others.
     pub fn lives_here(&self, kind: Animal) -> bool {
         match &self.stable.local {
             Some(l) => l.contains(&kind),
             None => {
-                let (n, spot) = (kind as i64, (self.pos.0 / 200 + self.pos.1 / 200 * 7).rem_euclid(5));
-                n == 0 || n - 1 == spot || n - 1 == (spot + 2) % 5
+                let (n, spot) = (kind as i64, (self.pos.0 / 200 + self.pos.1 / 200 * 7).rem_euclid(8));
+                n == 0 || n - 1 == spot || n - 1 == (spot + 2) % 8 || n - 1 == (spot + 5) % 8
             }
         }
     }
@@ -216,6 +227,12 @@ impl City {
     pub(super) fn scout_time(&self, cfg: &Config) -> i64 {
         let fast = self.stable.beasts.iter().filter(|b| b.kind == Animal::Rabbit).count() as i64;
         if self.jobs[Job::Scout as usize] < fast { cfg.animals.scout_percent } else { 100 }
+    }
+
+    /// How fast they dig, in percent. Axolotls go down where it is wet, and
+    /// silverfish know their way through the ground.
+    pub(super) fn digging(&self, cfg: &Config) -> i64 {
+        100 + add(&self.stable.beasts, &cfg.animals.dig_percent).min(cfg.animals.most_dig_percent)
     }
 
     /// How well it fights at home for having mounts, in percent.

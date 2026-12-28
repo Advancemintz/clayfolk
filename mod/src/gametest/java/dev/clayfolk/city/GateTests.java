@@ -9,6 +9,8 @@ import dev.clayfolk.mini.MiniBlock;
 import dev.clayfolk.mini.MiniBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.EnumSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -198,6 +200,10 @@ public final class GateTests {
 
     /** {@code more} is what the news says about engines and fusers. */
     private void raid(GameTestHelper test, int x, String way, boolean won, boolean fooled, String more) {
+        raid(test, x, way, won, fooled, more, List.of());
+    }
+
+    private void raid(GameTestHelper test, int x, String way, boolean won, boolean fooled, String more, List<Critter> mounts) {
         Cities cities = Clayfolk.cities();
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, x, 9600, 48);
@@ -210,9 +216,10 @@ public final class GateTests {
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY() + 20, at.getZ());
         Director director = new Director(cities);
-        Siege siege = Siege.lay(cities, director, s, s.ring(), RIVAL, null, way, won, fooled, n);
+        Siege siege = Siege.lay(cities, director, s, s.ring(), RIVAL, null, way, won, fooled, n, null, mounts);
         test.assertTrue(siege != null && s.siege, "no siege");
-        boolean[] seen = new boolean[3]; // someone got in, a horse was there, everything over
+        boolean[] seen = new boolean[4]; // someone got in, a horse was there, everything over, someone crossed on an animal
+        Set<Critter> ridden = EnumSet.noneOf(Critter.class);
         AABB all = new AABB(at).inflate(48, 20, 48);
         long began = level.getGameTime();
         test.onEachTick(() -> {
@@ -220,6 +227,13 @@ public final class GateTests {
             boolean on = siege.tick(level);
             var rivals = level.getEntitiesOfClass(SoldierMob.class, all, m -> m.getFaction() == RIVAL && m.isAlive());
             seen[0] |= rivals.stream().anyMatch(m -> inside(s, m));
+            for (SoldierMob m : rivals) {
+                if (!m.isPassenger()) continue;
+                Critter k = Critter.of(m.getVehicle());
+                ridden.add(k);
+                double far = s.distanceTo(m.getX(), m.getZ()) - s.ring().radius;
+                seen[3] |= k.crosses() && far < -1;
+            }
             seen[1] |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty();
             if (on) return;
             seen[2] = true;
@@ -235,6 +249,10 @@ public final class GateTests {
             test.assertTrue(seen[1] == (way.equals("gift") || n.has("engine")), "horse or engine: " + seen[1]);
             test.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty(), "the horse or an engine is still there");
             test.assertTrue(!s.siege, "nobody may mend the wall");
+            test.assertTrue(ridden.equals(mounts.isEmpty() ? Set.of() : EnumSet.copyOf(mounts)), "they rode " + ridden);
+            test.assertTrue(mounts.isEmpty() || seen[3] == won, "riders got in: " + seen[3]);
+            var left = level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isNoAi() || m.isInWall());
+            test.assertTrue(left.isEmpty(), "stuck: " + left);
             level.getEntitiesOfClass(SoldierMob.class, all).forEach(SoldierMob::discard);
             dev.clayfolk.test.Steps.leave(p);
             test.succeed();
@@ -301,6 +319,21 @@ public final class GateTests {
     @GameTest(maxTicks = 1400)
     public void fusersAreNotEnough(GameTestHelper test) {
         raid(test, 13_400, "fuse", false, false, "{\"fusers\":6,\"through\":2," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void ridersCrossTheWall(GameTestHelper test) {
+        raid(test, 13_800, "gate", true, false, "{}", List.of(Critter.SPIDER, Critter.FROG, Critter.BEE));
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void ridersDigUnderAndRideThrough(GameTestHelper test) {
+        raid(test, 14_200, "wall", true, false, "{}", List.of(Critter.CAT, Critter.SILVERFISH));
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void ridersAreThrownBack(GameTestHelper test) {
+        raid(test, 14_600, "gate", false, false, "{}", List.of(Critter.SPIDER, Critter.SILVERFISH, Critter.CAT));
     }
 
     /** They hurt each other and giants, but no block, and fizzle in water. */

@@ -35,7 +35,7 @@ fn rivals(seed: u64, edit: impl Fn(&mut Config)) -> World {
 
 /// They keep only what the test gives them.
 fn nobody_tames(cfg: &mut Config) {
-    cfg.animals.liking = [0; 6];
+    cfg.animals.liking = [0; 9];
 }
 
 fn balanced(w: &World) {
@@ -126,9 +126,16 @@ fn a_hungry_city_loses_them() {
 
 /// Raids by the first city, won out of all of them. Each side may have mounts.
 fn wins(ours: Option<Animal>, theirs: Option<Animal>, wall: usize) -> i32 {
+    armed(ours, theirs, wall, None)
+}
+
+/// The same with everybody carrying `arms`, if that is given.
+fn armed(ours: Option<Animal>, theirs: Option<Animal>, wall: usize, arms: Option<[i64; 4]>) -> i32 {
     let mut won = 0;
     for seed in 1..=300 {
-        let mut w = rivals(seed, |c| { nobody_tames(c); c.animals.stalls = [8; 5]; });
+        let mut w = rivals(seed, |c| { nobody_tames(c); c.animals.stalls = [8; 5];
+            if let Some(a) = arms { c.arms.usual = [a; 4]; c.arms.adapt_percent = 0; }
+        });
         if wall > 0 {
             w.act(Act::Wall { city: 1, tier: wall, to: None });
         }
@@ -151,6 +158,40 @@ fn riders_fight_better_on_both_sides_and_climbers_get_over_walls() {
     // Spiders fight as well as cats, and a wall is less help against them.
     let (cats, spiders) = (wins(Some(Animal::Cat), None, 4), wins(Some(Animal::Spider), None, 4));
     assert!(spiders > cats + 15, "{cats} {spiders}");
+    // Bees fight worse than cats, and make up for it by flying over.
+    let bees = wins(Some(Animal::Bee), None, 4);
+    assert!(bees > cats, "{cats} {bees}");
+}
+
+#[test]
+fn pikes_are_the_answer_to_riders() {
+    // Everybody has the same arms, so only the cats make a difference.
+    let help = |arms| armed(Some(Animal::Cat), None, 0, Some(arms)) - armed(None, None, 0, Some(arms));
+    let (swords, some, pikes) = (help([100, 0, 0, 0]), help([50, 0, 0, 50]), help([0, 0, 0, 100]));
+    println!("riders against swords, some pikes and only pikes: {swords} {some} {pikes}");
+    assert!(swords > 15 && some.abs() < 15 && pikes < -15, "{swords} {some} {pikes}");
+}
+
+#[test]
+fn axolotls_and_silverfish_help_with_the_digging() {
+    let dug = |kind: Option<Animal>| {
+        (1..=20).map(|seed| {
+            let mut w = rivals(seed, |c| { nobody_tames(c); c.animals.stalls = [8; 5]; c.animals.feed_pieces = 0; c.stages.storage_blocks = [1_000_000; 5]; c.stages.max_holdings = [1; 5];
+                (c.world.deposit_min_blocks, c.world.deposit_max_blocks) = (5000, 5001);
+            });
+            if let Some(k) = kind { give(&mut w, 0, k, 5); }
+            let ground = |w: &mut World| {
+                let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
+                v["cities"][0]["holdings"].as_array().unwrap().iter().map(|h| h[4].as_i64().unwrap()).sum::<i64>()
+            };
+            let before = ground(&mut w);
+            on(&mut w, 15 * DAY);
+            before - ground(&mut w)
+        }).sum::<i64>()
+    };
+    let (none, axolotls, silverfish, cats) = (dug(None), dug(Some(Animal::Axolotl)), dug(Some(Animal::Silverfish)), dug(Some(Animal::Cat)));
+    println!("dug in 15 days: {none}, with axolotls {axolotls}, silverfish {silverfish}, cats {cats}");
+    assert!(axolotls > none && silverfish > none && cats == none);
 }
 
 #[test]

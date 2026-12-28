@@ -732,7 +732,7 @@ final class Director {
         // Nothing is left standing of a city that was torn down, so that is a fight in the open.
         boolean standing = s.city < 0 || s.city >= cities.view().all().size() || cities.view().all().get(s.city).alive();
         for (Ring ring : s.siege || !standing ? List.<Ring>of() : s.walls().reversed()) {
-            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host);
+            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host, mounts);
             if (siege != null) {
                 sieges.add(siege);
                 return;
