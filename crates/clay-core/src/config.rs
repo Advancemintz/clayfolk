@@ -50,7 +50,7 @@ section!(Predators { trip_ppm: i64, per_100_blocks_ppm: i64, max_per_day: i64, m
 section!(StrayCfg {
     packs_per_day: i64, pack_max: i64, max_bands: usize, carry_pieces: i64, step_ticks: u64,
     walk: i64, notice: i64, hunted_percent: i64, patience_steps: i64, fight_percent: i64,
-    bold_ratio: i64, attack: i64, founders: i64, found_percent: i64,
+    bold_ratio: i64, attack: i64, founders: i64, found_percent: i64, kin_percent: i64,
 });
 section!(War {
     min_population: i64, party_percent: i64, defend_percent: i64, retreat_percent: i64,
@@ -70,6 +70,12 @@ section!(Faction {
     approaches: Vec<crate::opinion::Approach>, stubborn: i64,
     #[serde(default = "pride")] pride: i64, #[serde(default = "goals")] goals: [i64; 3],
 });
+/// How a faction builds and fights: bricks, terracotta, mud or porcelain. There are four
+/// styles for all the colours, in turn.
+pub fn style(faction: usize) -> usize {
+    faction % 4
+}
+
 fn pride() -> i64 {
     100
 }
@@ -199,7 +205,7 @@ section!(Arms {
 impl Default for Arms {
     fn default() -> Self {
         Arms {
-            // Swords, bows, shields and pikes, for each faction in turn.
+            // Swords, bows, shields and pikes, for each style of faction in turn.
             usual: [[30, 20, 40, 10], [35, 40, 15, 10], [50, 15, 10, 25], [25, 40, 25, 10]],
             adapt_percent: 40,     // take up whatever beats the other side
             edge_percent: 40,      // better, if everyone met the kind they beat

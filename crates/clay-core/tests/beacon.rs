@@ -164,6 +164,8 @@ fn rivals_pay_to_come_through() {
         (give, paid)
     };
     assert_eq!(trade(&mut w).1, [], "there is no wall yet");
+    // Afresh, as a camp may have moved on by now.
+    let mut w = quiet(3, |_| {});
     w.act(Act::Wall { city: own, tier: 4, to: Some(end) });
     let (give, paid) = trade(&mut w);
     assert_eq!(paid, [(own, from, (give / 10).max(1))]);

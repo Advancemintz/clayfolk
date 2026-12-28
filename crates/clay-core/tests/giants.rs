@@ -44,8 +44,8 @@ fn every_act_keeps_the_clay_books_straight() {
         Act::Join { city: 0, count: 3 },
         Act::Mine { deposit: dep, pieces: 64, player: Some("p".into()) },
         Act::Mine { deposit: 1_000_000, pieces: 64, player: None },
-        Act::Found { x: 5000, z: 5000, count: 4, made: true },
-        Act::Found { x: 0, z: 9_999, count: 4, made: true }, // a corner of the map
+        Act::Found { x: 5000, z: 5000, count: 4, made: true, faction: None },
+        Act::Found { x: 0, z: 9_999, count: 4, made: true, faction: None }, // a corner of the map
         Act::Raid { from: 1, to: 2, way: Some(Way::Gate), goal: None },
         Act::Rain { cities: vec![0, 1, 999], raining: true },
         Act::Give { city: 999, pieces: 64 },
@@ -83,8 +83,35 @@ fn saving_changes_nothing() {
 }
 
 #[test]
+fn a_camp_can_be_given_its_colour() {
+    let mut w = world(4);
+    for (n, f) in [(0, Some(11)), (1, Some(3)), (2, Some(99))] {
+        w.act(Act::Found { x: 1000 + n * 300, z: 900, count: 4, made: true, faction: f });
+        let got = w.cities.last().unwrap().faction;
+        assert!(if f == Some(99) { got < 16 } else { Some(got) == f }, "{f:?} became {got}");
+    }
+}
+
+#[test]
+fn camps_often_take_after_their_neighbors() {
+    let (mut kin, mut all, mut seen) = (0, 0, [false; 16]);
+    for seed in 0..40 {
+        let w = world(seed);
+        for (i, c) in w.cities.iter().enumerate().skip(1) {
+            let near = w.cities[..i].iter().min_by_key(|o| (clay_core::world::distance(o.pos, c.pos), o.id)).unwrap();
+            kin += (near.faction == c.faction) as usize;
+            all += 1;
+            seen[c.faction] = true;
+        }
+    }
+    // A third of them, and one in sixteen of the rest by chance.
+    assert!((28..48).contains(&(kin * 100 / all)), "{kin} of {all}");
+    assert_eq!(seen, [true; 16]);
+}
+
+#[test]
 fn factions_start_differently() {
-    for (name, first) in [("Mud", Approach::Kill), ("Terracotta", Approach::Trade), ("Brick", Approach::Avoid), ("Porcelain", Approach::Study)] {
+    for (name, first) in [("Brown", Approach::Kill), ("Orange", Approach::Trade), ("Red", Approach::Avoid), ("White", Approach::Study)] {
         let mut w = with_faction(name);
         deed(&mut w, 0, Deed::Seen);
         assert_eq!(approach(&w), first, "{name}");
@@ -93,12 +120,12 @@ fn factions_start_differently() {
 
 #[test]
 fn mud_gives_up_a_futile_fight() {
-    let mut w = with_faction("Mud");
+    let mut w = with_faction("Brown");
     deed(&mut w, 0, Deed::Seen);
     for _ in 0..3 {
         deed(&mut w, 0, Deed::Failure);
     }
-    assert_eq!(approach(&w), Approach::Kill, "Mud is stubborn");
+    assert_eq!(approach(&w), Approach::Kill, "they are stubborn");
     for _ in 0..6 {
         deed(&mut w, 0, Deed::Failure);
     }
@@ -107,7 +134,7 @@ fn mud_gives_up_a_futile_fight() {
 
 #[test]
 fn success_makes_them_bolder() {
-    let mut w = with_faction("Mud");
+    let mut w = with_faction("Brown");
     deed(&mut w, 0, Deed::Success);
     for _ in 0..4 {
         deed(&mut w, 0, Deed::Failure);
@@ -117,13 +144,13 @@ fn success_makes_them_bolder() {
 
 #[test]
 fn harm_ends_trade_and_kindness_ends_war() {
-    let mut w = with_faction("Terracotta");
+    let mut w = with_faction("Orange");
     for _ in 0..3 {
         deed(&mut w, 0, Deed::Kill);
     }
     assert_ne!(approach(&w), Approach::Trade);
     assert_ne!(approach(&w), Approach::Study);
-    let mut w = with_faction("Mud");
+    let mut w = with_faction("Brown");
     for _ in 0..6 {
         deed(&mut w, 0, Deed::Gift);
     }

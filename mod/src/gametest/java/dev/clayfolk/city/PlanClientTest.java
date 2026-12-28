@@ -39,7 +39,7 @@ public final class PlanClientTest implements FabricClientGameTest {
                 }
             });
             for (int f = 0; f < 4; f++) {
-                String name = Faction.of(f).name().toLowerCase(Locale.ROOT);
+                String name = Faction.of(f).style().name().toLowerCase(Locale.ROOT);
                 view(game, world, at.getX() + 5, at.getY() + 2.5, at.getZ() - f * 8 + 6.3, 180, 18, "plans-" + name);
                 view(game, world, at.getX() + 20.5, at.getY() + 4.5, at.getZ() - f * 8 + 5.5, 155, 16, "plans-tower-" + name);
             }

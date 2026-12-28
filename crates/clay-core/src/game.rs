@@ -22,7 +22,14 @@ pub enum Act {
     /// They come home, or strays from the world join.
     Join { city: u32, count: i64 },
     /// Strays in the world start a camp.
-    Found { x: i64, z: i64, count: i64, #[serde(default)] made: bool },
+    Found {
+        x: i64, z: i64, count: i64,
+        #[serde(default)]
+        made: bool,
+        /// Which one they belong to, if that is known already. A player may have dyed them.
+        #[serde(default)]
+        faction: Option<usize>,
+    },
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
@@ -324,12 +331,12 @@ impl World {
                     self.cities[c].welcome(&self.map.cfg, count);
                 }
             }
-            Act::Found { x, z, count, made } => {
+            Act::Found { x, z, count, made, faction } => {
                 let size = cfg.world.size;
                 if (0..size).contains(&x) && (0..size).contains(&z) && (1..=50).contains(&count) {
                     let stock = cfg.strays.carry_pieces * count;
                     self.arrived += count * body + stock;
-                    let camp = self.found_camp((x, z), count, stock);
+                    let camp = self.found_camp((x, z), count, stock, faction);
                     if made {
                         self.show_clay(camp);
                     }
