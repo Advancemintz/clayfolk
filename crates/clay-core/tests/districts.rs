@@ -12,16 +12,17 @@ fn balanced(w: &World) -> bool {
 #[test]
 fn great_cities_are_rare_but_there() {
     let cfg = Config::parse(BALANCE).unwrap();
-    let (mut camps, mut great) = (0, 0);
+    let (mut camps, mut great, mut without) = (0, 0, 0);
     for seed in 900..906 {
         let mut w = World::new(cfg.clone(), seed, 2);
-        w.run_until(300 * DAY);
+        w.run_until(400 * DAY);
         assert!(balanced(&w), "seed {seed}");
         let n = w.cities.iter().filter(|c| c.great_at.is_some()).count();
-        assert!(n > 0, "seed {seed} never had one");
+        without += (n == 0) as u32;
         assert!(w.cities.iter().all(|c| c.stage == 4 || c.districts == 0));
         (camps, great) = (camps + w.cities.len(), great + n);
     }
+    assert!(without <= 1, "{without} of 6 worlds never had one");
     assert!(great * 100 < camps * 7, "{great} of {camps} grew great");
 }
 

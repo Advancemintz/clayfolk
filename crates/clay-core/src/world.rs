@@ -1,4 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
+use crate::city::campaign::{Reason, Report};
 use crate::city::{City, Event, Kind, Msg, letters, outpost, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
@@ -346,19 +347,50 @@ impl World {
                         c.owner = NOBODY;
                     }
                 }
-                Msg::Rival { reach, most } => {
-                    let a = &self.cities[from as usize];
-                    let pos = a.pos;
-                    // The most serious rival they dare to face, then the nearest.
-                    // Mere camps are beneath them.
+                Msg::Rival { reach } => {
+                    let (a, cfg) = (&self.cities[from as usize], &self.map.cfg);
+                    let might = a.might_away(cfg);
+                    // The most to gain for the least walk and risk, from someone
+                    // they can beat. Mere camps are beneath them, and a poor city is only
+                    // worth it to someone with a grudge.
                     let best = self.cities.iter()
-                        .filter(|c| !a.friends_with(c) && (1..=most).contains(&c.stage) && c.collapsed_at.is_none())
-                        .filter(|c| !a.truce_with(c.id, self.now))
-                        .filter_map(|c| Some((std::cmp::Reverse(c.stage), distance(pos, c.pos), c.id, c.any_deposit()?)))
-                        .filter(|c| c.1 <= reach).min();
-                    if let Some((_, _, owner, dep)) = best {
-                        self.post(from, self.now, Kind::Rival { owner, dep });
+                        .filter(|c| c.stage > 0 && c.collapsed_at.is_none() && distance(a.pos, c.pos) <= reach)
+                        .filter(|c| !a.friends_with(c) && !a.truce_with(c.id, self.now))
+                        .filter_map(|c| {
+                            let home = c.might_home(cfg);
+                            if might * 100 < home * cfg.campaigns.courage_percent {
+                                return None;
+                            }
+                            let grudge = a.resents(c.id, cfg, self.now);
+                            let prize = c.prize() * if grudge { 2 } else { 1 };
+                            (grudge || a.needs_clay() || prize >= cfg.campaigns.prize_blocks * crate::BLOCK)
+                                .then_some((prize * 100_000 / ((distance(a.pos, c.pos) + 500) * (home + 20)), std::cmp::Reverse(c.id), c.best_deposit()?, grudge))
+                        }).max();
+                    if let Some((_, std::cmp::Reverse(owner), dep, grudge)) = best {
+                        let reason = if a.needs_clay() { Reason::Clay } else if grudge { Reason::Grudge } else { Reason::Riches };
+                        let room = a.overlord.is_none() && self.vassals(from).count() < cfg.campaigns.rules[a.stage] + a.districts as usize;
+                        self.post(from, self.now, Kind::Rival { owner, dep, reason, room });
                     }
+                }
+                Msg::Scout { to } => {
+                    let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
+                    let gone = b.collapsed_at.is_some() || a.friends_with(b);
+                    let report = Report { of: to, might: b.might_home(&self.map.cfg), dep: b.best_deposit().filter(|_| !gone) };
+                    self.post(from, self.now, Kind::Scouted(report));
+                }
+                Msg::Bow { to } => {
+                    let top = self.cities[to as usize].liege();
+                    if top != from && self.cities[top as usize].collapsed_at.is_none() && self.cities[from as usize].collapsed_at.is_none() {
+                        for c in self.cities.iter_mut().filter(|c| c.id == from || c.overlord == Some(from)) {
+                            c.overlord = Some(top);
+                            c.totals.bowed += 1;
+                        }
+                        self.note(News::Bowed { city: from, to: top });
+                    }
+                }
+                Msg::Free => {
+                    self.cities[from as usize].overlord = None;
+                    self.cities.iter_mut().filter(|c| c.overlord == Some(from)).for_each(|c| c.overlord = None);
                 }
                 Msg::Ally { reach } => {
                     let a = &self.cities[from as usize];
@@ -460,6 +492,11 @@ impl World {
             self.deliver();
             self.last_step += step;
         }
+    }
+
+    /// Cities that answer to this one.
+    pub fn vassals(&self, of: u32) -> impl Iterator<Item = &City> {
+        self.cities.iter().filter(move |c| c.overlord == Some(of))
     }
 
     /// The nearest clay nobody works, given to this city.
