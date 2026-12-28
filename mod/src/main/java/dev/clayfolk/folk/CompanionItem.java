@@ -39,10 +39,6 @@ public final class CompanionItem extends Item {
     public static ItemStack stack(Rider rider) {
         ItemStack stack = new ItemStack(FolkContent.COMPANION);
         stack.set(FolkContent.RIDER, rider);
-        // Picks the model with the right colours.
-        String look = rider.faction() < 0 ? "stray" : Faction.of(rider.faction()).style().name().toLowerCase(java.util.Locale.ROOT);
-        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                new net.minecraft.world.item.component.CustomModelData(java.util.List.of(), java.util.List.of(), java.util.List.of(look), java.util.List.of()));
         return stack;
     }
 

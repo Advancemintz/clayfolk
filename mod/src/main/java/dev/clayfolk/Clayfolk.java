@@ -149,6 +149,8 @@ public final class Clayfolk implements ModInitializer {
                 trees.then(Commands.literal(w).executes(c -> CITIES.nest(c.getSource().getPosition().x, c.getSource().getPosition().z, w)
                         ? say(c.getSource(), "The nearest camp has a new home in a tree") : fail(c.getSource(), "There is no camp nearby, or no tree by its fire that would do")));
             }
+            trees.then(Commands.literal("bridge").executes(c -> CITIES.bridge(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                    ? say(c.getSource(), "The nearest camp has a new bridge between two trees") : fail(c.getSource(), "There is no camp nearby, or no two homes in trees that a bridge would join")));
             var streets = Commands.literal("streets").requires(admin);
             for (String w : List.of("trail", "gravel", "stone")) {
                 int tier = List.of("trail", "gravel", "stone").indexOf(w) + 1;
@@ -178,8 +180,14 @@ public final class Clayfolk implements ModInitializer {
                     .then(raids).then(demands).then(wars)
                     .then(Commands.literal("truce").requires(admin).executes(c -> CITIES.truce(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp makes peace with a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("ally").requires(admin).executes(c -> CITIES.ally(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp has an ally now") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("help").requires(admin).executes(c -> CITIES.help(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "An ally sends soldiers to the nearest camp") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("envoys").requires(admin).executes(c -> CITIES.envoys(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends envoys to a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("offer").requires(admin).executes(c -> CITIES.offer(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp offers a rival clay for peace") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("caravan").requires(admin).executes(c -> CITIES.caravan(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends a caravan to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to trade with")))
                     .then(Commands.literal("supply").requires(admin).executes(c -> CITIES.supply(c.getSource().getPosition().x, c.getSource().getPosition().z)

@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.14.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.15.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -42,6 +42,10 @@ The quickest look: make a new creative world with cheats, type `/clayfolk goto`,
 | Mend your companion | Hold a clay ball in the other hand and right-click |
 
 A knocked-out companion drops as an item and is never lost. It warns you of monsters behind you, and points to clay while you crouch.
+
+**There are 16 factions, one for each dye.** The people are made of Minecraft's own clay, stained with that dye, so a resource pack with other clay changes them too. Strays are plain clay. A new camp has about one chance in three of taking the colour of the nearest city, and otherwise gets any other. Each colour has its own nature: brown, black, gray and lime go to war easily, light gray, white and pink hardly ever. Worlds from before 0.15.0 keep their four factions: Brick is red now, Terracotta orange, Mud brown and Porcelain white.
+
+![All sixteen colours, and giants](docs/images/clay-people.png)
 
 What each camp does about you depends on its faction and what you have done: keep away, study you, trade, leave gifts, drive you off or try to kill you. If that keeps failing, it tries something else. Large drawings in a village show what it thinks you are. Foxes, ocelots and untamed cats hunt the clay people, and rain slows them down.
 
@@ -89,7 +93,41 @@ They also wall in their cities, at their own size. A better stage brings a bette
 
 ![Tools by the fire, a digger, pots on heads and trowels](docs/images/tools.png)
 
+**Mines.** From village size a city digs a tiny mine by its fire. It changes no blocks of your world. The people find flint, then copper, then iron, and each layer needs a pick from the one before. A smith at a tiny anvil makes better tools from them: they work faster, hold more and last longer.
+
+![A tiny mine, and a smith at the anvil](docs/images/mines.png)
+
+**Your tools.** Give a camp a full-size shovel, axe or pickaxe by dropping it at the fire or right-clicking the fire with it. Four people carry it out to work on their heads: the shovel for clay, the axe for wood, the pickaxe for stone. They take no blocks from the world for it. It wears down as they work, and the city likes you better when it has served its time. Crouch and right-click the fire with an empty hand to get it back. Named or enchanted tools are only taken from your hand, never from the ground.
+
+![Four people carry a shovel](docs/images/big-tools.png)
+
+**Fire.** A city that has pots notices a fire inside its wall and within 24 blocks of a hearth. People form a line and pass water along until it is out, or give up for a while after two minutes. Campfires, soul fire and burning netherrack are left alone.
+
+![A bucket line](docs/images/bucket-line.png)
+
+**Animals to ride.** From village size, cities tame small animals that live nearby. Someone lays out bait, gets on and is thrown until it works.
+
+| Animal | Good for |
+|---|---|
+| Chicken | Keeps hunters away |
+| Rabbit | Faster scouts |
+| Cat | Fighting, keeps hunters away |
+| Fox | Fighting, more loot |
+| Frog, spider | Fighting, gets over walls |
+| Bee | Flies over walls |
+| Axolotl | Digs faster |
+| Silverfish | Digs faster, and under walls |
+
+- Every faction has favourites, which are easier for it to tame and eat less. It can tame all the others too.
+- They live by the fire and eat clay. Without any, they run away. Raiders who win take some home.
+- Pikes stop riders.
+- Your animals are safe. They never take wild ones you see, pets, or named or leashed ones. Lead one to the fire if you want to give it to them. Shears cut one of theirs loose, which they count as stealing.
+
+![Raiders on a spider, a frog and a bee](docs/images/riders.png)
+
 **Outposts.** Clay too far for a day's walk gets a small camp of its own, where one to four people live, dig and carry it home. Towns also send people for wood or stone while their wall needs it. They fell at most three wild trees or dig up to 12 blocks of natural ground, never anything you made. Rivals may plunder an outpost, and the city sets it up again later.
+
+**Supply caravans.** Two to five people walk to an outpost with food or tools and bring home what was dug there. After a raid on an outpost, up to two stay as guards. A city with clay to spare also sends some to a friend that is short of it, or people if that friend is threatened. Robbers may lie in wait for them.
 
 If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders without anything made for it try one of the first four ways in, a little over half the time the gate:
 
@@ -116,13 +154,13 @@ If you are near a raid on a walled city, you see it happen at the wall. Around a
 
 - Towns make a ladder and cities a catapult, but only against a good wall. You can see it standing near their fire before they leave.
 - Towers on stone walls have ballistae, which can shoot an engine to pieces. An army that loses leaves its engine behind, and the city keeps the clay.
-- Fusers take 4 clay balls and 1 gunpowder each. Mud loves them, Porcelain refuses them, and Brick's walls feel only half the blast. They never harm normal blocks. One going off beside you costs about a heart. Arrows, water, rain and cats stop them.
+- Fusers take 4 clay balls and 1 gunpowder each. Brown, green, gray and lime factions love them. White, light gray, light blue and cyan refuse them. The walls of red, black, purple and blue feel only half the blast. They never harm normal blocks. One going off beside you costs about a heart. Arrows, water, rain and cats stop them.
 
 A trick that works makes the wall useless, but leaves it standing. It works about half the time, more often for a city they had a truce with. After any trick the city trusts no gifts or visitors for 30 days, and it does not make a truce with false friends for 40.
 
 Cities never stop growing. Once its great wall is up and its homes are nearly full, a city opens a new district about 48 blocks away, with its own fire, homes and streets, and an avenue to the old middle. Each costs a third more clay than the last. People move there and still go to work from it.
 
-**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 57 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
+**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 42 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
 
 ![A great city](docs/images/great-city.png)
 
@@ -131,6 +169,8 @@ Where trees grow near the fire, new homes may go in them instead of on the groun
 - A hollow trunk with a door, a porch and a loft.
 - A house in the lowest leaves, reached by a ladder, a spiral stair around the trunk, or a string.
 - A lookout with a tent and a flag on top of the tree, up a long string.
+
+Homes in trees that stand near each other are joined by bridges: planks up to 5 blocks, rope up to 14. They cost no clay and keep a block away from anything you built. People on the lookout stroll across by day.
 
 People climb up one by one at dusk and come down in the morning, and a few stay up there by day to keep watch. They only use trees that grew by themselves, and cut away a few leaves. They leave a tree alone if you built on it or placed its leaves. A hollowed trunk stays standing if they move away.
 
@@ -147,12 +187,14 @@ People climb up one by one at dusk and come down in the morning, and a few stay 
 
 **Every great city also builds one wonder.** It goes up in the open over about 20 days, takes 160 clay blocks, and needs 16 of a rare thing. The city comes across one every two days or so. You can hurry it by giving some at the fire (crouch to give a whole stack).
 
-| Faction | Wonder | Needs | What it does once finished |
+For now the wonder depends on the faction. Each kind belongs to four colours:
+
+| Factions | Wonder | Needs | What it does once finished |
 |---|---|---|---|
-| Brick | Great Bell | Copper ingots | Rings when raiders come, so more people defend the city |
-| Terracotta | Lighthouse | Glowstone dust | Its scouts look farther. At night its beam shows you the way from up to 400 blocks |
-| Mud | Colosseum | Gold ingots | Better fighters. By day two of them fight for practice while you watch |
-| Porcelain | Library | Books | Readier to make peace. Use an empty book on it for a copy of the chronicle of your world |
+| Red, black, purple, blue | Great Bell | Copper ingots | Rings when raiders come, so more people defend the city |
+| Orange, yellow, pink, magenta | Lighthouse | Glowstone dust | Its scouts look farther. At night its beam shows you the way from up to 400 blocks |
+| Brown, green, gray, lime | Colosseum | Gold ingots | Better fighters. By day two of them fight for practice while you watch |
+| White, light gray, light blue, cyan | Library | Books | Readier to make peace. Use an empty book on it for a copy of the chronicle of your world |
 
 ![The four wonders](docs/images/wonders.png)
 
@@ -183,7 +225,7 @@ They wear paths into the ground, from the fire to every door and out to their cl
 | Town, city | Raised stone on a gravel bed, in their own stone |
 
 - Each settlement also has a road to the nearest one of its own faction within 1,000 blocks. Rivals only get one while they have a truce, and what was laid stays if they fall out. A road already begun also stays if one end changes hands. It appears as you travel along it, and is as good as the poorer of the two can manage.
-- Paths lie on top of the ground and never replace it or anything you built. If you dig a bit up or change it, they leave it that way.
+- Paths lie on top of the ground and never replace it or anything you built. If you dig a bit up or change it, they leave it that way. Other holes, for example from a creeper, get filled.
 - They cross water on lily pads at first, and later on floating wooden bridges. Boats cannot pass a bridge, but you can break a piece out and they leave the gap.
 - Paths cost no clay. Trails to clay pits stay gravel at best.
 
@@ -192,10 +234,18 @@ Rivals fight over clay, but they can also make peace:
 - A city sometimes sends envoys to a rival it has fought, or that wants the same clay. You can see them walking there and back, two together, with a white flag over the first one's head. They follow the road if there is one.
 - Nothing is agreed until one of them is home. If you kill both on the way, there is no truce, and their city holds it against you. You can also pick them up.
 - Envoys who are turned away put the flag down and walk home.
-- Porcelain is the readiest to talk and Mud the least. Any city is readier when it is short of clay or was just beaten.
-- During a truce neither side raids the other, and a road can join them. It lasts 12 days unless they renew it.
+- The peaceful colours are the readiest to talk and the warlike ones the least. Any city is readier when it is short of clay or was just beaten.
+- During a truce neither side raids the other, and a road can join them. It lasts 9 days unless they renew it.
 - A city that has run out of clay may break a truce. The other side then turns its envoys away for 40 days.
 - You see a message when you are near, and the city's fire shows who it has a truce with.
+
+**Alliances.** Rivals who have renewed a truce twice become allies for 60 days. When an army sets out openly against one of them, the others send up to 12 soldiers, if they can be there in time. They stand by the fire, fight, and walk home. Without a player around this is rare.
+
+![Soldiers on their way to an ally](docs/images/allies.png)
+
+**Tribute.** A city that sees a far stronger rival getting ready for war may send envoys with clay, to stay in peace. The more they bring, the likelier it is taken. Then the war is off and there is a truce. You can stop them on the way, and they drop the clay.
+
+![Envoys with a flag and clay](docs/images/tribute.png)
 
 Friends trade, and so do rivals during a truce. Each city finds more stone or wood than it needs, and a little of one rare thing.
 
@@ -228,6 +278,10 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse), `guests`, `ladder`, `catapult` or `fuse` to choose how they get in |
 | `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
 | `/clayfolk tools` | The nearest camp gets five of each tiny tool |
+| `/clayfolk mine` | The nearest camp's mine gets down to the next ore |
+| `/clayfolk gear` | The nearest camp gets a shovel, an axe and a pickaxe from you |
+| `/clayfolk animal <kind>` | The nearest camp gets an animal, if it has room. `animal tame <kind>` has it try to tame one |
+| `/clayfolk supply` | The nearest camp sends a caravan to an outpost. Add `clay` or `people` to help a friend instead |
 | `/clayfolk outpost` | The nearest camp gets a finished outpost, and says where. Add `clay`, `stone` or `wood` to choose what for, or `raid` to have a rival go after one |
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
@@ -235,6 +289,9 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk wonder` | Gives the nearest camp its finished wonder. Add `start` to have it begin instead |
 | `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
+| `/clayfolk ally` | The nearest camp and a rival become allies |
+| `/clayfolk help` | The same, and the ally sends soldiers |
+| `/clayfolk offer` | The nearest camp brings a rival clay for peace |
 | `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
 | `/clayfolk caravan` | The nearest camp sends a caravan to its neighbour |
 | `/clayfolk robbers` | A rival lies in wait for the nearest camp's caravan |
@@ -242,7 +299,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk letter` | The nearest camp gives you a letter to carry |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
 | `/clayfolk grow <districts>` | Makes the nearest camp a city with up to 10 more districts, and the people and clay for them |
-| `/clayfolk tree <kind>` | The nearest camp makes a home in a tree by its fire: `hollow`, `ladder`, `stairs`, `string` or `lookout` |
+| `/clayfolk tree <kind>` | The nearest camp makes a home in a tree by its fire: `hollow`, `ladder`, `stairs`, `string` or `lookout`. `tree bridge` joins two of them |
 | `/clayfolk streets <kind>` | Gives the nearest camp at least `trail`, `gravel` or `stone` streets until the world is closed |
 | `/clayfolk village` | Builds the sample village |
 
@@ -312,26 +369,28 @@ Measured on a 4-core Intel Xeon at 2.10 GHz.
 |---|---|---|---|---|---|
 | 75 | 4 | 5 | 6 | 21 | 7 |
 
-**How rare great cities are.** Average of 12 worlds (seeds 900-911) of 400 days, with nobody playing:
+**How rare great cities are.** Average of 60 worlds (seeds 900-959) of 400 days, with nobody playing:
 
 | Day | Cities | Great cities | Worlds with a great city | Soldiers in the largest city |
 |---|---|---|---|---|
-| 40 | 0.3 | 0 | 0 of 12 | 127 |
-| 100 | 2.6 | 0.3 | 3 of 12 | 250 |
-| 160 | 4.5 | 0.7 | 6 of 12 | 300 |
-| 200 | 6.4 | 1.2 | 8 of 12 | 322 |
-| 300 | 10.6 | 2.2 | 10 of 12 | 342 |
-| 400 | 14.5 | 3.5 | 12 of 12 | 389 |
+| 40 | 0.3 | 0 | 0 of 60 | 134 |
+| 100 | 2.5 | 0.5 | 25 of 60 | 255 |
+| 160 | 5.0 | 1.1 | 41 of 60 | 303 |
+| 200 | 7.5 | 1.6 | 48 of 60 | 324 |
+| 300 | 12.6 | 3.3 | 60 of 60 | 370 |
+| 400 | 16.6 | 4.4 | 60 of 60 | 408 |
 
-Of 60 worlds, on day 400:
+By day 400:
 
-- All 60 had a great city, 3.7 on average. The first came on day 130 (median).
-- 37 had an avatar, the first typically on day 243. There were 0.8 per world.
-- 53 had begun or finished a wonder, with 1.5 finished per world.
-- Cities prepared 330 wars per world and called off a third of them. 98 cities gave in and 28 were destroyed. Villages and bigger places are at war about a tenth of the time.
-- 19 sieges per world used ladders and 4 or 5 a catapult, and 42 fusers ran at a wall.
+- The first great city came on day 110 (median).
+- 45 had an avatar, the first typically on day 235. There were 1.1 per world.
+- 53 had begun or finished a wonder, with 2.1 finished per world.
+- Cities prepared 316 wars per world and called off 4 in 10 of them. 90 cities gave in and 25 were destroyed. Villages and bigger places are at war a tenth of the time.
+- 14 sieges per world used ladders and 4 or 5 a catapult, and 38 fusers ran at a wall.
+- There were 190 truces per world, 36 of which became alliances. Allies sent help 2 or 3 times.
+- 264 animals were tamed per world, and cities sent 1,570 supply caravans.
 
-To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
+To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 60 --days 400`.
 
 **Walls.** Raids now leave more walls broken than before version 0.9. In a sample of worlds, 44 of 77 great walls were whole on day 200, and 111 of 183 on day 400. The rest were being built or mended. Of 142 long walls begun by day 400, 15 were finished.
 
@@ -399,20 +458,20 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 
 - Ordinary soldiers are drawn by each player's game and are not real mobs. Only ones dealing with a player, strays and companions are, which is what keeps large villages cheap.
 - When a camp has no player nearby, its buildings catch up quickly once someone arrives.
-- Pits, streets and drawings are not repaired. A wall only gets whole missing blocks back, for free.
+- Roads between cities are not repaired. A wall only gets whole missing blocks back, for free.
 - A raid is decided by the simulation. The fight you see is a show of it.
 - Towns, cities and their districts use the same buildings as villages, only more of them.
-- Wonders, empires and the colossus are still to come.
+- Empires and the colossus are still to come.
 - An avatar copies a skin only while that player is or has been online with you. Until then it wears one of the game's standard skins.
 - An avatar cannot trade, and its work (bringing clay, going to war) happens in the simulation, not before your eyes.
 - Pieces come in three shapes. Stairs, windows and doors come later.
-- The outline around a mini block shows the whole block, not the piece you are aiming at.
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
 - Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. Its gates stay shut to them. People who are boxed in with no way home wait half a day for somebody to open the wall, and then join the city that built it or die.
-- Truces are the only diplomacy so far. Players cannot carry messages, and envoys who meet an enemy on the way do not fight.
-- The chicken is the only mount. Taming, boats and siege weapons come later.
+- Envoys who meet an enemy on the way do not fight.
+- Boats come later. Defenders at a wall fight on foot, and digging with an axolotl or silverfish gains little.
+- The 16 colours share four styles of building. Dyed roofs and flags are next.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors, only their own city gates.
 - If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is, apart from any walls. They may pass through a tree then.

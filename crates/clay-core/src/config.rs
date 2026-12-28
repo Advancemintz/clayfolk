@@ -19,6 +19,7 @@ section!(Config {
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -354,12 +355,46 @@ impl Default for Diplomacy {
             worn_percent: 30,  // more ready when short of clay or just beaten
             ask_percent: 10,   // of that, the chance a day to send envoys
             wait_days: 6,      // between envoys to the same city
-            truce_days: 12,
+            truce_days: 9,
             renew_days: 4,     // before the end, they may ask again
             memory_days: 15,   // a quarrel is forgotten after this
             wary_days: 40,     // to trust someone who broke a truce
             talk_ticks: 600,   // that envoys stay
             break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
+    }
+}
+
+// Truces that last. This section may be left out of the file too.
+section!(Alliances {
+    renewals: u32, keep_percent: i64, days: u64, reach: i64, min_people: i64, aid_percent: i64, most: i64,
+});
+
+// Clay a weak city offers to avoid a war. This section may be left out of the file.
+section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
+
+impl Default for Tribute {
+    fn default() -> Self {
+        Tribute {
+            fear_percent: 250,  // stronger than this, next to those at home, and they think of paying
+            offer_percent: 3,   // of the times such a city's scouts are seen, with a pride of 100
+            stock_percent: 40,  // of their clay, at most
+            raider_pieces: 12,  // for each of the others' raiders is a full price
+            least_percent: 25,  // of that, or they do not try
+        }
+    }
+}
+
+impl Default for Alliances {
+    fn default() -> Self {
+        Alliances {
+            renewals: 2,     // of a truce, until it becomes an alliance
+            keep_percent: 800, // of the usual chance to send envoys, to renew one that held
+            days: 60,        // that one lasts, and it can be renewed like a truce
+            reach: 1500,     // blocks they will walk to help
+            min_people: 15,  // at home, before a city can spare anyone
+            aid_percent: 20, // of its people go
+            most: 12,        // and never more than this
         }
     }
 }

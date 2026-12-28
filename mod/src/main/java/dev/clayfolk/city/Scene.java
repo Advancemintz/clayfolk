@@ -60,10 +60,23 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         return null;
     }
 
-    /** Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but one has a view. */
-    public record Door(Vec3 at, List<Vec3> way, boolean watch) {
+    /**
+     * Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but
+     * one has a view. {@code over} is where they can stroll to from there, on bridges to other trees.
+     */
+    public record Door(Vec3 at, List<Vec3> way, boolean watch, List<Vec3> over) {
+        public Door(Vec3 at, List<Vec3> way, boolean watch) {
+            this(at, way, watch, List.of());
+        }
+
+        Door over(List<Vec3> over) {
+            return new Door(at, way, watch, List.copyOf(over));
+        }
+
         /** Blocks a tick. */
         private static final double CLIMB = 0.07;
+        /** Ticks they look out for, before they stroll on. */
+        private static final int LOOK = 300;
 
         /** Ticks from the door to the last stop but {@code less}. */
         private double ticks(int less) {
@@ -96,9 +109,33 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             return new Pose(at.x, at.y, at.z, Act.HIDDEN, Carry.NONE);
         }
 
-        private Pose view() {
+        /** Somebody who came to the view {@code since} ticks ago, and has to be there again {@code until} ticks after that. */
+        private Pose view(double since, double until) {
             Vec3 p = way.get(way.size() - 2);
-            return new Pose(p.x, p.y, p.z, Act.WATCH, Carry.SPYGLASS);
+            Pose here = new Pose(p.x, p.y, p.z, Act.WATCH, Carry.SPYGLASS);
+            if (over.isEmpty() || since < 0) return here;
+            double all = 0;
+            for (int i = 0; i < over.size(); i++) all += over.get(i).distanceTo(i == 0 ? p : over.get(i - 1));
+            // A while here, over there, a while there, and back.
+            double walk = all / CLIMB, round = 2 * (LOOK + walk);
+            if (since >= Math.floor(until / round) * round) return here;
+            double t = since % round;
+            if (t < LOOK) return here;
+            if (t >= LOOK + walk && t < 2 * LOOK + walk) {
+                Vec3 q = over.getLast();
+                return new Pose(q.x, q.y, q.z, Act.WATCH, Carry.SPYGLASS);
+            }
+            double left = (t < LOOK + walk ? t - LOOK : round - t) * CLIMB;
+            for (Vec3 q : over) {
+                double d = q.distanceTo(p);
+                if (left < d) {
+                    Vec3 v = p.lerp(q, left / d);
+                    return new Pose(v.x, v.y, v.z, Act.CROSS, Carry.SPYGLASS);
+                }
+                left -= d;
+                p = q;
+            }
+            return new Pose(p.x, p.y, p.z, Act.CROSS, Carry.SPYGLASS);
         }
     }
 
@@ -114,11 +151,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     public enum Act {
         WALK, IDLE, DIG, BUILD, HIDDEN,
         /** Up in a tree: on the way, and looking out. */
-        CLIMB, WATCH;
+        CLIMB, WATCH,
+        /** On a bridge from one tree to another. */
+        CROSS;
 
         /** Not on the ground, so the height is exact. */
         public boolean aloft() {
-            return this == CLIMB || this == WATCH;
+            return this == CLIMB || this == WATCH || this == CROSS;
         }
     }
 
@@ -169,7 +208,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         Crew crew = Crew.of(s.tool());
         Pose p = crew != null ? together(s, crew, t, cx, cy, cz) : switch (s.job()) {
             case Soldier.MARCH -> march(s, now, hx, hz);
-            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.POST, Soldier.FORAY, Soldier.SUPPLY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
+            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.POST, Soldier.FORAY, Soldier.SUPPLY, Soldier.AID -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
                 Around.Way to = around.way(cx + hx, cz + hz, cx + hx + Math.cos(way) * s.load(), cz + hz + Math.sin(way) * s.load(), true);
@@ -333,8 +372,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean slept = s.since() < morning;
         if (slept && out < 0) return tree.pose(inside);
         if (looksOut(s, tree)) {
-            if (slept) return out < inside - tree.toView() ? tree.pose(inside - out - 0.01) : tree.view();
-            return now - s.since() < TO_DOOR + tree.toView() ? hide(s, home, hearth, now, s.since()) : tree.view();
+            // At dusk they have to be back.
+            double came = slept ? inside - tree.toView() : s.since() - now + out + TO_DOOR + tree.toView();
+            if (slept) return out < came ? tree.pose(inside - out - 0.01) : tree.view(out - came, WORK - came);
+            return out < came ? hide(s, home, hearth, now, s.since()) : tree.view(out - came, WORK - came);
         }
         if (slept && out < inside) return tree.pose(inside - out - 0.01);
         Pose to = stroll(s, now, cx, cy, cz);
@@ -402,6 +443,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 b.writeBoolean(d.watch);
                 b.writeVarInt(d.way.size());
                 d.way.forEach(v -> vec(b, v));
+                b.writeVarInt(d.over.size());
+                d.over.forEach(v -> vec(b, v));
             }
         }
         b.writeVarInt(routes.size());
@@ -451,7 +494,9 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 boolean watch = b.readBoolean();
                 List<Vec3> in = new ArrayList<>();
                 for (int j = Math.min(b.readVarInt(), 128); j > 0; j--) in.add(vec(b));
-                doors.add(new Door(at, in, watch));
+                List<Vec3> over = new ArrayList<>();
+                for (int j = Math.min(b.readVarInt(), 128); j > 0; j--) over.add(vec(b));
+                doors.add(new Door(at, in, watch, over));
             }
             homes.add(new Home(fire, way, doors));
         }

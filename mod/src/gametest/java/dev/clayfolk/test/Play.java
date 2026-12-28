@@ -30,10 +30,21 @@ public abstract class Play implements FabricClientGameTest {
     ClientGameTestContext game;
     TestSingleplayerContext world;
 
-    /** Set CLAYFOLK_ONLY to a list of class names to run just those. */
+    /** Set CLAYFOLK_ONLY to a list of tests to run just those: "War" or "WarClientTest". A name that fits none is an error, not a pass. */
     public static boolean wanted(Class<?> test) {
         String only = System.getenv("CLAYFOLK_ONLY");
-        return only == null || only.isBlank() || java.util.List.of(only.split(",")).contains(test.getSimpleName());
+        boolean all = only == null || only.isBlank(), run = all;
+        if (!all) {
+            var known = net.fabricmc.loader.api.FabricLoader.getInstance().getEntrypointContainers("fabric-client-gametest", FabricClientGameTest.class)
+                    .stream().map(e -> e.getEntrypoint().getClass().getSimpleName()).toList();
+            for (String s : only.split(",")) {
+                String name = s.endsWith("ClientTest") ? s : s + "ClientTest";
+                if (!known.contains(name)) throw new AssertionError("there is no play test called " + s + ", only " + known);
+                run |= name.equals(test.getSimpleName());
+            }
+        }
+        if (run) Clayfolk.LOG.info("Play test {} starts", test.getSimpleName());
+        return run;
     }
 
     // ---- Helpers ----
