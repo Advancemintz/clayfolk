@@ -631,6 +631,7 @@ final class Walls {
                 gates.add(at);
                 Wall.gate(wall, at);
             }
+            Wall.steps(wall, true);
             double far = 0;
             for (BlockPos p : all) far = Math.max(far, site.fromCenter(p.getX() + 0.5, p.getZ() + 0.5));
             return new Ring(tier, (int) Math.ceil(far), wall, 0, 0, free.isEmpty() ? List.of() : all);
@@ -650,6 +651,7 @@ final class Walls {
                 // Walking straight out through it should lead away from the fire.
                 Vec3 along = new Vec3(b.getX() - a.getX(), 0, b.getZ() - a.getZ()), away = Vec3.atLowerCornerOf(way.get(i).subtract(site.center)).multiply(1, 0, 1).normalize();
                 double cost = Math.abs(k) + (Math.min(Math.abs(along.x), Math.abs(along.z)) > 0 ? 12 : 0) + 10 * Math.abs(along.normalize().dot(away)) + 3 * Math.abs(a.getY() - b.getY());
+                for (int j = -1; j < 2; j++) if (way.get(Math.floorMod(i + j, n)).getY() != way.get(Math.floorMod(i + j + 1, n)).getY()) cost += 6;
                 if (Math.abs(k) <= 8 && Road.is(level.getBlockState(way.get(i)))) cost -= 40;
                 for (int j = -4; j <= 5; j++) if (wall.get(Math.floorMod(i + j, n)).tower()) cost += 4;
                 // Not out into the air or the water.
@@ -790,6 +792,7 @@ final class Walls {
             }
         }
         for (int k = 0; k < wall.size(); k++) if (!wall.get(k).gate() && crossed(level, wall.get(k), w.faction())) wall.set(k, wall.get(k).opened());
+        if (!mine.old) Wall.steps(wall, false);
         Site home = ends[0];
         // The next leg begins with a tower there.
         int last = wall.size() - (arriving || dry.isEmpty() || dry.getLast() != path.getLast() ? 0 : 1);

@@ -20,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 /** The shapes of city walls, and the rivers and cliffs they end at. */
 public final class OutlineTests {
     static final int REACH = 52, DEEP = 9;
+    /** The wall the pictures are of. */
+    static Ring last;
 
     /** No two alike, all outside the houses, and none of them far out for nothing. */
     @GameTest
