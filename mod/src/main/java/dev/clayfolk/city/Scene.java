@@ -77,7 +77,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         }
     }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER }
 
     /** Where and how a soldier is. {@code y} is only a hint, and NaN where unknown. */
     public record Pose(double x, double y, double z, Act act, Carry carry) {
@@ -114,7 +114,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
         Pose p = switch (s.job()) {
             case Soldier.MARCH -> march(s, now, hx, hz);
-            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
+            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
                 Around.Way to = around.way(cx + hx, cz + hz, cx + hx + Math.cos(way) * s.load(), cz + hz + Math.sin(way) * s.load(), true);

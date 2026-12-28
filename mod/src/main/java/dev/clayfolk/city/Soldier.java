@@ -5,7 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 /** One soldier's current order: do this job, from tick {@code since} to {@code until}. */
 public record Soldier(int index, int generation, int job, int target, int load, long since, long until) {
     // The order of Job in clay-core.
-    public static final int REST = 1, MARCH = 2, SCOUT = 3, DIG = 4, HAUL = 5, BUILD = 6, RENEW = 7, ENVOY = 8, TRADE = 9, ROB = 10;
+    public static final int REST = 1, MARCH = 2, SCOUT = 3, DIG = 4, HAUL = 5, BUILD = 6, RENEW = 7, ENVOY = 8, TRADE = 9, ROB = 10, RUN = 11;
 
     /** Walking between cities, see {@link Trip}. */
     boolean away() {

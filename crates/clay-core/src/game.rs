@@ -329,11 +329,11 @@ impl World {
             }
             Act::Deliver { city, from, id, player, opened } => {
                 let (Some(c), Some(a), now) = (self.living(city), self.living(from), self.now) else { return };
-                if !self.cities[a].awaits(id, city) {
-                    return;
-                }
                 self.cities[c].wind(now);
-                let Some(letter) = self.cities[a].collect(id) else { return };
+                let Some(letter) = self.cities[a].awaits(id, city).then(|| self.cities[a].collect(id)).flatten() else {
+                    self.cities[c].news.push(News::OldLetter { city, player });
+                    return self.deliver();
+                };
                 if a == c {
                     self.cities[a].take_back(letter);
                     return;

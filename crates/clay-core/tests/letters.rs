@@ -132,7 +132,8 @@ fn a_letter_taken_from_a_runner_can_still_be_delivered_once() {
     w.act(Act::Slay { city: 0, soldier: who.0, generation: who.1 });
     assert!(runner(&mut w).is_none());
     assert!(read(&deliver(&mut w, &l, 1, false), 1));
-    assert!(!read(&deliver(&mut w, &l, 1, false), 1), "read twice");
+    let again = deliver(&mut w, &l, 1, false);
+    assert!(!read(&again, 1) && again.iter().any(|n| matches!(n, News::OldLetter { city: 1, .. })), "read twice");
     let mut fake = l;
     fake.id += 1;
     assert!(!read(&deliver(&mut w, &fake, 1, false), 1), "read a forgery");

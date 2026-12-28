@@ -38,6 +38,8 @@ pub enum News {
     Entrusted { city: u32, player: String, letter: Letter },
     /// This city has read a letter. `player` brought it, or a runner if empty.
     Letter { city: u32, player: Option<String>, opened: bool, letter: Letter },
+    /// A player brought a letter that nobody waits for any more.
+    OldLetter { city: u32, player: String },
     /// A letter that this player was given never arrived.
     Lost { city: u32, player: String },
     /// Turned a rival's envoys away.

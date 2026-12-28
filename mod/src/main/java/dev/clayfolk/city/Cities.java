@@ -89,6 +89,7 @@ public final class Cities {
     private Builder.Survey survey;
     private Pit.Opening opening;
     private final Director director = new Director(this);
+    private final Post post = new Post(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
@@ -199,6 +200,7 @@ public final class Cities {
         sent.clear();
         nowhere.clear();
         struck.clear();
+        post.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -303,7 +305,9 @@ public final class Cities {
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 20 == 11) director.think();
+            if (now % 20 == 11) post.think();
             director.tick();
+            post.tick();
             pace.lap("dealing with players");
             wildlife.tick(level);
             pace.lap("wildlife");
@@ -656,7 +660,7 @@ public final class Cities {
             robbed(n);
             return;
         }
-        if (s == null || s.ruin) return;
+        if (post.tell(kind, n, s == null || s.ruin ? null : s) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
                 int stage = n.get("stage").getAsInt();
@@ -826,6 +830,7 @@ public final class Cities {
     public boolean offer(ServerPlayer player, BlockPos hearth, ItemStack stack) {
         Site s = siteAt(hearth);
         if (core == null || s == null) return false;
+        if (post.deliver(player, s, stack)) return true;
         if (stack.is(FolkContent.COMPANION)) {
             Rider r = CompanionItem.rider(stack);
             stack.shrink(1);
@@ -878,7 +883,7 @@ public final class Cities {
         return state.isSolidRender() && !(b instanceof net.minecraft.world.level.block.EntityBlock) && !state.is(BlockTags.DIRT) && b != Blocks.CLAY;
     }
 
-    private void cheer(Site s) {
+    void cheer(Site s) {
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, s.center.getX() + 0.5, s.center.getY() + 0.6, s.center.getZ() + 0.5, 10, 0.8, 0.3, 0.8, 0);
         level.playSound(null, s.center, SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 0.7f, 1.8f);
     }
@@ -989,6 +994,10 @@ public final class Cities {
     }
 
     private void spill(Trip t, Vec3 at) {
+        for (CoreView.Envoys e : view.envoys()) {
+            if (e.letter() == null || e.city() != t.city() || e.left() != t.left() || t.what() != Trip.What.RUNNER) continue;
+            level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, dev.clayfolk.folk.LetterItem.stack(post.read(e.letter()))));
+        }
         // Others may have fallen this very moment, before the core could say so.
         int before = (int) t.party().stream().filter(struck::contains).count() - 1, people = t.party().size();
         Cargo left = t.load();
@@ -1089,7 +1098,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN -> 4;
                 default -> 0;
             }]++;
         }
@@ -1254,17 +1263,66 @@ public final class Cities {
 
     /** For trying things out: the nearest camp sends a caravan to the nearest other city, friend or not. */
     public boolean caravan(ServerPlayer p) {
+        return toNeighbor(p, "trade");
+    }
+
+    private boolean toNeighbor(ServerPlayer p, String kind) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         CoreView.Brief me = view.all().get(siteAt(at).city);
         CoreView.Brief other = view.all().stream().filter(b -> b.alive() && b.id() != me.id())
                 .min(Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(null);
         if (other == null) return false;
-        JsonObject o = act("trade");
+        JsonObject o = act(kind);
         o.addProperty("from", me.id());
         o.addProperty("to", other.id());
         acts.add(o);
         return true;
+    }
+
+    /** Where a city is, or null if it never was. */
+    public BlockPos whereabouts(int city) {
+        if (core == null || city < 0 || city >= view.all().size()) return null;
+        Site s = site(city);
+        CoreView.Brief b = view.all().get(city);
+        return s != null ? s.center : new BlockPos(worldX(b.x()), 0, worldZ(b.z()));
+    }
+
+    void entrust(int city, ServerPlayer p, boolean force) {
+        if (core == null) return;
+        JsonObject o = act("entrust");
+        o.addProperty("city", city);
+        o.addProperty("player", p.getStringUUID());
+        o.addProperty("force", force);
+        acts.add(o);
+    }
+
+    void deliver(int city, int from, int id, ServerPlayer p, boolean opened) {
+        JsonObject o = act("deliver");
+        o.addProperty("city", city);
+        o.addProperty("from", from);
+        o.addProperty("id", id);
+        o.addProperty("player", p.getStringUUID());
+        o.addProperty("opened", opened);
+        acts.add(o);
+    }
+
+    SoldierMob messenger(Site s) {
+        CoreView.City c = view.cities().get(s.city);
+        return c == null || c.people() < 3 ? null : director.send(s, SoldierMob.Role.ENVOY, 1);
+    }
+
+    /** For trying things out: the nearest camp gives the player a letter, whatever it thinks of them. */
+    public boolean letter(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        entrust(siteAt(at).city, p, true);
+        return true;
+    }
+
+    /** For trying things out: the nearest camp sends a runner to the nearest other city. */
+    public boolean runner(ServerPlayer p) {
+        return toNeighbor(p, "write");
     }
 
     /** For trying things out: the nearest camp's rival goes after its caravan, if it has one on the road. */
