@@ -3,7 +3,11 @@ package dev.clayfolk.city;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Opens city gates for the people who live there and shuts them again behind
- * them. Players are let in too, unless the city has turned against them. Only
+ * them, and the same for long walls. Players are let in too, unless the city has turned against them. Only
  * looks while a player is near enough to see.
  */
 final class Gates {
@@ -29,50 +33,92 @@ final class Gates {
 
     void tick(ServerLevel level) {
         if (level.getGameTime() % EVERY != 0) return;
+        Map<Site, List<Vec3>> walking = new HashMap<>();
         for (Site s : cities.sites()) {
             if (s.ruin || s.edge() == null) continue;
             if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < SEEN)) continue;
-            tend(level, s, passers(level, s));
+            tend(level, s, passers(level, s, walking));
+        }
+        for (LongWall w : cities.longWalls()) {
+            if (w.left || w.faction < 0) continue;
+            for (LongWall.Stretch s : w.stretches) {
+                for (Ring.Gate g : s.gates) {
+                    BlockPos p = s.columns.get(g.columns.getFirst()).pos();
+                    if (level.players().stream().noneMatch(x -> Math.hypot(x.getX() - p.getX(), x.getZ() - p.getZ()) < SEEN)) continue;
+                    swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers(level, w, p, walking));
+                }
+            }
         }
     }
 
     /** Swings every gate to how it should be with these people about. */
     static void tend(ServerLevel level, Site s, List<Vec3> passers) {
         for (Ring r : s.walls()) {
-            for (Ring.Gate g : r.gates()) {
-                boolean open = g.columns.stream().map(i -> r.columns.get(i).pos()).anyMatch(p -> passers.stream()
-                        .anyMatch(v -> Math.hypot(v.x - p.getX() - 0.5, v.z - p.getZ() - 0.5) < NEAR && Math.abs(v.y - p.getY()) < 4));
-                if (g.open != null && g.open == open) continue;
-                boolean all = true, any = false;
-                for (int i : g.columns) {
-                    BlockPos p = r.columns.get(i).pos();
-                    // Not hung yet, or broken down.
-                    if (!r.up(i) || !Ground.loaded(level, p.getX(), p.getZ()) || !Wall.isGate(level.getBlockState(p))) continue;
-                    any = true;
-                    all &= Wall.hang(level, r.tier, r.columns.get(i), r.hinge(i), open, s.folk(), s.faction);
-                }
-                if (!any) continue;
-                if (all && g.open != null) {
-                    level.playSound(null, r.columns.get(g.columns.getFirst()).pos(), open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 0.3f, 1.6f);
-                }
-                if (all) g.open = open;
-            }
+            for (Ring.Gate g : r.gates()) swing(level, r.tier, g, r.columns, r::hinge, r::up, s.folk(), s.faction, passers);
         }
     }
 
+    private static void swing(ServerLevel level, int tier, Ring.Gate g, List<Wall.Column> columns, IntUnaryOperator hinge, IntPredicate up, Faction folk, int owner, List<Vec3> passers) {
+        boolean open = g.columns.stream().map(i -> columns.get(i).pos()).anyMatch(p -> passers.stream()
+                .anyMatch(v -> Math.hypot(v.x - p.getX() - 0.5, v.z - p.getZ() - 0.5) < NEAR && Math.abs(v.y - p.getY()) < 4));
+        if (g.open != null && g.open == open) return;
+        boolean all = true, any = false;
+        for (int i : g.columns) {
+            BlockPos p = columns.get(i).pos();
+            // Not hung yet, or broken down.
+            if (!up.test(i) || !Ground.loaded(level, p.getX(), p.getZ()) || !Wall.isGate(level.getBlockState(p))) continue;
+            any = true;
+            all &= Wall.hang(level, tier, columns.get(i), hinge.applyAsInt(i), open, folk, owner);
+        }
+        if (!any) return;
+        if (all && g.open != null) {
+            level.playSound(null, columns.get(g.columns.getFirst()).pos(), open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 0.3f, 1.6f);
+        }
+        if (all) g.open = open;
+    }
+
+    /** Where everyone of a city is who can be seen outdoors. */
+    private List<Vec3> walking(Site s, Map<Site, List<Vec3>> known) {
+        return known.computeIfAbsent(s, k -> {
+            List<Vec3> out = new ArrayList<>();
+            CoreView.City c = cities.view().cities().get(s.city);
+            if (c == null) return out;
+            Scene scene = cities.scene(s, c);
+            for (Soldier it : c.soldiers()) {
+                Scene.Pose p = scene.pose(it, cities.clock());
+                if (p.act() != Scene.Act.HIDDEN) out.add(new Vec3(p.x(), p.y(), p.z()));
+            }
+            return out;
+        });
+    }
+
+    /**
+     * Where everyone is that a long wall's gate would open for. Workers and
+     * camps of others only come this way when there is no other, and are let past.
+     */
+    private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Map<Site, List<Vec3>> known) {
+        List<Vec3> out = new ArrayList<>(cities.envoys().keySet());
+        for (Site s : cities.sites()) {
+            if (s.ruin) continue;
+            for (Vec3 v : walking(s, known)) if (Math.abs(v.x - gate.getX()) < 8 && Math.abs(v.z - gate.getZ()) < 8) out.add(Double.isNaN(v.y) ? new Vec3(v.x, gate.getY(), v.z) : v);
+        }
+        AABB near = new AABB(gate).inflate(8);
+        for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, near, m -> m.isAlive() && m.welcome(w.faction))) out.add(m.position());
+        for (GolemMob m : level.getEntitiesOfClass(GolemMob.class, near, m -> m.isAlive() && m.welcome(w.faction))) out.add(m.position());
+        CoreView.City c = cities.view().cities().get((int) (long) w.line.getFirst());
+        for (ServerPlayer p : level.players()) if (!p.isSpectator() && welcome(c == null ? null : c.relations().get(p.getStringUUID()))) out.add(p.position());
+        return out;
+    }
+
     /** Where everyone is that a gate would open for. */
-    private List<Vec3> passers(ServerLevel level, Site s) {
+    private List<Vec3> passers(ServerLevel level, Site s, Map<Site, List<Vec3>> known) {
         List<Vec3> out = new ArrayList<>();
         CoreView.City c = cities.view().cities().get(s.city);
         double r = 0;
         for (Ring ring : s.walls()) r = Math.max(r, ring.radius);
         if (s.cart != null) out.add(s.cart);
-        if (c != null) {
-            Scene scene = cities.scene(s, c);
-            for (Soldier it : c.soldiers()) {
-                Scene.Pose p = scene.pose(it, cities.clock());
-                if (p.act() != Scene.Act.HIDDEN && s.distanceTo(p.x(), p.z()) > 8 && s.fromCenter(p.x(), p.z()) < r + 12) out.add(new Vec3(p.x(), Double.isNaN(p.y()) ? s.center.getY() : p.y(), p.z()));
-            }
+        for (Vec3 v : walking(s, known)) {
+            if (s.distanceTo(v.x, v.z) > 8 && s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
         }
         // Envoys come to talk, so they are let in and out.
         for (Vec3 at : cities.envoys().keySet()) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);

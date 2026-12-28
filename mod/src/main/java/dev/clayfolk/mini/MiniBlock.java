@@ -33,6 +33,8 @@ public final class MiniBlock extends BaseEntityBlock {
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
     /** What small outsiders bump into: too tall to jump, however low the wall looks. */
     private static final VoxelShape TALL = Block.box(0, 0, 0, 16, 24, 16);
+    /** The same for giants, who take higher steps. */
+    private static final VoxelShape TALLER = Block.box(0, 0, 0, 16, 32, 16);
     /** What is left of a gate for those it opens to. */
     private static final VoxelShape SILL = Block.box(0, 0, 0, 16, 2, 16);
 
@@ -50,8 +52,8 @@ public final class MiniBlock extends BaseEntityBlock {
         /** Whether the gates of this faction open for them. */
         boolean welcome(int faction);
 
-        /** Whether they are too small to get over a wall. */
-        boolean small();
+        /** Whether they could simply step over a wall. They do not: they use the gates, even at home. */
+        boolean giant();
     }
 
     public MiniBlock(Properties properties) {
@@ -93,14 +95,15 @@ public final class MiniBlock extends BaseEntityBlock {
                 ? mini.grid().shape() : Shapes.block();
     }
 
-    /** Walls stop small folk who do not belong there, and gates let in those who do. Everyone else meets what they see. */
+    /** Walls stop clay folk who do not belong there, and gates let in those who do. Everyone else meets what they see. */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Part part = state.getValue(PART);
         if (part != Part.NONE && context instanceof EntityCollisionContext e && e.getEntity() instanceof Walker w) {
             boolean friend = friend(level, pos, w);
             if (friend && part == Part.GATE) return level.getBlockState(pos.below()).getBlock() instanceof MiniBlock ? Shapes.empty() : SILL;
-            if (!friend && w.small()) return TALL;
+            if (w.giant()) return TALLER;
+            if (!friend) return TALL;
         }
         return super.getCollisionShape(state, level, pos, context);
     }

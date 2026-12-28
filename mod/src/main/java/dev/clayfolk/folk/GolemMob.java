@@ -34,6 +34,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -97,6 +98,8 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     public Vec3 post;
     /** Where it came from, and will not stray too far from. */
     public Vec3 home;
+    /** A faction whose gates open for it although it is not one of theirs, or -1. */
+    public int guestOf = -1;
     /** The player it walks with, or null. */
     public UUID friend;
     private List<? extends LivingEntity> foes = List.of();
@@ -164,13 +167,22 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
 
     @Override
     public boolean welcome(int faction) {
-        return getFaction() == faction;
+        return getFaction() == faction || guestOf == faction;
     }
 
-    /** They step over what they can, wherever it is. */
     @Override
-    public boolean small() {
-        return false;
+    public boolean giant() {
+        return true;
+    }
+
+    /** From higher ground a low wall is only one more step, so beside one they mind their feet. */
+    @Override
+    public float maxUpStep() {
+        AABB near = getBoundingBox().inflate(0.6, 0, 0.6).expandTowards(0, -2, 0);
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(near.minX, near.minY, near.minZ), BlockPos.containing(near.maxX, near.minY + 3, near.maxZ))) {
+            if (MiniBlock.part(level().getBlockState(p)) == MiniBlock.Part.WALL) return 0.6f;
+        }
+        return super.maxUpStep();
     }
 
     // ---- Fighting ----

@@ -124,7 +124,7 @@ public final class Cities {
     private CoreView ready() {
         Builder.ready();
         Soldier someone = new Soldier(0, 0, Soldier.REST, -1, 0, 0, 1);
-        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(Vec3.ZERO))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
+        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(Vec3.ZERO))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0, Around.NOTHING);
         nowhere.pose(someone, 0);
         Packets.write(nowhere, List.of(someone));
         new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
@@ -361,10 +361,15 @@ public final class Cities {
         List<ServerPlayer> players = level.players();
         JsonObject ask = new JsonObject();
         JsonArray cities = new JsonArray(), spots = new JsonArray();
+        // The guards on a long wall know who their city's enemies are, however far it is.
+        Set<Integer> guarding = new HashSet<>();
+        for (LongWall w : save.longWalls) {
+            if (w.stretches.stream().anyMatch(l -> players.stream().anyMatch(p -> Math.hypot(p.getX() - l.from.getX(), p.getZ() - l.from.getZ()) < NEAR))) guarding.add((int) (long) w.line.getFirst());
+        }
         for (CoreView.Brief b : view.all()) {
             Site s = site(b.id());
             double x = s == null ? worldX(b.x()) : s.center.getX(), z = s == null ? worldZ(b.z()) : s.center.getZ();
-            if (b.alive() && players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40)) cities.add(b.id());
+            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40))) cities.add(b.id());
         }
         for (ServerPlayer p : players) {
             JsonArray spot = new JsonArray();
@@ -388,6 +393,7 @@ public final class Cities {
         dig();
         pace.lap("clay pits");
         walls.extend(level, save.longWalls, view.longWalls());
+        walls.leave(level, save.longWalls, view.all());
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces());
         pace.lap("roads");
@@ -503,17 +509,32 @@ public final class Cities {
         acts.add(act);
     }
 
+    List<LongWall> longWalls() {
+        return save == null ? List.of() : save.longWalls;
+    }
+
+    /** What envoys between two cities have to go around, and whose gates let them in. */
+    Route.Pass pass(Vec3 near, int first, int second) {
+        int a = faction(first), b = faction(second);
+        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, a, s -> s.city == first || s.city == second));
+    }
+
+    private int faction(int city) {
+        return city < view.all().size() ? view.all().get(city).faction() : -1;
+    }
+
     private void route(Site s, CoreView.City c) {
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> Walls.longGate(save.longWalls, k), walls.around(level, save.longWalls, s));
         for (CoreView.Holding h : c.holdings()) {
             Route r = s.routes.get(h.index());
             Pit pit = pit(h.deposit());
             int x = pit != null ? pit.center.getX() : worldX(h.x()), z = pit != null ? pit.center.getZ() : worldZ(h.z());
             boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
             long t = level.getGameTime();
-            boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level);
+            boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level, pass);
             if (r != null && !moved && !blocked && (r.complete || t - r.when < 400)) continue;
             if (search != null) return; // one at a time
-            search = new Route.Search(level, s.center, x, z);
+            search = new Route.Search(level, s.center, x, z, pass);
             searcher = s;
             searchedHolding = h.index();
         }
@@ -611,7 +632,7 @@ public final class Cities {
         }
         CoreView.March m = c.march();
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
+                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end(), walls.around(level, longWalls(), s));
     }
 
     void tell(JsonObject n) {

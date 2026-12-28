@@ -18,6 +18,7 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
+import java.util.function.LongPredicate;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
@@ -42,7 +43,8 @@ public final class Wall {
     /** The kinds, in the core's order: a stick fence, earth and logs, stone, and a thick one with a walkway. */
     public static final int FENCE = 1, EARTH = 2, STONE = 3, GREAT = 4;
     /** Which neighbours a column is joined to. */
-    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, TOWER = 16, GATE = 32;
+    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, GATE = 32;
+    static final int TOWER = 16;
     private static final int N = PieceGrid.SIZE, FLAGS = Block.UPDATE_ALL;
     /** Blocks that must be open above the ground, enough for a tower. */
     private static final int ROOM = 3;
@@ -59,6 +61,10 @@ public final class Wall {
 
         Column with(int more) {
             return new Column(pos, form | more);
+        }
+
+        Column plain() {
+            return new Column(pos, form & ~TOWER);
         }
 
         /** The same spot as part of a gate. */
@@ -362,6 +368,8 @@ public final class Wall {
         final Set<Long> taken = new HashSet<>();
         /** Pieces of our own wall it may touch. It keeps away from all others. */
         final Set<Long> joins = new HashSet<>();
+        /** Where there is some of the wall already, which it goes along with. */
+        LongPredicate stands = k -> false;
         /** Only for walking on: it needs little headroom, and may pass right beside the city's own buildings. */
         boolean narrow;
         /** Above 1 it heads straight for the goal, which is much quicker over a long way, and seldom any worse. */
@@ -386,11 +394,12 @@ public final class Wall {
         private int look(int x, int z) {
             if (keep.cost(x, z) < 0 || !Ground.loaded(level, x, z)) return Ground.NONE;
             int y = Ground.top(level, x, z);
+            if (y != Ground.NONE && stands.test(key(x, z))) return y;
             boolean wet = narrow && y == Ground.NONE; // walkers get bridges and lily pads
             if (wet) y = Ground.water(level, x, z);
             if (y == Ground.NONE || !wet && (!Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
             for (int[] d : SIDES) {
-                if (joins.contains(key(x + d[0], z + d[1]))) continue;
+                if (joins.contains(key(x + d[0], z + d[1])) || stands.test(key(x + d[0], z + d[1]))) continue;
                 if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
                 for (int up = 0; up < 2; up++) {
                     BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));

@@ -2,11 +2,14 @@ package dev.clayfolk.city;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 
 /** What has been put up of a wall between two cities. It is built in legs, each when a player is near. */
@@ -14,17 +17,74 @@ final class LongWall {
     static final Codec<LongWall> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.listOf().fieldOf("line").forGetter(w -> w.line),
             Codec.INT.listOf().fieldOf("done").forGetter(w -> List.copyOf(w.done)),
-            Codec.unboundedMap(Codec.STRING.xmap(Integer::valueOf, String::valueOf), BlockPos.CODEC).fieldOf("posts").forGetter(w -> w.posts)).apply(i, LongWall::new));
+            Codec.unboundedMap(Codec.STRING.xmap(Integer::valueOf, String::valueOf), BlockPos.CODEC).fieldOf("posts").forGetter(w -> w.posts),
+            Codec.INT.optionalFieldOf("faction", -1).forGetter(w -> w.faction),
+            Stretch.CODEC.listOf().optionalFieldOf("stretches").forGetter(w -> Optional.of(w.stretches)),
+            Codec.BOOL.optionalFieldOf("old", true).forGetter(w -> w.old),
+            Codec.BOOL.optionalFieldOf("left", false).forGetter(w -> w.left)).apply(i, LongWall::new));
 
     /** Both cities and both ends, in the core's terms. If any of it changes, it is another wall. */
     final List<Long> line;
     final Set<Integer> done;
     /** Where legs meet, by the number of the leg that starts there. */
     final Map<Integer, BlockPos> posts;
+    /** Whose it is, or -1 while nobody knows. */
+    int faction = -1;
+    /** The legs that are really there, and not just water or a cliff. */
+    final List<Stretch> stretches;
+    /** From before there were gates, so it has gaps, and stops nobody. Each leg is looked at once more. */
+    final boolean old;
+    /** Nobody looks after it any more, so its gates are gone. */
+    boolean left;
 
     LongWall(List<Long> line, List<Integer> done, Map<Integer, BlockPos> posts) {
+        this(line, done, posts, -1, Optional.of(List.of()), false, false);
+    }
+
+    private LongWall(List<Long> line, List<Integer> done, Map<Integer, BlockPos> posts, int faction, Optional<List<Stretch>> stretches, boolean old, boolean left) {
         this.line = List.copyOf(line);
-        this.done = new HashSet<>(done);
+        this.done = new HashSet<>(stretches.isEmpty() ? List.of() : done);
         this.posts = new HashMap<>(posts);
+        this.faction = faction;
+        this.stretches = new ArrayList<>(stretches.orElse(List.of()));
+        this.old = old;
+        this.left = left;
+    }
+
+    /** One leg from end to end. Of its columns only the gates are kept, with the side each is hung on. */
+    static final class Stretch {
+        static final Codec<Stretch> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("from").forGetter(s -> s.from),
+                BlockPos.CODEC.fieldOf("to").forGetter(s -> s.to),
+                Wall.COLUMNS.fieldOf("gates").forGetter(s -> s.columns),
+                Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x))).apply(i, (a, b, c, h) -> new Stretch(a, b, c, h.boxed().toList())));
+
+        final BlockPos from, to;
+        final List<Wall.Column> columns;
+        final List<Integer> hinges;
+        final List<Ring.Gate> gates = new ArrayList<>();
+
+        Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges) {
+            this.from = from;
+            this.to = to;
+            this.columns = List.copyOf(columns);
+            this.hinges = List.copyOf(hinges);
+            for (int i = 0; i < Math.min(columns.size(), hinges.size()); i++) {
+                boolean on = i > 0 && beside(columns.get(i - 1).pos(), columns.get(i).pos());
+                if (!on) gates.add(new Ring.Gate());
+                gates.getLast().columns.add(i);
+            }
+        }
+
+        /** Picks the gates out of a whole leg. */
+        static Stretch of(List<Wall.Column> wall) {
+            int[] gates = IntStream.range(0, wall.size()).filter(i -> wall.get(i).gate()).toArray();
+            return new Stretch(wall.getFirst().pos(), wall.getLast().pos(), IntStream.of(gates).mapToObj(wall::get).toList(),
+                    IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList());
+        }
+
+        private static boolean beside(BlockPos a, BlockPos b) {
+            return Math.abs(a.getX() - b.getX()) + Math.abs(a.getZ() - b.getZ()) == 1;
+        }
     }
 }

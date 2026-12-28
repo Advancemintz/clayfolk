@@ -281,7 +281,7 @@ public final class RoadTests {
         double feet = Ground.feet(level, on.getX() + 0.5, on.getZ() + 0.5, on.getY());
         test.assertTrue(feet > on.getY() && feet < on.getY() + 0.5, "they walk at " + feet + ", not on the deck");
         level.setBlockAndUpdate(taken, Blocks.AIR.defaultBlockState());
-        test.assertTrue(new Route.Search(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).look(10_000_000_000L).open(level), "the bridge blocks the way");
+        test.assertTrue(new Route.Search(level, at.offset(-15, 0, 0), at.getX() + 15, at.getZ()).look(10_000_000_000L).open(level, Route.Pass.ANY), "the bridge blocks the way");
         for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()), "changed " + e);
         test.succeed();
     }

@@ -241,6 +241,7 @@ final class Siege {
         prey.addAll(ours);
         if (big != null) {
             targets.addFirst(big);
+            if (won) big.guestOf = site.faction;
             big.fight(prey, 600);
         }
         home.forEach(m -> m.fight(targets, 600));

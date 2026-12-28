@@ -204,8 +204,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     @Override
-    public boolean small() {
-        return true;
+    public boolean giant() {
+        return false;
     }
 
     // ---- Client pictures ----

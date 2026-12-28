@@ -131,7 +131,7 @@ final class Envoys {
             w.later.put(best, now + AGAIN);
             return;
         }
-        search = new Route.Search(level, from, to.getX(), to.getZ());
+        search = new Route.Search(level, from, to.getX(), to.getZ(), cities.pass(Vec3.atBottomCenterOf(from), w.first, w.second));
         searched = w;
         searchedLeg = best;
     }

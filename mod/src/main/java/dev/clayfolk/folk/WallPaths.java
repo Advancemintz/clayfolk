@@ -34,7 +34,7 @@ final class WallPaths extends GroundPathNavigation {
                 Part part = above ? MiniBlock.part(context.getBlockState(at.set(x, y - 1, z))) : here;
                 if (part != Part.NONE) {
                     boolean friend = MiniBlock.friend(context.level(), at, w);
-                    if (!friend && w.small()) return PathType.FENCE; // never over it, not even from higher ground
+                    if (!friend || w.giant() && part == Part.WALL) return PathType.FENCE; // never over it, not even from higher ground
                     if (friend && part == Part.GATE) {
                         boolean foot = !above && MiniBlock.part(context.getBlockState(at.set(x, y - 1, z))) != Part.GATE;
                         return foot ? PathType.WALKABLE : PathType.OPEN;

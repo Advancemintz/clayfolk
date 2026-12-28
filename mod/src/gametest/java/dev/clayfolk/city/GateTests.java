@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.mini.MiniBlock;
 import dev.clayfolk.mini.MiniBlockEntity;
@@ -53,6 +54,18 @@ public final class GateTests {
         BlockPos at = WallTests.country(test, x, 9600, 48);
         Site s = walled(test, at, tier);
         List<SoldierMob> rivals = new ArrayList<>(), own = new ArrayList<>();
+        List<GolemMob> giants = new ArrayList<>(), ours = new ArrayList<>();
+        for (GolemMob.Kind k : GolemMob.Kind.values()) {
+            for (int i = 0; i < 4; i++) {
+                double a = (i * 2 + 1 + k.ordinal() * 0.4) * Math.PI / 4;
+                giants.add(GolemMob.send(level, Vec3.atBottomCenterOf(at).add(new Vec3(Math.cos(a), 0, Math.sin(a)).scale(s.ring().radius + 9)), k, RIVAL, -2, 40, 40));
+            }
+            Vec3[] w = gate(s, k.ordinal());
+            ours.add(GolemMob.send(level, w[0].add(w[1].scale(9)), k, s.faction, -7, 40, 40));
+        }
+        test.assertTrue(!giants.contains(null) && !ours.contains(null), "no room for a giant");
+        for (GolemMob m : giants) m.post = m.home = Vec3.atBottomCenterOf(at);
+        for (GolemMob m : ours) m.post = m.home = Vec3.atBottomCenterOf(at);
         for (int i = 0; i < 12; i++) {
             double a = i * Math.PI / 6;
             Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
@@ -70,9 +83,18 @@ public final class GateTests {
                 // Hopping does not help either.
                 if (m.tickCount % 15 == 0 && m.onGround()) m.setDeltaMovement(m.getDeltaMovement().add(0, 0.42, 0));
             }
+            for (GolemMob m : giants) {
+                test.assertTrue(!inside(s, m), "a rival " + m.kind() + " stepped over a wall of kind " + tier + " at " + m.position());
+                // As when they go for someone: straight at it, whatever the path says.
+                if (m.tickCount > 200) m.getMoveControl().setWantedPosition(m.post.x, m.post.y, m.post.z, 1.2);
+            }
         });
         test.runAfterDelay(400, () -> {
             for (SoldierMob m : own) test.assertTrue(inside(s, m), "locked out of their own city, at " + m.position().subtract(Vec3.atBottomCenterOf(at)) + " by a wall of kind " + tier);
+            for (GolemMob m : ours) test.assertTrue(inside(s, m), "their own " + m.kind() + " is locked out, at " + m.position().subtract(Vec3.atBottomCenterOf(at)) + " by a wall of kind " + tier);
+            test.assertTrue(giants.stream().anyMatch(m -> s.distanceTo(m.getX(), m.getZ()) < s.ring().radius + 4), "the giants never tried");
+            giants.forEach(GolemMob::discard);
+            ours.forEach(GolemMob::discard);
             test.assertTrue(rivals.stream().anyMatch(m -> s.distanceTo(m.getX(), m.getZ()) < s.ring().radius + 4), "they never tried");
             rivals.forEach(SoldierMob::discard);
             own.forEach(SoldierMob::discard);

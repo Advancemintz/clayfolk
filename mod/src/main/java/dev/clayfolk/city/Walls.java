@@ -1,5 +1,7 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.mini.MiniBlockEntity;
+import dev.clayfolk.mini.MiniContent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -9,11 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.LongPredicate;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -27,6 +32,8 @@ final class Walls {
     /** The same for the wall around all of a great city. */
     private static final int[] OUTER = {40, 110};
     private static final int CORNERS = 16, LEG = 24, SIGHT = 112, PER_TICK = 4;
+    /** Walls further away than this from a city do not matter to anyone a player can see from there. */
+    private static final int REACH = 420;
     /** Around another city's hearth, where no long wall goes. */
     private static final int BERTH = 32;
 
@@ -36,6 +43,10 @@ final class Walls {
     /** Columns of long walls to put up, a few each tick. */
     private final Deque<Runnable> todo = new ArrayDeque<>();
 
+    private record Known(Around around, long when) {}
+
+    private final Map<Site, Known> arounds = new HashMap<>();
+
     Walls(Cities cities) {
         this.cities = cities;
     }
@@ -43,10 +54,91 @@ final class Walls {
     void clear() {
         plans.clear();
         todo.clear();
+        arounds.clear();
     }
 
     void forget(Site s) {
         plans.remove(s);
+        arounds.remove(s);
+    }
+
+    // ---- Getting past ----
+
+    /** What people from this city meet on their way, looked at again every few seconds. */
+    Around around(ServerLevel level, List<LongWall> built, Site s) {
+        long now = level.getGameTime();
+        Known k = arounds.get(s);
+        if (k != null && Math.abs(now - k.when) < 100) return k.around;
+        Around fresh = around(built, Vec3.atBottomCenterOf(s.center), s.faction, o -> o == s);
+        // They keep to the way they are on unless something has changed.
+        if (k != null && k.around.same(fresh)) fresh = k.around;
+        arounds.put(s, new Known(fresh, now));
+        return fresh;
+    }
+
+    /** The same for anyone near {@code at} of one faction, who may enter {@code open} cities. */
+    Around around(List<LongWall> built, Vec3 at, int faction, Predicate<Site> open) {
+        return around(cities.sites(), built, at, faction, open);
+    }
+
+    static Around around(Iterable<Site> sites, List<LongWall> built, Vec3 at, int faction, Predicate<Site> open) {
+        List<Around.Round> rounds = new ArrayList<>();
+        for (Site s : sites) {
+            if (s.ruin || s.fromCenter(at.x, at.z) > REACH) continue;
+            boolean in = open.test(s);
+            List<Ring> rings = new ArrayList<>(in ? s.rings : List.of());
+            if (s.outer != null) rings.add(s.outer);
+            else if (!in && s.ring() != null) rings.add(s.ring());
+            for (Ring r : rings) {
+                if (r.standing() == 0) continue;
+                double far = 0;
+                for (Wall.Column c : r.columns) far = Math.max(far, s.fromCenter(c.pos().getX() + 0.5, c.pos().getZ() + 0.5));
+                List<Vec3> gates = new ArrayList<>();
+                if (in) for (Ring.Gate g : r.gates()) gates.add(middle(g, r.columns));
+                if (!in || !gates.isEmpty()) rounds.add(new Around.Round(s.center.getX() + 0.5, s.center.getZ() + 0.5, far + 1, gates));
+            }
+        }
+        List<Around.Line> lines = new ArrayList<>();
+        for (LongWall w : built) {
+            List<Around.Stretch> all = new ArrayList<>();
+            List<Vec3> gates = new ArrayList<>();
+            for (LongWall.Stretch s : w.stretches) {
+                if (Math.hypot(s.from.getX() - at.x, s.from.getZ() - at.z) > REACH) continue;
+                all.add(new Around.Stretch(s.from.getX() + 0.5, s.from.getZ() + 0.5, s.to.getX() + 0.5, s.to.getZ() + 0.5));
+                for (Ring.Gate g : s.gates) gates.add(middle(g, s.columns));
+            }
+            if (!all.isEmpty()) lines.add(new Around.Line(all, gates, w.left || w.faction == faction));
+        }
+        return new Around(rounds, lines);
+    }
+
+    static Vec3 middle(Ring.Gate g, List<Wall.Column> columns) {
+        Vec3 sum = Vec3.ZERO;
+        for (int i : g.columns) sum = sum.add(Vec3.atBottomCenterOf(columns.get(i).pos()));
+        return sum.scale(1.0 / g.columns.size());
+    }
+
+    /** Whether one of the gates of any long wall is here, by {@link Wall#key}. */
+    static boolean longGate(List<LongWall> built, long key) {
+        for (LongWall w : built) for (LongWall.Stretch s : w.stretches) for (Wall.Column c : s.columns) if (Wall.key(c.pos().getX(), c.pos().getZ()) == key) return true;
+        return false;
+    }
+
+    /** Opens up the walls of cities that are gone, near players. */
+    void leave(ServerLevel level, List<LongWall> built, List<CoreView.Brief> all) {
+        for (LongWall w : built) {
+            if (w.left) continue;
+            CoreView.Brief b = w.line.get(0) < all.size() ? all.get((int) (long) w.line.get(0)) : null;
+            if (b != null && b.alive() && b.x() == w.line.get(2) && b.z() == w.line.get(3)) continue;
+            boolean here = true;
+            for (LongWall.Stretch s : w.stretches) {
+                for (Wall.Column c : s.columns) {
+                    if (here(level, c)) Wall.unhang(level, Wall.GREAT, c);
+                    else here = false;
+                }
+            }
+            w.left = here;
+        }
     }
 
     // ---- Around the city ----
@@ -107,7 +199,7 @@ final class Walls {
             Wall.Column c0 = ring.columns.get(i);
             if (!here(level, c0)) return;
             if (!Wall.holed(level, ring.tier, c0)) Wall.adopt(level, ring.tier, c0, s.faction);
-            else if (c0.gate() || crossed(level, c0)) raise(level, s, ring, i, false);
+            else if (c0.gate() || crossed(level, c0, s.faction)) raise(level, s, ring, i, false);
             else Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier), s.faction);
         }
     }
@@ -118,7 +210,7 @@ final class Walls {
 
     /** Puts up one column. It becomes a gate where people walk already. */
     private boolean raise(ServerLevel level, Site s, Ring ring, int i, boolean noisy) {
-        if (!ring.columns.get(i).gate() && crossed(level, ring.columns.get(i))) ring.open(i);
+        if (!ring.columns.get(i).gate() && crossed(level, ring.columns.get(i), s.faction)) ring.open(i);
         Wall.Column c = ring.columns.get(i);
         if (c.gate()) {
             ring.touched(i);
@@ -141,12 +233,12 @@ final class Walls {
         s.rings.add(new Ring(tier, p.radius, p.finish(), 0, 0));
     }
 
-    /** Soldiers keep the paths they already use. */
-    private boolean crossed(ServerLevel level, Wall.Column c) {
+    /** Soldiers keep the paths they already use. Those of others look for another. */
+    private boolean crossed(ServerLevel level, Wall.Column c, int faction) {
         if (Road.is(level.getBlockState(c.pos()))) return true;
         double x = c.pos().getX() + 0.5, z = c.pos().getZ() + 0.5;
         for (Site s : cities.sites()) {
-            if (s.distanceTo(x, z) > 300) continue;
+            if (s.faction != faction || s.distanceTo(x, z) > 300) continue;
             for (Route r : s.routes.values()) if (r.passes(x, z)) return true;
         }
         return false;
@@ -296,6 +388,7 @@ final class Walls {
                 Vec3 from = a.lerp(b, (double) i / legs), to = a.lerp(b, (i + 1.0) / legs), mid = from.lerp(to, 0.5);
                 if (level.players().stream().noneMatch(p -> Math.hypot(p.getX() - mid.x, p.getZ() - mid.z) < SIGHT)) continue;
                 if (mine == null) mine = find(built, w);
+                mine.faction = w.faction();
                 if (mine.done.contains(i) || !cities.loaded(BlockPos.containing(mid), LEG)) continue;
                 if (leg(level, w, mine, i, from, to)) return;
             }
@@ -332,6 +425,13 @@ final class Walls {
         boolean inside = start[0] || start[1], arriving = end[0] || end[1];
         if (inside && arriving) return true;
         Vec3 way = to.subtract(from).normalize();
+        // Walls without gates stand there already. Keeping to them costs nothing.
+        LongPredicate stands = !mine.old ? k -> false : k -> {
+            int x = (int) (k >> 32), z = (int) k;
+            int y = Ground.loaded(level, x, z) ? Ground.top(level, x, z) : Ground.NONE;
+            BlockState s = y == Ground.NONE ? Blocks.AIR.defaultBlockState() : level.getBlockState(new BlockPos(x, y, z));
+            return s.is(MiniContent.MINI_BLOCK) && !Road.is(s) && level.getBlockEntity(new BlockPos(x, y, z)) instanceof MiniBlockEntity m && m.guard() < 0;
+        };
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> {
             for (Site s : cities.sites()) {
                 boolean own = s == ends[0] || s == ends[1];
@@ -339,8 +439,9 @@ final class Walls {
                 if (d < (own && s.edge() != null ? s.edge().radius - 3 : BERTH)) return -1;
             }
             // Hug the straight line, so that it does not wander where the ground is open.
-            return Math.abs((x + 0.5 - from.x) * way.z - (z + 0.5 - from.z) * way.x) * 0.05;
+            return Math.abs((x + 0.5 - from.x) * way.z - (z + 0.5 - from.z) * way.x) * 0.05 + (mine.old && !stands.test(Wall.key(x, z)) ? 3 : 0);
         });
+        if (mine.old) land.stands = stands;
         for (Site s : ends) if (s != null && s.edge() != null) for (Wall.Column c : s.edge().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));
         BlockPos a = inside ? null : post(land, mine, i, from), b = arriving ? null : post(land, mine, i + 1, to);
@@ -350,18 +451,49 @@ final class Walls {
         if (path == null || path.size() > LEG * 5) return true; // a lake or a cliff: that is a wall too
         List<Wall.Column> wall = Wall.join(path, false);
         Wall.tower(wall, 0);
-        // Everyone else has to get through as well.
-        if (i % 2 == 0) Wall.gate(wall, wall.size() / 2);
+        // Their own people have to get through as well, and whoever comes to talk.
+        if (mine.old) reopen(level, wall, stands);
+        else if (i % 2 == 0) Wall.gate(wall, wall.size() / 2);
+        for (int k = 0; k < wall.size(); k++) if (!wall.get(k).gate() && crossed(level, wall.get(k), w.faction())) wall.set(k, wall.get(k).opened());
         Site home = ends[0];
         int last = wall.size() - (arriving ? 0 : 1); // the next leg begins with a tower there
-        for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), c, 0));
+        LongWall.Stretch stretch = LongWall.Stretch.of(wall);
+        mine.stretches.add(stretch);
+        for (int k = 0; k < stretch.columns.size(); k++) {
+            Wall.Column c = stretch.columns.get(k);
+            int hinge = stretch.hinges.get(k);
+            todo.add(() -> hang(level, w.faction(), c, hinge, 0));
+        }
+        for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), c, mine.old, 0));
         return true;
     }
 
-    private void put(ServerLevel level, Site home, int faction, Wall.Column c, int tries) {
-        if (c.gate() || !Ground.loaded(level, c.pos().getX(), c.pos().getZ()) || crossed(level, c)) return;
+    /** Finds the gap in a leg that was built without gates, and hangs one there. */
+    private static void reopen(ServerLevel level, List<Wall.Column> wall, LongPredicate stands) {
+        int n = wall.size(), best = -1;
+        for (int k = 1; k + 1 < n; k++) {
+            boolean gap = true;
+            for (int j = k; j < k + 2; j++) gap &= !stands.test(Wall.key(wall.get(j).pos().getX(), wall.get(j).pos().getZ()));
+            if (gap && (best < 0 || Math.abs(k - n / 2) < Math.abs(best - n / 2))) best = k;
+        }
+        if (best >= 0) Wall.gate(wall, best);
+    }
+
+    private void hang(ServerLevel level, int faction, Wall.Column c, int hinge, int tries) {
+        if (!here(level, c)) return;
+        if (!Wall.hang(level, Wall.GREAT, c, hinge, false, Faction.of(faction), faction) && tries < 200) todo.add(() -> hang(level, faction, c, hinge, tries + 1));
+    }
+
+    private void put(ServerLevel level, Site home, int faction, Wall.Column c, boolean old, int tries) {
+        if (c.gate() || !here(level, c) || Road.is(level.getBlockState(c.pos()))) return;
+        if (old) {
+            // It may or may not have been a tower.
+            Wall.adopt(level, Wall.GREAT, c, faction);
+            Wall.adopt(level, Wall.GREAT, c.plain(), faction);
+            Wall.adopt(level, Wall.GREAT, c.with(Wall.TOWER), faction);
+        }
         if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), faction, false) && tries < 200) {
-            todo.add(() -> put(level, home, faction, c, tries + 1));
+            todo.add(() -> put(level, home, faction, c, old, tries + 1));
         }
     }
 

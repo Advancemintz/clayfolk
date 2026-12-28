@@ -276,6 +276,8 @@ public final class WallTests {
         json.getAsJsonObject().remove("rings");
         test.assertTrue(Site.CODEC.parse(ops, json).getOrThrow().ring() == null, "a wall from nowhere");
         LongWall w = new LongWall(List.of(1L, 2L, 3L, 4L, 5L, 6L), List.of(0, 4), Map.of(4, BlockPos.ZERO));
+        w.faction = 2;
+        w.stretches.add(LongWall.Stretch.of(wall));
         LongWall again = LongWall.CODEC.parse(ops, LongWall.CODEC.encodeStart(ops, w).getOrThrow()).getOrThrow();
         test.assertTrue(again.line.equals(w.line) && again.done.equals(w.done) && again.posts.equals(w.posts), "long wall lost something");
         test.succeed();
