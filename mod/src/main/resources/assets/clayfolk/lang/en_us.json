@@ -249,5 +249,20 @@
 	"screen.clayfolk.ally": "Allied with %s",
 	"screen.clayfolk.allies": "Allies: %s",
 	"chronicle.clayfolk.allied": "%s and %s became allies.",
-	"message.clayfolk.fire.out": "%s has put out a fire"
+	"message.clayfolk.fire.out": "%s has put out a fire",
+	"item.clayfolk.tiny_flint_shovel": "Tiny Flint Shovel",
+	"item.clayfolk.tiny_flint_trowel": "Tiny Flint Trowel",
+	"item.clayfolk.tiny_flint_pick": "Tiny Flint Pick",
+	"item.clayfolk.tiny_copper_shovel": "Tiny Copper Shovel",
+	"item.clayfolk.tiny_copper_pot": "Tiny Copper Pot",
+	"item.clayfolk.tiny_copper_trowel": "Tiny Copper Trowel",
+	"item.clayfolk.tiny_copper_pick": "Tiny Copper Pick",
+	"item.clayfolk.tiny_iron_shovel": "Tiny Iron Shovel",
+	"item.clayfolk.tiny_iron_pot": "Tiny Iron Pot",
+	"item.clayfolk.tiny_iron_trowel": "Tiny Iron Trowel",
+	"item.clayfolk.tiny_iron_pick": "Tiny Iron Pick",
+	"message.clayfolk.struck": "%s has struck %s in its mine",
+	"ore.clayfolk.flint": "flint",
+	"ore.clayfolk.copper": "copper",
+	"ore.clayfolk.iron": "iron"
 }

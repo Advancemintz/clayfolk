@@ -18,6 +18,7 @@ fn world(threads: usize, change: impl Fn(&mut Config)) -> World {
     cfg.predators.trip_ppm = 0;
     cfg.predators.per_100_blocks_ppm = 0;
     cfg.factions.iter_mut().for_each(|f| f.raid_percent = 0);
+    cfg.mines.people_per_miner = 0; // better tools have their own tests
     change(&mut cfg);
     let mut w = World::new(cfg, 5, threads);
     w.news = Some(Vec::new());
@@ -81,7 +82,7 @@ fn tools_get_more_done() {
             cfg.strays.packs_per_day = 0;
             let mut w = World::new(cfg, seed, 1);
             for city in 0..w.cities.len() as u32 {
-                [Tool::Shovel, Tool::Pot, Tool::Trowel].into_iter().for_each(|tool| w.act(Act::Tools { city, tool, count: gift }));
+                [Tool::Shovel, Tool::Pot, Tool::Trowel].into_iter().for_each(|tool| w.act(Act::Tools { city, tool, count: gift, grade: 0 }));
             }
             w.run_until(12 * DAY);
             assert!(balanced(&w));
@@ -104,7 +105,7 @@ fn a_tool_can_be_taken_and_given_back() {
         assert!(all(&w) == had - 1 && balanced(&w));
         let tool = [Tool::Shovel, Tool::Pot, Tool::Trowel][k];
         let idle = w.cities[0].tools().idle[k];
-        w.act(Act::Tools { city: 0, tool, count: 2 });
+        w.act(Act::Tools { city: 0, tool, count: 2, grade: 0 });
         assert!(w.cities[0].tools().idle[k] == idle + 2 && balanced(&w));
         w.run_until(w.now + 20 * DAY);
         assert!(balanced(&w));
