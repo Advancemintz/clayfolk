@@ -1,10 +1,16 @@
 package dev.clayfolk.city;
 
 import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.test.Steps;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -33,6 +39,22 @@ public final class TributeTests {
         test.assertTrue(t.pose(0, now).carry() == first && t.pose(1, now).carry() == second, "carrying " + t.pose(0, now).carry() + " and " + t.pose(1, now).carry());
     }
 
+    /** The second one would take the place of the first, wherever that is shown. */
+    @GameTest
+    public void noTextIsThereTwice(GameTestHelper test) throws IOException {
+        Set<String> had = new HashSet<>();
+        try (JsonReader in = new JsonReader(new InputStreamReader(Clayfolk.class.getResourceAsStream("/assets/clayfolk/lang/en_us.json"), StandardCharsets.UTF_8))) {
+            in.beginObject();
+            while (in.hasNext()) {
+                String key = in.nextName();
+                test.assertTrue(had.add(key), key + " is there twice");
+                in.nextString();
+            }
+        }
+        test.assertTrue(had.size() > 100, "only " + had.size() + " texts");
+        test.succeed();
+    }
+
     @GameTest(maxTicks = 1600, skyAccess = true)
     public void aCampOffersClay(GameTestHelper test) {
         Cities cities = Clayfolk.cities();
@@ -40,7 +62,7 @@ public final class TributeTests {
             test.succeed();
             return;
         }
-        for (String m : List.of("message.clayfolk.offer", "message.clayfolk.paid", "chronicle.clayfolk.paid")) test.assertTrue(Language.getInstance().has(m), "no words for " + m);
+        for (String m : List.of("message.clayfolk.buys_peace", "message.clayfolk.paid", "chronicle.clayfolk.paid")) test.assertTrue(Language.getInstance().has(m), "no words for " + m);
         ServerPlayer p = Steps.survivor(test);
         // Not the camp other tests visit. Once they have stopped its envoys, it sends no others for days.
         CoreView.Brief[] us = {null};
