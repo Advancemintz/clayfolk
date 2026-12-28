@@ -234,6 +234,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Better tools per world: {:.0} made. {:.1} cities have flint picks, {:.1} copper and {:.1} iron", sum(|t| t.fine), picks(1), picks(2), picks(3));
     let posts = |clay: bool| all().filter(|c| c.collapsed_at.is_none()).flat_map(|c| &c.posts().list).filter(|p| p.open() && p.dep.is_some() == clay).count() as f64 / n;
     println!("Outposts standing per world: {:.1} for clay and {:.1} for stone or wood. {:.0} were plundered", posts(true), posts(false), sum(|t| t.posts_lost));
+    println!("Supply caravans per world {:.0}. Friends brought help {:.0} times", sum(|t| t.supplies), sum(|t| t.aided));
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -55,6 +55,10 @@ pub enum Act {
     Write { from: u32, to: u32 },
     /// For trying things out: a finished outpost with people in it.
     Outpost { city: u32, ware: Ware },
+    /// For trying things out: a supply caravan to one of its outposts.
+    Supply { city: u32 },
+    /// For trying things out: help for another city, needed or not.
+    Aid { from: u32, to: u32, need: Need },
     /// For trying things out: one city goes for the nearest outpost of another.
     Foray { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
@@ -228,6 +232,7 @@ impl World {
                 });
                 let aid = c.aid().sent.as_ref().map(|s| w(&s.trip, "aid", None));
                 [m, run, raid, aid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+                    .chain(c.supplies().trains.iter().map(move |t| w(&t.trip, "supply", t.done.then_some(true))))
             })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
                 .map(|mut t| {
@@ -477,6 +482,17 @@ impl World {
                 if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
                     let (pos, topic) = (self.cities[b].pos, letters::anything(self, from, to));
                     self.post(from, self.now, Kind::Write { to, pos, topic });
+                }
+            }
+            Act::Supply { city } => {
+                let Some(c) = self.living(city) else { return };
+                self.cities[c].wind(self.now);
+                self.cities[c].send_train(&self.map.cfg, true);
+            }
+            Act::Aid { from, to, need } => {
+                if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
+                    let pos = self.cities[b].pos;
+                    self.post(from, self.now, Kind::Help { to, pos, need });
                 }
             }
             Act::Outpost { city, ware } => {
