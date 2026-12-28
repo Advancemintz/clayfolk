@@ -85,6 +85,7 @@ public final class ToolTests {
             }
             if (step[0] != 3) return;
             for (Soldier it : c.soldiers()) {
+                if (it.job() >= Soldier.ENVOY) continue; // another test may wait for those who are away
                 // Whoever is about, as if they had just picked one up.
                 Tool t = Tool.values()[it.index() % 3];
                 it = new Soldier(it.index(), it.generation(), it.job(), it.target(), it.load(), it.since(), it.until(), t.ordinal() + 1);
