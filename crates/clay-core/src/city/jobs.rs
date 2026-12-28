@@ -79,7 +79,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Post => return self.post_due(cfg, i),
-            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Dead => {}
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Supply | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }
@@ -162,7 +162,7 @@ impl City {
 
         // Clear full loads next, or the last scraps of a finished deposit.
         if room && let Some(t) = nearest(self, &|h| {
-            let free = h.pile - h.haul_reserved;
+            let free = h.pile - h.haul_reserved - self.for_train(cfg, h);
             free >= w.haul_pieces || (free > 0 && h.ground == 0)
         }) {
             let h = &mut self.holdings[t];
