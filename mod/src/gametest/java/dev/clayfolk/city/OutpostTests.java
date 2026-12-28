@@ -195,7 +195,7 @@ public final class OutpostTests {
         test.succeedWhen(() -> {
             test.assertTrue(city[0] >= 0, "no camp");
             Site s = spot[0] == null ? null : cities.outposts().stream().filter(x -> x.city == city[0] && x.fromCenter(spot[0].x, spot[0].z) < 50).findFirst().orElse(null);
-            test.assertTrue(s != null && s.buildings.size() == 2 && s.unfinished() == null, "not up yet: " + cities.seen().outposts() + cities.describe());
+            test.assertTrue(s != null && s.buildings.size() == 2 && s.unfinished() == null, "not up yet: " + (s == null ? "nothing at " + spot[0] : s.buildings + ", left " + s.unfinished() + ", player at " + p.position().subtract(Vec3.atBottomCenterOf(s.center))) + cities.seen().outposts() + cities.describe());
             test.assertTrue(s.streets.size() >= 3, "no streets");
             Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.CAMP && x.city() == city[0] && x.a().distanceTo(Vec3.atBottomCenterOf(s.center)) < 2).findFirst().orElse(null);
             if (hit.isEmpty()) {
