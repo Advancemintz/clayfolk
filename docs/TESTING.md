@@ -55,6 +55,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 0.12.0 (walls, sieges and tree homes) was checked with the core and server tests, the packaged jar, the two-player test, and the Siege, Wall, Avatar, Folk, Tree, Repair, District, Envoy, Road and Start client tests. The War, Visuals and Mini client tests were not run again.
 
+0.13.0 (small pieces, wonders, gates that shut to rivals, trade and letters) was checked with the core and server tests, the packaged jar, the two-player test, the load test, and the Letter, Wonder, Trade, War, Mini, Repair, Avatar and Visuals client tests. The District test was run by itself on the letters branch. Wall, Siege, Folk, Road and Start were last run on earlier versions of this code. In the load test Clayfolk used 0.5 to 0.7 ms a tick. Single ticks took up to 45 ms in the first seconds after three cities appeared at once, each time in another step.
+
 ## Running them
 
 ```

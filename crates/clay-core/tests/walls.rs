@@ -260,8 +260,8 @@ fn wrecked_homes_are_rebuilt() {
     let (razed, before) = lost.expect("no raid was ever won");
     assert!(razed <= before / 4, "{razed} of {before}");
     w.act(Act::Give { city: 1, pieces: 100 * BLOCK });
-    w.run_until(w.now + 6 * DAY);
-    assert!(homes(&w, 1) >= before, "{} of {before} after six days", homes(&w, 1));
+    w.run_until(w.now + 2 * DAY);
+    assert!(homes(&w, 1) >= before, "{} of {before} after two days", homes(&w, 1));
     // What players break is gone from the world, and is rebuilt the same way.
     let whole = homes(&w, 1);
     w.act(Act::Damage { city: 1, pieces: 100 });

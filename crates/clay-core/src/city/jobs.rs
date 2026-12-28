@@ -122,6 +122,14 @@ impl City {
         self.wake(i, self.now + (ticks * slow / 100 * wet / 100).max(1) as u64);
     }
 
+    fn build_home(&mut self, cfg: &Config, i: usize, most: i64) {
+        let load = cfg.work.build_pieces.min(most);
+        self.build_reserved += load;
+        self.stock -= load;
+        self.carried += load;
+        self.start(cfg, i, Job::Build, HOME, load, cfg.work.build_ticks)
+    }
+
     pub(super) fn next_job(&mut self, cfg: &Config, i: usize) {
         let day = cfg.world.day_ticks;
         if self.now % day >= cfg.world.work_ticks {
@@ -145,7 +153,14 @@ impl City {
         };
         let room = self.stock < self.storage(cfg);
 
-        // Clear full loads first, or the last scraps of a finished deposit.
+        let spare = self.stock - self.reserve(cfg);
+        // Broken homes cannot wait until all the clay is in.
+        let broken = (self.damage - self.build_reserved).min(spare);
+        if broken > 0 {
+            return self.build_home(cfg, i, broken);
+        }
+
+        // Clear full loads next, or the last scraps of a finished deposit.
         if room && let Some(t) = nearest(self, &|h| {
             let free = h.pile - h.haul_reserved;
             free >= w.haul_pieces || (free > 0 && h.ground == 0)
@@ -157,7 +172,6 @@ impl City {
             return self.start(cfg, i, Job::Haul, t, load, ticks);
         }
 
-        let spare = self.stock - self.reserve(cfg);
         if spare > 0 {
             if let Some(t) = nearest(self, &|h| h.outpost > h.outpost_reserved) {
                 let h = &mut self.holdings[t];
@@ -169,7 +183,7 @@ impl City {
                 return self.start(cfg, i, Job::Build, t, load, ticks);
             }
             // In a city there is always another district to build, so some keep
-            // to the walls. Repairs still come first.
+            // to the walls.
             if self.stage == CITY && self.damage == 0 && i.is_multiple_of(WALLERS)
                 && let Some((what, load)) = self.wall_work(cfg)
             {
@@ -177,11 +191,7 @@ impl City {
             }
             let need = self.building_wanted(cfg) - self.build_reserved;
             if need > 0 {
-                let load = w.build_pieces.min(need).min(spare);
-                self.build_reserved += load;
-                self.stock -= load;
-                self.carried += load;
-                return self.start(cfg, i, Job::Build, HOME, load, w.build_ticks);
+                return self.build_home(cfg, i, need.min(spare));
             }
         }
 
