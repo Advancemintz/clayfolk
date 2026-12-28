@@ -139,16 +139,16 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             if (over.isEmpty() || since < 0) return here;
             double all = 0;
             for (int i = 0; i < over.size(); i++) all += over.get(i).distanceTo(i == 0 ? p : over.get(i - 1));
-            // A while here, over there, a while there, and back.
-            double walk = all / CLIMB, round = 2 * (LOOK + walk);
+            // A while here, over there, a while there, and back. Less of a while if there is little time.
+            double walk = all / CLIMB, look = Math.clamp(until / 2 - walk, LOOK / 10.0, LOOK), round = 2 * (look + walk);
             if (since >= Math.floor(until / round) * round) return here;
             double t = since % round;
-            if (t < LOOK) return here;
-            if (t >= LOOK + walk && t < 2 * LOOK + walk) {
+            if (t < look) return here;
+            if (t >= look + walk && t < 2 * look + walk) {
                 Vec3 q = over.getLast();
                 return new Pose(q.x, q.y, q.z, Act.WATCH, Carry.SPYGLASS);
             }
-            double left = (t < LOOK + walk ? t - LOOK : round - t) * CLIMB;
+            double left = (t < look + walk ? t - look : round - t) * CLIMB;
             for (Vec3 q : over) {
                 double d = q.distanceTo(p);
                 if (left < d) {
