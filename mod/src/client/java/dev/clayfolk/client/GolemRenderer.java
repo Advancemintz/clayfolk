@@ -1,10 +1,7 @@
 package dev.clayfolk.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.clayfolk.city.Faction;
 import dev.clayfolk.folk.GolemMob;
-import dev.clayfolk.mini.MiniContent;
-import java.util.Locale;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -14,18 +11,6 @@ import net.minecraft.resources.Identifier;
 
 /** Draws the clay giants: a soldier's shape grown heavy, with cracks that spread as it is hurt. */
 final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.State, GolemRenderer.Model> {
-    private static final int CRACKS = 3;
-    /** By faction, then by how cracked it is. */
-    private static final Identifier[][] TEXTURES = new Identifier[Faction.values().length][CRACKS];
-
-    static {
-        for (Faction f : Faction.values()) {
-            for (int i = 0; i < CRACKS; i++) {
-                TEXTURES[f.ordinal()][i] = MiniContent.id("textures/entity/golem/" + f.style().name().toLowerCase(Locale.ROOT) + "_" + i + ".png");
-            }
-        }
-    }
-
     static final class State extends HumanoidRenderState {
         int faction, cracks;
     }
@@ -33,7 +18,7 @@ final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.St
     /** Small head, broad chest and long, thick arms. */
     static final class Model extends HumanoidModel<State> {
         Model(ModelPart root) {
-            super(root);
+            super(SoldierRenderer.bare(root));
         }
 
         @Override
@@ -66,7 +51,7 @@ final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.St
 
     @Override
     public Identifier getTextureLocation(State state) {
-        return TEXTURES[Math.floorMod(state.faction, TEXTURES.length)][state.cracks];
+        return ClaySkins.giant(state.faction, state.cracks);
     }
 
     @Override

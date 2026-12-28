@@ -17,7 +17,8 @@ public enum Faction {
     BLACK("Black", DyeColor.BLACK, 0x1D1D21, "Soot", "Raven", "Coal", "Dusk", "Grim"),
     YELLOW("Yellow", DyeColor.YELLOW, 0xFED83D, "Sol", "Amba", "Honey", "Maize", "Lemo"),
     GREEN("Green", DyeColor.GREEN, 0x5E7C16, "Moss", "Fern", "Thorn", "Sedge", "Ivy"),
-    LIGHT_GRAY("Light gray", DyeColor.LIGHT_GRAY, 0x9D9D97, "Ash", "Mist", "Pebble", "Dove", "Haze"),
+    // Warmer than the dye, or nobody could tell them from strays.
+    LIGHT_GRAY("Light gray", DyeColor.LIGHT_GRAY, 0xC0B9A3, "Ash", "Mist", "Pebble", "Dove", "Haze"),
     PURPLE("Purple", DyeColor.PURPLE, 0x8932B8, "Regal", "Plum", "Royal", "Violet", "Crown"),
     PINK("Pink", DyeColor.PINK, 0xF38BAA, "Rosa", "Peony", "Blush", "Lychee", "Petal"),
     GRAY("Gray", DyeColor.GRAY, 0x474F52, "Slate", "Iron", "Gravel", "Tarn", "Murk"),
@@ -64,7 +65,7 @@ public enum Faction {
     /** Mostly the dye, with some of the clay showing through. */
     private static int stain(int dye) {
         int out = 0;
-        for (int shift = 0; shift < 24; shift += 8) out |= ((dye >> shift & 255) * 3 + (STRAY_COLOR >> shift & 255)) / 4 << shift;
+        for (int shift = 0; shift < 24; shift += 8) out |= ((dye >> shift & 255) * 5 + (STRAY_COLOR >> shift & 255)) / 6 << shift;
         return out;
     }
 
