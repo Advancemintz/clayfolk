@@ -57,6 +57,10 @@ public final class SiegeClientTest implements FabricClientGameTest {
             raid("catapult", true, false, arms + ",\"engine\":\"catapult\"", 30, 56, 101, 180);
             raid("catapult", false, false, arms + ",\"engine\":\"catapult\",\"wrecked\":true", 54, 62);
             raid("fuse", true, false, arms + ",\"fusers\":6,\"through\":5", 20, 45, 60);
+            ride = List.of(Critter.SPIDER, Critter.FROG, Critter.BEE);
+            raid("gate", true, false, 60, 135, 145, 152, 160);
+            ride = List.of(Critter.SILVERFISH, Critter.CAT);
+            raid("wall", true, false, 140, 150, 165);
         }
         Clayfolk.LOG.info("Siege client test passed");
     }
@@ -66,17 +70,21 @@ public final class SiegeClientTest implements FabricClientGameTest {
         raid(way, won, fooled, "", shots);
     }
 
+    /** What the raiders ride. */
+    private List<Critter> ride = List.of();
+
     private void raid(String way, boolean won, boolean fooled, String more, int... shots) {
         var server = world.getServer();
         until(600, () -> !site.siege && site.ring().finished() && site.ring().gates().stream().allMatch(g -> g.columns.stream()
                 .allMatch(i -> Wall.isGate(server().getBlockState(site.ring().columns.get(i).pos())))), "the wall was whole again");
         server.runCommand("time set 2000");
         Vec3 out = server.computeOnServer(s -> at(1).subtract(at(0)));
+        server.runOnServer(s -> Clayfolk.cities().director().riding(site.city, ride));
         server.runOnServer(s -> Clayfolk.cities().director().battle(site, JsonParser.parseString("{\"from\":null,\"attackers\":6,\"defenders\":6,\"attacking_golems\":[],\"defending_golems\":[],\"way\":\""
                 + way + "\",\"won\":" + won + ",\"fooled\":" + fooled + more + "}").getAsJsonObject()));
         if (!server.computeOnServer(s -> site.siege)) throw new AssertionError("no siege");
         int t = 0;
-        String name = "siege-" + way + (won ? "" : "-fails");
+        String name = (ride.isEmpty() ? "siege-" : "siege-riders-") + way + (won ? "" : "-fails");
         for (int shot : shots) {
             game.waitTicks(Math.max(1, shot - t - 6));
             t = shot;

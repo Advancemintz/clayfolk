@@ -21,6 +21,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -70,6 +71,11 @@ public final class MiniBlock extends BaseEntityBlock {
         return level.getBlockEntity(pos) instanceof MiniBlockEntity m && (m.guard() < 0 || w.welcome(m.guard()));
     }
 
+    /** Whoever rides decides, or a cat would carry its rider over any fence. */
+    private static Entity walker(Entity e) {
+        return e == null || e instanceof Walker || !e.isVehicle() ? e : e.getFirstPassenger();
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(PATH, PART);
@@ -99,7 +105,7 @@ public final class MiniBlock extends BaseEntityBlock {
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Part part = state.getValue(PART);
-        if (part != Part.NONE && context instanceof EntityCollisionContext e && e.getEntity() instanceof Walker w) {
+        if (part != Part.NONE && context instanceof EntityCollisionContext e && walker(e.getEntity()) instanceof Walker w) {
             boolean friend = friend(level, pos, w);
             if (friend && part == Part.GATE) return level.getBlockState(pos.below()).getBlock() instanceof MiniBlock ? Shapes.empty() : SILL;
             if (w.giant()) return TALLER;

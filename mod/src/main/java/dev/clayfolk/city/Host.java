@@ -16,7 +16,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -105,12 +104,7 @@ final class Host {
     }
 
     private static ItemStack flag(int faction) {
-        return new ItemStack(Items.BANNER.pick(switch (Faction.of(faction)) {
-            case BRICK -> DyeColor.RED;
-            case TERRACOTTA -> DyeColor.ORANGE;
-            case MUD -> DyeColor.GREEN;
-            case PORCELAIN -> DyeColor.LIGHT_BLUE;
-        }));
+        return new ItemStack(Items.BANNER.pick(Faction.of(faction).dye));
     }
 
     private Vec3 spot(double far, double side) {

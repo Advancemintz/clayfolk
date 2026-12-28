@@ -21,7 +21,7 @@ final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.St
     static {
         for (Faction f : Faction.values()) {
             for (int i = 0; i < CRACKS; i++) {
-                TEXTURES[f.ordinal()][i] = MiniContent.id("textures/entity/golem/" + f.name().toLowerCase(Locale.ROOT) + "_" + i + ".png");
+                TEXTURES[f.ordinal()][i] = MiniContent.id("textures/entity/golem/" + f.style().name().toLowerCase(Locale.ROOT) + "_" + i + ".png");
             }
         }
     }

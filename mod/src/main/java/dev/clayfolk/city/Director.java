@@ -24,13 +24,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
@@ -55,7 +52,7 @@ final class Director {
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
-    /** What each faction has to spare and what it is short of. */
+    /** What each style of faction has to spare and what it is short of. */
     private static final Swap[][] SWAPS = {
             {new Swap(Items.BRICK, 6, Items.CLAY_BALL, 4), new Swap(Items.IRON_NUGGET, 6, Items.COAL, 1), new Swap(Items.EMERALD, 1, Items.CLAY_BALL, 12)},
             {new Swap(Items.TERRACOTTA, 2, Items.CLAY_BALL, 4), new Swap(Items.EMERALD, 1, Items.SUGAR, 2), new Swap(Items.GOLD_NUGGET, 5, Items.POPPY, 1), new Swap(Items.AMETHYST_SHARD, 2, Items.CLAY_BALL, 6)},
@@ -109,11 +106,15 @@ final class Director {
     private final Map<Integer, Host> hosts = new HashMap<>();
     private final Map<Integer, JsonObject> brought = new HashMap<>();
     private final Arms arms = new Arms();
+    private final Stables stables;
+    /** What the raiders ride who are about to fight in a city. */
+    private final Map<Integer, List<Critter>> riding = new HashMap<>();
     /** When each city's avatar next has something for its friend. */
     private final Map<Integer, Long> presents = new HashMap<>();
 
     Director(Cities cities) {
         this.cities = cities;
+        stables = new Stables(cities, this);
     }
 
     void clear() {
@@ -130,6 +131,8 @@ final class Director {
         hosts.clear();
         brought.clear();
         arms.clear();
+        stables.clear();
+        riding.clear();
         presents.clear();
     }
 
@@ -146,6 +149,7 @@ final class Director {
                 if (p.isSpectator() || d > AWARE + 24) continue;
                 meet(s, c, p, d, now);
             }
+            stables.show(level, s, c);
             patrol(s, c, level);
             arms.show(level, s, c.campaign());
             if (c.demand() != null && !hosts.containsKey(s.city) && !s.siege) await(s, c.demand(), level);
@@ -154,6 +158,7 @@ final class Director {
             CoreView.City c = cities.view().cities().get(id);
             if (c == null || c.demand() == null) h.leave(false);
         });
+        stables.tidy();
         tend(level, now);
         duty(level, now);
         shows.entrySet().removeIf(e -> {
@@ -337,7 +342,7 @@ final class Director {
 
     /** Monsters it can see near a friend or its city, nearest first. It has the sense to leave creepers alone. */
     private static List<LivingEntity> threats(ServerLevel level, GolemMob m, ServerPlayer friend, Vec3 around, double range) {
-        List<LivingEntity> out = new ArrayList<>(level.getEntitiesOfClass(Mob.class, new AABB(around, around).inflate(range, 8, range), e -> e.isAlive() && e instanceof Enemy
+        List<LivingEntity> out = new ArrayList<>(level.getEntitiesOfClass(Mob.class, new AABB(around, around).inflate(range, 8, range), e -> e.isAlive() && e instanceof Enemy && !Critter.kept(e)
                 && !(e instanceof Creeper) && (!(e instanceof NeutralMob) || friend != null && e.getTarget() == friend) && m.hasLineOfSight(e)));
         out.sort(Comparator.comparingDouble(m::distanceToSqr));
         return out.size() > 6 ? out.subList(0, 6) : out;
@@ -348,7 +353,7 @@ final class Director {
         long due = presents.computeIfAbsent(s.city, k -> now + 1200);
         if (now < due || trust < 60 || m.distanceTo(friend) > 5) return;
         presents.put(s.city, now + 24_000);
-        Swap[] all = SWAPS[s.folk().ordinal()];
+        Swap[] all = SWAPS[s.folk().style().ordinal()];
         Swap swap = all[level.getRandom().nextInt(all.length)];
         ItemEntity gift = new ItemEntity(level, m.getX(), m.getY(1), m.getZ(), new ItemStack(swap.give(), swap.giveCount()));
         gift.setDeltaMovement(friend.position().subtract(m.position()).multiply(0.1, 0, 0.1).add(0, 0.2, 0));
@@ -545,7 +550,7 @@ final class Director {
 
     private void lay(Mission m, SoldierMob envoy, ServerLevel level) {
         RandomSource random = level.getRandom();
-        Swap[] all = SWAPS[m.site.folk().ordinal()];
+        Swap[] all = SWAPS[m.site.folk().style().ordinal()];
         Swap swap = all[random.nextInt(all.length)];
         BlockPos at = envoy.blockPosition();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
@@ -641,7 +646,7 @@ final class Director {
         return first;
     }
 
-    /** From village size, a guard on a chicken rides around the edge. */
+    /** From village size, a guard rides around the edge on something from the stable, or on a chicken. */
     private void patrol(Site s, CoreView.City c, ServerLevel level) {
         boolean near = level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 44);
         if (!near || c.stage() < 2 || Math.floorMod(cities.clock(), 24_000L) > 11_000) return;
@@ -651,12 +656,7 @@ final class Director {
         SoldierMob rider = send(s, Role.GUARD, 3);
         if (rider == null) return;
         out.add(rider);
-        Chicken c2 = EntityTypes.CHICKEN.create(level, EntitySpawnReason.JOCKEY);
-        if (c2 == null) return;
-        c2.snapTo(rider.position(), rider.getYRot(), 0);
-        c2.setPersistenceRequired();
-        level.addFreshEntity(c2);
-        rider.startRiding(c2);
+        if (!stables.mount(s, rider)) Stables.ride(level, rider, Critter.CHICKEN);
     }
 
     /** An army has come and says what it wants. */
@@ -688,6 +688,15 @@ final class Director {
         return hosts.get(city);
     }
 
+    Stables stables() {
+        return stables;
+    }
+
+    /** What the raiders ride who fight in the next {@link #battle} there. */
+    void riding(int city, List<Critter> kinds) {
+        riding.put(city, kinds);
+    }
+
     Arms arms() {
         return arms;
     }
@@ -699,6 +708,8 @@ final class Director {
         raided.put(s.city, level.getGameTime());
         Host host = hosts.remove(s.city);
         brought.remove(s.city);
+        List<Critter> mounts = riding.getOrDefault(s.city, List.of());
+        riding.remove(s.city);
         boolean fooled = n.has("fooled") && n.get("fooled").getAsBoolean();
         String trick = n.has("way") ? n.get("way").getAsString() : "gate";
         if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 64) || !cities.loaded(s.center, 20)) {
@@ -721,7 +732,7 @@ final class Director {
         // Nothing is left standing of a city that was torn down, so that is a fight in the open.
         boolean standing = s.city < 0 || s.city >= cities.view().all().size() || cities.view().all().get(s.city).alive();
         for (Ring ring : s.siege || !standing ? List.<Ring>of() : s.walls().reversed()) {
-            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host);
+            Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host, mounts);
             if (siege != null) {
                 sieges.add(siege);
                 return;
@@ -738,6 +749,8 @@ final class Director {
         }
         for (int i = theirs.size(); i < a; i++) extra(theirs, s, from, Troops.role(Troops.side(n, 0), i), way, 10, i, won ? 8 : 3, -2);
         for (int i = ours.size(); i < d; i++) extra(ours, s, s.faction, Troops.role(Troops.side(n, 1), i), way, 5, i, won ? 3 : 8, s.city);
+        for (int i = 0; i < Math.min(theirs.size(), mounts.size()); i++) Stables.ride(level, theirs.get(i), mounts.get(i));
+        for (SoldierMob m : ours) if (!stables.mount(s, m)) break;
         if (host == null && n.has("fusers")) for (int i = 0; i < Math.min(3, n.get("fusers").getAsInt()); i++) extra(theirs, s, from, Role.FUSER, way, 9, i + 1, 3, -2);
         for (int i = 0; i < theirs.size() && !ours.isEmpty(); i++) theirs.get(i).fight(ours.get(i % ours.size()));
         for (int i = 0; i < ours.size() && !theirs.isEmpty(); i++) ours.get(i).fight(theirs.get(i % theirs.size()));

@@ -88,7 +88,7 @@ public final class LetterScreen extends Screen {
         Component name = Component.literal(p.name());
         int mid = width / 2, w = font.width(name) / 2 + 6;
         g.fill(mid - w, y + HEIGHT - 30, mid + w, y + HEIGHT - 16, 0xFF000000 | Faction.of(p.faction()).color);
-        boolean pale = Faction.of(p.faction()) == Faction.PORCELAIN;
+        boolean pale = Faction.of(p.faction()).pale();
         g.text(font, name, mid - font.width(name) / 2, y + HEIGHT - 27, pale ? INK : 0xFFFFFFFF, !pale);
     }
 
