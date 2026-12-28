@@ -100,7 +100,9 @@ public final class Cities {
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
+    private final Map<Integer, Integer> born = new HashMap<>();
     private final Envoys envoys = new Envoys(this);
+    private final Outposts outposts = new Outposts(this);
     private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
 
     // ---- Starting, stopping and saving ----
@@ -147,6 +149,7 @@ public final class Cities {
         close();
         wonders.forget();
         highest.clear();
+        born.clear();
         paused = "no world is running";
         Clayfolk.LOG.info("Clayfolk core stopped at tick {}", tick);
     }
@@ -215,6 +218,7 @@ public final class Cities {
         boxed.clear();
         roads.clear();
         envoys.clear();
+        outposts.clear();
         raining = false;
         search = null;
         searcher = null;
@@ -315,7 +319,7 @@ public final class Cities {
                 pace.lap("building");
                 walls.work(level, s, c, now);
                 pace.lap("walls");
-                roads.work(level, s, c, now);
+                roads.work(level, s, c.stage(), now);
                 pace.lap("streets");
                 if (now % 10 == 5) route(s, c);
                 pace.lap("finding paths");
@@ -328,6 +332,9 @@ public final class Cities {
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
+            if (outposts.work(level, save.outposts, roads, now, until)) save.setDirty();
+            if (now % 7 == 0) for (Outposts.Camp c : save.outposts) if (c.now != null && c.now.open()) smoke(c.site);
+            pace.lap("outposts");
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 20 == 11) director.think();
@@ -419,16 +426,21 @@ public final class Cities {
         view = CoreView.parse(answer);
         pace.lap("reading the answer");
         struck.clear();
-        for (JsonObject n : view.news()) tell(n);
+        for (JsonObject n : view.news()) {
+            if (n.get("kind").getAsString().equals("born")) born.merge(n.get("city").getAsInt(), 1, Integer::sum);
+            tell(n);
+        }
         pace.lap("news");
         settle(players);
         pace.lap("placing a city");
         dig();
         pace.lap("clay pits");
+        if (outposts.look(level, save.outposts, view.outposts(), save.pits, players)) save.setDirty();
+        pace.lap("outposts");
         walls.extend(level, save.longWalls, view.longWalls());
         walls.leave(level, save.longWalls, view.all());
         pace.lap("long walls");
-        roads.extend(level, save.roads, view.all(), view.truces());
+        roads.extend(level, save.roads, view.all(), view.truces(), view.outposts());
         pace.lap("roads");
         weather();
         envoys.look(level, view.envoys(), save.roads, clock);
@@ -526,6 +538,9 @@ public final class Cities {
         } else if (envoys.busy()) {
             envoys.step(SLICE_NANOS);
             pace.lap("envoys");
+        } else if (outposts.busy()) {
+            outposts.step(SLICE_NANOS);
+            pace.lap("outposts");
         }
     }
 
@@ -647,7 +662,7 @@ public final class Cities {
     }
 
     private void sendEnvoys(ServerPlayer p) {
-        List<Trip> near = envoys.near(p, SENT, clock);
+        List<Trip> near = Envoys.near(trips(), p, SENT, clock);
         Packets.Envoys last = toldOfEnvoys.get(p.getUUID());
         if (near.isEmpty() && last == null) return;
         Packets.Envoys now = new Packets.Envoys(clock - level.getGameTime(), Trip.write(near));
@@ -657,15 +672,17 @@ public final class Cities {
         if (ServerPlayNetworking.canSend(p, Packets.Envoys.TYPE)) ServerPlayNetworking.send(p, now);
     }
 
-    /** Envoys near players, for tests. */
+    /** Everyone near players who is away from their city, and those who live at an outpost. */
     public List<Trip> trips() {
-        return envoys.trips();
+        List<Trip> all = new ArrayList<>(envoys.trips());
+        all.addAll(outposts.trips());
+        return all;
     }
 
     /** The same by where each of them is. */
     public Map<Vec3, Trip> envoys() {
         Map<Vec3, Trip> out = new HashMap<>();
-        for (Trip t : envoys.trips()) {
+        for (Trip t : trips()) {
             for (int i = 0; i < t.party().size(); i++) {
                 Vec3 at = place(t.pose(i, clock), 64);
                 if (at != null) out.put(at, t);
@@ -723,8 +740,13 @@ public final class Cities {
             for (Site o : new Site[] {s, site(with)}) if (o != null && !o.ruin) near(o, 128, Component.translatable("message.clayfolk.betrayed", name(id), name(with)));
             return;
         }
-        if (kind.equals("robbed")) {
-            robbed(n);
+        if (kind.equals("robbed") || kind.equals("plundered")) {
+            robbed(n, kind.equals("robbed"));
+            return;
+        }
+        if (kind.equals("outpost")) {
+            Vec3 at = place(n.get("x").getAsLong(), n.get("z").getAsLong());
+            heard(id, at, Component.translatable("message.clayfolk.outpost", name(id), (int) at.x, (int) at.z, Outposts.ware(Cargo.Good.of(n.get("ware").getAsString()))));
             return;
         }
         remember(kind, n);
@@ -1112,6 +1134,12 @@ public final class Cities {
             }
             return;
         }
+        Outposts.Camp post = Outposts.broken(save.outposts, pos);
+        if (post != null) {
+            deed(player, post.site.city, "break", 1);
+            save.setDirty();
+            return;
+        }
         for (Site s : sites()) {
             boolean wall = s.walls().stream().anyMatch(r -> r.covers(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
             if (!s.ruin && (wall || s.distanceTo(pos.getX(), pos.getZ()) < Builder.RADIUS) && Math.abs(pos.getY() - s.fire(pos.getX(), pos.getZ()).getY()) < 10) {
@@ -1153,7 +1181,7 @@ public final class Cities {
     /** Envoys can be hit or picked up far from their own city. True if it was one. */
     private boolean touchEnvoy(ServerPlayer player, Packets.Touch touch) {
         Soldier it = envoy(touch.soldier(), touch.generation());
-        for (Trip t : envoys.trips()) {
+        for (Trip t : trips()) {
             int who = t.city() == touch.city() ? t.party().indexOf(it.key()) : -1;
             if (who < 0) continue;
             Vec3 at = place(t.pose(who, clock), player.getY());
@@ -1219,13 +1247,25 @@ public final class Cities {
         return new Vec3(p.x(), Ground.feet(level, p.x(), p.z(), hint), p.z());
     }
 
+    /** Where the fire of a city is, or that of an outpost if there is no such city. Null if it has no place in the world yet. */
+    BlockPos fire(int city, long x, long z) {
+        Site s = city < 0 ? null : site(city);
+        return s != null ? s.center : city < 0 && save != null ? Outposts.fire(save.outposts, x, z) : null;
+    }
+
     /** A spot on the core's map. The height is not known. */
     Vec3 place(long x, long z) {
         return new Vec3(worldX(x) + 0.5, 0, worldZ(z) + 0.5);
     }
 
-    /** Whether a living city is there that has not been given its place in the world yet. */
+    /** The same, for tests elsewhere. */
+    public Vec3 spot(long x, long z) {
+        return place(x, z);
+    }
+
+    /** Whether a living city or an outpost is there that has not been given its place in the world yet. */
     boolean waiting(int city, long x, long z) {
+        if (city < 0) return outposts.waiting(save.outposts, view.outposts(), x, z);
         CoreView.Brief b = city < view.all().size() ? view.all().get(city) : null;
         return b != null && b.alive() && b.x() == x && b.z() == z && !nowhere.contains(city);
     }
@@ -1255,7 +1295,7 @@ public final class Cities {
                     if (slay(s.city, e.getKey(), e.getValue())) deed(p, s.city, "stomp", 1);
                 }
             }
-            for (Trip t : envoys.near(p, 8, clock)) {
+            for (Trip t : Envoys.near(trips(), p, 12, clock)) {
                 for (int i = 0; i < t.party().size(); i++) {
                     Vec3 at = place(t.pose(i, clock), p.getY());
                     if (at == null || at.distanceToSqr(p.position()) > 0.16 || level.getRandom().nextInt(4) != 0) continue;
@@ -1267,6 +1307,11 @@ public final class Cities {
     }
 
     public void showCard(ServerPlayer p, BlockPos hearth) {
+        Outposts.Camp post = save == null ? null : Outposts.at(save.outposts, hearth);
+        if (post != null) {
+            p.sendOverlayMessage(outposts.word(post, name(post.site.city)));
+            return;
+        }
         Site s = siteAt(hearth);
         CoreView.City c = s == null ? null : view.cities().get(s.city);
         if (c == null) {
@@ -1276,10 +1321,10 @@ public final class Cities {
         int[] jobs = new int[5];
         for (Soldier it : c.soldiers()) {
             jobs[switch (it.job()) {
-                case Soldier.DIG, Soldier.RENEW -> 1;
+                case Soldier.DIG, Soldier.RENEW, Soldier.POST -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY -> 4;
                 default -> 0;
             }]++;
         }
@@ -1459,20 +1504,50 @@ public final class Cities {
     }
 
     /** A fight on the road, for whoever is near enough to see it, and news for those at the caravan's home. */
-    private void robbed(JsonObject n) {
+    private void robbed(JsonObject n, boolean caravan) {
         int city = n.get("city").getAsInt();
         boolean won = n.get("won").getAsBoolean();
-        Component text = Component.translatable("message.clayfolk." + (won ? "robbed" : "held_off"), name(city), name(n.get("by").getAsInt()));
+        Component text = Component.translatable("message.clayfolk." + (caravan ? won ? "robbed" : "held_off" : won ? "plundered" : "outpost.held"), name(city), name(n.get("by").getAsInt()));
         Vec3 spot = place(n.get("x").getAsLong(), n.get("z").getAsLong());
+        heard(city, spot, text);
+        BlockPos fire = caravan ? null : fire(-1, n.get("x").getAsLong(), n.get("z").getAsLong());
+        if (fire != null) spot = Vec3.atBottomCenterOf(fire);
+        ServerPlayer near = level.getNearestPlayer(spot.x, level.getSeaLevel(), spot.z, -1, false) instanceof ServerPlayer p ? p : null;
+        if (near == null || Math.hypot(near.getX() - spot.x, near.getZ() - spot.z) >= 64) return;
+        double y = Ground.feet(level, spot.x, spot.z, fire == null ? near.getY() : fire.getY());
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, y + 0.3, spot.z, 12, 0.6, 0.2, 0.6, 0.02);
+        level.playSound(null, spot.x, y, spot.z, SoundEvents.DECORATED_POT_SHATTER, SoundSource.NEUTRAL, 0.6f, 1.6f);
+    }
+
+    /** For those at the city, and those at a spot far from it. */
+    private void heard(int city, Vec3 spot, Component text) {
         Site home = site(city);
         for (ServerPlayer p : level.players()) {
-            boolean there = Math.hypot(p.getX() - spot.x, p.getZ() - spot.z) < 64;
-            if (there || home != null && !home.ruin && home.distanceTo(p.getX(), p.getZ()) < 128) p.sendOverlayMessage(text);
-            if (!there) continue;
-            double y = Ground.feet(level, spot.x, spot.z, p.getY());
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, y + 0.3, spot.z, 12, 0.6, 0.2, 0.6, 0.02);
-            level.playSound(null, spot.x, y, spot.z, net.minecraft.sounds.SoundEvents.DECORATED_POT_SHATTER, net.minecraft.sounds.SoundSource.NEUTRAL, 0.6f, 1.6f);
+            if (Math.hypot(p.getX() - spot.x, p.getZ() - spot.z) < 64 || home != null && home.distanceTo(p.getX(), p.getZ()) < 128) p.sendOverlayMessage(text);
         }
+    }
+
+    /** For trying things out: the nearest camp gets an outpost for this, with people in it. */
+    public boolean outpost(double x, double z, Cargo.Good ware) {
+        BlockPos at = nearestCamp(x, z, 1000);
+        if (at == null) return false;
+        cityAct("outpost", cityAt(at), "ware", ware.name().toLowerCase(java.util.Locale.ROOT));
+        return true;
+    }
+
+    /** For trying things out: a rival goes for the nearest camp's outpost. */
+    public boolean foray(ServerPlayer p) {
+        return deal(p, "foray", "to", "from");
+    }
+
+    /** How many were born in a city since the world was opened, for tests. */
+    public int born(int city) {
+        return born.getOrDefault(city, 0);
+    }
+
+    /** Where the fires of the outposts near players are, for tests. */
+    public List<Site> outposts() {
+        return save == null ? List.of() : save.outposts.stream().filter(c -> c.now != null).map(c -> c.site).toList();
     }
 
     /** For trying things out: the nearest camp sends a caravan to the nearest other city, friend or not. */

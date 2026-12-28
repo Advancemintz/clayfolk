@@ -105,7 +105,7 @@ final class Pit {
     }
 
     /** True if somebody has built at this spot or right beside it, which clay must never replace. */
-    private static boolean built(ServerLevel level, int x, int z) {
+    static boolean built(ServerLevel level, int x, int z) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -124,7 +124,7 @@ final class Pit {
         return false;
     }
 
-    private static boolean natural(BlockState s) {
+    static boolean natural(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Blocks.GRASS_BLOCK)
                 || s.is(Blocks.GRAVEL) || s.is(Blocks.SANDSTONE) || s.is(Blocks.CLAY) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.PODZOL);
     }

@@ -9,6 +9,7 @@ pub mod golems;
 mod growth;
 mod jobs;
 pub mod letters;
+pub mod outpost;
 pub mod siege;
 pub mod status;
 pub mod trade;
@@ -23,6 +24,7 @@ pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
 use golems::{Force, Golem, Moulding};
+use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
 use trade::{Market, Offer, Robbed, Robbers, Traded, Trading};
@@ -103,6 +105,12 @@ pub enum Kind {
     Runner { left: u64 },
     /// Brought by a runner.
     Letter(Letter),
+    /// A rival's outpost to go for.
+    Prowl { whose: u32, post: u32, pos: Pos },
+    /// The raiders who left then are at the outpost, or home again.
+    Foray { left: u64 },
+    Raiders(Box<Raiders>),
+    Plunder(Box<Plunder>),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -209,6 +217,8 @@ pub enum Msg {
     Rob,
     /// Looking for someone to write to.
     Write,
+    /// Looking for an outpost to plunder.
+    Foray,
     Send { to: u32, kind: Kind },
 }
 
@@ -228,7 +238,15 @@ pub enum Job {
     Trade,
     Rob,
     Run,
+    /// Lives and works at an outpost, or walks there or back.
+    Post,
+    /// Off to plunder one.
+    Foray,
 }
+/// Those far from home, whom nobody there can count on.
+const AWAY: [Job; 7] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray];
+/// How many jobs there are.
+const JOBS: usize = Job::Foray as usize + 1;
 
 /// Soldiers in packed arrays. `target` is a holding number and `load` is
 /// pieces reserved, or distance for scouts.
@@ -245,9 +263,9 @@ struct Soldiers {
 }
 
 /// Older saves knew fewer jobs.
-fn tally<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[i64; 13], D::Error> {
+fn tally<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[i64; JOBS], D::Error> {
     let mut v = Vec::<i64>::deserialize(d)?;
-    v.resize(13, 0);
+    v.resize(JOBS, 0);
     Ok(v.try_into().expect("one for each"))
 }
 
@@ -356,6 +374,9 @@ pub struct Totals {
     /// From others, whoever brought them.
     #[serde(default)]
     pub letters_read: u32,
+    /// Outposts of this city that raiders plundered.
+    #[serde(default)]
+    pub posts_lost: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -383,7 +404,7 @@ pub struct City {
     births: i64,
     away: i64,
     #[serde(deserialize_with = "tally")]
-    jobs: [i64; 13],
+    jobs: [i64; JOBS],
     stock: i64,
     carried: i64,
     buildings: i64,
@@ -487,6 +508,8 @@ pub struct City {
     trade: Trading,
     #[serde(default)]
     post: Post,
+    #[serde(default)]
+    posts: Posts,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -500,13 +523,13 @@ impl City {
             id, faction, pos, stage: 0, peak_stage: 0, peak_at: now, founded_at: now, reached: [Some(now), None, None, None, None], collapsed_at: None,
             totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
-            pop: 0, births: 0, away: 0, jobs: [0; 13], stock,
+            pop: 0, births: 0, away: 0, jobs: [0; JOBS], stock,
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -643,6 +666,10 @@ impl City {
                 Kind::Write { to, pos, topic } => self.run_out(&map.cfg, to, pos, topic),
                 Kind::Runner { left } => self.runner_due(left),
                 Kind::Letter(l) => self.read(&map.cfg, l, None, false),
+                Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
+                Kind::Foray { left } => self.foray_due(&map.cfg, left),
+                Kind::Raiders(r) => self.beset(&map.cfg, *r),
+                Kind::Plunder(p) => self.plundered(&map.cfg, *p),
             }
         }
     }
@@ -715,11 +742,10 @@ impl City {
     fn remove_random(&mut self) {
         debug_assert!(self.pop > 0);
         // Travellers, and those shut in behind a wall, are far away from whatever happens here.
-        let out = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run];
-        let others = self.pop > out.iter().map(|j| self.jobs[*j as usize]).sum();
+        let others = self.pop > AWAY.iter().map(|j| self.jobs[*j as usize]).sum();
         loop {
             let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
-            if self.soldiers.job[i] != Job::Dead && !(others && out.contains(&self.soldiers.job[i])) {
+            if self.soldiers.job[i] != Job::Dead && !(others && AWAY.contains(&self.soldiers.job[i])) {
                 return self.remove_soldier(i);
             }
         }
@@ -732,9 +758,10 @@ impl City {
             return;
         }
         let far = dist > map.cfg.outposts.distance;
+        let outpost = if far { self.plan_post(&map.cfg, dep, map.deposits[dep as usize].pos) } else { 0 };
         self.holdings.push(Holding {
             dep, active: true, ground: pieces, pile: 0, dig_reserved: 0, haul_reserved: 0, dist,
-            outpost: if far { map.cfg.outposts.pieces } else { 0 }, outpost_reserved: 0, shut: None,
+            outpost, outpost_reserved: 0, shut: None,
         });
         self.deposits_claimed += 1;
         self.known.retain(|k| k.dep != dep);
@@ -768,7 +795,7 @@ impl City {
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
         l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
-        l.transit += self.on_the_road();
+        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
         l.made += self.totals.made;
@@ -779,7 +806,7 @@ impl City {
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
-                k => trade::in_transit(k),
+                k => trade::in_transit(k) + outpost::in_transit(k),
             };
         }
     }
@@ -810,6 +837,7 @@ impl City {
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.feed_posts(add);
         self.goods.list().iter().for_each(|n| add(*n));
         if let Some(w) = &self.wonder {
             add(w.clay);
