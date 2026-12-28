@@ -121,7 +121,10 @@ public final class BrigadeTests {
             test.assertTrue(line != null && line.people().size() >= 3 && line.pots() >= 1, "put out by " + line);
             test.assertTrue(Math.hypot(line.to().x - fire.getX() - 0.5, line.to().z - fire.getZ() - 0.5) < 3, "far from it: " + line);
             // The fire of their camp is somewhere else. If only a few are free, they do not reach all the way.
-            test.assertTrue(line.from().z < line.to().z && Math.abs(line.from().x - line.to().x) < 0.01, "the water is at " + log[0].north(5) + ": " + line);
+            // It may have spread before they came, so the line need not start at the log.
+            Vec3 water = new Vec3(log[0].getX() + 0.5, 0, log[0].getZ() - 4.5);
+            double off = line.from().subtract(line.to()).normalize().dot(water.subtract(line.to()).normalize());
+            test.assertTrue(off > 0.99, "the water is at " + water + ": " + line);
             if (line.until() == 0) return;
             test.assertTrue(level.getBlockState(log[0].east(3).above()).is(Blocks.FIRE), "they put out a fireplace");
             for (BlockPos b : List.of(log[0].east(3).above(), log[0].east(3), fire, log[0])) level.removeBlock(b, false);
