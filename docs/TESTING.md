@@ -69,6 +69,7 @@ CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
 CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
+CLAYFOLK_ONLY=BridgeClientTest ./gradlew runClientGameTest    # bridges between trees, and people on them
 CLAYFOLK_ONLY=SupplyClientTest ./gradlew runClientGameTest    # caravans to an outpost and to a friend
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
@@ -94,6 +95,10 @@ Not done yet. Tick them off as you go.
 | 6 | Start the game on Windows, and on a Mac | `/clayfolk` lists camps and does not say they are paused |
 | 7 | Join a dedicated server with a friend, build and break near a village | You both see the same houses |
 | 8 | Fly over a large village on an ordinary graphics card | It stays smooth |
+
+## Trying bridges
+
+`/clayfolk tree bridge` joins two homes in trees at the nearest camp at once, if any two are near enough. Make some first with `/clayfolk tree ladder`, `stairs`, `string` or `lookout`. Cities also build them by themselves, one at a time, within half a minute of a second home being done.
 
 ## Trying outposts
 

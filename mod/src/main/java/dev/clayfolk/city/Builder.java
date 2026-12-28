@@ -333,6 +333,7 @@ final class Builder {
             taken.add(new int[] {c.getX() - 1, c.getZ() - 1, c.getX() + 2, c.getZ() + 2});
             for (Site.Building b : site.buildings) {
                 int x = b.corner.getX(), z = b.corner.getZ();
+                if (Bridges.is(b.plan)) continue; // there is room below
                 if (Math.abs(x - c.getX()) > SIDE || Math.abs(z - c.getZ()) > SIDE) continue;
                 taken.add(new int[] {x, z, x + b.blueprint().blocksX(b.turns), z + b.blueprint().blocksZ(b.turns)});
             }
@@ -450,6 +451,10 @@ final class Builder {
     static void footing(ServerLevel level, Site site, Site.Building b) {
         if (TreeHome.is(b.plan)) {
             Trees.clear(level, b);
+            return;
+        }
+        if (Bridges.is(b.plan)) {
+            Bridges.clear(level, b);
             return;
         }
         Block material = site.folk().material('b');
