@@ -231,15 +231,16 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Puts a picture in its place for this tick. */
     public void pose(double x, double y, double z, boolean face) {
         double dx = x - getX(), dz = z - getZ();
-        if (face && dx * dx + dz * dz > 1e-5) {
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            float turn = net.minecraft.util.Mth.wrapDegrees(yaw - yBodyRot);
-            yBodyRot += turn * 0.4f;
-            yHeadRot = yBodyRot;
-            setYRot(yBodyRot);
-        }
+        if (face && dx * dx + dz * dz > 1e-5) face((float) Math.toDegrees(Math.atan2(-dx, dz)), 0.4f);
         setPos(x, y, z);
         calculateEntityAnimation(false);
+    }
+
+    /** Turns some of the way to look there. */
+    public void face(float yaw, float share) {
+        yBodyRot += net.minecraft.util.Mth.wrapDegrees(yaw - yBodyRot) * share;
+        yHeadRot = yBodyRot;
+        setYRot(yBodyRot);
     }
 
     @Override

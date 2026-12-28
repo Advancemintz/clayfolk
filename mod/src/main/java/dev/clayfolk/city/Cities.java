@@ -79,6 +79,8 @@ public final class Cities {
     private JsonArray acts = new JsonArray();
     /** The last each player was told about each city. */
     private final Map<UUID, Map<Integer, Packets.City>> sent = new HashMap<>();
+    /** The map of each city that a player has. */
+    private final Map<UUID, Map<Integer, Streets>> maps = new HashMap<>();
     /** Places that were all water, and soldiers already struck this moment. */
     private final Set<Integer> nowhere = new HashSet<>();
     private final Set<Long> struck = new HashSet<>();
@@ -213,6 +215,7 @@ public final class Cities {
         view = CoreView.EMPTY;
         acts = new JsonArray();
         sent.clear();
+        maps.clear();
         nowhere.clear();
         struck.clear();
         post.clear();
@@ -462,6 +465,7 @@ public final class Cities {
         sent.entrySet().removeIf(e -> {
             if (level.getPlayerByUUID(e.getKey()) != null) return false;
             forget(e.getKey(), e.getValue());
+            maps.remove(e.getKey());
             return true;
         });
     }
@@ -648,12 +652,15 @@ public final class Cities {
     /** {@code bodies} holds what has been written already, as it is the same for everyone. */
     private void send(ServerPlayer p, Map<Integer, byte[]> bodies) {
         Map<Integer, Packets.City> had = sent.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        Map<Integer, Streets> known = maps.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         Set<Integer> still = new HashSet<>();
         for (CoreView.City c : view.cities().values()) {
             Site s = site(c.id());
             if (s == null || s.ruin || !c.alive() || s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
             still.add(c.id());
             Packets.City now = new Packets.City(clock - level.getGameTime(), bodies.computeIfAbsent(c.id(), k -> Packets.write(scene(s, c), c.soldiers()))), last = had.get(c.id());
+            Streets map = s.map(level.getGameTime());
+            if (map != known.put(c.id(), map) && ServerPlayNetworking.canSend(p, Packets.Map.TYPE)) ServerPlayNetworking.send(p, new Packets.Map(c.id(), map.write()));
             // Time can jump without anyone's orders changing, and clients must follow.
             if (last != null && last.ahead() == now.ahead() && Arrays.equals(last.body(), now.body())) continue;
             had.put(c.id(), now);
@@ -663,6 +670,7 @@ public final class Cities {
             int id = it.next();
             if (still.contains(id)) continue;
             it.remove();
+            known.remove(id);
             if (ServerPlayNetworking.canSend(p, Packets.Gone.TYPE)) ServerPlayNetworking.send(p, new Packets.Gone(id));
         }
     }
@@ -728,7 +736,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), s.map(level.getGameTime()));
     }
 
     void tell(JsonObject n) {
