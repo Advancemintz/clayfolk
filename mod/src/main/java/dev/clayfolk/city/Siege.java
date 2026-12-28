@@ -156,7 +156,9 @@ final class Siege {
                     return ring.up(j) && !c.gate() && !c.tower() && dev.clayfolk.mini.MiniBlock.part(level.getBlockState(c.pos())) == dev.clayfolk.mini.MiniBlock.Part.WALL;
                 });
                 Vec3 at = middle(ring, two), out = ring.out(two, s.center);
-                if (plain && open(level, at, out, 2) && open(level, at, out, 5) && open(level, at, out, -3)) return two;
+                // Those who get through have to be inside.
+                Vec3 in = at.add(out.scale(-1.6)), foot = at.add(out.scale(1.1));
+                if (plain && ring.inside(in.x, in.z) && !ring.inside(foot.x, foot.z) && open(level, at, out, 2) && open(level, at, out, 5) && open(level, at, out, -3)) return two;
             }
         }
         return null;

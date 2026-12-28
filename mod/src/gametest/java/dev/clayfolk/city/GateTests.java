@@ -344,7 +344,7 @@ public final class GateTests {
     @GameTest(maxTicks = 100)
     public void fusersHarmNoBlocks(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        BlockPos at = WallTests.country(test, 15_000, 9600, 16);
+        BlockPos at = WallTests.country(test, 15_000, 9600, 16); // the water would spoil it for others
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 0, 2))) if (!p.equals(at)) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
         WallTests.ready(test, at, 8, () -> {
             Vec3 mid = Vec3.atBottomCenterOf(at);

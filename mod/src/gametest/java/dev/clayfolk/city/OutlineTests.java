@@ -4,6 +4,7 @@ import com.mojang.serialization.JsonOps;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.mini.MiniBlock;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
@@ -20,6 +21,8 @@ import net.minecraft.world.phys.Vec3;
 /** The shapes of city walls, and the rivers and cliffs they end at. */
 public final class OutlineTests {
     static final int REACH = 52, DEEP = 9;
+    /** The wall the pictures are of. */
+    static Ring last;
 
     /** No two alike, all outside the houses, and none of them far out for nothing. */
     @GameTest
@@ -60,6 +63,37 @@ public final class OutlineTests {
                     for (double f = 0; f <= 1; f += 0.005) test.assertTrue(!o.in(way.at(f)), "shape " + i + ": through the wall at " + way.at(f));
                     test.assertTrue(way.route().length() < 190, "shape " + i + ": " + way.route().length() + " blocks to walk");
                 }
+            }
+        }
+        test.succeed();
+    }
+
+    /** Whichever way a wall runs, straight across it is out, also where it takes a step to the side. */
+    @GameTest
+    public void acrossIsNeverAlong(GameTestHelper test) {
+        for (int turn = 0; turn < 90; turn += 3) {
+            // A square on its side, one step at a time.
+            List<BlockPos> line = new ArrayList<>();
+            double a = Math.toRadians(turn);
+            BlockPos p = null;
+            for (int side = 0; side < 4; side++) {
+                double w = a + side * Math.PI / 2;
+                for (double d = -20; d < 20; d += 0.05) {
+                    BlockPos q = BlockPos.containing(20 * Math.cos(w) - d * Math.sin(w), 0, 20 * Math.sin(w) + d * Math.cos(w));
+                    if (q.equals(p)) continue;
+                    if (p != null && q.getX() != p.getX() && q.getZ() != p.getZ()) line.add(new BlockPos(q.getX(), 0, p.getZ()));
+                    line.add(p = q);
+                }
+            }
+            Ring r = new Ring(Wall.STONE, 30, Wall.join(line, true), 0, line.size());
+            for (int i = 0; i < line.size(); i++) {
+                BlockPos at = line.get(i);
+                // In the middle of each side, the way out is the way that side faces.
+                double w = a + Math.round((Math.atan2(at.getZ(), at.getX()) - a) / (Math.PI / 2)) * Math.PI / 2;
+                if (Math.abs(-at.getX() * Math.sin(w) + at.getZ() * Math.cos(w)) > 12) continue;
+                Vec3 out = r.out(List.of(i, (i + 1) % line.size()), BlockPos.ZERO);
+                double same = out.x * Math.cos(w) + out.z * Math.sin(w);
+                test.assertTrue(same > 0.9, "a wall turned by " + turn + " is crossed " + Math.toDegrees(Math.acos(same)) + " degrees off at " + at);
             }
         }
         test.succeed();
