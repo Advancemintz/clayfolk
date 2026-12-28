@@ -1,5 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
-use crate::city::{City, Event, Kind, Msg, letters, outpost, trade};
+use crate::city::{City, Event, Kind, Msg, letters, outpost, supply, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -324,6 +324,7 @@ impl World {
         // Stable sort: earliest first, then city number, then sending order.
         mail.sort_by_key(|m| (m.0, m.1));
         let mut booked = Vec::new();
+        let mut helped = Vec::new();
         for (at, from, msg) in mail {
             match msg {
                 Msg::Claim(dep) => {
@@ -441,6 +442,13 @@ impl World {
                 Msg::Foray => {
                     if let Some((whose, post, pos)) = outpost::best_prey(&self.cities, &self.map.cfg, from, None, self.now) {
                         self.post(from, self.now, Kind::Prowl { whose, post, pos });
+                    }
+                }
+                Msg::Aid => {
+                    if let Some((to, load)) = supply::best_aid(&self.cities, &self.map.cfg, from, &helped) {
+                        helped.push(to);
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Aid { to, pos, load });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

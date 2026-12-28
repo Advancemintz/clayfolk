@@ -52,6 +52,12 @@ pub enum News {
     Outpost { city: u32, ware: crate::city::trade::Ware, x: i64, z: i64 },
     /// Raiders attacked an outpost of this city. `won` if they plundered it.
     Plundered { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
+    /// Sent a supply caravan with a gift to a friend in need.
+    Aid { city: u32, to: u32, load: Load },
+    /// It arrived.
+    Relief { city: u32, from: u32, load: Load },
+    /// A supply caravan is home from an outpost with this.
+    Supplied { city: u32, load: Load },
     /// Turned a rival's envoys away.
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay

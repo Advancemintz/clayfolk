@@ -50,6 +50,7 @@ impl City {
         self.trade_day(cfg);
         self.post_day(cfg);
         self.posts_day(map);
+        self.supply_day(cfg);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.

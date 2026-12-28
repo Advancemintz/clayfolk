@@ -17,7 +17,7 @@ section!(Config {
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
-    #[serde(default)] posts: Posts,
+    #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -329,6 +329,34 @@ impl Default for Posts {
     }
 }
 
+// Supply caravans to outposts and to friends. This section may be left out of the file too.
+section!(SupplyCfg {
+    min_people: i64, party: [i64; 5], most_percent: i64, carry_pieces: i64, least_pieces: i64, stay_ticks: u64,
+    supply_days: i64, use_pieces: i64, dig_percent: i64, guard_percent: i64,
+    aid_reach: i64, aid_wait_days: u64, aid_days: i64, aid_blocks: i64,
+});
+
+impl Default for SupplyCfg {
+    fn default() -> Self {
+        SupplyCfg {
+            min_people: 10,
+            party: [2, 3, 3, 4, 5], // who go along, by stage
+            most_percent: 25,       // of the people may be out with them at once
+            carry_pieces: 64,       // of clay that each brings home
+            least_pieces: 128,      // waiting there before it is worth the walk
+            stay_ticks: 300,        // to unload and load
+            supply_days: 8,         // that stone or wood for an outpost should last
+            use_pieces: 16,         // of it that each who lives there uses in a day
+            dig_percent: 125,       // of what they dig without
+            guard_percent: 125,     // of how well they defend themselves without
+            aid_reach: 1500,
+            aid_wait_days: 4,       // between gifts from one city
+            aid_days: 6,            // a friend with clay for less than this is in need
+            aid_blocks: 4,
+        }
+    }
+}
+
 // The one great building of a great city. This section may be left out of the file too.
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
@@ -392,6 +420,7 @@ impl Config {
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
             (self.posts.crew.iter().all(|n| *n > 0) && self.posts.dig_pieces > 0 && self.posts.carry_pieces > 0 && self.posts.raid_party >= 2 && 0 < self.posts.quarry_near && self.posts.quarry_near <= self.posts.quarry_far, "outposts need people, work and somewhere to be"),
+            (self.supply.party.iter().all(|n| *n >= 2) && self.supply.min_people >= 2 && self.supply.carry_pieces > 0 && self.supply.least_pieces > 0 && self.supply.use_pieces > 0 && self.supply.dig_percent >= 100 && self.supply.guard_percent >= 100, "supply caravans need people and something to carry, and supplies cannot do harm"),
             (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),

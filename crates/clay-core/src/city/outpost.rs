@@ -26,6 +26,9 @@ pub struct Outpost {
     pub clay: i64,
     /// Stone or wood waiting to be carried home. Clay waits at the pit.
     pub store: i64,
+    /// Stone and wood from home, to keep tools and fences whole.
+    #[serde(default)]
+    pub supplies: i64,
     /// Somebody lives there, or has.
     pub opened: Option<u64>,
     /// Nobody goes for it before then.
@@ -128,7 +131,7 @@ impl City {
     fn new_post(&mut self, ware: Ware, dep: Option<u32>, pos: Pos, clay: i64) -> u32 {
         let id = self.posts.next;
         self.posts.next += 1;
-        self.posts.list.push(Outpost { id, ware, dep, pos, dist: distance(self.pos, pos), clay, store: 0, opened: None, safe_until: 0, closed: false });
+        self.posts.list.push(Outpost { id, ware, dep, pos, dist: distance(self.pos, pos), clay, store: 0, supplies: 0, opened: None, safe_until: 0, closed: false });
         id
     }
 
@@ -262,7 +265,13 @@ impl City {
         let morning = self.now / cfg.world.day_ticks * cfg.world.day_ticks;
         let worked = self.now.saturating_sub(self.soldiers.since[i].max(morning)).min(cfg.world.work_ticks) as i64;
         let slow = if self.hungry_days > 0 { cfg.work.hungry_slow_percent } else { 100 };
-        let done = cfg.posts.dig_pieces * worked / cfg.world.work_ticks as i64 * 100 / slow;
+        let mut done = cfg.posts.dig_pieces * worked / cfg.world.work_ticks as i64 * 100 / slow;
+        // Good tools and dry huts make a difference while they last.
+        if p.supplies > 0 {
+            done = done * cfg.supply.dig_percent / 100;
+            let left = self.outpost(p.id).unwrap();
+            left.supplies = (left.supplies - cfg.supply.use_pieces).max(0);
+        }
         match p.dep {
             Some(dep) => {
                 if let Some(h) = self.holdings.iter_mut().find(|h| h.active && h.dep == dep) {
@@ -456,7 +465,8 @@ impl City {
         }
         let (c, body) = (&cfg.posts, cfg.clay.soldier_pieces);
         let now = self.now;
-        let defense = cfg.factions[self.faction].defense * c.guard_percent / 100;
+        let fence = if p.supplies > 0 { cfg.supply.guard_percent } else { 100 };
+        let defense = cfg.factions[self.faction].defense * c.guard_percent / 100 * fence / 100;
         let mut crew = self.crew(p.id, true);
         let (mut them, start) = (r.count, crew.len() as i64);
         // They run before the last of them falls, unless they were alone.
@@ -624,7 +634,7 @@ impl City {
     pub(super) fn feed_posts(&self, add: &mut impl FnMut(i64)) {
         add(self.posts.foray_after as i64);
         for p in &self.posts.list {
-            for v in [p.id as i64, p.ware as i64, p.pos.0, p.pos.1, p.clay, p.store, p.closed as i64] {
+            for v in [p.id as i64, p.ware as i64, p.pos.0, p.pos.1, p.clay, p.store, p.supplies, p.closed as i64] {
                 add(v);
             }
         }

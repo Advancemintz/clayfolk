@@ -47,6 +47,8 @@ pub enum Act {
     Outpost { city: u32, ware: Ware },
     /// For trying things out: one city goes for the nearest outpost of another.
     Foray { from: u32, to: u32 },
+    /// For trying things out: a supply caravan sets out for the nearest outpost at once.
+    Supply { city: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
     Engage { city: u32, golem: u32, ticks: u64 },
     /// A golem was hurt in the world and has this much health left.
@@ -131,6 +133,8 @@ struct PostView {
     open: bool,
     /// Pieces waiting to be brought home.
     waiting: i64,
+    /// Pieces of stone and wood from home that they still have.
+    supplies: i64,
     /// Those who are there: number, generation
     crew: Vec<(u32, u32)>,
 }
@@ -146,7 +150,7 @@ struct Trip {
     left: u64,
     walk: u64,
     stay: u64,
-    /// "envoys", "caravan", "robbers" or "runner"
+    /// "envoys", "caravan", "robbers", "runner", "crew" or "supply"
     what: &'static str,
     /// Empty while nobody has answered. For robbers, whether they got the load.
     agreed: Option<bool>,
@@ -203,6 +207,7 @@ impl World {
                     what: "crew", agreed: None, load: x.load, letter: None, party: x.party,
                 });
                 [m, run, raid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+                    .chain(c.supplies().convoys.iter().map(|x| w(&x.trip, "supply", None)).collect::<Vec<_>>())
             })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
                 .map(|mut t| {
@@ -213,7 +218,7 @@ impl World {
                 .filter(|(c, p)| !p.closed && ask.spots.iter().any(|s| passes(*s, c.pos, p.pos, ask.range)))
                 .map(|(c, p)| PostView {
                     city: c.id, faction: c.faction, id: p.id, ware: p.ware, deposit: p.dep.map_or(-1, i64::from), x: p.pos.0, z: p.pos.1, home: c.pos,
-                    clay: p.clay, most: self.map.cfg.outposts.pieces, open: p.open(), waiting: c.waiting(p), crew: c.crew_there(p.id),
+                    clay: p.clay, most: self.map.cfg.outposts.pieces, open: p.open(), waiting: c.waiting(p), supplies: p.supplies, crew: c.crew_there(p.id),
                 }).collect(),
             news,
         }
@@ -423,6 +428,13 @@ impl World {
                     && let Some((whose, post, pos)) = outpost::best_prey(&self.cities, cfg, from, Some(to), self.now)
                 {
                     self.post(from, self.now, Kind::Prowl { whose, post, pos });
+                }
+            }
+            Act::Supply { city } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.cities[c].call_convoy(&self.map.cfg);
                 }
             }
             Act::Engage { city, golem, ticks } => {

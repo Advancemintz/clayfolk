@@ -232,10 +232,14 @@ pub(crate) fn best_ambush(cities: &[City], cfg: &Config, from: u32, whose: Optio
     const LOOKS: u64 = 24;
     let (a, t) = (&cities[from as usize], &cfg.trade);
     let mut best: Option<(u64, u32, u64, Pos)> = None;
-    for b in cities.iter().filter(|b| !a.friends_with(b) && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id)) {
-        let Some(c) = &b.trade.caravan else { continue };
-        let w = &c.trip;
-        for i in 0..2 * LOOKS {
+    let rivals = cities.iter().filter(|b| !a.friends_with(b) && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id));
+    // Each on the road, and whether it is worth it on the way there and back.
+    let on_the_road = rivals.flat_map(|b| {
+        let traders = b.trade.caravan.iter().map(|c| (&c.trip, (true, true)));
+        traders.chain(b.supply.convoys.iter().map(|c| (&c.trip, c.worth_robbing()))).map(move |(w, full)| (b, w, full))
+    });
+    for (b, w, (out, back)) in on_the_road {
+        for i in (0..2 * LOOKS).filter(|i| if *i < LOOKS { out } else { back }) {
             let along = w.walk * (i % LOOKS) / LOOKS;
             let when = w.left + if i < LOOKS { along } else { w.walk + w.stay + along };
             let spot = w.at(b.pos, when);
@@ -278,7 +282,7 @@ impl City {
     }
 
     /// Only what is there: see [`City::ware`].
-    fn hand_out(&mut self, l: Load) {
+    pub(super) fn hand_out(&mut self, l: Load) {
         match l.good.rare() {
             Some(g) => _ = self.goods.take(g, l.n),
             None => self.keep(Load { n: -l.n, ..l }),
@@ -298,7 +302,7 @@ impl City {
     }
 
     /// What it would part with.
-    fn spare(&self, cfg: &Config, good: Ware) -> i64 {
+    pub(super) fn spare(&self, cfg: &Config, good: Ware) -> i64 {
         if good != Ware::Clay {
             return (self.ware(good) - self.for_wonder(cfg, good)).max(0);
         }
@@ -384,6 +388,7 @@ impl City {
         let (w, job) = match self.soldiers.job[i as usize] {
             Job::Trade => (&self.trade.caravan.as_ref()?.trip, Job::Trade),
             Job::Rob => (&self.trade.ambush.as_ref()?.trip, Job::Rob),
+            Job::Supply => (&self.supply.convoys.iter().find(|c| c.trip.party.iter().any(|p| p.0 == i))?.trip, Job::Supply),
             _ => return None,
         };
         let n = self.still(w, job).len() as i64;
@@ -400,15 +405,17 @@ impl City {
             return clay;
         }
         let Some(l) = self.bundle(i) else { return 0 };
-        let trade = self.soldiers.job[i as usize] == Job::Trade;
-        let t = &mut self.trade;
-        let w = if trade { &mut t.caravan.as_mut().unwrap().trip } else { &mut t.ambush.as_mut().unwrap().trip };
+        let w = match self.soldiers.job[i as usize] {
+            Job::Trade => &mut self.trade.caravan.as_mut().unwrap().trip,
+            Job::Rob => &mut self.trade.ambush.as_mut().unwrap().trip,
+            _ => &mut self.supply.convoys.iter_mut().find(|c| c.trip.party.iter().any(|p| p.0 == i)).unwrap().trip,
+        };
         w.load.n -= l.n;
         l.clay()
     }
 
     /// Into the store, or straight to the wall if that is what it was bought for.
-    fn unload(&mut self, l: Load, bought: bool) {
+    pub(super) fn unload(&mut self, l: Load, bought: bool) {
         match l.good {
             Ware::Stone if bought => self.donate(l.n, 0),
             Ware::Wood if bought => self.donate(0, l.n),
@@ -529,11 +536,26 @@ impl City {
 
     /// Robbers have caught this city's caravan, if it is still out there.
     pub(super) fn waylaid(&mut self, cfg: &Config, r: Robbers) {
-        let Some(mut c) = self.trade.caravan.take_if(|c| c.trip.left == r.prey) else { return };
-        let mut guards = self.still(&c.trip, Job::Trade);
-        if guards.is_empty() || c.trip.load.n == 0 || self.now >= c.trip.home_at() || self.truce_with(r.from, self.now) {
-            self.trade.caravan = Some(c);
-            return;
+        if let Some(mut c) = self.trade.caravan.take_if(|c| c.trip.left == r.prey) {
+            if self.fight_robbers(cfg, &r, &mut c.trip, Job::Trade) {
+                self.totals.robbed += 1;
+            }
+            self.trade.caravan = Some(c).filter(|c| !c.trip.party.is_empty());
+        } else if let Some(mut c) = self.take_convoy(r.prey) {
+            if self.fight_robbers(cfg, &r, &mut c.trip, Job::Supply) {
+                self.totals.convoys_robbed += 1;
+            }
+            if !c.trip.party.is_empty() {
+                self.supply.convoys.push(c);
+            }
+        }
+    }
+
+    /// True if the robbers got the load. If nobody is left, what remains of it is lost.
+    fn fight_robbers(&mut self, cfg: &Config, r: &Robbers, trip: &mut Walk, job: Job) -> bool {
+        let mut guards = self.still(trip, job);
+        if guards.is_empty() || trip.load.n == 0 || self.now >= trip.home_at() || self.truce_with(r.from, self.now) {
+            return false;
         }
         let (mut them, defense, body) = (r.count, cfg.factions[self.faction].defense, cfg.clay.soldier_pieces);
         // They run before the last of them falls, unless they were alone.
@@ -550,17 +572,15 @@ impl City {
             }
         }
         let won = !brave(guards.len() as i64, start);
-        let load = if won { std::mem::replace(&mut c.trip.load, Load::NONE) } else { Load::NONE };
+        let load = if won { std::mem::replace(&mut trip.load, Load::NONE) } else { Load::NONE };
         self.quarrel(r.from);
-        self.totals.robbed += won as u32;
         self.news.push(News::Robbed { city: self.id, by: r.from, won, load, x: r.spot.0, z: r.spot.1 });
         self.send_at(self.now, r.from, Kind::Robbed(Box::new(Robbed { left: r.left, fallen: r.count - them, load, won })));
-        c.trip.party = guards;
-        if !c.trip.party.is_empty() {
-            self.trade.caravan = Some(c);
-        } else {
-            self.spill(c.trip.load);
+        if guards.is_empty() {
+            self.spill(std::mem::replace(&mut trip.load, Load::NONE));
         }
+        trip.party = guards;
+        won
     }
 
     pub(super) fn robbed(&mut self, cfg: &Config, r: Robbed) {
@@ -589,16 +609,18 @@ impl City {
         for l in loads.into_iter().flatten() {
             self.unload(l, false);
         }
+        self.recall_supplies();
     }
 
     /// Nothing is left of the city.
     pub(super) fn close_trade(&mut self) {
         self.recall();
         self.trade = Trading::default();
+        self.supply = Supplies::default();
     }
 
     pub(super) fn on_the_road(&self) -> i64 {
-        self.trade.caravan.as_ref().map_or(0, |c| c.trip.load.clay()) + self.trade.ambush.as_ref().map_or(0, |a| a.trip.load.clay())
+        self.supplies_on_the_road() + self.trade.caravan.as_ref().map_or(0, |c| c.trip.load.clay()) + self.trade.ambush.as_ref().map_or(0, |a| a.trip.load.clay())
     }
 
     /// For trying things out: a full load of what there is most of here, out of

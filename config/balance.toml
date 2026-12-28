@@ -254,6 +254,23 @@ carry_days = 4        # before a letter counts as lost
 lost_weight = 2       # of the theft that is held against them, 4 trust each
 opened_percent = 50   # how far an offer of peace is believed with a broken seal
 
+# Supply caravans to outposts, and to friends in need.
+[supply]
+min_people = 10
+party = [2, 3, 3, 4, 5]      # who go along, by stage
+most_percent = 25            # of the people may be out with them at once
+carry_pieces = 64            # of clay that each brings home
+least_pieces = 128           # waiting there before it is worth the walk
+stay_ticks = 300             # to unload and load
+supply_days = 8              # that stone or wood for an outpost should last
+use_pieces = 16              # of it that each who lives there uses in a day
+dig_percent = 125            # of what they dig without
+guard_percent = 125          # of how well they defend themselves without
+aid_reach = 1500
+aid_wait_days = 4            # between gifts from one city
+aid_days = 6                 # a friend with clay for less than this is in need
+aid_blocks = 4
+
 # People shut in behind a rival's wall join the people whose wall it is, or die.
 [boxed]
 patience_ticks = 12000       # half a day for somebody to let them out
