@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /** Shows a piece as its material's own block, shrunk and cut to shape. */
@@ -26,13 +27,20 @@ final class PieceItemModel implements ItemModel {
         // Icons are cached, so say how this one differs from the full block.
         output.appendModelIdentityElement(this);
         output.appendModelIdentityElement(piece);
-        int first = output.activeLayerCount;
-        resolver.appendItemLayers(output, new ItemStack(piece.material()), context, level, owner, seed);
-        Shape s = piece.shape();
-        Matrix4f shrink = new Matrix4f().translation(0.5f, 0.5f, 0.5f)
-                .scale(SCALE * (s.x1 - s.x0), SCALE * (s.y1 - s.y0), SCALE * (s.z1 - s.z0))
-                .translate(-0.5f, -0.5f, -0.5f);
-        for (int i = first; i < output.activeLayerCount; i++) output.layers[i].setLocalTransform(shrink);
+        // What is held or shown is in the middle, however it sits when placed.
+        Vector3f low = new Vector3f(1), high = new Vector3f();
+        for (Shape.Box b : piece.shape().boxes) {
+            low.min(new Vector3f(b.x0(), b.y0(), b.z0()));
+            high.max(new Vector3f(b.x1(), b.y1(), b.z1()));
+        }
+        for (Shape.Box b : piece.shape().boxes) {
+            int first = output.activeLayerCount;
+            resolver.appendItemLayers(output, new ItemStack(piece.material()), context, level, owner, seed);
+            Matrix4f cut = new Matrix4f().translation(0.5f, 0.5f, 0.5f).scale(SCALE)
+                    .translate(b.x0() - (low.x + high.x) / 2, b.y0() - (low.y + high.y) / 2, b.z0() - (low.z + high.z) / 2)
+                    .scale(b.x1() - b.x0(), b.y1() - b.y0(), b.z1() - b.z0());
+            for (int i = first; i < output.activeLayerCount; i++) output.layers[i].setLocalTransform(cut);
+        }
     }
 
     record Unbaked() implements ItemModel.Unbaked {

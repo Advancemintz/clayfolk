@@ -621,7 +621,7 @@ public final class Cities {
     public Scene scene(Site s, CoreView.City c) {
         Map<BlockPos, List<Scene.Door>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
-            if (b.finished() && !b.art() && !b.plan.equals("store") && !b.plan.equals("tower")) {
+            if (b.finished() && !b.art() && !b.plan.equals("store") && !b.kind().equals("tower")) {
                 doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door());
             }
         }

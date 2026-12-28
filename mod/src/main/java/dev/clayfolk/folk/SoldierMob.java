@@ -63,7 +63,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     public Vec3 post;
     /** Part of a wall to beat on from there. */
     public BlockPos batter;
-    /** An archer who does not back away. */
+    /** In a siege: stays until it is over, and an archer does not back away. */
     public boolean holds;
     /** The faction that takes this one for a guest, or -1. */
     public int guestOf = -1;
@@ -287,7 +287,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             // The city is gone, or this is a show fight that is over.
             if (foe != null) battle(level);
             else if (post != null) stand(level);
-            else if (tickCount % 100 == 0) leave(level);
+            else if (!holds && tickCount % 100 == 0) leave(level);
             return;
         }
         if (goingHome) {

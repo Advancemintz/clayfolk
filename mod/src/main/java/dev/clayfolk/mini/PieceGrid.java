@@ -74,7 +74,7 @@ public final class PieceGrid {
         return out;
     }
 
-    /** Outline and collision. Cubes are merged into as few boxes as possible. */
+    /** Outline and collision, merged into few boxes. */
     public VoxelShape shape() {
         VoxelShape s = shape;
         if (s == null) shape = s = buildShape();
@@ -83,6 +83,7 @@ public final class PieceGrid {
 
     private VoxelShape buildShape() {
         VoxelShape all = Shapes.empty();
+        List<float[]> small = new ArrayList<>();
         boolean[] done = new boolean[CELLS];
         Predicate<int[]> cube = c -> !done[index(c[0], c[1], c[2])] && isCube(c[0], c[1], c[2]);
         for (int y = 0; y < SIZE; y++) {
@@ -91,8 +92,7 @@ public final class PieceGrid {
                     Piece p = get(x, y, z);
                     if (p == null || done[index(x, y, z)]) continue;
                     if (p.shape() != Shape.CUBE) {
-                        Shape s = p.shape();
-                        all = Shapes.or(all, box(x + s.x0, y + s.y0, z + s.z0, x + s.x1, y + s.y1, z + s.z1));
+                        for (Shape.Box s : p.shape().boxes) small.add(new float[] {x + s.x0(), y + s.y0(), z + s.z0(), x + s.x1(), y + s.y1(), z + s.z1()});
                         continue;
                     }
                     int[] end = {x + 1, y + 1, z + 1};
@@ -107,7 +107,27 @@ public final class PieceGrid {
                 }
             }
         }
+        // Rows of the same shape, like steps and roofs, become long boxes.
+        for (int axis = 0; axis < 3; axis++) join(small, axis);
+        for (float[] b : small) all = Shapes.or(all, box(b[0], b[1], b[2], b[3], b[4], b[5]));
         return all;
+    }
+
+    /** Joins boxes that meet end to end along this axis and are otherwise the same. */
+    private static void join(List<float[]> boxes, int axis) {
+        for (int i = 0; i < boxes.size(); i++) {
+            float[] a = boxes.get(i);
+            for (int j = 0; j < boxes.size(); j++) {
+                float[] b = boxes.get(j);
+                boolean meet = i != j && a[axis + 3] == b[axis];
+                for (int k = 0; meet && k < 3; k++) meet = k == axis || a[k] == b[k] && a[k + 3] == b[k + 3];
+                if (!meet) continue;
+                a[axis + 3] = b[axis + 3];
+                boxes.remove(j);
+                if (j < i) i--;
+                j = -1; // it may now reach another
+            }
+        }
     }
 
     private boolean isCube(int x, int y, int z) {

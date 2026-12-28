@@ -1,5 +1,6 @@
 package dev.clayfolk.mini;
 
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -24,7 +25,7 @@ public final class PieceItem extends Item {
 
     public static ItemStack stack(Piece piece, int count) {
         ItemStack stack = new ItemStack(MiniContent.PIECE_ITEM, count);
-        stack.set(MiniContent.PIECE, piece);
+        stack.set(MiniContent.PIECE, piece.loose());
         return stack;
     }
 
@@ -35,7 +36,7 @@ public final class PieceItem extends Item {
     @Override
     public Component getName(ItemStack stack) {
         Piece p = piece(stack);
-        return Component.translatable("item.clayfolk.piece." + p.shape().getSerializedName(), p.material().getName());
+        return Component.translatable("item.clayfolk.piece." + p.shape().word(), p.material().getName());
     }
 
     @Override
@@ -46,7 +47,7 @@ public final class PieceItem extends Item {
         Level level = context.getLevel();
         Cell cell = Cell.beside(level, hit);
         ItemStack stack = context.getItemInHand();
-        Piece piece = piece(stack);
+        Piece piece = facing(piece(stack), player, hit, cell);
         if (!player.mayUseItemAt(cell.block(), context.getClickedFace(), stack) || !level.mayInteract(player, cell.block())
                 || !place(level, cell, piece)) {
             return InteractionResult.FAIL;
@@ -56,6 +57,13 @@ public final class PieceItem extends Item {
                 level.playSound(player, cell.block(), s, SoundSource.BLOCKS, sound.volume() / 2, sound.pitch() * 1.4f));
         stack.consume(1, player);
         return InteractionResult.SUCCESS;
+    }
+
+    /** Turned to suit whoever puts it there. */
+    private static Piece facing(Piece piece, Player player, BlockHitResult hit, Cell cell) {
+        double up = (hit.getLocation().y - cell.block().getY()) * PieceGrid.SIZE - cell.y();
+        boolean high = hit.getDirection() == Direction.DOWN || hit.getDirection() != Direction.UP && up > 0.5;
+        return piece.withShape(piece.shape().placed(player.getDirection(), high));
     }
 
     /** Puts a piece in an empty cell. False if something is in the way. */

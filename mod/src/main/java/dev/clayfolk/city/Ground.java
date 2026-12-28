@@ -83,7 +83,7 @@ public final class Ground {
                 int cx = (int) ((x - bx) * PieceGrid.SIZE), cz = (int) ((z - bz) * PieceGrid.SIZE);
                 Piece sill = level.getBlockEntity(p) instanceof MiniBlockEntity m ? m.grid().get(cx, 0, cz) : null;
                 if (sill == null || Wall.isGate(level.getBlockState(p.below()))) continue;
-                return y + sill.shape().y1 / PieceGrid.SIZE;
+                return y + sill.shape().top() / PieceGrid.SIZE;
             }
             VoxelShape shape = s.getCollisionShape(level, p);
             if (shape.isEmpty() || s.is(BlockTags.LEAVES)) continue;

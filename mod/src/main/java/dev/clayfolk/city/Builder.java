@@ -43,7 +43,10 @@ final class Builder {
 
     /** Reads every plan now, rather than from the disk while someone is playing. */
     static void ready() {
-        for (String plan : ORDER) Blueprint.get(plan);
+        for (String plan : ORDER) {
+            Blueprint.get(plan);
+            Blueprint.get(Blueprint.newest(plan));
+        }
     }
 
     /** Looks for a fairly flat, dry place near where the core says a city is, a little each tick. */
@@ -206,7 +209,7 @@ final class Builder {
             String plan = ORDER[i < ORDER.length ? i : REPEAT + (i - ORDER.length) % (ORDER.length - REPEAT)];
             double to = quarter == 0 ? RADIUS - 4 : WIDE;
             Site.Building b = Trees.instead(level, site, fire, to, plan, level.getRandom().nextInt(100));
-            if (b == null) b = place(level, site, fire, to, plan, plan.equals("tent") ? 3.2 : 5);
+            if (b == null) b = place(level, site, fire, to, Blueprint.newest(plan), plan.equals("tent") ? 3.2 : 5);
             if (b != null) {
                 site.buildings.add(b);
                 return b;
@@ -405,11 +408,10 @@ final class Builder {
 
     /** Puts up one piece of a building. False if a player is in the way. */
     static boolean set(ServerLevel level, Site site, Site.Building b, int index, Map<BlockPos, PieceGrid> changed, boolean noisy) {
-        Blueprint.Part part = b.blueprint().parts().get(index);
-        Cell cell = cell(b, b.blueprint().turned(part, b.turns));
+        Blueprint.Part part = b.blueprint().turned(b.blueprint().parts().get(index), b.turns);
+        Cell cell = cell(b, part);
         Block material = part.kind() == 't' ? TreeHome.of(b.plan).trunk() : material(site, part.kind());
-        Shape shape = part.kind() == 'p' || part.kind() == 'q' ? Shape.POST : part.kind() == 's' ? Shape.SLAB : Shape.CUBE;
-        if (!put(level, cell, new Piece(material, shape), changed)) return false;
+        if (!put(level, cell, new Piece(material, part.shape()), changed)) return false;
         if (noisy) {
             var sound = material.defaultBlockState().getSounds(level);
             sound.placeSound().ifPresent(s -> level.playSound(null, cell.block(), s, SoundSource.BLOCKS, 0.25f, 1.7f));

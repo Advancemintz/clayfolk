@@ -94,55 +94,117 @@ final class MiniBlockModel extends WrapperBlockStateModel {
         };
     }
 
+    /** One face of something smaller than a cube, as it lies on that side of the block. */
+    private static final class Patch {
+        final Piece piece;
+        final float depth;
+        float left, bottom, right, top;
+
+        Patch(Piece piece, Direction face, float x0, float y0, float z0, float x1, float y1, float z1) {
+            this.piece = piece;
+            depth = switch (face) {
+                case UP -> N - y1;
+                case DOWN -> y0;
+                case NORTH -> z0;
+                case SOUTH -> N - z1;
+                case WEST -> x0;
+                case EAST -> N - x1;
+            };
+            left = switch (face) {
+                case UP, DOWN, SOUTH -> x0;
+                case NORTH -> N - x1;
+                case WEST -> z0;
+                case EAST -> N - z1;
+            };
+            right = left + (face.getAxis() == Direction.Axis.X ? z1 - z0 : x1 - x0);
+            bottom = face == Direction.UP ? N - z1 : face == Direction.DOWN ? z0 : y0;
+            top = bottom + (face.getAxis() == Direction.Axis.Y ? z1 - z0 : y1 - y0);
+        }
+
+        /** Takes in another that carries on where this one ends. */
+        boolean join(Patch p) {
+            if (depth != p.depth || !piece.equals(p.piece)) return false;
+            if (bottom == p.bottom && top == p.top && (right == p.left || p.right == left)) {
+                left = Math.min(left, p.left);
+                right = Math.max(right, p.right);
+                return true;
+            }
+            if (left == p.left && right == p.right && (top == p.bottom || p.top == bottom)) {
+                bottom = Math.min(bottom, p.bottom);
+                top = Math.max(top, p.top);
+                return true;
+            }
+            return false;
+        }
+    }
+
     private static void drawSmallShapes(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, PieceGrid grid, Predicate<@Nullable Direction> cull) {
+        List<int[]> small = new ArrayList<>();
         for (int y = 0; y < N; y++) {
             for (int z = 0; z < N; z++) {
                 for (int x = 0; x < N; x++) {
                     Piece p = grid.get(x, y, z);
-                    if (p == null || p.shape() == Shape.CUBE) continue;
-                    Shape s = p.shape();
-                    float x0 = (x + s.x0) / N, y0 = (y + s.y0) / N, z0 = (z + s.z0) / N;
-                    float x1 = (x + s.x1) / N, y1 = (y + s.y1) / N, z1 = (z + s.z1) / N;
-                    for (Direction face : Direction.values()) {
-                        float depth = switch (face) {
-                            case UP -> 1 - y1;
-                            case DOWN -> y0;
-                            case NORTH -> z0;
-                            case SOUTH -> 1 - z1;
-                            case WEST -> x0;
-                            case EAST -> 1 - x1;
-                        };
-                        if (depth == 0 && cull.test(face)) continue;
-                        if (hidden(grid, p, x, y, z, face)) continue;
-                        switch (face) {
-                            case UP -> quad(out, level, pos, p, face, x0, 1 - z1, x1, 1 - z0, depth);
-                            case DOWN -> quad(out, level, pos, p, face, x0, z0, x1, z1, depth);
-                            case NORTH -> quad(out, level, pos, p, face, 1 - x1, y0, 1 - x0, y1, depth);
-                            case SOUTH -> quad(out, level, pos, p, face, x0, y0, x1, y1, depth);
-                            case WEST -> quad(out, level, pos, p, face, z0, y0, z1, y1, depth);
-                            case EAST -> quad(out, level, pos, p, face, 1 - z1, y0, 1 - z0, y1, depth);
-                        }
-                    }
+                    if (p != null && p.shape() != Shape.CUBE) small.add(new int[] {x, y, z});
                 }
             }
         }
+        if (small.isEmpty()) return;
+        for (Direction face : Direction.values()) {
+            boolean covered = cull.test(face);
+            List<Patch> patches = new ArrayList<>();
+            for (int[] c : small) {
+                Piece p = grid.get(c[0], c[1], c[2]);
+                for (Shape.Box b : p.shape().boxes) {
+                    if (hidden(grid, p, b, c[0], c[1], c[2], face)) continue;
+                    Patch patch = new Patch(p, face, c[0] + b.x0(), c[1] + b.y0(), c[2] + b.z0(), c[0] + b.x1(), c[1] + b.y1(), c[2] + b.z1());
+                    if (patch.depth == 0 && covered) continue;
+                    add(patches, patch);
+                }
+            }
+            for (Patch q : patches) quad(out, level, pos, q.piece, face, q.left / N, q.bottom / N, q.right / N, q.top / N, q.depth / N);
+        }
     }
 
-    /** Whether a small shape's face lies against something that covers it. */
-    private static boolean hidden(PieceGrid grid, Piece p, int x, int y, int z, Direction face) {
-        Shape s = p.shape();
-        boolean touches = switch (face) {
-            case UP -> s.y1 == 1;
-            case DOWN -> s.y0 == 0;
-            case NORTH -> s.z0 == 0;
-            case SOUTH -> s.z1 == 1;
-            case WEST -> s.x0 == 0;
-            case EAST -> s.x1 == 1;
-        };
+    /** Adds a face to the others, joined to as many of them as it can be. */
+    private static void add(List<Patch> patches, Patch patch) {
+        for (int i = patches.size() - 1; i >= 0; i--) {
+            if (!patches.get(i).join(patch)) continue;
+            patch = patches.remove(i);
+            i = patches.size(); // longer now, so it may meet another
+        }
+        patches.add(patch);
+    }
+
+    /** Whether one face of a box lies against something that covers it. */
+    private static boolean hidden(PieceGrid grid, Piece p, Shape.Box b, int x, int y, int z, Direction face) {
+        for (Shape.Box o : p.shape().boxes) if (o != b && end(b, face) == 1 - end(o, face.getOpposite()) && covers(o, b, face.getAxis())) return true;
         int nx = x + face.getStepX(), ny = y + face.getStepY(), nz = z + face.getStepZ();
-        if (!touches || !PieceGrid.inside(nx, ny, nz)) return false;
+        if (end(b, face) != 1 || !PieceGrid.inside(nx, ny, nz)) return false;
         Piece next = grid.get(nx, ny, nz);
-        return next != null && (next.solid() || next.equals(p));
+        if (next == null) return false;
+        if (next.solid()) return true;
+        if (next.material() != p.material() && !next.material().defaultBlockState().isSolidRender()) return false;
+        for (Shape.Box o : next.shape().boxes) if (end(o, face.getOpposite()) == 1 && covers(o, b, face.getAxis())) return true;
+        return false;
+    }
+
+    /** How far a box reaches towards a side, from 0 to 1. */
+    private static float end(Shape.Box b, Direction face) {
+        return switch (face) {
+            case UP -> b.y1();
+            case DOWN -> 1 - b.y0();
+            case NORTH -> 1 - b.z0();
+            case SOUTH -> b.z1();
+            case WEST -> 1 - b.x0();
+            case EAST -> b.x1();
+        };
+    }
+
+    /** Whether {@code o} hides all of {@code b}, seen along an axis. */
+    private static boolean covers(Shape.Box o, Shape.Box b, Direction.Axis axis) {
+        return (axis == Direction.Axis.X || o.x0() <= b.x0() && o.x1() >= b.x1())
+                && (axis == Direction.Axis.Y || o.y0() <= b.y0() && o.y1() >= b.y1())
+                && (axis == Direction.Axis.Z || o.z0() <= b.z0() && o.z1() >= b.z1());
     }
 
     private static void quad(QuadEmitter out, BlockAndTintGetter level, BlockPos pos, Piece piece, Direction face, float left, float bottom, float right, float top, float depth) {

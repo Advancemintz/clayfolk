@@ -98,7 +98,7 @@ public final class AvatarClientTest extends Play {
     }
 
     private void shape() {
-        waitFor(6000, () -> cities(x -> site.buildings.stream().filter(b -> b.plan.equals("hut")).count()) > 5, "some homes went up");
+        waitFor(6000, () -> cities(x -> site.buildings.stream().filter(b -> b.kind().equals("hut")).count()) > 5, "some homes went up");
         run("execute at @p run clayfolk giant shape");
         waitFor(1000, () -> statue() != null, "the statue was begun");
         check(view().gems().like().equals(server(ServerPlayer::getStringUUID)), "it is not like the player");

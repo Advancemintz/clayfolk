@@ -84,6 +84,9 @@ public final class MiniClientTest implements FabricClientGameTest {
             player.getInventory().setItem(3, PieceItem.stack(new Piece(Blocks.OAK_LOG, Shape.POST), 30));
             player.getInventory().setItem(4, PieceItem.stack(new Piece(Blocks.GRASS_BLOCK, Shape.CUBE), 64));
             player.getInventory().setItem(5, Blocks.CLAY.asItem().getDefaultInstance());
+            player.getInventory().setItem(6, PieceItem.stack(new Piece(Blocks.BRICKS, Shape.STAIR_NORTH), 12));
+            player.getInventory().setItem(7, PieceItem.stack(new Piece(Blocks.GLASS, Shape.PANE_NORTH), 8));
+            player.getInventory().setItem(8, PieceItem.stack(new Piece(Blocks.SPRUCE_PLANKS, Shape.DOOR_NORTH), 2));
         });
         world.getServer().runCommand("gamemode survival @a");
         world.getServer().runCommand("tp @a " + (stand.getX() + 0.5) + " " + stand.getY() + " " + (stand.getZ() + 0.5) + " 0 2");
@@ -116,9 +119,11 @@ public final class MiniClientTest implements FabricClientGameTest {
     private static void showMaterials(net.minecraft.world.level.Level level, BlockPos stand) {
         Block[] kinds = {Blocks.GRASS_BLOCK, Blocks.OAK_LEAVES, Blocks.GLASS, Blocks.TINTED_GLASS, Blocks.ICE, Blocks.SLIME_BLOCK};
         for (int k = 0; k < kinds.length; k++) {
-            for (Shape shape : Shape.values()) {
+            for (Shape.Kind kind : Shape.Kind.values()) {
+                Shape shape = java.util.Arrays.stream(Shape.values()).filter(s -> s.kind == kind).findFirst().orElseThrow();
+                int n = kind.ordinal();
                 for (int i = 0; i < 4; i++) {
-                    PieceItem.place(level, new Cell(stand.offset(-2, shape.ordinal() / 4, k / 2), shape.ordinal(), i / 2, k % 2 * 2 + i % 2), new Piece(kinds[k], shape));
+                    PieceItem.place(level, new Cell(stand.offset(-2, n / 4, k / 2), n % 4, i / 2, k % 2 * 2 + i % 2), new Piece(kinds[k], shape));
                 }
             }
         }
