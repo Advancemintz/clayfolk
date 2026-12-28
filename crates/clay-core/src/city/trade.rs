@@ -463,6 +463,7 @@ impl City {
                 let offer = Offer { give, want: c.want };
                 self.send_at(self.now, c.trip.to, Kind::Market(Box::new(Market { from: self.id, left, offer })));
             }
+            self.gossip(c.trip.to);
             self.trade.caravan = Some(c);
             return;
         }

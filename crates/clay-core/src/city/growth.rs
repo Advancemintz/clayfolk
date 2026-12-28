@@ -51,6 +51,7 @@ impl City {
         self.consider_truce(cfg);
         self.trade_day(cfg);
         self.post_day(cfg);
+        self.forget(cfg);
         self.posts_day(map);
     }
 
