@@ -309,3 +309,20 @@ fn truces_survive_saving_and_old_saves_still_load() {
     old.run_until(old.now + 5 * DAY);
     assert!(balanced(&old));
 }
+
+/// Raiders whose city never heard of a truce do not turn back. In older saves
+/// the other side may still believe in one.
+#[test]
+fn a_truce_only_one_side_knows_of_stops_nobody() {
+    let mut w = rivals(0);
+    let (left, _, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    let mut old: serde_json::Value = serde_json::from_slice(&w.save().unwrap()).unwrap();
+    old["cities"][0]["mission"] = serde_json::Value::Null;
+    let mut w = World::load(w.map.cfg.clone(), &serde_json::to_vec(&old).unwrap(), 1).unwrap();
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now));
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.run_until(w.now + 2 * DAY);
+    assert!(raids(&w) == 1 && !w.cities[1].truce_with(0, w.now) && balanced(&w));
+}

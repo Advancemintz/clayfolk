@@ -80,6 +80,9 @@ pub struct Raid {
     /// They set out while there was still a truce.
     #[serde(default)]
     friends: bool,
+    /// When they set out.
+    #[serde(default)]
+    sent: u64,
 }
 
 #[derive(Serialize, Deserialize)]

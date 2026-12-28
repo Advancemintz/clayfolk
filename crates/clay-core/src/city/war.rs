@@ -84,7 +84,7 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         let attack = cfg.factions[self.faction].attack;
-        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends })));
+        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now })));
     }
 
     fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
@@ -95,8 +95,7 @@ impl City {
         let Raid { from, dep, attack, way, friends, .. } = raid;
         let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        // They may have set out before they heard of the truce.
-        let truce = self.truce_with(from, self.now) && !friends;
+        let truce = !friends && self.turns_back(from, raid.sent);
         let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep && !truce) else {
             // Nothing left to fight over.
             let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems, gems: 0 };
