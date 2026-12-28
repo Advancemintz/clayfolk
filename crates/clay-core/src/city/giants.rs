@@ -3,6 +3,9 @@ use super::*;
 use crate::opinion::Deed;
 use serde::Serialize;
 
+/// number, generation, job, holding, load, start, end, tool in hand
+type Person = (u32, u32, u8, u32, i64, u64, u64, u8);
+
 /// A city as the game sees it.
 #[derive(Serialize)]
 pub struct CityView<'a> {
@@ -25,8 +28,7 @@ pub struct CityView<'a> {
     known: usize,
     alive: bool,
     march: Option<(Pos, u64, u64)>,
-    /// number, generation, job, holding, load, start, end
-    soldiers: Vec<(u32, u32, u8, u32, i64, u64, u64)>,
+    soldiers: Vec<Person>,
     /// number, deposit, x, z, ground, pile, cut off by a rival's wall
     holdings: Vec<(usize, u32, i64, i64, i64, i64, bool)>,
     /// A camp on the move that will not get through.
@@ -46,6 +48,7 @@ pub struct CityView<'a> {
     /// What its wonder needs besides clay: what, how many it has, and how many it takes.
     treasure: (super::goods::Good, i64, i64),
     goods: &'a [i64],
+    tools: &'a super::tools::Tools,
     overlord: Option<u32>,
     /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
     campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
@@ -67,7 +70,7 @@ impl City {
             stock: self.stock, buildings: self.buildings, damage: self.damage, shown: map.cfg.shown(self.buildings + self.damage), hungry: self.hungry_days, known: self.known.len(),
             alive: self.collapsed_at.is_none(), march: self.march,
             soldiers: (0..s.job.len()).filter(|&i| s.job[i] != Job::Dead)
-                .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i])).collect(),
+                .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i], self.held(i))).collect(),
             holdings: self.holdings.iter().enumerate().filter(|(_, h)| h.active).map(|(i, h)| {
                 let p = map.deposits[h.dep as usize].pos;
                 (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
@@ -81,6 +84,7 @@ impl City {
             wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
             treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
             goods: self.goods.list(),
+            tools: self.tools(),
             overlord: self.overlord,
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
             kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),
