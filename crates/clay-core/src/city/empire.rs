@@ -116,12 +116,13 @@ impl World {
     fn rise(&mut self, from: u32, top: u32) {
         let cfg = &self.map.cfg;
         let c = &cfg.empires;
-        let rebels: Vec<u32> = self.vassals(top).filter(|v| v.id == from || v.bond.unrest >= c.join_unrest && v.standing()).map(|v| v.id).collect();
+        let mut rebels: Vec<u32> = self.vassals(top).filter(|v| v.id == from || v.bond.unrest >= c.join_unrest && v.standing()).map(|v| v.id).collect();
         let ours: i64 = rebels.iter().map(|&r| self.cities[r as usize].might_home(cfg)).sum();
         if ours * 100 < self.cities[top as usize].might_away(cfg) * c.dare_percent {
             return;
         }
         let (until, now) = (self.now + c.pact_days * cfg.world.day_ticks, self.now);
+        rebels.sort_by_key(|&r| r != from); // whoever began comes first
         for &r in &rebels {
             let cause = self.cities[r as usize].bond.cause;
             let me = &mut self.cities[r as usize];
@@ -204,6 +205,9 @@ impl World {
         let c = &mut self.cities[who as usize];
         if c.overlord.is_some() {
             c.bond.unrest = unrest.clamp(0, 100);
+            if unrest >= 100 {
+                c.bond.since = 0; // they have waited long enough
+            }
         }
     }
 

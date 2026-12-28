@@ -215,9 +215,9 @@ fn those_who_had_enough_break_away_together_and_keep_peace() {
 
 #[test]
 fn nobody_breaks_away_too_soon_or_from_someone_too_strong() {
-    let mut w = empire(8, 100, |c| { quiet(c); c.empires.min_days = 5; c.empires.dare_percent = 0; c.empires.win_back_percent = 0; });
+    let mut w = empire(8, 90, |c| { quiet(c); (c.empires.easy, c.empires.strain) = (0, 5); c.empires.min_days = 5; c.empires.dare_percent = 0; c.empires.win_back_percent = 0; });
     days(&mut w, 4);
-    assert!(w.cities[1].overlord.is_some());
+    assert!(w.cities[1].overlord.is_some() && unrest(&w, 1) == 100);
     days(&mut w, 3);
     assert!(w.cities[1].overlord.is_none());
 
