@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -34,10 +35,11 @@ final class Gates {
     void tick(ServerLevel level) {
         if (level.getGameTime() % EVERY != 0) return;
         Map<Site, List<Vec3>> walking = new HashMap<>();
+        Set<Vec3> envoys = cities.envoys().keySet();
         for (Site s : cities.sites()) {
             if (s.ruin || s.edge() == null) continue;
             if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < SEEN)) continue;
-            tend(level, s, passers(level, s, walking));
+            tend(level, s, passers(level, s, walking, envoys));
         }
         for (LongWall w : cities.longWalls()) {
             if (w.left || w.faction < 0) continue;
@@ -45,7 +47,7 @@ final class Gates {
                 for (Ring.Gate g : s.gates) {
                     BlockPos p = s.columns.get(g.columns.getFirst()).pos();
                     if (level.players().stream().noneMatch(x -> Math.hypot(x.getX() - p.getX(), x.getZ() - p.getZ()) < SEEN)) continue;
-                    swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers(level, w, p, walking));
+                    swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers(level, w, p, walking, envoys));
                 }
             }
         }
@@ -96,8 +98,8 @@ final class Gates {
      * Where everyone is that a long wall's gate would open for. Workers and
      * camps of others only come this way when there is no other, and are let past.
      */
-    private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Map<Site, List<Vec3>> known) {
-        List<Vec3> out = new ArrayList<>(cities.envoys().keySet());
+    private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
+        List<Vec3> out = new ArrayList<>(envoys);
         for (Site s : cities.sites()) {
             if (s.ruin) continue;
             for (Vec3 v : walking(s, known)) if (Math.abs(v.x - gate.getX()) < 8 && Math.abs(v.z - gate.getZ()) < 8) out.add(Double.isNaN(v.y) ? new Vec3(v.x, gate.getY(), v.z) : v);
@@ -111,7 +113,7 @@ final class Gates {
     }
 
     /** Where everyone is that a gate would open for. */
-    private List<Vec3> passers(ServerLevel level, Site s, Map<Site, List<Vec3>> known) {
+    private List<Vec3> passers(ServerLevel level, Site s, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
         List<Vec3> out = new ArrayList<>();
         CoreView.City c = cities.view().cities().get(s.city);
         double r = 0;
@@ -121,7 +123,7 @@ final class Gates {
             if (s.distanceTo(v.x, v.z) > 8 && s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
         }
         // Envoys come to talk, so they are let in and out.
-        for (Vec3 at : cities.envoys().keySet()) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
+        for (Vec3 at : envoys) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
         AABB all = new AABB(s.center).inflate(r + 12, 24, r + 12);
         for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
         for (GolemMob m : level.getEntitiesOfClass(GolemMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());

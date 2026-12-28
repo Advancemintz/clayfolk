@@ -4,6 +4,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Site;
 import dev.clayfolk.city.Soldier;
+import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.net.Packets;
 import java.util.ArrayList;
@@ -126,6 +127,7 @@ public final class DuoServer implements ModInitializer {
         settled("after Ben logged back in", c);
 
         // Real soldiers, for both to see.
+        peace(site);
         run("gamemode survival @a");
         run("effect give @a resistance infinite 4 true");
         run("effect give @a instant_health 1 4 true");
@@ -154,8 +156,16 @@ public final class DuoServer implements ModInitializer {
         same(when, "Ana", get(both.get(0)), "Ben", get(both.get(1)));
     }
 
-    /** With the game frozen, both must match the server too. */
+    /** With the game frozen, both must match the server too. What changed in the very last tick may not have been sent, so a difference has to last. */
     private void still(String when, BlockPos c) throws Exception {
+        for (int i = 0; i < 2; i++) {
+            if (look(when, c, false)) return;
+            Thread.sleep(1500);
+        }
+        look(when, c, true);
+    }
+
+    private boolean look(String when, BlockPos c, boolean last) throws Exception {
         run("tick freeze");
         Thread.sleep(700);
         List<String> truth = on(() -> {
@@ -163,10 +173,18 @@ public final class DuoServer implements ModInitializer {
             return DuoLook.around(server.overworld(), cities.shared().stream().map(Packets::read).toList(), c, cities.clock());
         });
         Clayfolk.LOG.info("DUO {}: {} soldiers, {} blocks, {} real soldiers", when, count(truth, "soldier"), count(truth, "block"), count(truth, "real"));
-        check(count(truth, "soldier") > 0 && count(truth, "block") > 0, "nothing to compare: " + when);
         long clock = cities(Cities::clock);
-        for (String name : NAMES) same(when, "the server", truth, name, ask(name, "look", c, clock));
+        List<List<String>> seen = new ArrayList<>();
+        for (String name : NAMES) seen.add(ask(name, "look", c, clock));
         run("tick unfreeze");
+        boolean fine = seen.stream().allMatch(truth::equals);
+        if (!fine && !last) {
+            Clayfolk.LOG.info("DUO not the same yet {}", when);
+            return false;
+        }
+        check(count(truth, "soldier") > 0 && count(truth, "block") > 0, "nothing to compare: " + when);
+        for (int i = 0; i < NAMES.length; i++) same(when, "the server", truth, NAMES[i], seen.get(i));
+        return true;
     }
 
     private void settled(String when, BlockPos c) throws Exception {
@@ -193,8 +211,17 @@ public final class DuoServer implements ModInitializer {
         }
     }
 
+    /** Some villages take against them and hunt them, and some are being raided. Nobody hunts a spectator, so step back until all have gone home. */
+    private void peace(Site site) throws Exception {
+        run("gamemode spectator @a");
+        until(150, () -> on(() -> server.overworld().getEntitiesOfClass(SoldierMob.class, new net.minecraft.world.phys.AABB(site.center).inflate(64),
+                m -> m.isAlive() && (m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER)).isEmpty()), "the fighters went home");
+        run("gamemode creative @a");
+    }
+
     private void strike(Site site) throws Exception {
-        for (int tries = 0; tries < 40; tries++) {
+        peace(site);
+        for (int tries = 0; tries < 100; tries++) {
             Soldier it = cities(c -> c.seen().cities().get(site.city).soldiers().stream().filter(s -> s.job() == Soldier.REST || s.job() == Soldier.RENEW).findFirst().orElse(null));
             if (it == null) {
                 Thread.sleep(500);

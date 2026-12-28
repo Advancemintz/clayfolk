@@ -364,7 +364,10 @@ public final class Cities {
         // The guards on a long wall know who their city's enemies are, however far it is.
         Set<Integer> guarding = new HashSet<>();
         for (LongWall w : save.longWalls) {
-            if (w.stretches.stream().anyMatch(l -> players.stream().anyMatch(p -> Math.hypot(p.getX() - l.from.getX(), p.getZ() - l.from.getZ()) < NEAR))) guarding.add((int) (long) w.line.getFirst());
+            // Only for someone right at a gate, as a whole city is a lot to ask about.
+            if (!w.left && w.stretches.stream().anyMatch(l -> l.columns.stream().anyMatch(g -> players.stream().anyMatch(p -> g.pos().closerToCenterThan(p.position(), 16))))) {
+                guarding.add((int) (long) w.line.getFirst());
+            }
         }
         for (CoreView.Brief b : view.all()) {
             Site s = site(b.id());
