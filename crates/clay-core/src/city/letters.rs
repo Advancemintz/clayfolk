@@ -135,7 +135,7 @@ impl City {
                 self.news.push(News::Lost { city: self.id, player: p });
             }
         }
-        if !self.marching && self.away == 0 && self.pop >= l.min_people && self.post.runner.is_none() && self.post.run_after <= now && self.rng.percent(l.run_percent) {
+        if !self.marching && self.away == 0 && self.at_hand() >= l.min_people && self.post.runner.is_none() && self.post.run_after <= now && self.rng.percent(l.run_percent) {
             self.send(Msg::Write);
         }
     }
@@ -143,7 +143,7 @@ impl City {
     // ---- Runners ----
 
     pub(super) fn run_out(&mut self, cfg: &Config, to: u32, end: Pos, topic: Topic) {
-        if self.marching || self.collapsed_at.is_some() || self.post.runner.is_some() || self.pop < 2 {
+        if self.marching || self.collapsed_at.is_some() || self.post.runner.is_some() || self.at_hand() < 2 {
             return;
         }
         self.post.run_after = self.now + cfg.letters.wait_days * cfg.world.day_ticks;
@@ -154,7 +154,7 @@ impl City {
         }
         self.at(trip.left + walk, Kind::Runner { left: trip.left });
         self.at(trip.home_at(), Kind::Runner { left: trip.left });
-        self.walk_home(&trip);
+        self.see_home(&trip);
         let letter = self.compose(to, topic);
         self.totals.letters += 1;
         self.news.push(News::Runner { city: self.id, to });

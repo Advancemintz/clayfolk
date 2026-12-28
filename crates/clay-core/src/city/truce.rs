@@ -155,7 +155,10 @@ impl City {
         if self.marching || self.mission.is_some() || self.pop < MIN_POP {
             return;
         }
-        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| self.soldiers.job[i] != Job::Dead).collect();
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !matches!(self.soldiers.job[i], Job::Dead | Job::Shut | Job::Trade | Job::Rob | Job::Run)).collect();
+        if who.len() < PARTY {
+            return;
+        }
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(PARTY);
         let walk = (distance(self.pos, end) * cfg.work.ticks_per_block).max(1) as u64;
@@ -200,12 +203,14 @@ impl City {
         }
     }
 
-    /// The city moves away while its envoys are out, and they come along.
+    /// The city moves away or ends while some are out walking, and they come along.
     pub(super) fn call_off(&mut self) {
         if let Some(m) = self.mission.take_if(|m| m.answer.is_some_and(|t| t > 0)) {
             self.lapse(m.to);
         }
         self.mission = None;
+        self.recall();
+        self.call_runner();
     }
 
     /// Nobody here heard of a truce that a rival agreed to.
@@ -282,6 +287,12 @@ impl City {
         let until = self.now + cfg.diplomacy.wary_days * cfg.world.day_ticks;
         let d = self.dealing(by);
         (d.until, d.wary_until) = (0, until);
+    }
+
+    /// Whether they have come to blows lately.
+    pub(super) fn fought(&self, cfg: &Config, with: u32) -> bool {
+        let memory = cfg.diplomacy.memory_days * cfg.world.day_ticks;
+        self.dealings.iter().any(|d| d.with == with && d.quarrel > 0 && d.quarrel + memory > self.now)
     }
 
     pub(super) fn feed_dealings(&self, add: &mut impl FnMut(i64)) {

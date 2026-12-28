@@ -27,8 +27,10 @@ pub struct CityView<'a> {
     march: Option<(Pos, u64, u64)>,
     /// number, generation, job, holding, load, start, end
     soldiers: Vec<(u32, u32, u8, u32, i64, u64, u64)>,
-    /// number, deposit, x, z, ground, pile
-    holdings: Vec<(usize, u32, i64, i64, i64, i64)>,
+    /// number, deposit, x, z, ground, pile, cut off by a rival's wall
+    holdings: Vec<(usize, u32, i64, i64, i64, i64, bool)>,
+    /// A camp on the move that will not get through.
+    blocked: bool,
     /// number, kind, health, full health, clay left when it falls
     golems: Vec<(u32, usize, i64, i64, i64)>,
     /// Diamonds in store and how many an avatar takes, and the player it looks like.
@@ -60,8 +62,9 @@ impl City {
                 .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i])).collect(),
             holdings: self.holdings.iter().enumerate().filter(|(_, h)| h.active).map(|(i, h)| {
                 let p = map.deposits[h.dep as usize].pos;
-                (i, h.dep, p.0, p.1, h.ground, h.pile)
+                (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
             }).collect(),
+            blocked: self.block.is_some(),
             golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
             gems: (self.gems, map.cfg.golems.gems),
             likeness: self.likeness.as_deref(),

@@ -66,7 +66,7 @@ impl City {
                     if h.active {
                         h.outpost -= load;
                         self.outposts += load;
-                        self.outposts_built += (h.outpost == 0) as u32;
+                        self.outposts_built += (load > 0 && h.outpost == 0) as u32;
                     } else {
                         self.stock += load;
                     }
@@ -77,7 +77,7 @@ impl City {
                 self.totals.made += cfg.clay.renew_pieces;
                 self.consider_birth(cfg);
             }
-            Job::Rest | Job::March | Job::Envoy | Job::Trade | Job::Rob | Job::Run | Job::Dead => {}
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }
@@ -138,7 +138,7 @@ impl City {
         }
 
         let nearest = |c: &City, ok: &dyn Fn(&Holding) -> bool| {
-            (0..c.holdings.len()).filter(|&h| c.holdings[h].active && ok(&c.holdings[h]))
+            (0..c.holdings.len()).filter(|&h| c.holdings[h].active && c.holdings[h].shut.is_none() && ok(&c.holdings[h]))
                 .min_by_key(|&h| c.holdings[h].dist)
         };
         let room = self.stock < self.storage(cfg);

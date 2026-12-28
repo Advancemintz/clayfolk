@@ -400,6 +400,26 @@ impl World {
                         self.post(from, self.now, Kind::Talk { to, pos });
                     }
                 }
+                Msg::Yield { by, who, roll } => {
+                    if self.cities[from as usize].collapsed_at.is_some() {
+                        continue;
+                    }
+                    if self.cities[by as usize].collapsed_at.is_some() {
+                        self.cities[from as usize].wall_gone(&self.map.cfg, who);
+                        continue;
+                    }
+                    let (a, cfg) = (&self.cities[from as usize], &self.map.cfg);
+                    let n = a.boxed_in(who);
+                    let owner = &self.cities[by as usize];
+                    // The city whose wall it is, or else the nearest of its friends with beds for them.
+                    let host = self.cities.iter().filter(|c| c.friends_with(owner) && c.id != from && c.can_hold(cfg, n))
+                        .map(|c| (c.id != by, distance(a.pos, c.pos), c.id)).min().map(|h| h.2);
+                    let joining = host.filter(|&h| n > 0 && roll < a.would_join(cfg, &self.cities[h as usize]));
+                    let guests = self.cities[from as usize].part(cfg, by, who, joining.is_some());
+                    if let (Some(to), Some(guests)) = (joining, guests) {
+                        self.post(to, self.now, Kind::Refugees(Box::new(guests)));
+                    }
+                }
                 Msg::Trade => {
                     if let Some((to, offer)) = trade::best_deal(&self.cities, &self.map.cfg, from, self.now, &booked) {
                         booked.push((from, to, offer));
@@ -427,6 +447,13 @@ impl World {
                 }
                 Msg::Send { to, kind } => self.post(to, at.max(self.now), kind),
             }
+        }
+        // Whoever left their home just now gave up their clay too, and what is
+        // still in the mail would not be saved.
+        if self.cities.iter().any(|c| !c.outbox.is_empty()) {
+            let step = self.last_step;
+            self.deliver();
+            self.last_step += step;
         }
     }
 

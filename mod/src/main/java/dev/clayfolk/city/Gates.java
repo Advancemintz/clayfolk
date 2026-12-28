@@ -95,13 +95,13 @@ final class Gates {
     }
 
     /**
-     * Where everyone is that a long wall's gate would open for. Workers and
-     * camps of others only come this way when there is no other, and are let past.
+     * Where everyone is that a long wall's gate would open for: envoys, and
+     * those who stand together with the city that built it.
      */
     private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
         List<Vec3> out = new ArrayList<>(envoys);
         for (Site s : cities.sites()) {
-            if (s.ruin) continue;
+            if (s.ruin || !cities.friends(s.city, w.owner())) continue;
             for (Vec3 v : walking(s, known)) if (Math.abs(v.x - gate.getX()) < 8 && Math.abs(v.z - gate.getZ()) < 8) out.add(Double.isNaN(v.y) ? new Vec3(v.x, gate.getY(), v.z) : v);
         }
         AABB near = new AABB(gate).inflate(8);

@@ -25,7 +25,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
+                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
         /** Visible pieces for each piece of clay in the buildings. */
         double perClay() {
             long clay = buildings + damage;
@@ -38,7 +38,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record March(long fromX, long fromZ, long start, long end) {}
 
-    public record Holding(int index, int deposit, long x, long z, long ground, long pile) {}
+    /** {@code shut} if a rival's wall has cut it off. */
+    public record Holding(int index, int deposit, long x, long z, long ground, long pile, boolean shut) {}
 
     /**
      * What there is for an avatar: diamonds in store and how many it takes, whom it looks like ("" for nobody), and
@@ -156,7 +157,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Holding> holdings = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("holdings")) {
             JsonArray a = e.getAsJsonArray();
-            holdings.add(new Holding(i(a, 0), i(a, 1), l(a, 2), l(a, 3), l(a, 4), l(a, 5)));
+            holdings.add(new Holding(i(a, 0), i(a, 1), l(a, 2), l(a, 3), l(a, 4), l(a, 5), a.get(6).getAsBoolean()));
         }
         List<Golem> golems = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("golems")) {
@@ -188,7 +189,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (Marvel m : Marvel.values()) if (m.good.equals(rare.get(0).getAsString())) treasure = new Treasure(m, i(rare, 1), i(rare, 2));
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
-                o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
+                o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure);
     }
 

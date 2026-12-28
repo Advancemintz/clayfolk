@@ -16,7 +16,7 @@ section!(Config {
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg,
-    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders,
+    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -121,6 +121,26 @@ impl Default for Walls {
 }
 
 // How raiders get past walls. This section may be left out of the file too.
+section!(Boxed {
+    patience_ticks: u64, retry_days: u64, stubborn_percent: i64, hungry_percent: i64, outnumbered_percent: i64, grudge_percent: i64,
+});
+
+impl Default for Boxed {
+    fn default() -> Self {
+        Boxed {
+            patience_ticks: 12_000, // half a day for somebody to let them out
+            retry_days: 10,         // before they claim a deposit again that was behind a wall
+            // How likely they are to join rather than die: 100, less this for each point of their faction's `stubborn`,
+            stubborn_percent: 12,
+            // more if they are hungry, or facing at least twice as many,
+            hungry_percent: 20,
+            outnumbered_percent: 10,
+            // and less if the two cities have fought lately. With a truce they always join.
+            grudge_percent: 20,
+        }
+    }
+}
+
 section!(Siege {
     ways: [i64; 4], backstab_percent: i64, fooled_percent: i64, friend_percent: i64, wise_days: u64,
 });
@@ -342,6 +362,7 @@ impl Config {
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
+            (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),

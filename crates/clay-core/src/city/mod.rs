@@ -1,5 +1,6 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
+pub mod boxed;
 mod giants;
 pub mod goods;
 pub mod golems;
@@ -73,6 +74,8 @@ pub enum Kind {
     Betrayed { by: u32 },
     /// Their envoys never brought the news home, so only what was agreed before still holds.
     Lapsed { with: u32, until: u64 },
+    /// Those shut in at this holding have waited long enough.
+    Fate { holding: u32 },
     /// Someone to trade with, and what for.
     Deal { to: u32, pos: Pos, offer: Offer },
     /// The caravan that left then has arrived, there or back.
@@ -169,6 +172,8 @@ pub enum Msg {
     Merge { to: u32 },
     /// Someone to talk peace with that rival.
     Envoy { to: u32 },
+    /// Boxed in by that city: whether they join its people or die. `roll` is from 0 to 99.
+    Yield { by: u32, who: boxed::Caught, roll: i64 },
     /// Looking for someone to trade with.
     Trade,
     /// Looking for a caravan to rob.
@@ -189,6 +194,8 @@ pub enum Job {
     Build,
     Renew,
     Envoy,
+    /// Behind a rival's wall, with no way home.
+    Shut,
     Trade,
     Rob,
     Run,
@@ -209,9 +216,9 @@ struct Soldiers {
 }
 
 /// Older saves knew fewer jobs.
-fn tally<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[i64; 12], D::Error> {
+fn tally<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[i64; 13], D::Error> {
     let mut v = Vec::<i64>::deserialize(d)?;
-    v.resize(12, 0);
+    v.resize(13, 0);
     Ok(v.try_into().expect("one for each"))
 }
 
@@ -229,6 +236,8 @@ struct Holding {
     /// Outpost clay still needed before work can start.
     outpost: i64,
     outpost_reserved: i64,
+    #[serde(default)]
+    shut: Option<boxed::Shut>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -271,6 +280,11 @@ pub struct Totals {
     /// By this city.
     #[serde(default)]
     pub truces_broken: u32,
+    /// Boxed in by a rival's wall, and joined them or died.
+    #[serde(default)]
+    pub gave_up: u32,
+    #[serde(default)]
+    pub shut_in: u32,
     #[serde(default)]
     pub caravans: u32,
     /// Caravans that came home with what they went for.
@@ -312,7 +326,7 @@ pub struct City {
     births: i64,
     away: i64,
     #[serde(deserialize_with = "tally")]
-    jobs: [i64; 12],
+    jobs: [i64; 13],
     stock: i64,
     carried: i64,
     buildings: i64,
@@ -399,6 +413,9 @@ pub struct City {
     dealings: Vec<Dealing>,
     #[serde(default)]
     mission: Option<Mission>,
+    /// The march will not get to where it was going.
+    #[serde(default)]
+    block: Option<boxed::Block>,
     #[serde(default)]
     trade: Trading,
     #[serde(default)]
@@ -416,13 +433,13 @@ impl City {
             id, faction, pos, stage: 0, peak_stage: 0, peak_at: now, founded_at: now, reached: [Some(now), None, None, None, None], collapsed_at: None,
             totals: Totals::default(), outbox: Vec::new(), handled: 0, rng,
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
-            pop: 0, births: 0, away: 0, jobs: [0; 12], stock,
+            pop: 0, births: 0, away: 0, jobs: [0; 13], stock,
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, trade: Trading::default(), post: Post::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -441,7 +458,7 @@ impl City {
         for dist in [50, 90, 140] {
             self.holdings.push(Holding {
                 dep: 0, active: true, ground: 1 << 40, pile: 0, dig_reserved: 0,
-                haul_reserved: 0, dist, outpost: 0, outpost_reserved: 0,
+                haul_reserved: 0, dist, outpost: 0, outpost_reserved: 0, shut: None,
             });
         }
     }
@@ -544,6 +561,7 @@ impl City {
                 Kind::Mission { left } => self.mission_due(left),
                 Kind::Lapsed { with, until } => self.lapsed(with, until),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
+                Kind::Fate { holding } => self.fate(holding as usize),
                 Kind::Deal { to, pos, offer } => self.trade_with(&map.cfg, to, pos, offer),
                 Kind::Caravan { left } => self.caravan_due(left),
                 Kind::Market(m) => self.market(&map.cfg, *m),
@@ -626,8 +644,8 @@ impl City {
 
     fn remove_random(&mut self) {
         debug_assert!(self.pop > 0);
-        // Travellers are far away from whatever happens here.
-        let out = [Job::Envoy, Job::Trade, Job::Rob, Job::Run];
+        // Travellers, and those shut in behind a wall, are far away from whatever happens here.
+        let out = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run];
         let others = self.pop > out.iter().map(|j| self.jobs[*j as usize]).sum();
         loop {
             let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
@@ -646,7 +664,7 @@ impl City {
         let far = dist > map.cfg.outposts.distance;
         self.holdings.push(Holding {
             dep, active: true, ground: pieces, pile: 0, dig_reserved: 0, haul_reserved: 0, dist,
-            outpost: if far { map.cfg.outposts.pieces } else { 0 }, outpost_reserved: 0,
+            outpost: if far { map.cfg.outposts.pieces } else { 0 }, outpost_reserved: 0, shut: None,
         });
         self.deposits_claimed += 1;
         self.known.retain(|k| k.dep != dep);
@@ -654,6 +672,7 @@ impl City {
 
     /// Stops working a holding and returns the clay left in it.
     fn close_holding(&mut self, h: usize) -> i64 {
+        self.hurry_fate(h);
         let h = &mut self.holdings[h];
         h.active = false;
         std::mem::take(&mut h.ground) + std::mem::take(&mut h.pile)
@@ -733,6 +752,9 @@ impl City {
             add(h.dep as i64);
             add(h.ground);
             add(h.pile);
+            if let Some(s) = h.shut {
+                add(s.until as i64);
+            }
         }
         for i in 0..self.soldiers.job.len() {
             add(self.soldiers.job[i] as i64);
@@ -748,10 +770,11 @@ impl City {
         self.upkeep(cfg, self.pop, cfg.clay.reserve_days)
     }
     fn held_clay(&self) -> i64 {
-        self.holdings.iter().map(|h| h.ground + h.pile).sum()
+        self.holdings.iter().filter(|h| h.shut.is_none()).map(|h| h.ground + h.pile).sum()
     }
+    /// Those they can get to.
     fn active_holdings(&self) -> usize {
-        self.holdings.iter().filter(|h| h.active).count()
+        self.holdings.iter().filter(|h| h.active && h.shut.is_none()).count()
     }
     fn storage(&self, cfg: &Config) -> i64 {
         (cfg.stages.storage_blocks[self.stage] + self.districts as i64 * cfg.districts.storage_blocks) * 64

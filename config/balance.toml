@@ -216,6 +216,39 @@ sight_percent = 150          # of how far others scout, from a lighthouse
 train_percent = 115          # of their skill, with a colosseum
 peace_percent = 30           # more ready to make peace, with a library
 
+# Caravans between cities, and robbers on the road.
+[trade]
+min_people = 15
+party = 3
+reach = 2500          # blocks they will walk
+wait_days = 3         # between caravans from one city
+stay_ticks = 400      # at the market
+load_blocks = 3       # of clay, or as much of something else as that buys
+least_pieces = 32     # not worth the walk for less
+# What one block of clay buys: pieces of stone and wood, gunpowder, glowstone, books, gold and copper.
+per_block = [512, 512, 4, 1, 1, 1, 1]
+find_percent = 250    # pieces of stone or wood each day, per 100 people
+most_common = 2048    # of it in store
+rare_days = 6         # to come across something rare, on average
+most_rare = 8
+keep_percent = 35     # of a full store is not for sale
+want_percent = 80     # of a full store, below which they buy clay
+rob_percent = 30      # of raid_percent, the chance a day to look for a caravan
+rob_reach = 800
+rob_gap = 60          # from either city
+rob_party = 6
+rob_party_percent = 15
+rob_wait_days = 5
+
+# People shut in behind a rival's wall join the people whose wall it is, or die.
+[boxed]
+patience_ticks = 12000       # half a day for somebody to let them out
+retry_days = 10              # before they claim a deposit again that was behind a wall
+stubborn_percent = 12        # less likely to join, for each point of `stubborn`
+hungry_percent = 20
+outnumbered_percent = 10
+grudge_percent = 20
+
 [[factions]]
 name = "Brick"
 raid_percent = 50
