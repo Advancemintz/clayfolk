@@ -52,6 +52,11 @@ public final class Site {
             return done >= blueprint().parts().size();
         }
 
+        Scene.Door door() {
+            List<net.minecraft.world.phys.Vec3> way = blueprint().way().stream().map(p -> blueprint().turned(p, turns).scale(0.25).add(corner.getX(), corner.getY(), corner.getZ())).toList();
+            return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
+        }
+
         /** Drawings and statues, which cost the city no clay. */
         boolean art() {
             return plan.startsWith("mural") || plan.equals(Builder.STATUE);
