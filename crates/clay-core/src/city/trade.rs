@@ -268,7 +268,7 @@ impl City {
         }
     }
 
-    fn keep(&mut self, l: Load) {
+    pub(super) fn keep(&mut self, l: Load) {
         match (l.good, l.good.rare()) {
             (_, Some(g)) => _ = self.goods.add(g, l.n),
             (Ware::Stone, _) => self.trade.stone += l.n,
@@ -350,7 +350,7 @@ impl City {
 
     /// Some leave their work and set out together, those at rest first.
     fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
-        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob];
+        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Post, Job::Foray];
         let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !busy.contains(&self.soldiers.job[i])).collect();
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(n);
@@ -371,7 +371,7 @@ impl City {
         }
     }
 
-    fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
+    pub(super) fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
         w.party.iter().copied().filter(|&(i, g)| self.has(i, g) && self.soldiers.job[i as usize] == job).collect()
     }
 
@@ -392,6 +392,9 @@ impl City {
         if !self.has(i, generation) {
             return 0;
         }
+        if let Some(clay) = self.drop_loot(i) {
+            return clay;
+        }
         let Some(l) = self.bundle(i) else { return 0 };
         let trade = self.soldiers.job[i as usize] == Job::Trade;
         let t = &mut self.trade;
@@ -410,7 +413,7 @@ impl City {
     }
 
     /// Lost on the road, for good.
-    fn spill(&mut self, l: Load) {
+    pub(super) fn spill(&mut self, l: Load) {
         self.totals.ruins += l.clay();
     }
 

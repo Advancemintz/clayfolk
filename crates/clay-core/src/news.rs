@@ -38,6 +38,10 @@ pub enum News {
     Traded { city: u32, with: u32, got: Load },
     /// Robbers attacked this city's caravan there. `won` if they got the load.
     Robbed { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
+    /// People moved into a new outpost of this city.
+    Outpost { city: u32, ware: crate::city::trade::Ware, x: i64, z: i64 },
+    /// Raiders attacked an outpost of this city. `won` if they plundered it.
+    Plundered { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
     /// Turned a rival's envoys away.
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay
