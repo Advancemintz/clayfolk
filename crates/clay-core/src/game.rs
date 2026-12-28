@@ -64,6 +64,8 @@ pub enum Act {
     /// A player gives them a tool that is good for so many more blocks, or wants it back.
     Lend { city: u32, gear: Gear, left: i64 },
     TakeBack { city: u32, gear: Gear, player: String },
+    /// People leave their work at home for a moment, until there are this many.
+    Call { city: u32, count: usize, ticks: u64 },
     /// Tools of theirs that someone brought them.
     Tools { city: u32, tool: Tool, count: i64 },
     /// For trying things out: a city starts on its wonder, or has it at once.
@@ -313,6 +315,13 @@ impl World {
                     self.cities[a].wind(now);
                     self.cities[a].prepare(&self.map.cfg, to, dep, Reason::Riches, goal, days.min(30));
                     self.deliver();
+                }
+            }
+            Act::Call { city, count, ticks } => {
+                let until = self.now + ticks;
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wind(until - ticks);
+                    self.cities[c].call_up(count, until);
                 }
             }
             Act::Stand { city } => {

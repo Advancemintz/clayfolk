@@ -14,19 +14,19 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs) {
+                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
                  Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null, List.of());
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null, List.of(), null);
     }
 
     Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
           Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, List.of());
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, List.of(), null);
     }
 
     /** A full-size tool: its kind, the item, and where they go with it. Null if that is anywhere. */
@@ -145,6 +145,11 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     public Pose pose(Soldier s, long now) {
+        Pose p = usual(s, now);
+        return buckets == null || now >= hiddenFrom && now < hiddenUntil ? p : buckets.pose(s, p, now);
+    }
+
+    private Pose usual(Soldier s, long now) {
         Home home = home(s);
         double cx = home.fire.getX() + 0.5, cy = home.fire.getY(), cz = home.fire.getZ() + 0.5;
         double t = Math.clamp((now - s.since()) / (double) Math.max(1, s.until() - s.since()), 0, 1);
@@ -386,6 +391,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             b.writeBoolean(g.goal != null);
             if (g.goal != null) vec(b, g.goal);
         }
+        b.writeBoolean(buckets != null);
+        if (buckets != null) buckets.write(b);
     }
 
     public static Scene read(FriendlyByteBuf b) {
@@ -413,7 +420,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean march = b.readBoolean();
         return new Scene(city, faction, stage, center, from, until, raining, work, wall, homes, routes,
                 march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0, Around.read(b),
-                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null, bigs(b));
+                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null, bigs(b), b.readBoolean() ? BucketLine.read(b) : null);
     }
 
     private static List<Big> bigs(FriendlyByteBuf b) {

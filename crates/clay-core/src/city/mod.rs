@@ -1,6 +1,7 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 pub mod boxed;
+mod callup;
 pub mod campaign;
 mod giants;
 pub mod gear;
@@ -585,7 +586,7 @@ impl City {
             self.handled += 1;
             match e.kind {
                 Kind::Soldier { i, generation } => {
-                    if self.soldiers.generation[i as usize] == generation {
+                    if self.soldiers.generation[i as usize] == generation && !self.stays(i as usize) {
                         self.finish_job(map, i as usize);
                     }
                 }
@@ -707,6 +708,7 @@ impl City {
                     None => self.build_reserved -= load,
                 }
             }
+            Job::Rest => self.soldiers.target[i] = u32::MAX, // whoever was called is no longer
             _ => {}
         }
         self.put_back(i);

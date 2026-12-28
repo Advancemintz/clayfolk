@@ -33,7 +33,7 @@ public final class LoanTests {
         BlockPos fire = new BlockPos(100, 64, 100);
         Route way = new Route(List.of(new Vec3(100, 64, 100), new Vec3(130, 64, 100)), true, true);
         Scene s = new Scene(1, 0, 1, fire, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(fire, Scene.Home.HERE, List.of())), Map.of(0, way), null, 0, 0, Around.NOTHING, null,
-                List.of(new Scene.Big(0, 5, null), new Scene.Big(1, 6, new Vec3(100, 64, 80)), new Scene.Big(2, 7, null)));
+                List.of(new Scene.Big(0, 5, null), new Scene.Big(1, 6, new Vec3(100, 64, 80)), new Scene.Big(2, 7, null)), null);
         var body = dev.clayfolk.net.Packets.read(dev.clayfolk.net.Packets.write(s, List.of(carrier(2, 1))));
         test.assertTrue(body.scene().bigs().equals(s.bigs()) && body.soldiers().equals(List.of(carrier(2, 1))), "changed on the way: " + body.scene().bigs());
         for (int kind = 0; kind < 3; kind++) {
