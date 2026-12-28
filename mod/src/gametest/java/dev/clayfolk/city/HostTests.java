@@ -79,6 +79,30 @@ public final class HostTests {
         });
     }
 
+    /** Paths may end a block early, so from anywhere near they must still walk the rest. */
+    @GameTest(maxTicks = 400)
+    public void theyWalkTheLastStep(GameTestHelper test) {
+        BlockPos at = WallTests.country(test, 8800, 13_600, 48);
+        List<SoldierMob> all = new java.util.ArrayList<>();
+        Director d = new Director(Clayfolk.cities());
+        WallTests.ready(test, at, 40, () -> {
+            for (int i = 0; i < 64; i++) {
+                Vec3 post = Vec3.atBottomCenterOf(at).add((i % 8 - 4) * 8 + (i % 5) * 0.2, 0, (i / 8 - 4) * 8 + (i % 3) * 0.3);
+                double a = i * 2.4, far = 2.01 + (i % 6) * 0.1;
+                SoldierMob m = d.fighter(post.add(Math.cos(a) * far, 0, Math.sin(a) * far), RIVAL, SoldierMob.Role.WARRIOR, 8, Siege.RAIDERS, 4000);
+                m.holds = true;
+                m.post = post;
+                all.add(m);
+            }
+            test.runAfterDelay(100, () -> {
+                List<String> late = all.stream().filter(m -> m.position().distanceTo(m.post) >= 0.7).map(m -> m.position().subtract(m.post).toString()).toList();
+                all.forEach(SoldierMob::discard);
+                test.assertTrue(late.isEmpty(), late.size() + " stopped before their places: " + late);
+                test.succeed();
+            });
+        });
+    }
+
     @GameTest(maxTicks = 900)
     public void anArmyWaitsBeforeAWall(GameTestHelper test) {
         waits(test, 6000, true);
