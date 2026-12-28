@@ -38,6 +38,8 @@ pub enum News {
     },
     /// A great city began on its avatar. `like` is the player it is to look like.
     Shaping { city: u32, like: Option<String> },
+    /// A great city began or finished its wonder.
+    Wonder { city: u32, wonder: crate::city::wonder::Marvel, finished: bool },
     /// An avatar fell, at home or away.
     AvatarFell { city: u32 },
     /// A golem of this kind was finished.

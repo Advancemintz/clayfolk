@@ -90,7 +90,7 @@ final class Roads {
             return;
         }
         for (Site.Building b : s.buildings) {
-            if (!b.finished() || b.art() || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
+            if (!b.finished() || b.art() && !b.wonder() || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
             s.streets.add(new Road(b.corner, street(level, s, b), tier));
             return;
         }
@@ -172,7 +172,7 @@ final class Roads {
             double least = REACH;
             for (CoreView.Brief o : there) {
                 double d = Math.hypot(o.x() - a.x(), o.z() - a.z());
-                if (o != a && o.faction() == a.faction() && d < least) {
+                if (o != a && o.friend(a) && d < least) {
                     least = d;
                     b = o;
                 }
@@ -243,7 +243,7 @@ final class Roads {
         List<Long> line = List.of((long) l.a.id(), (long) l.b.id(), l.a.x(), l.a.z(), l.b.x(), l.b.z(), (long) l.a.faction());
         // Whoever holds it now, it is the same road.
         for (Highway h : built) if (h.line.subList(0, 6).equals(line.subList(0, 6))) return h;
-        if (l.a.faction() != l.b.faction()) {
+        if (!l.a.friend(l.b)) {
             line = new ArrayList<>(line);
             line.add(1L);
         }

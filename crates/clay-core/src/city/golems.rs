@@ -147,7 +147,7 @@ impl City {
     }
 
     fn may_shape_avatar(&self, cfg: &Config) -> bool {
-        self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after
+        self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
     }
 
     /// Once a day. A great city that wants an avatar comes across a diamond

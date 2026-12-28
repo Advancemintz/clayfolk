@@ -74,12 +74,12 @@ final class Repair {
         return lost;
     }
 
-    private static Cell cell(Site.Building b, int part) {
+    static Cell cell(Site.Building b, int part) {
         return Builder.cell(b, b.blueprint().turned(b.blueprint().parts().get(part), b.turns));
     }
 
     /** Whether a piece is gone and there is room for it. Whatever a player put there instead stays. */
-    private static boolean missing(ServerLevel level, Cell c) {
+    static boolean missing(ServerLevel level, Cell c) {
         BlockState s = level.getBlockState(c.block());
         if (s.is(MiniContent.MINI_BLOCK) && !Road.is(s)) {
             return level.getBlockEntity(c.block()) instanceof MiniBlockEntity m && m.grid().get(c.x(), c.y(), c.z()) == null;
@@ -87,15 +87,21 @@ final class Repair {
         return Builder.free(level, c.block());
     }
 
-    /** Checks one building, and returns the clay that new gaps are worth. */
-    private static int look(ServerLevel level, Site site, Site.Building b, double per) {
-        if (!Builder.loaded(level, b)) return 0;
+    /** Notes what is missing from one building, and returns how many pieces that nobody knew of. */
+    static int gone(ServerLevel level, Site.Building b) {
         int found = 0;
         for (int i = 0; i < b.done; i++) {
             boolean gone = missing(level, cell(b, i));
             if (!gone) b.gaps.remove(i); // someone put it back
             else if (b.gaps.add(i)) found++;
         }
+        return found;
+    }
+
+    /** Checks one building, and returns the clay that new gaps are worth. */
+    private static int look(ServerLevel level, Site site, Site.Building b, double per) {
+        if (b.wonder() || !Builder.loaded(level, b)) return 0;
+        int found = gone(level, b);
         if (found == 0 || free(b)) return 0;
         site.loose += found;
         int clay = (int) (site.loose / per);
@@ -109,7 +115,7 @@ final class Repair {
         for (Site.Building b : site.buildings) if (!free(b)) gaps += b.gaps.size();
         long ready = gaps - owed;
         for (Site.Building b : site.buildings) {
-            if (b.gaps.isEmpty() || ready <= 0 && !free(b) || !Builder.loaded(level, b)) continue;
+            if (b.gaps.isEmpty() || b.wonder() || ready <= 0 && !free(b) || !Builder.loaded(level, b)) continue;
             // Faster if it was paid for long ago, while nobody was here to see.
             int n = ready > 400 ? 16 : ready > 60 ? 4 : 1;
             if (b.gaps.size() == b.done) Builder.footing(level, site, b);
@@ -144,18 +150,23 @@ final class Repair {
             // Mostly from the top.
             float r = random.nextFloat();
             int part = up.remove(up.size() - 1 - (int) (up.size() * r * r));
-            Cell c = cell(b, part);
-            if (k == 0) {
-                BlockState look = level.getBlockEntity(c.block()) instanceof MiniBlockEntity m && m.grid().get(c.x(), c.y(), c.z()) != null
-                        ? m.grid().get(c.x(), c.y(), c.z()).material().defaultBlockState() : Blocks.CLAY.defaultBlockState();
-                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, look), c.block().getX() + 0.5, c.block().getY() + 0.5, c.block().getZ() + 0.5,
-                        20, 0.4, 0.3, 0.4, 0.05);
-                level.sendParticles(ParticleTypes.LARGE_SMOKE, c.block().getX() + 0.5, c.block().getY() + 0.8, c.block().getZ() + 0.5, 3, 0.3, 0.2, 0.3, 0.01);
-                look.getSounds(level).breakSound().ifPresent(x -> level.playSound(null, c.block(), x, SoundSource.BLOCKS, 0.5f, 1.4f));
-            }
-            Builder.remove(level, c);
-            b.gaps.add(part);
+            strike(level, b, part, k == 0);
             site.razed--;
         }
+    }
+
+    /** Knocks out one piece, with dust and noise if {@code seen}. */
+    static void strike(ServerLevel level, Site.Building b, int part, boolean seen) {
+        Cell c = cell(b, part);
+        if (seen) {
+            BlockState look = level.getBlockEntity(c.block()) instanceof MiniBlockEntity m && m.grid().get(c.x(), c.y(), c.z()) != null
+                    ? m.grid().get(c.x(), c.y(), c.z()).material().defaultBlockState() : Blocks.CLAY.defaultBlockState();
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, look), c.block().getX() + 0.5, c.block().getY() + 0.5, c.block().getZ() + 0.5,
+                    20, 0.4, 0.3, 0.4, 0.05);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, c.block().getX() + 0.5, c.block().getY() + 0.8, c.block().getZ() + 0.5, 3, 0.3, 0.2, 0.3, 0.01);
+            look.getSounds(level).breakSound().ifPresent(x -> level.playSound(null, c.block(), x, SoundSource.BLOCKS, 0.5f, 1.4f));
+        }
+        Builder.remove(level, c);
+        b.gaps.add(part);
     }
 }

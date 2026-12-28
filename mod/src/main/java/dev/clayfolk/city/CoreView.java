@@ -12,10 +12,20 @@ import java.util.Map;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<JsonObject> news) {
-    public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
+    /** {@code liege} is the city it answers to, which may be itself. */
+    public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
+        public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
+            this(id, faction, x, z, stage, people, alive, id);
+        }
+
+        /** Whether they stand together. Everything that treats cities as friends or rivals asks this. */
+        public boolean friend(Brief o) {
+            return faction == o.faction || liege == o.liege;
+        }
+    }
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems) {
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
         /** Visible pieces for each piece of clay in the buildings. */
         double perClay() {
             long clay = buildings + damage;
@@ -46,6 +56,16 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             return Math.clamp((now - since) / (double) Math.max(1, until - since), 0, 1);
         }
     }
+
+    /** The great building of a great city, begun or finished: clay in it, and clay in a whole one. */
+    public record Wonder(Marvel kind, long clay, long most, boolean finished) {
+        public int percent() {
+            return (int) (clay * 100 / Math.max(1, most));
+        }
+    }
+
+    /** The rare thing its wonder takes: which wonder, how many of it there are, and how many it takes. */
+    public record Treasure(Marvel kind, int have, int need) {}
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
     public record Golem(int id, int kind, int health, int most, int remains) {}
@@ -84,7 +104,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Brief> all = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("all")) {
             JsonArray a = e.getAsJsonArray();
-            all.add(new Brief(i(a, 0), i(a, 1), l(a, 2), l(a, 3), i(a, 4), i(a, 5), a.get(6).getAsBoolean()));
+            all.add(new Brief(i(a, 0), i(a, 1), l(a, 2), l(a, 3), i(a, 4), i(a, 5), a.get(6).getAsBoolean(), i(a, 7)));
         }
         Map<Integer, City> cities = new HashMap<>();
         for (JsonElement e : o.getAsJsonArray("cities")) {
@@ -157,10 +177,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         boolean avatar = making != null && i(making, 0) == GolemMob.Kind.AVATAR.ordinal();
         JsonElement like = o.get("likeness");
         Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0);
+        Wonder wonder = null;
+        if (!o.get("wonder").isJsonNull()) {
+            JsonArray a = o.getAsJsonArray("wonder");
+            wonder = new Wonder(Marvel.named(a.get(0).getAsString()), l(a, 1), l(a, 2), a.get(3).getAsBoolean());
+        }
+        JsonArray rare = o.getAsJsonArray("treasure");
+        Treasure treasure = null;
+        for (Marvel m : Marvel.values()) if (m.good.equals(rare.get(0).getAsString())) treasure = new Treasure(m, i(rare, 1), i(rare, 2));
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept);
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure);
     }
 
     private static int i(JsonArray a, int i) {

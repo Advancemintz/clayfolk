@@ -218,10 +218,23 @@ fn the_game_can_see_them() {
     assert!(news.contains(&serde_json::json!({"kind": "golem", "city": 0, "golem": 0})), "{news:?}");
 }
 
+/// The newer sections of the balance file say what already applies without them, so nobody tunes a number that is not used.
+#[test]
+fn the_balance_file_matches_the_defaults() {
+    let mut old: toml::Table = toml::from_str(BALANCE).unwrap();
+    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders"] {
+        assert!(old.remove(section).is_some(), "no [{section}]");
+    }
+    let old = Config::parse(&toml::to_string(&old).unwrap()).unwrap();
+    assert_eq!(format!("{old:?}"), format!("{:?}", Config::parse(BALANCE).unwrap()));
+}
+
 /// The balance file may set these numbers, or leave the section out.
 #[test]
 fn the_balance_section_is_optional() {
-    let plain = BALANCE.split("[golems]").next().unwrap();
+    let (before, rest) = BALANCE.split_once("[golems]").unwrap();
+    let after = &rest[rest.find("\n[").unwrap()..];
+    let plain = &format!("{before}{after}");
     assert_eq!(Config::parse(plain).unwrap().golems.cost_blocks, [8, 40, 100]);
     let section = |health: &str| {
         format!("{plain}\n[golems]\ncost_blocks = [9, 41, 100]\nhealth = {health}\nstrength = [6, 25, 35]\nstage = [3, 4, 4]\nmost = [2, 1, 1]\ndays = [1, 3, 12]\nmend_percent = 20\nwar_percent = 8\ngems = 8\ngem_days = 4\navatar_rest_days = 30\navatar_haul_blocks = 4\navatar_known_trust = 30\n")

@@ -108,6 +108,21 @@ People climb up one by one at dusk and come down in the morning, and a few stay 
 - It never breaks blocks. You can knock pieces off the statue, but they are put back, and the city minds.
 - A city that loses its avatar waits 30 days before starting another, and needs the clay and diamonds again. Raiders who win while one is being shaped set it back 3 days.
 
+**Every great city also builds one wonder.** It goes up in the open over about 20 days, takes 160 clay blocks, and needs 16 of a rare thing. The city comes across one every two days or so. You can hurry it by giving some at the fire (crouch to give a whole stack).
+
+| Faction | Wonder | Needs | What it does once finished |
+|---|---|---|---|
+| Brick | Great Bell | Copper ingots | Rings when raiders come, so more people defend the city |
+| Terracotta | Lighthouse | Glowstone dust | Its scouts look farther. At night its beam shows you the way from up to 400 blocks |
+| Mud | Colosseum | Gold ingots | Better fighters. By day two of them fight for practice while you watch |
+| Porcelain | Library | Books | Readier to make peace. Use an empty book on it for a copy of the chronicle of your world |
+
+![The four wonders](docs/images/wonders.png)
+
+- A city works on its avatar or its wonder, never on both at once.
+- Raiders who win knock some of it down, and so can you. It gets mended. With less than half of it standing it stops working.
+- The chronicle tells of towns and cities, raids, truces, avatars and wonders, starting from this version.
+
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
 Every city keeps an eye on how it is doing. Its fire shows its health, made up of five scores: people, clay in store, clay it can still dig, homes, and safety since the last lost raid. Once a day it picks a plan from them:
@@ -153,6 +168,7 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse) or `guests` to choose how they get in |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute, golem or avatar>` | Has the nearest camp raise a clay giant |
+| `/clayfolk wonder` | Gives the nearest camp its finished wonder. Add `start` to have it begin instead |
 | `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
 | `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
@@ -245,6 +261,7 @@ Measured on a 4-core Intel Xeon at 2.10 GHz.
 - The same worlds before truces and envoys were added also had 4.7 great cities on day 400, as did 24 others (4.8).
 - There were 372 raids per world in 400 days, 226 of them won.
 - Run again with avatars: 9 of the 12 worlds had one by day 400, the first typically on day 196, and about 2 per world. None of them fell. Great cities were about as common as before (4.4 per world on day 400).
+- Run again with wonders: 8 of the 12 worlds had a finished one by day 400, the first typically on day 265, and 1.5 per world. Great cities stayed as common (4.6 per world), and avatars went from 2.3 to 1.9.
 
 To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
 

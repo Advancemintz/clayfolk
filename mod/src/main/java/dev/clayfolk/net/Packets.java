@@ -66,10 +66,10 @@ public final class Packets {
         }
     }
 
-    /** Opens the city screen. {@code jobs} counts resting, digging, hauling, building and out scouting. {@code golems} lists the kinds at home. {@code built} is in percent. {@code shaping} is how far along an avatar is in percent, or -1, and {@code gems} the diamonds kept for one. {@code health} is overall, then people, food, supply, homes and safety. */
+    /** Opens the city screen. {@code jobs} counts resting, digging, hauling, building and out scouting. {@code golems} lists the kinds at home. {@code built} is in percent. {@code shaping} is how far along an avatar is in percent, or -1, and {@code gems} the diamonds kept for one. {@code wonder} is the kind of its wonder or "", {@code raised} how much of it stands in percent or -1, {@code whole} whether it was ever finished, and {@code rare} what is kept for it. {@code health} is overall, then people, food, supply, homes and safety. */
     public record Card(String name, int faction, int stage, int people, int clayBlocks, int pieces, String theory, String approach,
                        int trust, List<Integer> jobs, List<Integer> golems, int wall, int built, String plan, List<Integer> health, List<String> truces,
-                       int shaping, int gems, int needed) implements CustomPacketPayload {
+                       int shaping, int gems, int needed, String wonder, int raised, boolean whole, int rare, int rareNeeded) implements CustomPacketPayload {
         public static final Type<Card> TYPE = new Type<>(MiniContent.id("card"));
         static final StreamCodec<RegistryFriendlyByteBuf, Card> CODEC = StreamCodec.of((b, p) -> {
             b.writeUtf(p.name);
@@ -95,9 +95,14 @@ public final class Packets {
             b.writeByte(p.shaping);
             b.writeVarInt(p.gems);
             b.writeVarInt(p.needed);
+            b.writeUtf(p.wonder);
+            b.writeByte(p.raised);
+            b.writeBoolean(p.whole);
+            b.writeVarInt(p.rare);
+            b.writeVarInt(p.rareNeeded);
         }, b -> new Card(b.readUtf(), b.readByte(), b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readUtf(), b.readInt(),
                 list(b, FriendlyByteBuf::readVarInt), list(b, FriendlyByteBuf::readVarInt), b.readByte(), b.readByte(), b.readUtf(), list(b, FriendlyByteBuf::readVarInt), list(b, FriendlyByteBuf::readUtf),
-                b.readByte(), b.readVarInt(), b.readVarInt()));
+                b.readByte(), b.readVarInt(), b.readVarInt(), b.readUtf(), b.readByte(), b.readBoolean(), b.readVarInt(), b.readVarInt()));
 
         @Override
         public Type<Card> type() {
