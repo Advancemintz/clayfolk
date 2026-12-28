@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, tools::{self, Tool}, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -69,6 +69,11 @@ pub enum Act {
     Gems { city: u32, count: i64 },
     /// Something other than clay, stone and wood handed over.
     Goods { city: u32, good: Good, count: i64 },
+    /// A player gives them a tool that is good for so many more blocks, or wants it back.
+    Lend { city: u32, gear: Gear, left: i64 },
+    TakeBack { city: u32, gear: Gear, player: String },
+    /// People leave their work at home for a moment, until there are this many.
+    Call { city: u32, count: usize, ticks: u64 },
     /// Tools of theirs that someone brought them.
     Tools { city: u32, tool: Tool, count: i64 },
     /// For trying things out: a city starts on its wonder, or has it at once.
@@ -285,6 +290,7 @@ impl World {
                     self.cities[c].totals.fallen += body - dropped;
                     self.arrived -= dropped;
                 }
+                self.deliver(); // in case something big fell with them
             }
             Act::Grab { city, soldier, generation } => {
                 if let Some(c) = self.living(city) {
@@ -294,6 +300,7 @@ impl World {
                 if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
                     self.arrived -= body;
                 }
+                self.deliver();
             }
             Act::Borrow { city, count } => {
                 let Some(c) = self.living(city) else { return };
@@ -361,6 +368,13 @@ impl World {
                     self.cities[a].wind(now);
                     self.cities[a].prepare(&self.map.cfg, to, dep, Reason::Riches, goal, days.min(30));
                     self.deliver();
+                }
+            }
+            Act::Call { city, count, ticks } => {
+                let until = self.now + ticks;
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wind(until - ticks);
+                    self.cities[c].call_up(count, until);
                 }
             }
             Act::Stand { city } => {
@@ -504,6 +518,17 @@ impl World {
             Act::Goods { city, good, count } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].goods.add(good, count);
+                }
+            }
+            Act::Lend { city, gear, left } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].lend(gear, left);
+                }
+            }
+            Act::TakeBack { city, gear, player } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].hand_back(gear, player);
+                    self.deliver(); // they are standing there waiting
                 }
             }
             Act::Tools { city, tool, count } => {
