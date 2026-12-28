@@ -92,7 +92,8 @@ public final class NightClientTest implements FabricClientGameTest {
             server.runOnServer(s -> Clayfolk.cities().skipTo(Clayfolk.cities().clock() + 200));
             game.waitTicks(5);
         }
-        check(server.computeOnServer(s -> Clayfolk.cities().seen().fires().size()) >= 2, "it was not passed on");
+        // The next city sees it a moment later.
+        until(200, () -> Clayfolk.cities().seen().fires().size() >= 2, "it to be passed on");
         Vec3 on = server.computeOnServer(s -> SignalFires.towers(site).getFirst());
         Vec3 in = Vec3.atBottomCenterOf(site.center).subtract(on).multiply(1, 0, 1).normalize();
         WallClientTest.shoot(game, world, BlockPos.containing(on), 7, 4, Math.atan2(in.z, in.x) + 0.5, new Vec3(0, 1.5, 0), "signal-fire");
