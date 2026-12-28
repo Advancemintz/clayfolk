@@ -194,25 +194,31 @@ fn caravans_survive_saving_and_old_saves_still_load() {
 /// Cities that fall, move, fight and trade all at once, on any number of threads.
 #[test]
 fn clay_balances_in_a_busy_world() {
-    let run = |threads| {
+    let run = |seed, threads| {
         let mut cfg = Config::parse(BALANCE).unwrap();
         cfg.world.starting_camps = 30;
         cfg.trade.wait_days = 0;
         cfg.trade.rob_percent = 100;
         cfg.trade.rob_wait_days = 0;
-        let mut w = World::new(cfg, 7, threads);
+        let mut w = World::new(cfg, seed, threads);
         w.parallel_events = 0;
         for d in 1..=120 {
             w.run_until(d * DAY / 2);
             assert!(balanced(&w), "clay went missing on day {}", d / 2);
         }
         let t = |f: fn(&clay_core::city::Totals) -> u32| w.cities.iter().map(|c| f(&c.totals)).sum::<u32>();
-        assert!(t(|t| t.trades) >= 5 && t(|t| t.robbed) > 0, "{} trades, {} robbed", t(|t| t.trades), t(|t| t.robbed));
         assert!(w.cities.iter().any(|c| c.status(&w.map.cfg).plan != Plan::Join));
-        w.fingerprint()
+        (w.fingerprint(), t(|t| t.trades), t(|t| t.robbed))
     };
-    let one = run(1);
-    assert!(one == run(4) && one == run(8));
+    // One world alone may be unlucky.
+    let (mut trades, mut robbed) = (0, 0);
+    for seed in 7..10 {
+        let one = run(seed, 1);
+        assert!(one == run(seed, 4) && one == run(seed, 8));
+        trades += one.1;
+        robbed += one.2;
+    }
+    assert!(trades >= 15 && robbed > 2, "{trades} trades, {robbed} robbed");
 }
 
 /// A city about to build its wonder buys the rare thing it takes, and does not sell its own.

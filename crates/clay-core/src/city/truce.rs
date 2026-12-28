@@ -136,6 +136,8 @@ impl City {
     pub(super) fn takes_peace(&mut self, cfg: &Config, from: u32, sure: i64, more: i64) -> bool {
         // Nobody talks while their own raiders are out.
         let believed = self.dealing(from).wary_until <= self.now;
+        // Friends may have told them what those are like.
+        let sure = if self.warned_of(from) { sure * cfg.rumors.warned_percent / 100 } else { sure };
         self.away == 0 && believed && self.rng.percent(self.willing(cfg) * sure / 100 + more)
     }
 
@@ -236,6 +238,7 @@ impl City {
         }
         if self.now == m.left + m.walk {
             self.send_at(self.now, m.to, Kind::Envoy { from: self.id, walk: m.stay + m.walk, gift: std::mem::take(&mut m.gift) });
+            self.gossip(m.to);
             self.mission = Some(m);
         } else {
             self.stock += m.gift;

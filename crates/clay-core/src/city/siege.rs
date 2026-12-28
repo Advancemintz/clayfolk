@@ -51,7 +51,7 @@ impl City {
         if !matches!(way, Way::Gift | Way::Guests) || self.wall.pieces == 0 {
             return false;
         }
-        let believed = self.now >= self.wise_until;
+        let believed = self.now >= self.wise_until && !self.on_guard();
         self.wise_until = self.now + s.wise_days * cfg.world.day_ticks;
         believed && self.rng.percent(if friends && way == Way::Guests { s.friend_percent } else { s.fooled_percent })
     }
