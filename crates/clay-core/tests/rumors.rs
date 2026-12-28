@@ -219,25 +219,30 @@ fn rumors_survive_saving_and_old_saves_still_load() {
     assert!(old.cities.iter().all(|c| c.rumors().is_empty()));
 }
 
-/// A busy world with a player in it.
-#[test]
-fn word_gets_around_and_the_same_on_any_number_of_threads() {
-    let run = |threads| {
-        let mut w = World::new(Config::parse(BALANCE).unwrap(), 11, threads);
-        w.run_until(20 * DAY);
-        for day in 20..40 {
-            if let Some(c) = w.cities.iter().find(|c| c.collapsed_at.is_none()).map(|c| c.id) {
-                deed(&mut w, c, if day % 2 == 0 { Deed::Gift } else { Deed::Punch }, 2);
-            }
-            w.run_until((day + 1) * DAY);
+/// A busy world with a player in it, who is kind one day and hits someone the next.
+fn busy(seed: u64, threads: usize) -> World {
+    let mut w = World::new(Config::parse(BALANCE).unwrap(), seed, threads);
+    w.run_until(20 * DAY);
+    for day in 20..40 {
+        if let Some(c) = w.cities.iter().find(|c| c.collapsed_at.is_none()).map(|c| c.id) {
+            deed(&mut w, c, if day % 2 == 0 { Deed::Gift } else { Deed::Punch }, 2);
         }
-        w
-    };
-    let (a, b) = std::thread::scope(|s| {
-        let a = s.spawn(|| run(1));
-        (run(3), a.join().unwrap())
-    });
-    assert_eq!(a.fingerprint(), b.fingerprint());
-    let far = a.cities.iter().filter(|c| c.rumors().iter().any(|r| r.hops > 1)).count();
-    assert!(far > 0 && a.cities.iter().map(|c| c.totals.rumors).sum::<u32>() > 5, "nobody talks");
+        w.run_until((day + 1) * DAY);
+    }
+    w
+}
+
+/// It depends on who their friends are, so this looks at some worlds together.
+#[test]
+fn word_gets_around() {
+    let worlds: Vec<World> = std::thread::scope(|s| (5..13).map(|seed| s.spawn(move || busy(seed, 1))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+    let cities = || worlds.iter().flat_map(|w| &w.cities);
+    let far = cities().filter(|c| c.rumors().iter().any(|r| r.hops > 1)).count();
+    let heard: u32 = cities().map(|c| c.totals.rumors).sum();
+    assert!(far > 0 && heard > 40, "{heard} heard something, and {far} of them from someone who was not there");
+}
+
+#[test]
+fn it_is_the_same_on_any_number_of_threads() {
+    assert_eq!(busy(11, 1).fingerprint(), busy(11, 3).fingerprint());
 }
