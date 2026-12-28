@@ -2,9 +2,12 @@ package dev.clayfolk.test;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Trip;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 /** Gives one city clay, and is known for it in the next. */
 public final class RumorClientTest extends Play {
@@ -12,6 +15,10 @@ public final class RumorClientTest extends Play {
     public void runTest(ClientGameTestContext context) {
         if (!wanted(getClass())) return;
         game = context;
+        AtomicBoolean told = new AtomicBoolean();
+        ClientReceiveMessageEvents.GAME.register((text, overlay) -> {
+            if (text.getContents() instanceof TranslatableContents t && t.getKey().equals("message.clayfolk.known")) told.set(true);
+        });
         try (TestSingleplayerContext w = game.worldBuilder().create()) {
             world = w;
             game.getInput().resizeWindow(1600, 900);
@@ -46,6 +53,7 @@ public final class RumorClientTest extends Play {
             BlockPos fire = cities(c -> c.places().stream().filter(s -> s.city == there).findFirst().orElseThrow().center);
             tp(fire.getX() + 4, fire.getY() + 1, fire.getZ() + 4, 135, 20);
             waitFor(400, () -> relationWith(there) >= 20, "they had heard of the player");
+            waitFor(200, told::get, "the player was told so");
             game.waitTicks(10);
             game.takeScreenshot("rumor-known"); // with what they say
         }
