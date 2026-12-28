@@ -33,8 +33,10 @@ pub struct CityView<'a> {
     holdings: Vec<(usize, u32, i64, i64, i64, i64, bool)>,
     /// A camp on the move that will not get through.
     blocked: bool,
-    /// number, kind, health, full health, clay left when it falls
-    golems: Vec<(u32, usize, i64, i64, i64)>,
+    /// number, kind, health, full health, clay left when it falls, and what it has for a heart
+    golems: Vec<(u32, usize, i64, i64, i64, Option<super::hearts::Heart>)>,
+    /// Waiting for a golem.
+    hearts: &'a [super::hearts::Heart],
     /// Diamonds in store and how many an avatar takes, and the player it looks like.
     gems: (i64, i64),
     likeness: Option<&'a str>,
@@ -82,7 +84,8 @@ impl City {
                 (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
             }).collect(),
             blocked: self.block.is_some(),
-            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
+            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains(), g.heart)).collect(),
+            hearts: self.hearts(),
             gems: (self.gems, map.cfg.golems.gems),
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),

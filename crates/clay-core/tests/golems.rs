@@ -213,7 +213,7 @@ fn the_game_can_see_them() {
     w.act(Act::Mould { city: 0, kind: BRUTE });
     w.run_until(w.now + DAY);
     let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
-    assert_eq!(v["cities"][0]["golems"], serde_json::json!([[0, 0, 40, 40, 4 * BLOCK]]));
+    assert_eq!(v["cities"][0]["golems"], serde_json::json!([[0, 0, 40, 40, 4 * BLOCK, null]]));
     let news = v["news"].as_array().unwrap();
     assert!(news.contains(&serde_json::json!({"kind": "golem", "city": 0, "golem": 0})), "{news:?}");
 }

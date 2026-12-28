@@ -8,6 +8,7 @@ import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Heart;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -67,6 +68,8 @@ public final class Cities {
     /** From this much trust on they speak about their plans. */
     private static final int TOLD = 15;
     private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
+    /** The stage from which they think of golems, and how many hearts for those they keep. The core has the same number. */
+    private static final int TOWN = 3, HEARTS = 3;
 
     private ClayCore core;
     private String paused = "no world is running";
@@ -1104,6 +1107,17 @@ public final class Cities {
             if (giver != null) {
                 deed(giver, s.city, "gift", n * 4);
                 director.pleased(giver, s.city);
+            }
+        } else if (Heart.of(stack) != null) {
+            CoreView.City c = view.cities().get(s.city);
+            // A camp has no use for one, and nobody needs a heap.
+            if (c == null || c.stage() < TOWN || c.gems().hearts() >= HEARTS) return 0;
+            n = 1;
+            cityAct("heart", s.city, "heart", Heart.of(stack).id());
+            if (giver != null) {
+                deed(giver, s.city, "gift", 8);
+                director.pleased(giver, s.city);
+                giver.sendOverlayMessage(Component.translatable("message.clayfolk.heart", s.name()));
             }
         } else if (rare(s, stack) > 0) {
             n = Math.min(n, rare(s, stack));

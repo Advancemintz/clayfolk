@@ -138,7 +138,7 @@ impl City {
     /// `offered` if they could have given in, and still can.
     pub(super) fn clash(&mut self, map: &Map, raid: Raid, offered: bool) {
         let Raid { from, dep, attack, way, friends, goal, mut kit, .. } = raid;
-        let party = Force { soldiers: raid.party, golems: raid.golems };
+        let party = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
         self.totals.raids_suffered += 1;
         if friends || way == Way::Guests && self.wall.pieces > 0 {
@@ -195,6 +195,7 @@ impl City {
             }
         }
         back.golems = party.golems;
+        back.hearts = party.hearts;
         self.send_back(map, from, back);
         if self.collapsed_at.is_none() {
             self.update_stage(cfg);
@@ -223,6 +224,7 @@ impl City {
         }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
+        self.treasure_hearts(&map.cfg, raid.hearts);
         self.stock += raid.loot;
         self.unpack(&raid.kit);
         self.unsaddle(&map.cfg, raid.kit.mounts.clone());
@@ -252,7 +254,7 @@ impl City {
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
         let garrison = self.garrison(cfg);
         // On the march nobody is ready to fight, big or small.
-        let mut us = Force { soldiers: 0, golems: Vec::new() };
+        let mut us = Force::default();
         if !self.marching {
             us.soldiers = self.defenders(cfg);
             us.golems = std::mem::take(&mut self.golems);
@@ -266,6 +268,8 @@ impl City {
         let share = |all: i64, small: i64| (all - small) * 100 / all.max(1);
         let attack = attack * edge(cfg, &mix, &garrison) / 100 * reach(cfg, &mix, share(d0, defenders)) / 100;
         let defense = defense * reach(cfg, &garrison, share(a0, attackers)) / 100;
+        // The rain falls on both, but not everybody minds.
+        let (attack, defense) = (attack * them.heartened(cfg, self.raining) / 100, defense * us.heartened(cfg, self.raining) / 100);
         let (mut a, mut d) = (a0, d0);
         let backing = self.backing(self.now);
         let (mut dropped, mut yielded) = (0, None);
@@ -297,6 +301,12 @@ impl City {
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
         let won = yielded.is_none() && !holds(d, d0);
+        if won {
+            them.pick_up(&mut us);
+        } else if yielded.is_none() {
+            us.pick_up(&mut them);
+        }
+        self.treasure_hearts(cfg, us.hearts);
         let mut razed = 0;
         if won {
             self.beaten_at = Some(self.now);
@@ -323,7 +333,7 @@ impl City {
         if self.collapsed_at.is_some() || self.pop == 0 {
             return self.turn_out(members, stock);
         }
-        let band = Force { soldiers: members, golems: Vec::new() };
+        let band = Force { soldiers: members, ..Default::default() };
         let (band, dropped, end) = self.battle(cfg, None, band, Assault { attack: cfg.strays.attack, opening: Opening { guard: 100, ..Default::default() }, ..Default::default() });
         let a = band.soldiers;
         let mut spoils = stock + dropped;

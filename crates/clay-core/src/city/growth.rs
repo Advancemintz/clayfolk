@@ -31,6 +31,7 @@ impl City {
             self.consider_golem(cfg);
         }
         self.avatar_day(cfg);
+        self.heart_day(cfg);
         self.wonder_day(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.

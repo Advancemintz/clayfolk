@@ -74,6 +74,8 @@ pub enum Act {
     Mould { city: u32, kind: usize },
     /// Diamonds handed over.
     Gems { city: u32, count: i64 },
+    /// Something fit for the heart of a golem, given.
+    Heart { city: u32, heart: crate::city::hearts::Heart },
     /// Something other than clay, stone and wood handed over.
     Goods { city: u32, good: Good, count: i64 },
     /// A player gives them a tool that is good for so many more blocks, or wants it back.
@@ -557,6 +559,11 @@ impl World {
             Act::Gems { city, count } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].hoard(count.max(0));
+                }
+            }
+            Act::Heart { city, heart } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].treasure_hearts(&self.map.cfg, [heart]);
                 }
             }
             Act::Goods { city, good, count } => {

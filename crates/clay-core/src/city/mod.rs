@@ -10,6 +10,7 @@ pub mod gear;
 pub mod goods;
 pub mod golems;
 mod growth;
+pub mod hearts;
 mod jobs;
 pub mod letters;
 pub mod mine;
@@ -31,6 +32,7 @@ pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
 use golems::{Force, Golem, Moulding};
+use hearts::Heart;
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
@@ -166,6 +168,8 @@ pub struct RaidBack {
     golems: Vec<Golem>,
     #[serde(default)]
     gems: i64,
+    #[serde(default)]
+    hearts: Vec<Heart>,
     /// They won something else than the deposit.
     #[serde(default)]
     kept: bool,
@@ -489,6 +493,9 @@ pub struct City {
     next_golem: u32,
     #[serde(default)]
     moulding: Option<Moulding>,
+    /// Kept for a golem without one.
+    #[serde(default)]
+    hearts: Vec<Heart>,
     /// Diamonds kept for an avatar.
     #[serde(default)]
     gems: i64,
@@ -580,7 +587,7 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), posts: Posts::default(),
             supplies: Supplies::default(),
@@ -896,7 +903,9 @@ impl City {
         for g in &self.golems {
             add(g.id as i64);
             add(g.health);
+            add(g.heart.map_or(-1, |h| h as i64));
         }
+        self.hearts.iter().for_each(|h| add(*h as i64));
         add(self.moulding.map_or(0, |m| m.until as i64));
         if self.wall.tier > 0 {
             for v in [self.wall.tier as i64, self.wall.pieces, self.wall.clay, self.wall.stone, self.wall.wood] {

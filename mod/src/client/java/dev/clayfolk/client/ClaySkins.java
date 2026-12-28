@@ -3,6 +3,7 @@ package dev.clayfolk.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Faction;
+import dev.clayfolk.folk.Heart;
 import dev.clayfolk.mini.MiniContent;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,6 +57,27 @@ public final class ClaySkins {
 
     static Identifier giant(int faction, int cracks) {
         return MADE.computeIfAbsent("giant_" + faction + "_" + cracks, k -> upload(body(faction, 0, true), faction, cracks));
+    }
+
+    /** Only the hole in a golem's chest, and what glows in it. */
+    static Identifier heart(Heart heart) {
+        return MADE.computeIfAbsent("heart_" + heart, k -> upload(glow(heart.color), 0, 0));
+    }
+
+    private static int[] glow(int color) {
+        int[] out = new int[SIZE * SIZE];
+        String[] rows = {".####.", "##oo##", "#oOOo#", "#oOOo#", "##oo##", ".####."};
+        for (int y = 0; y < rows.length; y++) for (int x = 0; x < rows[y].length(); x++) {
+            double light = switch (rows[y].charAt(x)) {
+                case '#' -> 0.35;
+                case 'o' -> 0.85;
+                case 'O' -> 1.35;
+                default -> 0;
+            };
+            // On the front of the body.
+            if (light > 0) out[(22 + y) * SIZE + 21 + x] = 0xFF000000 | shade(color >> 16 & 255, light) << 16 | shade(color >> 8 & 255, light) << 8 | shade(color & 255, light);
+        }
+        return out;
     }
 
     private static int color(int faction) {

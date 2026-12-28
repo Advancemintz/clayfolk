@@ -14,7 +14,7 @@ section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
-    #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
+    #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
@@ -182,6 +182,21 @@ impl Default for Golems {
             avatar_rest_days: 30,   // after losing one, before they start another
             avatar_haul_blocks: 4,  // of clay it brings home on a day without war
             avatar_known_trust: 30, // liked or hated this much, a player is worth copying
+        }
+    }
+}
+
+// What beats in a golem, one number each for fire, echo and sea, and what rain does to
+// brutes and golems. This section may be left out of the file too.
+section!(Hearts { find_days: i64, most: usize, strength_percent: [i64; 3], wet_percent: i64 });
+
+impl Default for Hearts {
+    fn default() -> Self {
+        Hearts {
+            find_days: 40, // for a city with a golem that has none to come across one, on average
+            most: 3,       // kept in store
+            strength_percent: [20, 20, 5], // more than its size says
+            wet_percent: 30, // weaker in the rain, unless its heart keeps it dry
         }
     }
 }
@@ -630,6 +645,7 @@ impl Config {
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
+            (self.hearts.find_days > 0 && (0..100).contains(&self.hearts.wet_percent) && self.hearts.strength_percent.iter().all(|n| *n >= 0), "hearts must help, and rain must not kill"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
