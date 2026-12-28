@@ -122,7 +122,7 @@ public final class MiniBlock extends BaseEntityBlock {
 
     public static List<ItemStack> stacks(PieceGrid grid) {
         Map<Piece, Integer> counts = new LinkedHashMap<>();
-        for (Piece p : grid.pieces()) counts.merge(p, 1, Integer::sum);
+        for (Piece p : grid.pieces()) counts.merge(p.loose(), 1, Integer::sum);
         List<ItemStack> out = new ArrayList<>();
         counts.forEach((piece, n) -> out.add(PieceItem.stack(piece, n)));
         return out;

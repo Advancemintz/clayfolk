@@ -178,7 +178,7 @@ One block can hold 64 pieces, each a quarter of a block wide. Any ordinary full 
 |---|---|
 | Make a chisel | Craft an iron ingot diagonally above a stick |
 | Split a block into 64 pieces | Chisel in main hand, block in the other, right-click |
-| Change shape (cube, slab, post) | The same, with pieces in the other hand |
+| Change shape (cube, slab, post, stairs, pane, door) | The same, with pieces in the other hand |
 | Turn 64 pieces back into a block | The same, while sneaking |
 | Place a piece | Right-click with it |
 | Remove one piece | Hit it with the chisel |
