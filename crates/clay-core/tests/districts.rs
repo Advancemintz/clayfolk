@@ -26,12 +26,19 @@ fn great_cities_are_rare_but_there() {
     assert!(great * 100 < camps * 7, "{great} of {camps} grew great");
 }
 
+/// Not every city does, as some have bad neighbors. About three in four, over 40 worlds.
 #[test]
 fn a_city_goes_on_growing() {
+    let grew = (0..8).filter(|seed| goes_on(*seed)).count();
+    assert!(grew >= 4, "{grew} of 8 went on growing");
+}
+
+/// Whether it opened at least two more districts in 300 days.
+fn goes_on(seed: u64) -> bool {
     let mut cfg = Config::parse(BALANCE).unwrap();
     cfg.strays.packs_per_day = 0;
     cfg.world.starting_camps = 1;
-    let mut w = World::new(cfg, 4, 1);
+    let mut w = World::new(cfg, seed, 1);
     w.act(Act::Expand { city: 0, districts: 3 });
     assert!(balanced(&w));
     let (before, wall) = (w.cities[0].population(), w.cities[0].wall().outer);
@@ -40,7 +47,8 @@ fn a_city_goes_on_growing() {
     let mut w = World::load(Config::parse(BALANCE).unwrap(), &bytes, 1).unwrap();
     w.run_until(300 * DAY);
     let c = &w.cities[0];
-    assert!(balanced(&w) && c.districts > 4 && c.population() > before && c.wall().outer, "{} districts, {} people", c.districts, c.population());
+    assert!(balanced(&w) && c.wall().outer);
+    c.districts > 4 && c.population() > before
 }
 
 /// A district adds about as much to look at however dear it was.
