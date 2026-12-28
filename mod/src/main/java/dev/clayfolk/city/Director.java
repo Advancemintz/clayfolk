@@ -608,6 +608,13 @@ final class Director {
         }
     }
 
+    /** Someone has their hands where they should not. */
+    void chase(Site s, ServerPlayer p) {
+        Contact k = contacts.get(s.city + "/" + p.getUUID());
+        if (k != null && k.mission != null && (k.mission.kind.equals("drive_off") || k.mission.kind.equals("kill"))) return;
+        if (begin(s, p, "drive_off")) horn(s, 1.6f);
+    }
+
     void died(ServerPlayer p) {
         for (Contact k : contacts.values()) if (k.mission != null && k.mission.player.equals(p.getUUID()) && k.mission.kind.equals("kill")) k.mission.died = true;
     }

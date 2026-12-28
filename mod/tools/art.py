@@ -159,7 +159,48 @@ for y in range(16):
         if 3<=x<=5 and y in(5,10) or 10<=x<=12 and y in(5,10) or x in(3,5,10,12) and 5<y<10 and False: c=(150,120,84)
         px[x,y]=sh(c,rnd.uniform(.95,1.05))+(255,)
 im.save(R+'textures/block/trade_mat.png')
+# The altar, and what is made there.
+def cube(a,b,**t):
+    """A box with a texture for each side, or 'all' for the rest."""
+    uv={'up':(a[0],a[2],b[0],b[2]),'down':(a[0],a[2],b[0],b[2]),'north':(a[0],16-b[1],b[0],16-a[1]),'south':(a[0],16-b[1],b[0],16-a[1]),'east':(a[2],16-b[1],b[2],16-a[1]),'west':(a[2],16-b[1],b[2],16-a[1])}
+    return {'from':list(a),'to':list(b),'faces':{s:{'texture':'#'+t.get(s,t['all']),'uv':list(v)} for s,v in uv.items()}}
+w('models/block/altar.json',{'textures':{'stone':'minecraft:block/polished_andesite','clay':'minecraft:block/clay','trim':'minecraft:block/terracotta','particle':'minecraft:block/polished_andesite'},'elements':[
+    cube((2,0,2),(14,3,14),all='stone'),cube((4,3,4),(12,10,12),all='trim'),cube((1,10,1),(15,13,15),all='stone'),cube((3,13,3),(13,13.6,13),all='clay')]
+    +[cube((x,13,z),(x+2,14.5,z+2),all='trim') for x in(1,13) for z in(1,13)]})
+w('models/block/listening_ear.json',{'textures':{'back':'minecraft:block/clay','ear':'minecraft:block/terracotta','deep':'minecraft:block/brown_terracotta','particle':'minecraft:block/clay'},
+    'display':{'gui':{'rotation':[0,0,0],'translation':[0,0,0],'scale':[1.1,1.1,1.1]},'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1,1,1]}},'elements':[
+    cube((4,2,15),(12,14,16),all='back'),cube((5,3,13),(11,13,15),all='ear'),cube((6.5,5,12.9),(10,11.5,13),all='deep'),
+    cube((5,11,12),(11,13.4,13),all='ear'),cube((4.6,5,12),(6.4,11,13),all='ear'),cube((5.6,3,12),(9,5,13),all='ear')]})
+w('models/block/waking_lump.json',{'textures':{'clay':'minecraft:block/clay','eye':'minecraft:block/magenta_concrete','gem':'minecraft:block/amethyst_block','particle':'minecraft:block/clay'},'elements':[
+    cube((3,0,3),(13,7,13),all='clay'),cube((4,7,4),(12,9,12),all='clay'),cube((5,3.5,2.7),(6.6,5.4,3),all='eye'),cube((9.4,3.5,2.7),(11,5.4,3),all='eye'),
+    cube((4,0,1.5),(6.5,1.5,3),all='clay'),cube((9.5,0,1.5),(12,1.5,3),all='clay'),cube((6,9,8),(7.5,12,9.5),all='gem'),cube((8,9,7),(9.2,11,8.2),all='gem')]})
+w('blockstates/altar.json',{'variants':{'':{'model':'clayfolk:block/altar'}}})
+w('blockstates/waking_lump.json',{'variants':{'':{'model':'clayfolk:block/waking_lump'}}})
+w('blockstates/listening_ear.json',{'variants':{'facing='+d:{'model':'clayfolk:block/listening_ear',**({'y':y} if y else {})} for d,y in(('north',0),('east',90),('south',180),('west',270))}})
+for n in('listening_ear','waking_lump'):
+    m=json.load(open(R+f'models/block/{n}.json'))
+    w(f'models/item/{n}.json',{'parent':'minecraft:block/block' if n=='waking_lump' else f'clayfolk:block/{n}',**({} if n!='waking_lump' else {'textures':m['textures'],'elements':m['elements']})})
+    w(f'items/{n}.json',{'model':{'type':'minecraft:model','model':f'clayfolk:item/{n}'}})
+def draw(name,rows,colors):
+    im=Image.new('RGBA',(16,16)); rnd=random.Random(name)
+    for y,row in enumerate(rows):
+        for x,c in enumerate(row):
+            if c in colors: im.putpixel((x,y),sh(hx(colors[c]),rnd.uniform(.95,1.05))+(255,))
+    im.save(R+f'textures/item/{name}.png')
+    w(f'models/item/{name}.json',{'parent':'minecraft:item/generated','textures':{'layer0':f'clayfolk:item/{name}'}})
+    w(f'items/{name}.json',{'model':{'type':'minecraft:model','model':f'clayfolk:item/{name}'}})
+# A pat of clay with a fist pressed into it, with flecks of gold.
+draw('champion_clay',['                ','                ','     oooooo     ','   oollllllmo   ','  ollllllllmmo  ','  ollodododlmo  ',' olllodododlmmo ',' ollloooooolgmo ',' oglldddddolmmo ',' ollldddddolmmo ',' olllodddoolgmo ','  olgloooolmmo  ','  olllllllmmmo  ','   oommgmmmoo   ','     oooooo     ','                '],
+    {'o':0x6E7684,'l':0xB4BCCB,'m':0x98A1B1,'d':0x7F8899,'g':0xF0C040})
+# A slab with lines of writing.
+draw('memory_tablet',['                ','   oooooooooo   ','  ollllllllllo  ','  olddlddddlmo  ','  ollllllllmmo  ','  oldddlddlmmo  ','  ollllllllmmo  ','  olddddlddlmo  ','  ollllllllmmo  ','  oldlddddlmmo  ','  ollllllllmmo  ','  olddddlllmmo  ','  ollllllmmmmo  ','  ommmmmmmmmmo  ','   oooooooooo   ','                '],
+    {'o':0x6B4636,'l':0xC98A62,'m':0xB27550,'d':0x5A372A})
 L=json.load(open(R+'lang/en_us.json'))
+L.update({"block.clayfolk.altar":"Clay Altar","block.clayfolk.listening_ear":"Listening Ear","block.clayfolk.waking_lump":"Waking Lump","item.clayfolk.champion_clay":"Champion's Clay","item.clayfolk.memory_tablet":"Memory Tablet",
+"message.clayfolk.altar.cold":"The altar is cold. The wonder beside it is broken, or nobody is home","message.clayfolk.altar.stranger":"%s does not trust you near its altar","message.clayfolk.altar.taken":"Someone else has something on this altar",
+"message.clayfolk.altar.wait":"%s: %s minutes to go","message.clayfolk.altar.begun":"%s: come back in 20 minutes","message.clayfolk.altar.needs":"%s: needs %s %s and %s %s","message.clayfolk.crafted":"%s has made something at its altar: %s","message.clayfolk.looted":"%s has robbed %s of this: %s",
+"message.clayfolk.ear":"The ear hears a %s  %s  %s blocks","message.clayfolk.champion":"%s is a champion now","tooltip.clayfolk.champion":"A champion","tooltip.clayfolk.champion_clay":"Hold a companion in the other hand and use it",
+"tooltip.clayfolk.tablet":"Carry it, and it keeps what you know if you fall","tooltip.clayfolk.tablet.full":"%s points of experience. Read it to learn them again","screen.clayfolk.altar.has":"From the altar: %s","screen.clayfolk.altar.making":"On the altar: %s, %s%%"})
 L.update({f'item.clayfolk.tiny_{m}_{k}':f'Tiny {m.title()} {k.title()}' for m in METAL for k in('shovel','pot','trowel','pick') if (m,k)!=('flint','pot')})
 L.update({"message.clayfolk.woke":"In %s a lump of clay has opened its eyes","message.clayfolk.slept":"The waking clay of %s has gone back to sleep"})
 L.update({"message.clayfolk.struck":"%s has struck %s in its mine","ore.clayfolk.flint":"flint","ore.clayfolk.copper":"copper","ore.clayfolk.iron":"iron"})

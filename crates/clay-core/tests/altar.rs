@@ -90,7 +90,7 @@ fn a_broken_wonder_makes_nothing() {
 /// Raids on a city that has them fail more often, and what the winners find goes home with them.
 #[test]
 fn an_ear_and_a_champion_help_at_home_until_they_are_looted() {
-    let run = |things: bool, foes: i64| {
+    let run = |things: bool, foes: u32| {
         let (mut held, mut lost) = (0, 0);
         for seed in 100..180 {
             let mut cfg = Config::parse(BALANCE).unwrap();

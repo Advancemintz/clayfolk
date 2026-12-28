@@ -104,6 +104,7 @@ public final class Cities {
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
+    private final Altars altars = new Altars(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
     private final Map<Integer, Integer> born = new HashMap<>();
@@ -154,6 +155,7 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        altars.forget();
         rack.clear();
         mines.clear();
         wakers.clear();
@@ -336,12 +338,13 @@ public final class Cities {
                 pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
-                if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
+                if (now % 20 == 9) Builder.statue(level, s, c, altars.any(s), view.now(), now);
                 for (CoreView.Wonder w : c.wonders()) {
                     int chipped = wonders.work(level, s, w, now);
                     if (chipped > 0) cityAct("chip", s.city, "pieces", chipped, "kind", w.kind().id());
                 }
                 wonders.show(level, s, c, now);
+                if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
                 wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
@@ -856,10 +859,42 @@ public final class Cities {
             }
             case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
                     Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
+            case "crafted" -> near(s, 128, Component.translatable("message.clayfolk.crafted", s.name(), thing(n.get("thing").getAsString())));
+            case "looted" -> {
+                for (var t : n.getAsJsonArray("things")) near(s, 192, Component.translatable("message.clayfolk.looted", name(n.get("by").getAsInt()), s.name(), thing(t.getAsString())));
+            }
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
+    }
+
+    private static Component thing(String kind) {
+        return FolkContent.thing(Marvel.named(kind)).getDefaultInstance().getHoverName();
+    }
+
+    /** A player at an altar, with this in their hand. */
+    public void altar(ServerPlayer p, dev.clayfolk.folk.AltarEntity a, ItemStack stack) {
+        if (core == null || p.level() != level || p.isSpectator()) return;
+        altars.use(p, a, stack);
+    }
+
+    /** Archers see a player off who is not welcome. */
+    void chase(Site s, ServerPlayer p) {
+        director.chase(s, p);
+    }
+
+    /** For trying things out: the nearest city has this at once. */
+    public boolean craft(double x, double z, Marvel kind) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null || core == null) return false;
+        cityAct("craft", cityAt(at), "kind", kind.id());
+        return true;
+    }
+
+    /** Where an altar of a city is, for tests. */
+    BlockPos altarOf(Site s, Marvel kind) {
+        return altars.of(s, kind);
     }
 
     /** Writes down what will matter later: nothing about mere camps. */
@@ -1447,11 +1482,11 @@ public final class Cities {
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
                 c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
-                wonders(c), war(c, r)));
+                wonders(c, view.now()), war(c, r)));
     }
 
     /** What to say about its wonders: first the news, in a few words, and then each of them. Empty if there is nothing. */
-    static List<Component> wonders(CoreView.City c) {
+    static List<Component> wonders(CoreView.City c, long now) {
         List<Component> all = new ArrayList<>();
         Component busy = null;
         for (CoreView.Wonder w : c.wonders()) {
@@ -1465,6 +1500,9 @@ public final class Cities {
             all.add(Component.translatable("screen.clayfolk.wonder.rare." + t.kind().id(), t.have(), t.need()));
             if (busy == null) busy = all.getLast();
         }
+        CoreView.Altar a = c.tools().altar();
+        for (Marvel m : a.have()) all.add(Component.translatable("screen.clayfolk.altar.has", FolkContent.thing(m).getDefaultInstance().getHoverName()));
+        if (a.making() != null) all.add(Component.translatable("screen.clayfolk.altar.making", FolkContent.thing(a.making()).getDefaultInstance().getHoverName(), a.percent(now)));
         int n = c.wonders().size();
         if (all.isEmpty()) return all;
         all.addFirst(n < 2 ? busy == null ? all.getFirst() : busy

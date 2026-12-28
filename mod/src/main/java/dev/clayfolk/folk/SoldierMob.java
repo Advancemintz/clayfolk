@@ -78,6 +78,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private int closerAt;
     private static final int STUCK = 160;
     private int nextBlow;
+    /** Has champion's clay on. */
+    private boolean champion;
+    private static final double CHAMPION_BLOW = 6, CHAMPION_BIGGER = 1.35;
     private String name = "Pip";
 
     /** Client only: this one is a picture, moved from outside. */
@@ -117,7 +120,17 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
         m.setHealth(Math.max(1, rider.health()));
         m.setCustomName(Component.literal(rider.name()));
+        if (rider.champion()) m.crown();
         return m;
+    }
+
+    /** Much stronger, a head taller, and half as easy to hurt. */
+    private void crown() {
+        champion = true;
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(CHAMPION_BLOW);
+        getAttribute(Attributes.SCALE).setBaseValue(CHAMPION_BIGGER);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.32);
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
     }
 
     /** One made by a player and set down to live its own life. */
@@ -169,7 +182,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH));
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH), champion);
     }
 
     @Override
@@ -564,7 +577,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
             return false;
         }
-        boolean hurt = super.hurtServer(level, source, damage);
+        boolean hurt = super.hurtServer(level, source, champion ? damage / 2 : damage);
         if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
         if (hurt && role == Role.STRAY && source.getEntity() instanceof SoldierMob m) foe = m;
         return hurt;
