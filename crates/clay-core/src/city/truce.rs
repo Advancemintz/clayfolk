@@ -125,6 +125,11 @@ impl City {
         self.dealings.iter().find(|d| d.with == with && d.quarrel > 0).map(|d| d.quarrel)
     }
 
+    /// Rivals it has fallen out with, and has no truce with.
+    pub(super) fn quarrels(&self) -> usize {
+        self.dealings.iter().filter(|d| d.quarrel > 0 && d.until <= self.now).count()
+    }
+
     /// How ready they are to talk, in percent.
     fn willing(&self, cfg: &Config) -> i64 {
         let worn = matches!(self.plan, Plan::Recover | Plan::Gather | Plan::Join);

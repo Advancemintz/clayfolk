@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -90,10 +90,20 @@ pub enum Act {
     },
     /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
     Sink { city: u32, depth: i64 },
-    /// For trying things out: a city starts on its wonder, or has it at once.
-    Wonder { city: u32, whole: bool },
-    /// Somebody broke this much clay out of the wonder and it is gone.
-    Chip { city: u32, pieces: i64 },
+    /// For trying things out: a city starts on a wonder, or has it at once. Without a kind it is up to them.
+    Wonder {
+        city: u32,
+        whole: bool,
+        #[serde(default)]
+        kind: Option<Marvel>,
+    },
+    /// Somebody broke this much clay out of a wonder and it is gone.
+    Chip {
+        city: u32,
+        pieces: i64,
+        #[serde(default)]
+        kind: Option<Marvel>,
+    },
     /// For trying things out: a city starts on its avatar, whatever its size.
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
@@ -591,16 +601,16 @@ impl World {
                     }
                 }
             }
-            Act::Wonder { city, whole } => {
+            Act::Wonder { city, whole, kind } => {
                 if let Some(c) = self.living(city) {
                     let now = self.now;
                     self.cities[c].wind(now);
-                    self.arrived += self.cities[c].grant_wonder(&self.map.cfg, whole);
+                    self.arrived += self.cities[c].grant_wonder(&self.map.cfg, kind, whole);
                 }
             }
-            Act::Chip { city, pieces } => {
+            Act::Chip { city, pieces, kind } => {
                 if let Some(c) = self.living(city) {
-                    self.arrived -= self.cities[c].chip_wonder(pieces);
+                    self.arrived -= self.cities[c].chip_wonder(kind, pieces);
                 }
             }
             Act::Shape { city } => {

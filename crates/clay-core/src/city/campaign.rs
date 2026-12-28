@@ -129,7 +129,7 @@ impl City {
 
     /// Clay that winning here would be worth.
     pub(crate) fn prize(&self) -> i64 {
-        self.stock + self.held_clay() + self.buildings / 4 + self.wonder.map_or(0, |w| w.clay / 2) + self.gems * crate::BLOCK
+        self.stock + self.held_clay() + self.buildings / 4 + self.wonder_clay() / 2 + self.gems * crate::BLOCK
     }
 
     /// Someone strong stands by this city, and counts as so many soldiers.
