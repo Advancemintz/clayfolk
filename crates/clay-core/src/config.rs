@@ -383,7 +383,7 @@ impl Default for Empires {
     fn default() -> Self {
         Empires {
             capital: 2,           // subjects that make a city one
-            capital_rules: 2,     // more cities it can rule then
+            capital_rules: 1,     // more city it can rule then
             min_days: 10,         // before anyone breaks away
             easy: 1,              // subjects a ruler can look after
             strain: 1,            // unrest a day for each one more
@@ -395,7 +395,7 @@ impl Default for Empires {
             kin: 1,               // and for those of the same faction
             awe: 3,               // and with an avatar at the ruler's side
             courage_percent: 100, // of the other side's strength, for a ruler who wants more cities or its own back
-            ambition_percent: 5,  // chance that a ruler who could take another city means to
+            ambition_percent: 2,  // chance that a ruler who could take another city means to
             join_unrest: 60,      // from here on they go along when another breaks away, and help nobody
             dare_percent: 60,     // of the army their ruler could send, or they wait
             pact_days: 20,        // rebels keep peace with each other
