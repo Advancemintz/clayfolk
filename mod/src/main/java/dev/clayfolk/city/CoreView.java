@@ -25,11 +25,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
+                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
                        Campaign campaign, Demand demand, Kit tools, Stable stable) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, Stable.EMPTY);
+                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure) {
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, null, null, Kit.NONE, Stable.EMPTY);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -81,14 +81,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    /** The great building of a great city, begun or finished: clay in it, and clay in a whole one. */
+    /** A great building of a great city, begun or finished: clay in it, and clay in a whole one. */
     public record Wonder(Marvel kind, long clay, long most, boolean finished) {
         public int percent() {
             return (int) (clay * 100 / Math.max(1, most));
         }
     }
 
-    /** The rare thing its wonder takes: which wonder, how many of it there are, and how many it takes. */
+    /** The rare thing its next wonder takes, or null if it has no room for one: which wonder, how many of it there are, and how many it takes. */
     public record Treasure(Marvel kind, int have, int need) {}
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
@@ -240,14 +240,16 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         boolean avatar = making != null && i(making, 0) == GolemMob.Kind.AVATAR.ordinal();
         JsonElement like = o.get("likeness");
         Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0);
-        Wonder wonder = null;
-        if (!o.get("wonder").isJsonNull()) {
-            JsonArray a = o.getAsJsonArray("wonder");
-            wonder = new Wonder(Marvel.named(a.get(0).getAsString()), l(a, 1), l(a, 2), a.get(3).getAsBoolean());
+        List<Wonder> wonders = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("wonders")) {
+            JsonArray a = e.getAsJsonArray();
+            wonders.add(new Wonder(Marvel.named(a.get(0).getAsString()), l(a, 1), l(a, 2), a.get(3).getAsBoolean()));
         }
-        JsonArray rare = o.getAsJsonArray("treasure");
         Treasure treasure = null;
-        for (Marvel m : Marvel.values()) if (m.good.equals(rare.get(0).getAsString())) treasure = new Treasure(m, i(rare, 1), i(rare, 2));
+        if (!o.get("treasure").isJsonNull()) {
+            JsonArray a = o.getAsJsonArray("treasure");
+            treasure = new Treasure(Marvel.named(a.get(0).getAsString()), i(a, 2), i(a, 3));
+        }
         Campaign campaign = null;
         if (!o.get("campaign").isJsonNull()) {
             JsonArray a = o.getAsJsonArray("campaign");
@@ -269,7 +271,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
     }
 
     private static List<Lent> gear(JsonArray a) {
