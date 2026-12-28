@@ -28,6 +28,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
 
     static final class State extends HumanoidRenderState {
         int faction, look;
+        final Moves.Look moves = new Moves.Look();
         final ItemStackRenderState bubble = new ItemStackRenderState();
     }
 
@@ -35,6 +36,12 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
     static final class Model extends HumanoidModel<State> {
         Model(ModelPart root) {
             super(bare(root));
+        }
+
+        @Override
+        public void setupAnim(State state) {
+            super.setupAnim(state);
+            Moves.pose(this, state.moves);
         }
     }
 
@@ -70,6 +77,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
         state.faction = mob.getFaction();
         // Someone with a name always looks the same, also in your hand.
         state.look = mob.getCustomName() == null ? mob.getId() : mob.getCustomName().getString().hashCode();
+        Moves.extract(mob, state.moves, partial);
         itemModelResolver.updateForNonLiving(state.bubble, mob.getBubble(), ItemDisplayContext.GUI, mob);
     }
 

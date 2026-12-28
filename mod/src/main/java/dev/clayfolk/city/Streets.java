@@ -49,9 +49,16 @@ public final class Streets {
     private final Map<Integer, Known> routes = new HashMap<>();
     private final Map<BlockPos, List<Vec3>> yards = new HashMap<>();
     private final Map<BlockPos, List<Nook>> nooks = new HashMap<>();
+    private List<Stall> stalls;
 
     /** A place to stand beside a street, and what to look at from there. Two that follow each other are side by side. */
-    record Nook(Vec3 at, float face) {}
+    public record Nook(Vec3 at, float face) {}
+
+    /**
+     * A table beside a street with goods on it. The seller is behind it, and gets there past the {@code corner}.
+     * {@code face} is the way to look from behind the table.
+     */
+    public record Stall(Vec3 table, float face, Vec3 seller, Vec3 corner, List<Vec3> buyers) {}
 
     Streets(List<List<BlockPos>> ways, List<List<BlockPos>> walls, List<House> houses) {
         this.ways = ways;
@@ -145,6 +152,21 @@ public final class Streets {
         if (!drawn) draw();
         int c = cell((int) Math.floor(x), (int) Math.floor(z));
         return c >= 0 && cost[c] == 0;
+    }
+
+    /** Someone's place at the house with this door: along its walls on the outside. {@code face} is towards the wall. */
+    Nook around(Vec3 door, int number) {
+        for (House h : houses) {
+            if (!h.covers(door.x, door.z, 0.6)) continue;
+            double w = h.w + 0.6, d = h.d + 0.6;
+            for (int k = 0; k < 6; k++) {
+                double at = (number + k * 13) * 0.61803398875 % 1 * 2 * (w + d);
+                boolean across = at % (w + d) < w, far = at >= w + d;
+                double x = h.x - 0.3 + (across ? at % (w + d) : far ? w : 0), z = h.z - 0.3 + (across ? far ? d : 0 : at % (w + d) - w);
+                if (!blocked(x, z)) return new Nook(new Vec3(x, door.y, z), across ? Lane.yaw(0, far ? -1 : 1) : Lane.yaw(far ? -1 : 1, 0));
+            }
+        }
+        return null;
     }
 
     /** Whether the map says anything about this place. */
@@ -270,8 +292,13 @@ public final class Streets {
             for (int j = 0; j < n; j++) way.add(a.lerp(b, (double) j / n));
         }
         way.add(points.getLast());
+        int soft = 1;
         for (Scene.Home h : homes) {
             BlockPos f = h.fire();
+            if (around(way, f.getX() + 0.5, f.getZ() + 0.5)) {
+                soft = 4;
+                continue;
+            }
             for (int i = 1; i < way.size() - 1; i++) {
                 Vec3 p = way.get(i), was = way.get(i - 1), next = way.get(i + 1);
                 double dx = p.x - f.getX() - 0.5, dz = p.z - f.getZ() - 0.5, off = Math.hypot(dx, dz);
@@ -285,9 +312,29 @@ public final class Streets {
                 way.set(i, new Vec3(f.getX() + 0.5 + dx / off * 1.4, p.y, f.getZ() + 0.5 + dz / off * 1.4));
             }
         }
-        Lane l = new Lane(this, way, 1);
+        Lane l = new Lane(this, way, soft);
         routes.put(number, new Known(before, after, l));
         return l;
+    }
+
+    /** Leads a way that comes to a fire and goes on from it past it on the shorter side. False if it does not do both. */
+    private static boolean around(List<Vec3> way, double x, double z) {
+        double room = 3.2, close = 1.9;
+        int in = 0, out = way.size() - 1;
+        while (in < way.size() && Math.hypot(way.get(in).x - x, way.get(in).z - z) >= room) in++;
+        while (out >= 0 && Math.hypot(way.get(out).x - x, way.get(out).z - z) >= room) out--;
+        if (in == 0 || in > out || out == way.size() - 1) return false;
+        Vec3 a = way.get(in - 1), b = way.get(out + 1);
+        double from = Math.atan2(a.z - z, a.x - x), turn = Math.IEEEremainder(Math.atan2(b.z - z, b.x - x) - from, Math.PI * 2);
+        int n = Math.max(1, (int) Math.ceil(Math.abs(turn) * room));
+        List<Vec3> arc = new ArrayList<>();
+        for (int k = 0; k <= n; k++) {
+            double f = (double) k / n, at = from + turn * f, r = close + (room - close) * (2 * f - 1) * (2 * f - 1);
+            arc.add(new Vec3(x + Math.cos(at) * r, a.y + (b.y - a.y) * f, z + Math.sin(at) * r));
+        }
+        way.subList(in, out + 1).clear();
+        way.addAll(in, arc);
+        return true;
     }
 
     // ---- Places to stand ----
@@ -341,6 +388,7 @@ public final class Streets {
                     int c = cell(p.getX() + d[0], p.getZ() + d[1]);
                     if (c < 0 || cost[c] == 0 || cost[c] == STREET || !used.add(c)) continue;
                     double x = p.getX() + 0.5 + d[0] * 0.8, z = p.getZ() + 0.5 + d[1] * 0.8;
+                    if (stalls(homes.getFirst().fire()).stream().anyMatch(s -> Math.hypot(s.table.x - x, s.table.z - z) < 1.6)) continue;
                     // To each other, with the street beside them.
                     pairs.add(new Nook[] {new Nook(new Vec3(x - d[1] * 0.21, p.getY(), z - d[0] * 0.21), Lane.yaw(d[1], d[0])),
                             new Nook(new Vec3(x + d[1] * 0.21, p.getY(), z + d[0] * 0.21), Lane.yaw(-d[1], -d[0]))});
@@ -353,6 +401,40 @@ public final class Streets {
         for (Nook[] n : pairs) out.addAll(Arrays.asList(n));
         nooks.put(fire, out);
         return out;
+    }
+
+    /** Up to three, not far from the first fire, the nearest first. */
+    List<Stall> stalls(BlockPos fire) {
+        if (stalls != null) return stalls;
+        if (!drawn) draw();
+        record Spot(BlockPos p, int[] d) {}
+        List<Spot> spots = new ArrayList<>();
+        for (List<BlockPos> w : ways) for (BlockPos p : w) {
+            double off = Math.sqrt(p.distSqr(fire));
+            if (off < YARD + 1.5 || off > 16) continue;
+            for (int[] d : SIDES) if (open(p, d, 0) && open(p, d, 1) && open(p, d, -1)) spots.add(new Spot(p, d));
+        }
+        spots.sort(java.util.Comparator.comparingDouble((Spot s) -> s.p.distSqr(fire)).thenComparingInt(s -> mix(Vec3.atBottomCenterOf(s.p).add(s.d[0], 0, s.d[1]))));
+        List<Stall> out = new ArrayList<>();
+        for (Spot s : spots) {
+            Vec3 m = Vec3.atBottomCenterOf(s.p);
+            if (out.size() == 3) break;
+            if (out.stream().anyMatch(o -> o.table.distanceTo(m) < 6)) continue;
+            List<Vec3> buyers = new ArrayList<>();
+            for (int k = 0; k < 4; k++) buyers.add(at(m, s.d, 0.55 - k / 2 * 0.42, k % 2 == 0 ? -0.24 : 0.24));
+            out.add(new Stall(at(m, s.d, 1.05, 0), Lane.yaw(-s.d[0], -s.d[1]), at(m, s.d, 1.42, 0), at(m, s.d, 1.2, 0.62), buyers));
+        }
+        return stalls = out;
+    }
+
+    private static Vec3 at(Vec3 m, int[] d, double out, double along) {
+        return new Vec3(m.x + d[0] * out - d[1] * along, m.y, m.z + d[1] * out + d[0] * along);
+    }
+
+    /** Whether there is room for a stall and whoever stands behind it, {@code along} blocks down the street. */
+    private boolean open(BlockPos p, int[] d, int along) {
+        int c = cell(p.getX() + d[0] - d[1] * along, p.getZ() + d[1] + d[0] * along);
+        return c >= 0 && cost[c] != 0 && cost[c] != STREET;
     }
 
     private static int mix(Vec3 p) {

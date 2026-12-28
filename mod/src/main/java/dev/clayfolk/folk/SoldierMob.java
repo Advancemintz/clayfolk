@@ -82,6 +82,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     /** Client only: this one is a picture, moved from outside. */
     public boolean puppet;
+    /** What a picture is shown doing, whether there is something in both its hands, and whether it is its turn to talk. */
+    public dev.clayfolk.city.Scene.Act act = dev.clayfolk.city.Scene.Act.IDLE;
+    public boolean carries, speaks;
+    /** How far a picture has turned its head. */
+    public float glance;
 
     public SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
         super(type, level);
