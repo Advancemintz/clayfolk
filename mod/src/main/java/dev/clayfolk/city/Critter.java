@@ -13,11 +13,15 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.monster.Silverfish;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -30,7 +34,10 @@ public enum Critter {
     CAT(EntityTypes.CAT, Items.COD),
     FOX(EntityTypes.FOX, Items.SWEET_BERRIES),
     FROG(EntityTypes.FROG, Items.SLIME_BALL),
-    SPIDER(EntityTypes.SPIDER, Items.ROTTEN_FLESH);
+    SPIDER(EntityTypes.SPIDER, Items.ROTTEN_FLESH),
+    BEE(EntityTypes.BEE, Items.POPPY),
+    AXOLOTL(EntityTypes.AXOLOTL, Items.TROPICAL_FISH),
+    SILVERFISH(EntityTypes.SILVERFISH, Items.COBBLESTONE);
 
     /** Marks those that belong to the clay people, so nothing takes them for wild ones. */
     private static final String TAG = "clayfolk_mount";
@@ -63,6 +70,16 @@ public enum Critter {
         return null;
     }
 
+    /** Monsters cannot stay in a peaceful world. */
+    boolean monster() {
+        return type.getCategory() == MobCategory.MONSTER;
+    }
+
+    /** Whether it gets its rider past a wall. These have {@code climbers} in the core's balance. */
+    boolean crosses() {
+        return this == FROG || this == SPIDER || this == BEE || this == SILVERFISH;
+    }
+
     Component title() {
         return type.getDescription();
     }
@@ -82,7 +99,7 @@ public enum Critter {
         Mob m = make(level);
         m.snapTo(at.x, at.y, at.z, turn, 0);
         // For the looks. Spiders would only bring a skeleton or a potion.
-        if (this != SPIDER) m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.EVENT, null);
+        if (!monster()) m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.EVENT, null);
         if (m instanceof AgeableMob a) a.setBaby(false);
         m.addTag(TAG);
         m.setPersistenceRequired();
@@ -124,6 +141,30 @@ public enum Critter {
                 }
             };
             case SPIDER -> new Spider(EntityTypes.SPIDER, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case BEE -> new Bee(EntityTypes.BEE, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case AXOLOTL -> new Axolotl(EntityTypes.AXOLOTL, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+
+                /** They keep it wet, or it would dry up in the stable. */
+                @Override
+                protected void handleAirSupply(ServerLevel level, int before) {
+                    setAirSupply(getMaxAirSupply());
+                }
+            };
+            case SILVERFISH -> new Silverfish(EntityTypes.SILVERFISH, level) {
                 @Override
                 public boolean shouldBeSaved() {
                     return isVehicle() && super.shouldBeSaved();

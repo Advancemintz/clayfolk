@@ -64,7 +64,7 @@ public final class AnimalTests {
         test.assertTrue(st.out(s.city).values().containsAll(out), "others took their place");
         // One is led off.
         st.show(level, s, city(null, Critter.CHICKEN, Critter.RABBIT));
-        test.assertTrue(st.out(s.city).size() == 2 && out.stream().filter(Mob::isRemoved).count() == 4, "still there: " + st.out(s.city));
+        test.assertTrue(st.out(s.city).size() == 2 && out.stream().filter(Mob::isRemoved).count() == Critter.values().length - 2, "still there: " + st.out(s.city));
         test.runAfterDelay(60, () -> {
             test.assertTrue(st.out(s.city).values().stream().allMatch(m -> m.isAlive() && s.fromCenter(m.getX(), m.getZ()) < 20), "ran away: " + st.out(s.city));
             st.tidy();
@@ -138,6 +138,27 @@ public final class AnimalTests {
         });
     }
 
+    /** A wide animal does not keep its rider from hitting anyone. */
+    @GameTest(maxTicks = 300)
+    public void ridersReachPastTheirMounts(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 9_800, 11_000, 16);
+        Vec3 mid = Vec3.atBottomCenterOf(at);
+        SoldierMob rider = SoldierMob.send(level, mid, SoldierMob.Role.WARRIOR, 0, -1, false), foe = SoldierMob.send(level, mid.add(1.05, 0, 0), SoldierMob.Role.WARRIOR, 1, -2, false);
+        Stables.ride(level, rider, Critter.SPIDER);
+        foe.setNoAi(true);
+        float health = foe.getHealth();
+        rider.fight(foe);
+        test.onEachTick(() -> {
+            // As far as the spider lets them come.
+            if (rider.getVehicle() != null) rider.getVehicle().snapTo(mid);
+            if (foe.isAlive() && foe.getHealth() >= health) return;
+            rider.discard();
+            foe.discard();
+            test.succeed();
+        });
+    }
+
     /** A guard's mount goes away with the guard, whatever it is, and a wild one nobody made for this stays. */
     @GameTest(maxTicks = 100)
     public void aBorrowedMountLeavesWithItsRider(GameTestHelper test) {
@@ -172,7 +193,7 @@ public final class AnimalTests {
         String line = Stables.line(city(null, Critter.CAT, Critter.FROG, Critter.CAT).stable()).getString();
         test.assertTrue(line.equals("In the stable: Cat (2), Frog"), line);
         line = Stables.line(city(null, Critter.values()).stable()).getString();
-        test.assertTrue(line.equals("Animals in the stable: 6"), line);
+        test.assertTrue(line.equals("Animals in the stable: " + Critter.values().length), line);
         test.succeed();
     }
 

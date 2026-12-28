@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -127,9 +130,9 @@ final class Stables {
         return level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < NEAR);
     }
 
-    /** Monsters cannot stay in a peaceful world, so their spiders are out of sight there. */
+    /** Monsters cannot stay in a peaceful world, so those are out of sight there. */
     private static boolean fits(ServerLevel level, Critter kind) {
-        return kind != Critter.SPIDER || level.getDifficulty() != Difficulty.PEACEFUL;
+        return !kind.monster() || level.getDifficulty() != Difficulty.PEACEFUL;
     }
 
     private static void wander(ServerLevel level, Stable st, Mob m) {
@@ -392,7 +395,14 @@ final class Stables {
         return Component.translatable("screen.clayfolk.stable", list);
     }
 
-    /** What spawns within a short walk. Cats live in villages and nowhere else, so where a village could be is enough. */
+    /** Where nests grow on trees. */
+    private static final Set<ResourceKey<Biome>> FLOWERS = Set.of(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS, Biomes.MEADOW, Biomes.CHERRY_GROVE, Biomes.FOREST, Biomes.FLOWER_FOREST,
+            Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.MANGROVE_SWAMP);
+
+    /**
+     * What spawns within a short walk. Some never spawn by themselves, so for those it is enough that they could be there: cats where a village could
+     * be, bees where nests grow, silverfish in mountains, and axolotls over lush caves.
+     */
     static JsonArray fauna(ServerLevel level, BlockPos fire) {
         Set<Critter> found = EnumSet.noneOf(Critter.class);
         for (int i = 0; i < 9; i++) {
@@ -406,6 +416,9 @@ final class Stables {
                 }
             }
             var biome = level.getBiome(at);
+            if (biome.unwrapKey().filter(FLOWERS::contains).isPresent()) found.add(Critter.BEE);
+            if (biome.is(BiomeTags.IS_MOUNTAIN) || biome.is(BiomeTags.IS_HILL)) found.add(Critter.SILVERFISH);
+            for (int y = 40; y > level.getMinY(); y -= 16) if (level.getBiome(at.atY(y)).is(Biomes.LUSH_CAVES)) found.add(Critter.AXOLOTL);
             for (var tag : List.of(BiomeTags.HAS_VILLAGE_PLAINS, BiomeTags.HAS_VILLAGE_DESERT, BiomeTags.HAS_VILLAGE_SAVANNA, BiomeTags.HAS_VILLAGE_SNOWY, BiomeTags.HAS_VILLAGE_TAIGA)) {
                 if (biome.is(tag)) found.add(Critter.CAT);
             }

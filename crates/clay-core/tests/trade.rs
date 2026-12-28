@@ -92,15 +92,17 @@ fn friends_find_each_other_and_rivals_need_a_truce() {
         let mut rivals = two_from(seed * 50, false, |c| c.diplomacy.ask_percent = 0);
         rivals.run_until(40 * DAY);
         assert_eq!(went(&rivals), 0, "traded with a rival");
+        // The same rivals, at peace from the start.
+        let mut calm = two_from(seed * 50, false, |c| c.diplomacy.ask_percent = 0);
         for _ in 0..4 {
-            rivals.act(Act::Truce { a: 0, b: 1 });
-            rivals.run_until(rivals.now + 10 * DAY);
+            calm.act(Act::Truce { a: 0, b: 1 });
+            calm.run_until(calm.now + 10 * DAY);
         }
-        assert!(balanced(&rivals));
-        helped += went(&rivals);
+        assert!(balanced(&calm));
+        helped += went(&calm);
     }
     assert!(done >= 4, "{done} caravans came home with something");
-    assert!(helped >= 2, "a truce did not help");
+    assert!(helped >= 4, "only {helped} caravans under a truce");
 }
 
 /// Sends a caravan and robbers after it, and waits until they have met.
