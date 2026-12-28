@@ -440,8 +440,8 @@ impl Default for AvatarCfg {
             trip_ticks: 1200,               // there and back, and to unload
             load_blocks: 2304,              // a player's 36 stacks
             clay_reach: 2500,               // blocks, for clay that is too far for the others
-            stairs_blocks: [170, 270, 400], // dug on the way down to iron, gold and diamonds
-            ore_per_1000: [25, 8, 8],       // found by digging that many blocks down there
+            stairs_blocks: [180, 320, 440], // dug on the way down to iron, gold and diamonds
+            ore_per_1000: [65, 15, 13],     // found by digging that many blocks down there, see OreClientTest
             look_again_days: 3,             // for something there was none of nearby
         }
     }

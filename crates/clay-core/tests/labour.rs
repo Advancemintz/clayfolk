@@ -64,14 +64,14 @@ fn ore_takes_stairs() {
     assert_eq!(wants(&mut w)[0], "iron");
     day(&mut w);
     let l = *w.cities[0].labour();
-    assert!(l.stairs > 0 && l.stairs < 170 && w.cities[0].mine().ore[2] == 0, "{l:?}");
+    assert!(l.stairs > 0 && l.stairs < 180 && w.cities[0].mine().ore[2] == 0, "{l:?}");
     for _ in 0..30 {
         w.act(Act::Give { city: 0, pieces: 100 * BLOCK }); // or it would go for clay first
         day(&mut w);
     }
     let keep = w.map.cfg.mines.keep;
     assert!((keep..keep + 8).contains(&w.cities[0].mine().ore[2]), "{:?}", w.cities[0].mine());
-    assert!(w.cities[0].labour().stairs == 170 && wants(&mut w)[0] != "gems", "gems without a pick of iron");
+    assert!(w.cities[0].labour().stairs == 180 && wants(&mut w)[0] != "gems", "gems without a pick of iron");
     w.act(Act::Give { city: 0, pieces: 1000 * BLOCK });
     w.act(Act::Sink { city: 0, depth: 10_000 });
     for want in [Want::Stone, Want::Wood] {

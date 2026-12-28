@@ -104,7 +104,7 @@ final class Dig {
             for (int side : new int[] {0, -1, 1, -2, 2}) all.add(mid.above(up).relative(dir.getClockWise(), side));
         }
         boolean all16 = way.size() > DEEP;
-        if (all16 || !rules.may(mid) || all.stream().anyMatch(p -> !diggable(level.getBlockState(p)))) {
+        if (all16 || !rules.may(mid) || all.stream().anyMatch(p -> !diggable(level, p))) {
             done = true;
             return List.of();
         }
@@ -145,7 +145,7 @@ final class Dig {
                 BlockPos next = at.relative(to).above(dy);
                 if (been.contains(next) || !rules.may(next)) continue;
                 // Nor from under its own feet.
-                if (column(next).stream().allMatch(p -> diggable(level.getBlockState(p)) && !been.contains(p.above()))) return next;
+                if (column(next).stream().allMatch(p -> diggable(level, p) && !been.contains(p.above()))) return next;
             }
         }
         done = true;
@@ -221,7 +221,14 @@ final class Dig {
     }
 
     private static final Set<Block> ROCK = new HashSet<>(Arrays.asList(Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK, Blocks.POINTED_DRIPSTONE, Blocks.SMOOTH_BASALT,
-            Blocks.MOSS_BLOCK, Blocks.MUD, Blocks.RED_SANDSTONE, Blocks.TERRACOTTA, Blocks.MAGMA_BLOCK, Blocks.SNOW, Blocks.ICE));
+            Blocks.MOSS_BLOCK, Blocks.MUD, Blocks.RED_SANDSTONE, Blocks.TERRACOTTA, Blocks.MAGMA_BLOCK, Blocks.SNOW, Blocks.ICE,
+            Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.SULFUR, Blocks.POTENT_SULFUR, Blocks.SULFUR_SPIKE, Blocks.CINNABAR));
+
+    /** Land, or a stone it put there itself to hold back water, which would wall it in otherwise. */
+    boolean diggable(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return diggable(s) || s.is(Blocks.COBBLESTONE) && left(p) && !Placed.is(level, p);
+    }
 
     /** Whether it is nothing but land. Open space is fine too, and so is water, as they stop that up. */
     static boolean diggable(BlockState s) {

@@ -72,6 +72,7 @@ CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each 
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
 CLAYFOLK_ONLY=SupplyClientTest ./gradlew runClientGameTest    # caravans to an outpost and to a friend
 CLAYFOLK_ONLY=LabourClientTest CLAYFOLK_SEEDS=hills ./gradlew runClientGameTest   # an avatar at work in real land
+CLAYFOLK_ONLY=OreClientTest CLAYFOLK_SEEDS=hills,clay CLAYFOLK_MINES=8 ./gradlew runClientGameTest   # how much ore an avatar really finds
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 
