@@ -130,6 +130,7 @@ public final class LetterClientTest extends Play {
 
     /** Goes there, and uses the letter on the fire. */
     private void deliver(int city, int x, int z) {
+        Letter l = held();
         run("gamemode creative @a");
         tp(x + 3, -40, z + 3, 135, 40);
         waitFor(400, () -> cities(c -> c.places().stream().anyMatch(s -> s.city == city)), "their city appeared");
@@ -138,7 +139,8 @@ public final class LetterClientTest extends Play {
         game.waitTicks(20);
         aim(Vec3.atBottomCenterOf(fire).add(0, 0.12, 0));
         press(1);
-        waitFor(60, () -> !server(LetterClientTest::has), "the letter was taken at the fire");
+        // They may have given an answer to bring home.
+        waitFor(60, () -> server(p -> !p.getInventory().contains(i -> i.is(FolkContent.LETTER) && LetterItem.letter(i).equals(l))), "the letter was taken at the fire");
         game.waitTicks(10);
         picture("letter-delivered");
     }
