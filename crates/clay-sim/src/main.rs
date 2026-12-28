@@ -227,6 +227,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Truces per world {:.0}, of which {:.0} became alliances. Allies sent help {:.1} times, and {:.1} of them fell",
         sum(|t| t.truces) / 2.0, sum(|t| t.alliances) / 2.0, sum(|t| t.rescues), sum(|t| t.rescuers_fallen));
+    println!("Clay offered for peace {:.1} times per world, and taken {:.1} times", sum(|t| t.offers), sum(|t| t.bought_off));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
     let kept = |k| all().flat_map(|c| c.beasts()).filter(|b| b.kind == k).count() as f64 / n;

@@ -117,7 +117,8 @@ public record Trip(What what, int city, int faction, int about, long left, long 
     private Scene.Carry carry(int who) {
         return switch (what) {
             // The first has the flag. Turned away, they put it down.
-            case ENVOYS -> answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
+            // The other has clay with them, if they came to pay for peace.
+            case ENVOYS -> who > 0 ? load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD : answer == 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
             case AID -> who > 0 ? Scene.Carry.SWORD : Scene.Carry.FLAG;
             case RUNNER -> answer < 0 ? Scene.Carry.LETTER : Scene.Carry.NONE;
             case CARAVAN, CREW -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;

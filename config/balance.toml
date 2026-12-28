@@ -578,3 +578,11 @@ reach = 1500        # blocks they will walk to help
 min_people = 15     # at home, before a city can spare anyone
 aid_percent = 20    # of its people go
 most = 12           # at once
+
+# Clay that a weak city brings a stronger one, so that it stays at home.
+[tribute]
+fear_percent = 250  # stronger than this, next to those at home, and they think of paying
+offer_percent = 3   # of the times such a city's scouts are seen, with a pride of 100
+stock_percent = 40  # of their clay, at most
+raider_pieces = 12  # for each of the others' raiders is a full price
+least_percent = 25  # of that, or they do not try

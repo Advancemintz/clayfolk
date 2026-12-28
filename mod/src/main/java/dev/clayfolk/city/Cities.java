@@ -828,6 +828,8 @@ public final class Cities {
                 if (!n.get("fought").getAsBoolean()) director.answered(id, true);
             }
             case "bowed" -> near(s, 160, Component.translatable("message.clayfolk.bowed", s.name(), name(n.get("to").getAsInt())));
+            case "offer" -> near(s, 128, Component.translatable("message.clayfolk.offer", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("to").getAsInt())));
+            case "paid" -> near(s, 128, Component.translatable("message.clayfolk.paid", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "tribute" -> near(s, 64, Component.translatable("message.clayfolk.tribute", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "destroyed" -> near(s, 192, Component.translatable("message.clayfolk.destroyed", name(n.get("from").getAsInt()), s.name()));
             case "taming" -> near(s, 64, Component.translatable("message.clayfolk.taming", s.name(), Critter.of(n.get("animal").getAsString()).title()));
@@ -866,7 +868,7 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed" -> kind;
-            case "bowed" -> stage >= 2 ? kind : null;
+            case "bowed", "paid" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
@@ -1826,6 +1828,19 @@ public final class Cities {
     /** For trying things out: the same, but sends envoys, who may be turned away. */
     public boolean envoys(ServerPlayer p) {
         return deal(p, "envoys", "from", "to");
+    }
+
+    /** For trying things out: the same, and they bring what peace costs. */
+    public boolean offer(ServerPlayer p) {
+        return deal(p, "offer", "from", "to");
+    }
+
+    /** The same for two cities, for tests. */
+    void offer(int from, int to) {
+        JsonObject o = act("offer");
+        o.addProperty("from", from);
+        o.addProperty("to", to);
+        acts.add(o);
     }
 
     private boolean deal(ServerPlayer p, String kind, String us, String them) {
