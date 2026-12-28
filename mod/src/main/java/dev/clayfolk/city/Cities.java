@@ -7,6 +7,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
@@ -104,6 +105,7 @@ public final class Cities {
     private final Mine mines = new Mine();
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
+    private final Sights sights = new Sights(this);
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -356,6 +358,7 @@ public final class Cities {
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
             if (now % 20 == 11) loans.think();
+            if (now % 20 == 15) sights.think(level);
             if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
@@ -860,6 +863,7 @@ public final class Cities {
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
             case "shaping" -> {
                 ServerPlayer like = n.get("like").isJsonNull() ? null : level.getServer().getPlayerList().getPlayer(UUID.fromString(n.get("like").getAsString()));
+                if (like != null) Found.mark(like, "like");
                 near(s, 128, like == null ? Component.translatable("message.clayfolk.shaping", s.name())
                         : Component.translatable("message.clayfolk.shaping.like", s.name(), like.getDisplayName()));
             }
@@ -910,6 +914,7 @@ public final class Cities {
             ItemStack book = Chronicle.copy(s.name(), save.chronicle);
             if (!p.getInventory().add(book)) net.minecraft.world.level.block.Block.popResource(level, p.blockPosition(), book);
             level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1, 1.2f);
+            Found.mark(p, "history");
             return true;
         }
         return false;
@@ -961,6 +966,7 @@ public final class Cities {
     /** Someone saw a player do something. */
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+        if (deed.equals("gift") || deed.equals("trade") || deed.equals("stomp")) Found.mark(player, deed);
     }
 
     void deed(UUID player, int city, String deed) {

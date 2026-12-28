@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/wave",
+	"display": {
+		"icon": {
+			"id": "minecraft:clay"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.gift.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.gift.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"gift": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "gift"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"gift"
+		]
+	],
+	"sends_telemetry_event": false
+}

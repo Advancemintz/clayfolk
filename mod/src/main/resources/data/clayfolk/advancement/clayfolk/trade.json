@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/gift",
+	"display": {
+		"icon": {
+			"id": "minecraft:brown_carpet"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.trade.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.trade.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"trade": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "trade"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"trade"
+		]
+	],
+	"sends_telemetry_event": false
+}
