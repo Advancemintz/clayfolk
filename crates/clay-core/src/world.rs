@@ -357,7 +357,7 @@ impl World {
                         .filter(|c| c.stage > 0 && c.collapsed_at.is_none() && distance(a.pos, c.pos) <= reach)
                         .filter(|c| !a.friends_with(c) && !a.truce_with(c.id, self.now))
                         .filter_map(|c| {
-                            let home = c.might_home(cfg);
+                            let home = c.might_home(cfg) + self.help_for(c.id, from);
                             if might * 100 < home * cfg.campaigns.courage_percent {
                                 return None;
                             }
@@ -375,8 +375,10 @@ impl World {
                 Msg::Scout { to } => {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
                     let gone = b.collapsed_at.is_some() || a.friends_with(b);
-                    let report = Report { of: to, might: b.might_home(&self.map.cfg), foe: b.looks(&self.map.cfg), dep: b.best_deposit().filter(|_| !gone) };
+                    let home = b.might_home(&self.map.cfg) + self.help_for(to, from);
+                    let report = Report { of: to, might: home, foe: b.looks(&self.map.cfg), dep: b.best_deposit().filter(|_| !gone) };
                     self.post(from, self.now, Kind::Scouted(report));
+                    self.seen_scouting(from, to, home);
                 }
                 Msg::Bow { to } => {
                     let top = self.cities[to as usize].liege();
@@ -429,7 +431,7 @@ impl World {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
                     if b.collapsed_at.is_none() && !a.friends_with(b) {
                         let pos = b.pos;
-                        self.post(from, self.now, Kind::Talk { to, pos });
+                        self.post(from, self.now, Kind::Talk { to, pos, gift: 0 });
                     }
                 }
                 Msg::Yield { by, who, roll } => {
@@ -480,6 +482,7 @@ impl World {
                         self.post(from, self.now, Kind::Help { to, pos, need });
                     }
                 }
+                Msg::Rally { to, at } => self.rally(to, from, at),
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
                 Msg::Stray { members, stock } => {
                     let pos = self.cities[from as usize].pos;

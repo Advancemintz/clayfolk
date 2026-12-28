@@ -62,8 +62,7 @@ public final class LetterClientTest extends Play {
             game.waitTicks(5);
             check(held().opened() && held().id() == second.id(), "the seal still holds");
             // Which need not be to the same city.
-            int glad = relationWith(second.to().city());
-            deliver(second.to().city(), second.to().x(), second.to().z());
+            int glad = deliver(second.to().city(), second.to().x(), second.to().z());
             waitFor(200, () -> relationWith(second.to().city()) < glad, "they saw that it had been opened");
 
             runner(home);
@@ -128,8 +127,8 @@ public final class LetterClientTest extends Play {
         });
     }
 
-    /** Goes there, and uses the letter on the fire. */
-    private void deliver(int city, int x, int z) {
+    /** Goes there, and uses the letter on the fire. Returns what they thought of the player before, as only those nearby are known. */
+    private int deliver(int city, int x, int z) {
         Letter l = held();
         run("gamemode creative @a");
         tp(x + 3, -40, z + 3, 135, 40);
@@ -138,11 +137,14 @@ public final class LetterClientTest extends Play {
         tp(fire.getX() + 0.5, fire.getY(), fire.getZ() + 2.4, 180, 40);
         game.waitTicks(20);
         aim(Vec3.atBottomCenterOf(fire).add(0, 0.12, 0));
+        waitFor(100, () -> cities(c -> c.seen().cities().containsKey(city)), "their city is known");
+        int before = relationWith(city);
         press(1);
         // They may have given an answer to bring home.
         waitFor(60, () -> server(p -> !p.getInventory().contains(i -> i.is(FolkContent.LETTER) && LetterItem.letter(i).equals(l))), "the letter was taken at the fire");
         game.waitTicks(10);
         picture("letter-delivered");
+        return before;
     }
 
     private void runner(BlockPos home) {

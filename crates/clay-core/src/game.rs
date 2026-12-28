@@ -42,8 +42,14 @@ pub enum Act {
     Stand { city: u32 },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
+    /// For trying things out: the same, but they become allies.
+    Ally { a: u32, b: u32 },
+    /// For trying things out: one city sends soldiers to stand by another, as an ally with people enough would.
+    Rescue { from: u32, to: u32 },
     /// For trying things out: one city sends envoys to a rival.
     Envoys { from: u32, to: u32 },
+    /// For trying things out: the same, with as much clay as peace costs, out of nowhere.
+    Offer { from: u32, to: u32 },
     /// For trying things out: one city sends a caravan to another, even without a truce.
     Trade { from: u32, to: u32 },
     /// For trying things out: one city lies in wait for another's caravan, if there is one.
@@ -155,8 +161,8 @@ pub struct View<'a> {
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
-    /// Pairs of rivals who have a truce, and when it runs out.
-    truces: Vec<(u32, u32, u64)>,
+    /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
+    truces: Vec<(u32, u32, u64, bool)>,
     envoys: Vec<Trip>,
     outposts: Vec<PostView>,
     news: Vec<News>,
@@ -186,7 +192,7 @@ struct PostView {
     crew: Vec<(u32, u32)>,
 }
 
-/// Envoys, a caravan, robbers or a runner near one of the spots.
+/// Envoys, a caravan, robbers, a runner or soldiers helping an ally, near one of the spots.
 #[derive(Serialize)]
 struct Trip {
     city: u32,
@@ -197,7 +203,7 @@ struct Trip {
     left: u64,
     walk: u64,
     stay: u64,
-    /// "envoys", "caravan", "robbers" or "runner"
+    /// "envoys", "caravan", "robbers", "runner" or "aid"
     what: &'static str,
     /// Empty while nobody has answered. For robbers, whether they got the load.
     agreed: Option<bool>,
@@ -236,7 +242,7 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
-            truces: self.truces(),
+            truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
             envoys: self.cities.iter().flat_map(|c| {
                 let w = |w: &Walk, what, agreed| Trip {
                     city: c.id, faction: c.faction, to: w.to, from: c.pos, end: w.end, left: w.left, walk: w.walk, stay: w.stay,
@@ -245,7 +251,7 @@ impl World {
                 let t = c.trade();
                 let m = c.mission().map(|m| Trip {
                     city: c.id, faction: c.faction, to: m.to, from: c.pos, end: m.end, left: m.left, walk: m.walk, stay: m.stay,
-                    what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load::NONE, letter: None, party: m.party.clone(),
+                    what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load { n: m.gift, ..Load::NONE }, letter: None, party: m.party.clone(),
                 });
                 let run = c.post().runner.as_ref().map(|r| Trip { letter: (!r.told).then_some(r.letter), ..w(&r.trip, "runner", r.told.then_some(true)) });
                 let raid = c.posts().foray.as_ref().map(|x| w(&x.trip, "robbers", x.won));
@@ -253,7 +259,8 @@ impl World {
                     city: c.id, faction: c.faction, to: c.id, from: c.pos, end: x.post, left: x.left, walk: x.walk, stay: 0,
                     what: "crew", agreed: None, load: x.load, letter: None, party: x.party,
                 });
-                [m, run, raid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+                let aid = c.aid().sent.as_ref().map(|s| w(&s.trip, "aid", None));
+                [m, run, raid, aid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
                     .chain(c.supplies().trains.iter().map(move |t| w(&t.trip, "supply", t.done.then_some(true))))
             })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
@@ -276,6 +283,11 @@ impl World {
         let alive = |c: u32| self.cities[c as usize].collapsed_at.is_none();
         self.cities.iter().filter(|c| alive(c.id)).flat_map(|c| c.truces(self.now).map(move |t| (c.id, t.with, t.until)))
             .filter(|t| t.0 < t.1 && alive(t.1) && self.cities[t.1 as usize].truce_with(t.0, self.now)).collect()
+    }
+
+    /// Whether both of them know of an alliance.
+    pub fn allied(&self, a: u32, b: u32) -> bool {
+        self.cities[a as usize].allied_with(b, self.now) && self.cities[b as usize].allied_with(a, self.now)
     }
 
     /// Applies something that happened in the game. Unknown cities and
@@ -412,22 +424,44 @@ impl World {
                     self.cities[c].back(cfg.campaigns.giant_units, until);
                 }
             }
-            Act::Truce { a, b } => {
+            Act::Truce { a, b } | Act::Ally { a, b } => {
                 let (Some(x), Some(y)) = (self.living(a), self.living(b)) else { return };
                 if !self.cities[x].friends_with(&self.cities[y]) {
-                    let until = self.now + cfg.diplomacy.truce_days * cfg.world.day_ticks;
+                    let ally = matches!(act, Act::Ally { .. });
+                    let until = self.now + if ally { cfg.alliances.days } else { cfg.diplomacy.truce_days } * cfg.world.day_ticks;
                     for (c, with) in [(x, b), (y, a)] {
                         self.cities[c].wind(self.now);
-                        self.cities[c].agree(with, until);
+                        self.cities[c].settle(with, until, ally);
                     }
                     self.deliver();
+                }
+            }
+            Act::Rescue { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if a != b {
+                    let few = (self.map.cfg.alliances.min_people - self.cities[a].at_hand()).clamp(0, 50);
+                    self.act(Act::Ally { a: from, b: to });
+                    self.act(Act::Join { city: from, count: few });
+                    let (pos, cfg) = (self.cities[b].pos, &self.map.cfg);
+                    let walk = (distance(self.cities[a].pos, pos) * cfg.work.ticks_per_block) as u64;
+                    let until = self.now + walk + 3 * cfg.campaigns.demand_ticks;
+                    self.post(from, self.now, Kind::Rally { to, by: to, pos, until });
                 }
             }
             Act::Envoys { from, to } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 if !self.cities[a].friends_with(&self.cities[b]) {
                     let pos = self.cities[b].pos;
-                    self.post(from, self.now, Kind::Talk { to, pos });
+                    self.post(from, self.now, Kind::Talk { to, pos, gift: 0 });
+                }
+            }
+            Act::Offer { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if !self.cities[a].friends_with(&self.cities[b]) {
+                    let (pos, gift) = (self.cities[b].pos, self.cities[b].fee(cfg));
+                    self.arrived += gift;
+                    self.cities[a].fund(gift);
+                    self.post(from, self.now, Kind::Talk { to, pos, gift });
                 }
             }
             Act::Trade { from, to } => {

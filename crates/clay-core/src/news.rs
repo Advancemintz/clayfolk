@@ -33,6 +33,13 @@ pub enum News {
     Truce { city: u32, with: u32 },
     /// It ran out.
     TruceOver { city: u32, with: u32 },
+    /// A truce became an alliance. Both sides report it.
+    Allied { city: u32, with: u32 },
+    AllianceOver { city: u32, with: u32 },
+    /// Sent soldiers to an ally whom `against` marches on.
+    Rescue { city: u32, to: u32, against: u32, people: i64 },
+    /// Soldiers of an ally have come to stand by this city.
+    Helped { city: u32, from: u32, people: i64 },
     /// This city went to war on someone it had a truce with.
     Betrayed { city: u32, with: u32 },
     /// Sent a caravan with `give` to swap it for `want`.
@@ -100,6 +107,10 @@ pub enum News {
     Riding { city: u32, animals: Vec<Animal> },
     /// Raiders took these from the stable of this city.
     Rustled { city: u32, by: u32, animals: Vec<Animal> },
+    /// Sent envoys with clay, so that there will be no war.
+    Offer { city: u32, to: u32, pieces: i64 },
+    /// Took clay from a city's envoys, and leaves it in peace.
+    Paid { city: u32, from: u32, pieces: i64 },
     /// Torn down for its clay.
     Destroyed { city: u32, from: u32 },
     /// A great city began on its avatar. `like` is the player it is to look like.
