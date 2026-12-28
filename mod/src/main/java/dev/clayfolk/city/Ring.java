@@ -125,12 +125,23 @@ public final class Ring {
 
     /** The way out through the wall here: straight across it, whichever way it runs. */
     Vec3 out(List<Integer> at, BlockPos center) {
-        BlockPos a = columns.get(at.getFirst()).pos(), b = columns.get(at.getLast()).pos();
+        // Two columns alone may be a step to the side in a wall that runs another way. A gate is as wide as it is.
+        int more = columns.get(at.getFirst()).gate() ? 0 : 4, n = columns.size(), first = at.getFirst(), last = at.getLast();
+        while (more-- > 0) {
+            if (beside(first - 1, first)) first = Math.floorMod(first - 1, n);
+            if (beside(last, last + 1)) last = (last + 1) % n;
+        }
+        BlockPos a = columns.get(first).pos(), b = columns.get(last).pos();
         Vec3 along = new Vec3(b.getX() - a.getX(), 0, b.getZ() - a.getZ());
         Vec3 away = Vec3.atLowerCornerOf(a).add(Vec3.atLowerCornerOf(b)).scale(0.5).subtract(Vec3.atLowerCornerOf(center)).multiply(1, 0, 1).normalize();
         if (along.lengthSqr() < 0.5) return away;
         Vec3 across = new Vec3(-along.z, 0, along.x).normalize();
         return across.dot(away) < 0 ? across.scale(-1) : across;
+    }
+
+    private boolean beside(int i, int j) {
+        BlockPos a = columns.get(Math.floorMod(i, columns.size())).pos(), b = columns.get(Math.floorMod(j, columns.size())).pos();
+        return Math.abs(a.getX() - b.getX()) + Math.abs(a.getZ() - b.getZ()) == 1;
     }
 
     /** Whether a place is on the city's side of it. It is seldom quite round. */

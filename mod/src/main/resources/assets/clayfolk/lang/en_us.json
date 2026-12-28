@@ -279,7 +279,7 @@
 	"screen.clayfolk.ally": "Allied with %s",
 	"screen.clayfolk.allies": "Allies: %s",
 	"chronicle.clayfolk.allied": "%s and %s became allies.",
-	"message.clayfolk.offer": "%s sends %s clay to %s, to be left in peace",
+	"message.clayfolk.buys_peace": "%s sends %s clay to %s, to be left in peace",
 	"message.clayfolk.paid": "%s has taken %s clay from %s to leave them in peace",
 	"chronicle.clayfolk.paid": "%s took clay from %s for peace.",
 	"message.clayfolk.rumor": "They say in %s: %s",
