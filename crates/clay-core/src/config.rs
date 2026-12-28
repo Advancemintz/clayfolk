@@ -17,8 +17,9 @@ section!(Config {
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
-    #[serde(default)] campaigns: Campaigns, #[serde(default)] posts: Posts,
-    #[serde(default)] supply: SupplyCfg, #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] rumors: Rumors, #[serde(default)] animals: Animals,
+    #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
+    #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] rumors: Rumors,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -376,7 +377,7 @@ impl Default for Diplomacy {
             worn_percent: 30,  // more ready when short of clay or just beaten
             ask_percent: 10,   // of that, the chance a day to send envoys
             wait_days: 6,      // between envoys to the same city
-            truce_days: 12,
+            truce_days: 9,
             renew_days: 4,     // before the end, they may ask again
             memory_days: 15,   // a quarrel is forgotten after this
             wary_days: 40,     // to trust someone who broke a truce

@@ -143,6 +143,8 @@ public final class Clayfolk implements ModInitializer {
                 trees.then(Commands.literal(w).executes(c -> CITIES.nest(c.getSource().getPosition().x, c.getSource().getPosition().z, w)
                         ? say(c.getSource(), "The nearest camp has a new home in a tree") : fail(c.getSource(), "There is no camp nearby, or no tree by its fire that would do")));
             }
+            trees.then(Commands.literal("bridge").executes(c -> CITIES.bridge(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                    ? say(c.getSource(), "The nearest camp has a new bridge between two trees") : fail(c.getSource(), "There is no camp nearby, or no two homes in trees that a bridge would join")));
             var streets = Commands.literal("streets").requires(admin);
             for (String w : List.of("trail", "gravel", "stone")) {
                 int tier = List.of("trail", "gravel", "stone").indexOf(w) + 1;

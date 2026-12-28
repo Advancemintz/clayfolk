@@ -109,6 +109,8 @@ final class Director {
     private final Stables stables;
     /** What the raiders ride who are about to fight in a city. */
     private final Map<Integer, List<Critter>> riding = new HashMap<>();
+    /** When each city's avatar may next go for each player. */
+    private final Map<String, Long> hunts = new HashMap<>();
     /** When each city's avatar next has something for its friend. */
     private final Map<Integer, Long> presents = new HashMap<>();
 
@@ -134,6 +136,7 @@ final class Director {
         stables.clear();
         riding.clear();
         presents.clear();
+        hunts.clear();
     }
 
     // ---- Deciding, once a second ----
@@ -311,9 +314,10 @@ final class Director {
                 friend = p;
                 most = r.trust();
             } else if ((r.is("kill") || r.trust() <= HATED) && home < HUNT && !p.isCreative() && m.getHealth() * 3 > m.getMaxHealth()) {
-                Contact k = contacts.computeIfAbsent(s.city + "/" + p.getUUID(), x -> new Contact());
-                if (k.mission != null || now < k.next) continue;
-                k.next = now + FIGHT + REST;
+                // Whatever else the city tries with this player does not hold it back.
+                String who = s.city + "/" + p.getUUID();
+                if (now < hunts.getOrDefault(who, 0L)) continue;
+                hunts.put(who, now + FIGHT + REST);
                 m.friend = null;
                 m.fight(List.of(p), FIGHT);
                 cities.engage(m, FIGHT);

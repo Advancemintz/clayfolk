@@ -69,7 +69,7 @@ final class Rack {
                 if (s.buildings.stream().anyMatch(b -> Math.hypot(b.doorX() - x - 0.5, b.doorZ() - z - 0.5) < 1.8)) continue;
                 if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 1 || !level.getBlockState(new BlockPos(x, y, z)).isAir()) continue;
                 Vec3 at = new Vec3(x + 0.5, y, z + 0.5);
-                if (also.test(at) && level.getEntitiesOfClass(Display.class, new AABB(at, at).inflate(1, 0.5, 1)).isEmpty()) return at;
+                if (also.test(at) && level.getEntitiesOfClass(Display.class, new AABB(at, at).inflate(1.6, 0.5, 1.6)).isEmpty()) return at;
             }
         }
         return null;

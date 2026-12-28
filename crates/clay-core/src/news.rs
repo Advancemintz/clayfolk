@@ -101,10 +101,6 @@ pub enum News {
     Bowed { city: u32, to: u32 },
     /// Clay arrived from a city that answers to this one.
     Tribute { city: u32, from: u32, pieces: i64 },
-    /// Sent envoys with clay, so that there will be no war.
-    Offer { city: u32, to: u32, pieces: i64 },
-    /// Took clay from a city's envoys, and leaves it in peace.
-    Paid { city: u32, from: u32, pieces: i64 },
     /// Laid out bait for an animal, to break it in.
     Taming { city: u32, animal: Animal },
     /// It lets them ride. `gift` if someone brought it.
@@ -115,6 +111,10 @@ pub enum News {
     Riding { city: u32, animals: Vec<Animal> },
     /// Raiders took these from the stable of this city.
     Rustled { city: u32, by: u32, animals: Vec<Animal> },
+    /// Sent envoys with clay, so that there will be no war.
+    Offer { city: u32, to: u32, pieces: i64 },
+    /// Took clay from a city's envoys, and leaves it in peace.
+    Paid { city: u32, from: u32, pieces: i64 },
     /// Torn down for its clay.
     Destroyed { city: u32, from: u32 },
     /// A great city began on its avatar. `like` is the player it is to look like.
