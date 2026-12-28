@@ -226,7 +226,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let days = |k: usize| worlds.iter().map(|w| w.3[k]).sum::<u64>() as f64;
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Truces per world {:.0}, of which {:.0} became alliances. Allies sent help {:.1} times, and {:.1} of them fell",
-        sum(|t| t.truces) / 2.0, sum(|t| t.alliances) / 2.0, sum(|t| t.aid), sum(|t| t.aid_fallen));
+        sum(|t| t.truces) / 2.0, sum(|t| t.alliances) / 2.0, sum(|t| t.rescues), sum(|t| t.rescuers_fallen));
     println!("Clay offered for peace {:.1} times per world, and taken {:.1} times", sum(|t| t.offers), sum(|t| t.bought_off));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
@@ -235,6 +235,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Better tools per world: {:.0} made. {:.1} cities have flint picks, {:.1} copper and {:.1} iron", sum(|t| t.fine), picks(1), picks(2), picks(3));
     let posts = |clay: bool| all().filter(|c| c.collapsed_at.is_none()).flat_map(|c| &c.posts().list).filter(|p| p.open() && p.dep.is_some() == clay).count() as f64 / n;
     println!("Outposts standing per world: {:.1} for clay and {:.1} for stone or wood. {:.0} were plundered", posts(true), posts(false), sum(|t| t.posts_lost));
+    println!("Supply caravans per world {:.0}. Friends brought help {:.0} times", sum(|t| t.supplies), sum(|t| t.aided));
     Ok(())
 }
 

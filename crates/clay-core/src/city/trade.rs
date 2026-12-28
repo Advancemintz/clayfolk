@@ -146,7 +146,7 @@ pub struct Traded {
 pub struct Robbers {
     from: u32,
     left: u64,
-    prey: u64,
+    pub(super) prey: u64,
     count: i64,
     attack: i64,
     spot: Pos,
@@ -232,9 +232,9 @@ pub(crate) fn best_ambush(cities: &[City], cfg: &Config, from: u32, whose: Optio
     const LOOKS: u64 = 24;
     let (a, t) = (&cities[from as usize], &cfg.trade);
     let mut best: Option<(u64, u32, u64, Pos)> = None;
-    for b in cities.iter().filter(|b| !a.friends_with(b) && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id)) {
-        let Some(c) = &b.trade.caravan else { continue };
-        let w = &c.trip;
+    let prey = cities.iter().filter(|b| !a.friends_with(b) && !a.truce_with(b.id, now) && whose.is_none_or(|w| w == b.id));
+    let trips = |b: &'_ City| b.trade.caravan.iter().map(|c| &c.trip).chain(b.supplies.trains.iter().map(|t| &t.trip)).cloned().collect::<Vec<_>>();
+    for (b, w) in prey.flat_map(|b| trips(b).into_iter().map(move |w| (b, w))) {
         for i in 0..2 * LOOKS {
             let along = w.walk * (i % LOOKS) / LOOKS;
             let when = w.left + if i < LOOKS { along } else { w.walk + w.stay + along };
@@ -278,7 +278,7 @@ impl City {
     }
 
     /// Only what is there: see [`City::ware`].
-    fn hand_out(&mut self, l: Load) {
+    pub(super) fn hand_out(&mut self, l: Load) {
         match l.good.rare() {
             Some(g) => _ = self.goods.take(g, l.n),
             None => self.keep(Load { n: -l.n, ..l }),
@@ -537,10 +537,19 @@ impl City {
 
     /// Robbers have caught this city's caravan, if it is still out there.
     pub(super) fn waylaid(&mut self, cfg: &Config, r: Robbers) {
-        let Some(mut c) = self.trade.caravan.take_if(|c| c.trip.left == r.prey) else { return };
-        let mut guards = self.still(&c.trip, Job::Trade);
-        if guards.is_empty() || c.trip.load.n == 0 || self.now >= c.trip.home_at() || self.truce_with(r.from, self.now) {
+        let Some(mut c) = self.trade.caravan.take_if(|c| c.trip.left == r.prey) else { return self.train_waylaid(cfg, r) };
+        self.fend_off(cfg, &r, &mut c.trip, Job::Trade);
+        if c.trip.party.is_empty() {
+            self.spill(c.trip.load);
+        } else {
             self.trade.caravan = Some(c);
+        }
+    }
+
+    /// The fight over the load of any kind of caravan.
+    pub(super) fn fend_off(&mut self, cfg: &Config, r: &Robbers, trip: &mut Walk, job: Job) {
+        let mut guards = self.still(trip, job);
+        if guards.is_empty() || trip.load.n == 0 || self.now >= trip.home_at() || self.truce_with(r.from, self.now) {
             return;
         }
         let (mut them, defense, body) = (r.count, cfg.factions[self.faction].defense, cfg.clay.soldier_pieces);
@@ -558,17 +567,12 @@ impl City {
             }
         }
         let won = !brave(guards.len() as i64, start);
-        let load = if won { std::mem::replace(&mut c.trip.load, Load::NONE) } else { Load::NONE };
+        let load = if won { std::mem::replace(&mut trip.load, Load::NONE) } else { Load::NONE };
         self.quarrel(r.from);
         self.totals.robbed += won as u32;
         self.news.push(News::Robbed { city: self.id, by: r.from, won, load, x: r.spot.0, z: r.spot.1 });
         self.send_at(self.now, r.from, Kind::Robbed(Box::new(Robbed { left: r.left, fallen: r.count - them, load, won })));
-        c.trip.party = guards;
-        if !c.trip.party.is_empty() {
-            self.trade.caravan = Some(c);
-        } else {
-            self.spill(c.trip.load);
-        }
+        trip.party = guards;
     }
 
     pub(super) fn robbed(&mut self, cfg: &Config, r: Robbed) {
