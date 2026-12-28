@@ -88,7 +88,7 @@ public final class WallClientTest implements FabricClientGameTest {
         }));
         Vec3 at = Vec3.atLowerCornerOf(hit.getFirst().subtract(c));
         double way = Math.atan2(at.z, at.x), far = Math.hypot(at.x, at.z);
-        await(game, server, () -> site.ring() != null && broken(site) > 0, site, "the core never heard of the hole");
+        await(game, server, () -> site.ring() != null && broken(site) >= hit.size() * 50, site, "the core never heard of the hole");
         long most = server.computeOnServer(s -> broken(site));
         shoot(game, world, c, far + 7, 5, way, at, "wall-hole");
         // One at a time, and each is about a column.
