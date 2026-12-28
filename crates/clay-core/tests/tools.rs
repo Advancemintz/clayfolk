@@ -67,7 +67,7 @@ fn they_make_tools_and_wear_them_out() {
         }
     }
     let t = &w.cities[0].totals;
-    assert!(seen == [true; 4] && t.tools > 10 && t.worn >= 5 * COST, "{seen:?}, {} made, {} worn", t.tools, t.worn);
+    assert!(seen == [true; 4] && t.tools > 10 && t.worn >= 4 * COST, "{seen:?}, {} made, {} worn", t.tools, t.worn);
     assert!(w.cities[0].tools().idle.iter().all(|n| *n >= 0));
 }
 

@@ -27,7 +27,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
     static final ModelLayerLocation LAYER = new ModelLayerLocation(MiniContent.id("soldier"), "main");
     private static final float SCALE = 0.25f;
     private static final Identifier STRAY = texture("stray");
-    private static final Identifier[] TEXTURES = java.util.Arrays.stream(Faction.values()).map(f -> texture(f.name().toLowerCase(Locale.ROOT))).toArray(Identifier[]::new);
+    private static final Identifier[] TEXTURES = java.util.Arrays.stream(Faction.values()).map(f -> texture(f.style().name().toLowerCase(Locale.ROOT))).toArray(Identifier[]::new);
 
     static final class State extends HumanoidRenderState {
         int faction;
