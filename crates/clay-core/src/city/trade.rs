@@ -349,7 +349,7 @@ impl City {
     }
 
     /// Everyone who is neither away already nor shut in somewhere.
-    pub(super) fn at_hand(&self) -> i64 {
+    pub(crate) fn at_hand(&self) -> i64 {
         self.pop - AWAY.iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
     }
 

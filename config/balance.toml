@@ -568,3 +568,13 @@ capture_percent = 50                           # of the stable goes to raiders w
 dig_percent = [0, 0, 0, 0, 0, 0, 0, 5, 4]      # faster digging, for each
 most_dig_percent = 20
 pike_stops_percent = 200                       # of what riders are worth, against nothing but pikes
+
+# Rivals who keep renewing a truce become allies, and allies come to help.
+[alliances]
+renewals = 2        # of a truce, until it becomes an alliance
+keep_percent = 800  # of the usual chance to send envoys, to renew one that held
+days = 60           # that one lasts, and it can be renewed like a truce
+reach = 1500        # blocks they will walk to help
+min_people = 15     # at home, before a city can spare anyone
+aid_percent = 20    # of its people go
+most = 12           # at once

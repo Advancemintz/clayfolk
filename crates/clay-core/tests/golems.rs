@@ -222,7 +222,7 @@ fn the_game_can_see_them() {
 #[test]
 fn the_balance_file_matches_the_defaults() {
     let mut old: toml::Table = toml::from_str(BALANCE).unwrap();
-    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals"] {
+    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances"] {
         assert!(old.remove(section).is_some(), "no [{section}]");
     }
     let old = Config::parse(&toml::to_string(&old).unwrap()).unwrap();

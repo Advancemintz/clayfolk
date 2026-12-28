@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Envoys, caravans, robbers, a runner or people from an outpost on their way somewhere, there, or on their way home. Like a
+ * Envoys, caravans, robbers, a runner, people from an outpost or soldiers helping an ally, on their way somewhere, there, or on their way home. Like a
  * {@link Scene}, it lets the server and every client work out where they are.
  *
  * @param a where the way begins, which is their own city unless {@code back}
@@ -26,7 +26,9 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         /** At home at an outpost, which is no trip at all: from the fire at {@code a} to work at {@code b}. */
         CAMP,
         /** With supplies, to one of their own outposts if {@code about} is their own city, or to a friend. */
-        SUPPLY
+        SUPPLY,
+        /** Soldiers who help an ally. */
+        AID
     }
 
     /** The {@link #ways} of a camp. */
@@ -36,6 +38,8 @@ public record Trip(What what, int city, int faction, int about, long left, long 
 
     /** They stop this far from the middle of the fire, and walk this far apart. */
     private static final double SHORT = 2, APART = 0.9;
+    /** Soldiers stand in rows of this many. */
+    private static final int ROW = 4;
 
     /** How far along the way they are, from 0 at {@code a} to 1. Below 0 before and after. */
     double along(int who, long now) {
@@ -66,10 +70,12 @@ public record Trip(What what, int city, int faction, int about, long left, long 
             double edge = Math.min(0.4, SHORT / Math.max(1, r.length()));
             p = r.along(Math.clamp(on - leg, leg == 0 ? edge : 0, leg == legs - 1 ? 1 - edge : 1));
         }
-        double side = talking ? who - (party.size() - 1) / 2.0 : 0;
+        // A few stand side by side. Soldiers who came to help stand in rows, one behind the other.
+        int row = what == What.AID ? ROW : Math.max(1, party.size()), rank = who / row;
+        double side = talking ? who % row - (Math.min(row, party.size() - rank * row) - 1) / 2.0 : 0, behind = talking ? (back ? 1 : -1) * rank : 0;
         Vec3 way = b.subtract(a).multiply(1, 0, 1).normalize();
         Scene.Carry has = what == What.CREW && load.empty() && now < left + walk ? Scene.Carry.TOOL : carry(who);
-        return new Scene.Pose(p.x - way.z * side, r == null ? Double.NaN : p.y, p.z + way.x * side, talking ? Scene.Act.IDLE : Scene.Act.WALK, has);
+        return new Scene.Pose(p.x - way.z * side + way.x * behind, r == null ? Double.NaN : p.y, p.z + way.x * side + way.z * behind, talking ? Scene.Act.IDLE : Scene.Act.WALK, has);
     }
 
     /** By day they dig, and now and then bring some to the fire. At night one keeps watch and the rest sleep. */
@@ -112,6 +118,7 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         return switch (what) {
             // The first has the flag. Turned away, they put it down.
             case ENVOYS -> answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
+            case AID -> who > 0 ? Scene.Carry.SWORD : Scene.Carry.FLAG;
             case RUNNER -> answer < 0 ? Scene.Carry.LETTER : Scene.Carry.NONE;
             case CARAVAN, CREW -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;
             // Someone keeps a hand free on the way home, too.

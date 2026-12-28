@@ -8,6 +8,8 @@
 //! Envoys are soldiers who leave their work and walk there and back. Whatever
 //! was agreed is only known at home once one of them returns. If none does, the
 //! other side stops counting on it when they should have been back.
+//!
+//! What becomes of a truce that has been renewed often is in `alliance.rs`.
 use super::*;
 
 /// How many go, and the fewest a city needs before it can spare them.
@@ -29,6 +31,12 @@ pub struct Dealing {
     /// When the present truce was agreed.
     #[serde(default)]
     since: u64,
+    /// How often it has been renewed.
+    #[serde(default)]
+    renewals: u32,
+    /// It has become an alliance, for as long as it lasts.
+    #[serde(default)]
+    pub ally: bool,
 }
 
 /// Envoys on their way to a rival, talking there, or on their way home.
@@ -44,6 +52,9 @@ pub struct Mission {
     pub party: Vec<(u32, u32)>,
     /// When the truce they were given runs out, or 0 if they were turned away.
     pub answer: Option<u64>,
+    /// The answer was an alliance.
+    #[serde(default)]
+    pub ally: bool,
 }
 
 impl Mission {
@@ -70,9 +81,13 @@ impl City {
         self.truces(now).any(|d| d.with == other)
     }
 
+    pub fn allied_with(&self, other: u32, now: u64) -> bool {
+        self.truces(now).any(|d| d.with == other && d.ally)
+    }
+
     fn dealing(&mut self, with: u32) -> &mut Dealing {
         let i = self.dealings.iter().position(|d| d.with == with).unwrap_or_else(|| {
-            self.dealings.push(Dealing { with, quarrel: 0, until: 0, ask_after: 0, wary_until: 0, since: 0 });
+            self.dealings.push(Dealing { with, quarrel: 0, until: 0, ask_after: 0, wary_until: 0, since: 0, renewals: 0, ally: false });
             self.dealings.len() - 1
         });
         &mut self.dealings[i]
@@ -109,7 +124,7 @@ impl City {
     /// The answer to that truce was lost, unless there has been a newer one.
     pub(super) fn forget_truce(&mut self, with: u32, until: u64) {
         if self.truces(self.now).any(|d| d.with == with && d.until == until) {
-            self.lapsed(with, 0);
+            self.lapsed(with, 0, false);
         }
     }
 
@@ -138,7 +153,7 @@ impl City {
         let (d, day, now) = (&cfg.diplomacy, cfg.world.day_ticks, self.now);
         for t in self.dealings.iter_mut().filter(|t| t.until > 0 && t.until <= now) {
             t.until = 0;
-            self.news.push(News::TruceOver { city: self.id, with: t.with });
+            self.news.push(if t.ally { News::AllianceOver { city: self.id, with: t.with } } else { News::TruceOver { city: self.id, with: t.with } });
         }
         let memory = d.memory_days * day;
         self.dealings.retain(|t| t.until > now || t.wary_until > now || t.quarrel + memory > now);
@@ -148,8 +163,10 @@ impl City {
         // The latest quarrel first. A truce about to end counts as well.
         let next = self.dealings.iter()
             .filter(|t| t.ask_after <= now && t.wary_until <= now && t.until <= now + d.renew_days * day)
-            .max_by_key(|t| (t.quarrel, t.with)).map(|t| t.with);
-        if let Some(to) = next && self.rng.below(10_000) < self.willing(cfg) * d.ask_percent {
+            .max_by_key(|t| (t.quarrel, t.with)).map(|t| (t.with, t.until > now));
+        // Peace that has held is worth another walk.
+        let keen = |held| if held { cfg.alliances.keep_percent } else { 100 };
+        if let Some((to, held)) = next && self.rng.below(10_000) < self.willing(cfg) * d.ask_percent * keen(held) / 100 {
             self.dealing(to).ask_after = now + d.wait_days * day;
             self.send(Msg::Envoy { to });
         }
@@ -177,7 +194,7 @@ impl City {
             self.wake(i, left + 2 * walk + stay);
         }
         let party = who.iter().map(|&i| (i as u32, self.soldiers.generation[i])).collect();
-        self.mission = Some(Mission { to, end, left, walk, stay, party, answer: None });
+        self.mission = Some(Mission { to, end, left, walk, stay, party, answer: None, ally: false });
         self.news.push(News::Envoys { city: self.id, to });
     }
 
@@ -195,14 +212,14 @@ impl City {
             self.send_at(self.now, m.to, Kind::Envoy { from: self.id, walk: m.stay + m.walk });
             self.mission = Some(m);
         } else if let Some(until) = m.answer.filter(|t| *t > self.now) {
-            self.agree(m.to, until);
+            self.settle(m.to, until, m.ally);
         }
     }
 
     /// What the rival said, while they are still there.
-    pub(super) fn answered(&mut self, by: u32, until: u64) {
+    pub(super) fn answered(&mut self, by: u32, until: u64, ally: bool) {
         if let Some(m) = self.mission.as_mut().filter(|m| m.to == by) {
-            m.answer = Some(until);
+            (m.answer, m.ally) = (Some(until), ally);
         } else if until > 0 {
             self.lapse(by);
         }
@@ -214,20 +231,22 @@ impl City {
             self.lapse(m.to);
         }
         self.mission = None;
+        self.call_back();
         self.recall();
         self.call_runner();
     }
 
     /// Nobody here heard of a truce that a rival agreed to.
     fn lapse(&mut self, with: u32) {
-        let until = self.truces(self.now).find(|d| d.with == with).map_or(0, |d| d.until);
-        self.send_at(self.now, with, Kind::Lapsed { with: self.id, until });
+        let (until, ally) = self.truces(self.now).find(|d| d.with == with).map_or((0, false), |d| (d.until, d.ally));
+        self.send_at(self.now, with, Kind::Lapsed { with: self.id, until, ally });
     }
 
-    pub(super) fn lapsed(&mut self, with: u32, until: u64) {
+    pub(super) fn lapsed(&mut self, with: u32, until: u64, ally: bool) {
         let now = self.now;
         let Some(d) = self.dealings.iter_mut().find(|d| d.with == with && d.until > until.max(now)) else { return };
         d.until = until;
+        d.ally &= ally;
         if until <= now {
             d.until = 0;
             self.news.push(News::TruceOver { city: self.id, with });
@@ -241,21 +260,33 @@ impl City {
         }
         let now = self.now;
         if self.takes_peace(cfg, from, 100) {
-            let until = now + walk + cfg.diplomacy.truce_days * cfg.world.day_ticks;
-            self.agree(from, until);
-            self.send_at(now, from, Kind::Truce { with: self.id, until });
+            // They have kept their word often enough.
+            let ally = self.truces(now).any(|d| d.with == from && (d.ally || d.renewals + 1 >= cfg.alliances.renewals));
+            let days = if ally { cfg.alliances.days } else { cfg.diplomacy.truce_days };
+            let until = now + walk + days * cfg.world.day_ticks;
+            self.settle(from, until, ally);
+            self.send_at(now, from, Kind::Truce { with: self.id, until, ally });
         } else {
-            self.send_at(now, from, Kind::Truce { with: self.id, until: 0 });
+            self.send_at(now, from, Kind::Truce { with: self.id, until: 0, ally: false });
             self.news.push(News::Refused { city: self.id, from });
         }
     }
 
     pub(crate) fn agree(&mut self, with: u32, until: u64) {
+        self.settle(with, until, false);
+    }
+
+    /// Makes or renews a truce, or turns one into an alliance. One that is there already stays.
+    pub(crate) fn settle(&mut self, with: u32, until: u64, ally: bool) {
         if self.collapsed_at.is_some() {
             return;
         }
         let renewed = self.truce_with(with, self.now);
-        self.dealing(with).until = until;
+        let already = self.allied_with(with, self.now);
+        let d = self.dealing(with);
+        d.until = until;
+        d.renewals = if renewed { d.renewals + 1 } else { 0 };
+        d.ally = ally || already;
         self.war_target = self.war_target.filter(|t| t.0 != with);
         if self.campaign.as_ref().is_some_and(|c| c.target == with) {
             self.call_off_war();
@@ -263,6 +294,11 @@ impl City {
         if !renewed {
             self.dealing(with).since = self.now;
             self.totals.truces += 1;
+        }
+        if ally && !already {
+            self.totals.alliances += 1;
+            self.news.push(News::Allied { city: self.id, with });
+        } else if !renewed {
             self.news.push(News::Truce { city: self.id, with });
         }
     }
@@ -310,7 +346,7 @@ impl City {
             }
         }
         for d in &self.dealings {
-            for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until, d.since] {
+            for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until, d.since, d.renewals as u64, d.ally as u64] {
                 add(v as i64);
             }
         }

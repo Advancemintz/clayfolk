@@ -118,6 +118,7 @@ impl City {
     /// Nobody lives here any more.
     pub(super) fn end(&mut self) {
         self.stand_down();
+        self.call_back();
         self.demand = None;
         self.send(Msg::Free);
         self.collapsed_at = Some(self.now);

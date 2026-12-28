@@ -805,6 +805,10 @@ public final class Cities {
             case "aided" -> near(s, 128, Component.translatable("message.clayfolk.aided", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text(), name(n.get("from").getAsInt())));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
+            case "allied" -> near(s, 128, Component.translatable("message.clayfolk.allied", s.name(), name(n.get("with").getAsInt())));
+            case "alliance_over" -> near(s, 128, Component.translatable("message.clayfolk.alliance_over", s.name(), name(n.get("with").getAsInt())));
+            case "rescue" -> near(s, 128, Component.translatable("message.clayfolk.rescue", s.name(), n.get("people").getAsInt(), name(n.get("to").getAsInt())));
+            case "helped" -> near(s, 128, Component.translatable("message.clayfolk.helped", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
@@ -864,7 +868,7 @@ public final class Cities {
             case "avatar_fell", "betrayed" -> kind;
             case "bowed" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
-            case "truce" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
+            case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
             default -> null;
         };
@@ -1425,7 +1429,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW, Soldier.POST -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY, Soldier.SUPPLY -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY, Soldier.SUPPLY, Soldier.AID -> 4;
                 default -> 0;
             }]++;
         }
@@ -1466,6 +1470,8 @@ public final class Cities {
             if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));
             else if (rules > 0) out.add(Component.translatable("screen.clayfolk.rules", rules));
         }
+        List<String> allies = allies(c.id());
+        if (!allies.isEmpty() && out.size() < 2) out.add(allies.size() == 1 ? Component.translatable("screen.clayfolk.ally", allies.getFirst()) : Component.translatable("screen.clayfolk.allies", allies.size()));
         return out;
     }
 
@@ -1474,9 +1480,17 @@ public final class Cities {
         if (city >= 0) cityAct("stand", city);
     }
 
-    /** The names of the rivals a city has a truce with. */
+    /** The names of the rivals a city has a truce with, and nothing more. */
     List<String> truces(int city) {
-        return view.truces().stream().filter(t -> t.a() == city || t.b() == city).map(t -> name(t.a() == city ? t.b() : t.a())).toList();
+        return agreed(city, false);
+    }
+
+    List<String> allies(int city) {
+        return agreed(city, true);
+    }
+
+    private List<String> agreed(int city, boolean ally) {
+        return view.truces().stream().filter(t -> (t.a() == city || t.b() == city) && t.ally() == ally).map(t -> name(t.a() == city ? t.b() : t.a())).toList();
     }
 
     public void wave(ServerPlayer p) {
@@ -1610,6 +1624,16 @@ public final class Cities {
     /** For trying things out: the nearest city to {@code p} makes a truce with the nearest rival past a camp, or any rival. */
     public boolean truce(ServerPlayer p) {
         return deal(p, "truce", "a", "b");
+    }
+
+    /** For trying things out: the same, but they become allies. */
+    public boolean ally(ServerPlayer p) {
+        return deal(p, "ally", "a", "b");
+    }
+
+    /** For trying things out: that ally sends soldiers to the nearest camp. */
+    public boolean help(ServerPlayer p) {
+        return deal(p, "rescue", "to", "from");
     }
 
     /** A fight on the road, for whoever is near enough to see it, and news for those at the caravan's home. */
@@ -1947,6 +1971,8 @@ public final class Cities {
                     .append(Component.translatable("plan.clayfolk." + c.status().plan()).getString());
             List<String> truces = truces(site.city);
             if (!truces.isEmpty()) out.append(", truce with ").append(String.join(", ", truces));
+            List<String> allies = allies(site.city);
+            if (!allies.isEmpty()) out.append(", allied with ").append(String.join(", ", allies));
         }
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most (mostly %s)", pace.mean(), pace.slowest(), pace.blame()));
         return out.toString();
