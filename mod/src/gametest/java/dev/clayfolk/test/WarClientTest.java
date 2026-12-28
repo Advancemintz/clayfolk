@@ -156,7 +156,7 @@ public final class WarClientTest extends Play {
         run("gamemode creative @a");
         tp(home.getX() + 0.5, home.getY(), home.getZ() + 14.5, 180, 10);
         waitFor(1300, () -> server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER)) == 0, "it was quiet");
-        int before = everyone();
+        int before = everyone(), born = born();
         attempt("kill");
         game.waitTicks(60);
         int out = server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER));
@@ -172,8 +172,14 @@ public final class WarClientTest extends Play {
         waitFor(1500, () -> server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER)) == 0, "the fighters went home");
         game.waitTicks(40);
         int after = everyone();
-        Clayfolk.LOG.info("Audit unload: {} people before, {} with {} out fighting, {} after leaving and coming back", before, during, out, after);
-        check(Math.abs(after - before) <= 2, before + " people became " + after);
+        born = born() - born;
+        Clayfolk.LOG.info("Audit unload: {} people before, {} with {} out fighting, {} after leaving and coming back, {} born meanwhile", before, during, out, after, born);
+        check(Math.abs(after - before - born) <= 2, before + " people and " + born + " newborn became " + after);
+    }
+
+    private int born() {
+        int id = city().id();
+        return cities(c -> c.born(id));
     }
 
     /** In the simulation and in the world together. */

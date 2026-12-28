@@ -29,7 +29,8 @@ public record Trip(What what, int city, int faction, int about, long left, long 
 
     /** The {@link #ways} of a camp. */
     static final int TO_WORK = 0, TO_BED = 1;
-    private static final long DAY = 24_000, WORK = 12_000, TO_BED_TICKS = 40;
+    static final long WORK = 12_000;
+    private static final long DAY = 24_000, TO_BED_TICKS = 40;
 
     /** They stop this far from the middle of the fire, and walk this far apart. */
     private static final double SHORT = 2, APART = 0.9;

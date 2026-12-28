@@ -280,7 +280,7 @@ final class Outposts {
             if (now % 10 == 5) route(level, c);
             if (now % 20 == 9) {
                 pile(level, c, c.now.waiting());
-                changed |= dig(level, c);
+                changed |= dig(level, c, now);
             }
             if (now % 100 == 0) {
                 BlockState there = level.getBlockState(s.center);
@@ -349,9 +349,9 @@ final class Outposts {
         return true;
     }
 
-    private static boolean dig(ServerLevel level, Camp c) {
-        // About one block in a minute of daylight, and nobody works for show at night.
-        if (c.dig.isEmpty() || c.now.crew().isEmpty() || level.isDarkOutside() || level.getRandom().nextInt(60) != 0) return false;
+    private static boolean dig(ServerLevel level, Camp c, long now) {
+        // One block a minute while they are at work, see Trip.camp. This is asked every 20 ticks.
+        if (c.dig.isEmpty() || c.now.crew().isEmpty() || Math.floorMod(now, 24_000L) >= Trip.WORK || now / 20 % 60 != c.id % 60) return false;
         BlockPos p = c.dig.removeFirst();
         BlockState s = level.getBlockState(p);
         if (c.ware == Cargo.Good.WOOD ? s.is(BlockTags.LOGS) : s.is(Blocks.STONE)) level.destroyBlock(p, false);

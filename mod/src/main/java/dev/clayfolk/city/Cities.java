@@ -98,6 +98,7 @@ public final class Cities {
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
+    private final Map<Integer, Integer> born = new HashMap<>();
     private final Envoys envoys = new Envoys(this);
     private final Outposts outposts = new Outposts(this);
     private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
@@ -146,6 +147,7 @@ public final class Cities {
         close();
         wonders.forget();
         highest.clear();
+        born.clear();
         paused = "no world is running";
         Clayfolk.LOG.info("Clayfolk core stopped at tick {}", tick);
     }
@@ -422,7 +424,10 @@ public final class Cities {
         view = CoreView.parse(answer);
         pace.lap("reading the answer");
         struck.clear();
-        for (JsonObject n : view.news()) tell(n);
+        for (JsonObject n : view.news()) {
+            if (n.get("kind").getAsString().equals("born")) born.merge(n.get("city").getAsInt(), 1, Integer::sum);
+            tell(n);
+        }
         pace.lap("news");
         settle(players);
         pace.lap("placing a city");
@@ -1468,6 +1473,11 @@ public final class Cities {
     /** For trying things out: a rival goes for the nearest camp's outpost. */
     public boolean foray(ServerPlayer p) {
         return deal(p, "foray", "to", "from");
+    }
+
+    /** How many were born in a city since the world was opened, for tests. */
+    public int born(int city) {
+        return born.getOrDefault(city, 0);
     }
 
     /** Where the fires of the outposts near players are, for tests. */
