@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.15.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.16.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -46,6 +46,8 @@ A knocked-out companion drops as an item and is never lost. It warns you of mons
 **There are 16 factions, one for each dye.** The people are made of Minecraft's own clay, stained with that dye, so a resource pack with other clay changes them too. Strays are plain clay. A new camp has about one chance in three of taking the colour of the nearest city, and otherwise gets any other. Each colour has its own nature: brown, black, gray and lime go to war easily, light gray, white and pink hardly ever. Worlds from before 0.15.0 keep their four factions: Brick is red now, Terracotta orange, Mud brown and Porcelain white.
 
 ![All sixteen colours, and giants](docs/images/clay-people.png)
+
+**Start a faction of your own.** Craft a clay soldier with any dye to stain it. Four stained soldiers set down together found a camp in that colour, with roofs, cloth and flags to match. If the colour already has cities, yours joins them. In a mixed group the most common colour wins, and plain soldiers get any colour.
 
 What each camp does about you depends on its faction and what you have done: keep away, study you, trade, leave gifts, drive you off or try to kill you. If that keeps failing, it tries something else. Large drawings in a village show what it thinks you are. Foxes, ocelots and untamed cats hunt the clay people, and rain slows them down.
 
@@ -124,6 +126,14 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Your animals are safe. They never take wild ones you see, pets, or named or leashed ones. Lead one to the fire if you want to give it to them. Shears cut one of theirs loose, which they count as stealing.
 
 ![Raiders on a spider, a frog and a bee](docs/images/riders.png)
+
+**Streets.** People keep to the right of their streets and walk around houses and each other. Everyone has a pace and a place of their own, by the fire or beside a street.
+
+**Walls that fit the land.** No two cities have the same outline. Where a river, lake or cliff is near enough, the wall ends in a tower and the water or cliff does the rest. A wall that already stands keeps its shape, and the next one gets the new kind.
+
+**Nights and warnings.** Guards walk along the wall at night, and the gates stay shut to strangers until dawn. You can always leave. Fires on long walls warn the cities along them of an army, and rivals' caravans pay to pass.
+
+**Rumors.** Cities tell each other about you and about their rivals, and now and then get it wrong. Somewhere you have never been may already like or fear you.
 
 **Outposts.** Clay too far for a day's walk gets a small camp of its own, where one to four people live, dig and carry it home. Towns also send people for wood or stone while their wall needs it. They fell at most three wild trees or dig up to 12 blocks of natural ground, never anything you made. Rivals may plunder an outpost, and the city sets it up again later.
 
