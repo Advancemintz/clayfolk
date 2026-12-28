@@ -606,3 +606,24 @@ clay_reach = 2500            # blocks, for clay that is too far for the others
 stairs_blocks = [180, 320, 440] # dug on the way down to iron, gold and diamonds
 ore_per_1000 = [65, 15, 13]    # found by digging that many blocks down there
 look_again_days = 3          # for something there was none of nearby
+
+# Walls by night, signal fires and tolls.
+[living]
+warn_ticks = 3000    # before an army arrives
+hop_ticks = 60       # from one city to the next
+burn_ticks = 1200    # after it was to arrive
+ready_ticks = 24000  # that a warned city stays on guard
+ready_percent = 15   # better at defending while it does
+toll_percent = 10    # of the load of a rival's caravan, or 0 for none
+
+# What cities tell each other about players and rivals.
+[rumors]
+hops = 4            # from city to city, before nobody passes it on
+most = 8            # that a city remembers
+forget_days = 12
+grow_percent = 40   # each time it is told
+twist_percent = 10  # to get it the wrong way round, if they were not there themselves
+trust_each = 2      # for each bit of it, up to 20 bits
+trust_most = 25     # that hearsay is worth, for or against someone they never met
+calm_trust = 10     # with this much they do not hide at first sight
+warned_percent = 50 # as ready for peace, with a rival their friends warned them about

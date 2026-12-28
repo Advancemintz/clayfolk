@@ -30,10 +30,10 @@ public enum Faction {
 
     /** How they build. There are four ways for all the colours, see style in config.rs. */
     public enum Style {
-        BRICK("bricks", "deepslate_tiles", "spruce_log", "spruce_planks", "cobblestone"),
-        TERRACOTTA("terracotta", "orange_terracotta", "acacia_log", "acacia_planks", "smooth_sandstone"),
-        MUD("packed_mud", "mud_bricks", "mangrove_log", "mangrove_planks", "mud_bricks"),
-        PORCELAIN("white_concrete", "blue_terracotta", "birch_log", "birch_planks", "smooth_quartz");
+        BRICK("bricks", "_concrete_powder", "spruce_log", "spruce_planks", "cobblestone"),
+        TERRACOTTA("terracotta", "_concrete_powder", "acacia_log", "acacia_planks", "smooth_sandstone"),
+        MUD("packed_mud", "_concrete_powder", "mangrove_log", "mangrove_planks", "mud_bricks"),
+        PORCELAIN("white_concrete", "_concrete_powder", "birch_log", "birch_planks", "smooth_quartz");
 
         private final String walls, roof, logs, planks, base;
 
@@ -92,7 +92,7 @@ public enum Faction {
     public Block material(char c) {
         return switch (c) {
             case 'w' -> block(style().walls);
-            case 'r' -> block(style().roof);
+            case 'r' -> block(dye.getName() + style().roof);
             case 'l' -> block(style().logs);
             case 'f', 'p', 's' -> block(style().planks);
             case 'c' -> block(dye.getName() + "_wool");

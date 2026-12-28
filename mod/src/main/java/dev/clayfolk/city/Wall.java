@@ -31,6 +31,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -168,7 +169,7 @@ public final class Wall {
         for (int up = 0; up < blocks(tier, c); up++) {
             BlockPos p = c.pos.above(up);
             BlockState s = level.getBlockState(p);
-            if (!s.isAir() && !s.canBeReplaced() && !Road.is(s) || !s.getFluidState().isEmpty()) return true;
+            if (!yields(s) && !Road.is(s) || !s.getFluidState().isEmpty()) return true;
             PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
             if (grid.isEmpty()) continue;
             put(level, p, WALL, grid, owner);
@@ -234,7 +235,7 @@ public final class Wall {
     static boolean hang(ServerLevel level, int tier, Column c, int hinge, boolean open, Faction folk, int owner) {
         BlockState there = level.getBlockState(c.pos);
         boolean was = isGate(there), road = Road.is(there);
-        if (!was && !road && (!there.isAir() && !there.canBeReplaced() || !there.getFluidState().isEmpty())) return true;
+        if (!was && !road && (!yields(there) || !there.getFluidState().isEmpty())) return true;
         if (level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return true;
         int high = gateHeight(tier);
         AABB box = new AABB(c.pos).expandTowards(0, (high - 1) / N, 0);
@@ -243,7 +244,7 @@ public final class Wall {
         for (int up = 0; up * N < high; up++) {
             BlockPos p = c.pos.above(up);
             BlockState s = level.getBlockState(p);
-            if (up > 0 && !s.isAir() && !s.canBeReplaced() && !isGate(s)) break;
+            if (up > 0 && !yields(s) && !isGate(s)) break;
             Piece[] out = new Piece[PieceGrid.CELLS];
             for (int y = 0; y < N && y + up * N < high; y++) {
                 for (int z = 0; z < N; z++) {
@@ -379,6 +380,8 @@ public final class Wall {
         boolean narrow;
         /** Above 1 it heads straight for the goal, which is much quicker over a long way, and seldom any worse. */
         double pull = 1;
+        /** Water and cliffs it may go along or across without a wall, or null if it has to stay on the ground. */
+        Shore shore;
         private final Keep keep;
 
         /** Whether a spot may be used at all, and how unwelcome it is. Below 0 means never. */
@@ -402,19 +405,49 @@ public final class Wall {
             if (y != Ground.NONE && stands.test(key(x, z))) return y;
             boolean wet = narrow && y == Ground.NONE; // walkers get bridges and lily pads
             if (wet) y = Ground.water(level, x, z);
-            if (y == Ground.NONE || !wet && (!Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
+            if (y == Ground.NONE || !wet && (!(narrow ? Ground.clear(level, x, y, z, 1) : room(x, y, z)) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
             for (int[] d : SIDES) {
                 if (joins.contains(key(x + d[0], z + d[1])) || stands.test(key(x + d[0], z + d[1]))) continue;
                 if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
                 for (int up = 0; up < 2; up++) {
                     BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));
-                    boolean wild = s.isAir() || s.canBeReplaced() || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS)
+                    boolean wild = yields(s) || natural(s) || s.is(BlockTags.LEAVES) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS)
                             || Road.is(s) || narrow && (s.is(MiniContent.MINI_BLOCK) || s.is(Blocks.LILY_PAD));
                     if (!wild) return Ground.NONE;
                 }
             }
             return y;
         }
+
+        /** Enough open space for a wall, though there may be flowers and leaves in it. */
+        private boolean room(int x, int y, int z) {
+            for (int up = 0; up < ROOM; up++) {
+                BlockState s = level.getBlockState(new BlockPos(x, y + up, z));
+                if (!yields(s) && !Road.is(s) && !isGate(s) || !s.getFluidState().isEmpty()) return false;
+            }
+            return true;
+        }
+
+        /** The same, or the top of water or a cliff if those will do. */
+        private int stand(int x, int z) {
+            if (shore == null || keep.cost(x, z) < 0) return floor(x, z);
+            return shore.border(x, z) || shore.wet(x, z) ? shore.top(x, z) : floor(x, z);
+        }
+
+        /** Whether this spot of a path needs no wall. */
+        boolean free(int x, int z) {
+            return shore != null && (shore.border(x, z) || shore.wet(x, z));
+        }
+
+        /** What one step costs before anything else. Walls are work, and a stream is only crossed, not gone along. */
+        private double step(int x, int z, int up) {
+            if (shore == null) return 1 + up * 2;
+            // Down a cliff if it must, though there is seldom a need.
+            if (shore.border(x, z)) return FREE;
+            return shore.wet(x, z) ? 8 : 1 + (up > 2 ? 8 + up * 2 : up * 2);
+        }
+
+        private static final double FREE = 0.6;
 
         /** The nearest usable spot within {@code r}, or null. */
         BlockPos near(int x, int z, int r) {
@@ -424,7 +457,7 @@ public final class Wall {
                 for (int dz = -r; dz <= r; dz++) {
                     double d = dx * dx + dz * dz;
                     if (d >= least || taken.contains(key(x + dx, z + dz))) continue;
-                    int y = floor(x + dx, z + dz);
+                    int y = stand(x + dx, z + dz);
                     if (y == Ground.NONE) continue;
                     least = d;
                     best = new BlockPos(x + dx, y, z + dz);
@@ -442,15 +475,17 @@ public final class Wall {
             long start = key(from.getX(), from.getZ()), goal = key(to.getX(), to.getZ());
             floors.put(start, from.getY());
             floors.put(goal, to.getY()); // something of ours may stand at either end
+            if (start == goal) return new ArrayList<>(List.of(from));
+            Map<Long, Integer> tops = new HashMap<>(Map.of(start, from.getY()));
             best.put(start, 0.0);
             open.add(new Node(start, 0, 0));
             for (int looks = 0; !open.isEmpty() && looks < most; looks++) {
                 Node n = open.poll();
                 if (n.cost > best.get(n.key)) continue;
-                int x = (int) (n.key >> 32), z = (int) n.key, y = floors.get(n.key);
+                int x = (int) (n.key >> 32), z = (int) n.key, y = tops.get(n.key);
                 if (n.key == goal) {
                     List<BlockPos> out = new ArrayList<>();
-                    for (Long k = goal; k != null; k = back.get(k)) out.add(new BlockPos((int) (k >> 32), floors.get(k), (int) (long) k));
+                    for (Long k = goal; k != null; k = back.get(k)) out.add(new BlockPos((int) (k >> 32), tops.get(k), (int) (long) k));
                     Collections.reverse(out);
                     return out;
                 }
@@ -458,18 +493,25 @@ public final class Wall {
                     int nx = x + d[0], nz = z + d[1];
                     long k = key(nx, nz);
                     if (taken.contains(k) && k != goal) continue;
-                    int h = floor(nx, nz);
-                    if (h == Ground.NONE || Math.abs(h - y) > 2) continue;
-                    double cost = n.cost + 1 + Math.abs(h - y) * 2 + keep.cost(nx, nz);
+                    int h = k == goal ? to.getY() : stand(nx, nz);
+                    if (h == Ground.NONE) continue;
+                    if (shore == null && Math.abs(h - y) > 2) continue;
+                    double cost = n.cost + step(nx, nz, Math.abs(h - y)) + keep.cost(nx, nz);
                     if (cost < best.getOrDefault(k, Double.MAX_VALUE)) {
                         best.put(k, cost);
                         back.put(k, n.key);
-                        open.add(new Node(k, cost, pull * (Math.abs(to.getX() - nx) + Math.abs(to.getZ() - nz))));
+                        tops.put(k, h);
+                        open.add(new Node(k, cost, pull * (shore == null ? 1 : FREE) * (Math.abs(to.getX() - nx) + Math.abs(to.getZ() - nz))));
                     }
                 }
             }
             return null;
         }
+    }
+
+    /** What makes way for a wall: air and whatever grows wild, but no trunk, and no leaves a player put there. */
+    static boolean yields(BlockState s) {
+        return s.isAir() || s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SMALL_FLOWERS) || s.is(BlockTags.LEAVES) && s.hasProperty(LeavesBlock.PERSISTENT) && !s.getValue(LeavesBlock.PERSISTENT);
     }
 
     /** Ground the world made. Roads, floors, roofs and fields are not. */

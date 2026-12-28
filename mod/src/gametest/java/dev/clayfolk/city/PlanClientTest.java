@@ -43,6 +43,17 @@ public final class PlanClientTest implements FabricClientGameTest {
                 view(game, world, at.getX() + 5, at.getY() + 2.5, at.getZ() - f * 8 + 6.3, 180, 18, "plans-" + name);
                 view(game, world, at.getX() + 20.5, at.getY() + 4.5, at.getZ() - f * 8 + 5.5, 155, 16, "plans-tower-" + name);
             }
+            // And a tent, a home and a workshop of each colour.
+            server.runOnServer(s -> {
+                for (int f = 0; f < 16; f++) {
+                    Site site = new Site(1, f, at, 0, 0, List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
+                    BlockPos to = at.offset(f % 8 * 7, 0, 60 - f / 8 * 9);
+                    int side = 0;
+                    for (String plan : List.of("tent", Blueprint.newest("hut"))) Builder.raise(s.overworld(), site, new Site.Building(plan, to.offset(side++ * 3, 0, 0), 0, 0), 10000, false, Long.MAX_VALUE);
+                }
+            });
+            view(game, world, at.getX() + 13, at.getY() + 5.5, at.getZ() + 68, 180, 30, "plans-colours-1");
+            view(game, world, at.getX() + 41, at.getY() + 5.5, at.getZ() + 68, 180, 30, "plans-colours-2");
             view(game, world, at.getX() + 5.3, at.getY() + 0.7, at.getZ() + 3.6, 165, 5, "plans-door");
             view(game, world, at.getX() + 7.8, at.getY() + 1.2, at.getZ() + 2.6, 115, 22, "plans-roof");
             for (int k = 0; k < 3; k++) {

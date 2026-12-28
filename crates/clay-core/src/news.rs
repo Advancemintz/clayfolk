@@ -48,10 +48,18 @@ pub enum News {
     Traded { city: u32, with: u32, got: Load },
     /// Robbers attacked this city's caravan there. `won` if they got the load.
     Robbed { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
+    /// A rival's caravan paid this at the gate of a long wall of this city.
+    Toll { city: u32, from: u32, load: Load },
+    /// This city lit its signal fires, because an army of `foe` is on its way to `of`.
+    Beacon { city: u32, of: u32, foe: u32 },
     /// Sent a runner with a letter to a friend.
     Runner { city: u32, to: u32 },
     /// A player is to carry this letter for the city.
     Entrusted { city: u32, player: String, letter: Letter },
+    /// Heard from `by` what a player is like. `level` is how tall the story is, from 1 to 3.
+    Rumor { city: u32, by: u32, player: String, tale: crate::city::rumors::Tale, level: i64 },
+    /// Met a player for the first time, and had heard of them.
+    Known { city: u32, player: String, tale: crate::city::rumors::Tale, level: i64 },
     /// This city has read a letter. `player` brought it, or a runner if empty.
     Letter { city: u32, player: Option<String>, opened: bool, letter: Letter },
     /// A player brought a letter that nobody waits for any more.

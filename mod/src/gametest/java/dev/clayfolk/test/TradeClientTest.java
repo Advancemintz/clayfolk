@@ -55,8 +55,15 @@ public final class TradeClientTest implements FabricClientGameTest {
             await(game, world, Trip.What.CARAVAN, "second caravan");
             server.runCommand("execute as @p at @s run clayfolk robbers");
             game.waitTicks(10);
-            // They set out from the rival's city, which is the one it is going to. Nobody hears of them from further away.
-            server.runCommand("tp @a " + t.b().x + " 90 " + t.b().z);
+            // They set out from the nearest rival's city. Nobody hears of them from further away.
+            BlockPos lair = server.computeOnServer(s -> {
+                var c = Clayfolk.cities();
+                var me = c.seen().all().get(c.places().getFirst().city);
+                var rival = c.seen().all().stream().filter(b -> b.alive() && !b.friend(me))
+                        .min(java.util.Comparator.comparing((dev.clayfolk.city.CoreView.Brief b) -> b.stage() == 0).thenComparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElseThrow();
+                return c.where(rival.id());
+            });
+            server.runCommand("tp @a " + lair.getX() + " 90 " + lair.getZ());
             for (int i = 0; server.computeOnServer(s -> trips(Trip.What.ROBBERS).isEmpty()); i++) {
                 if (i > 40) throw new AssertionError("nobody goes to rob it: " + server.computeOnServer(s -> Clayfolk.cities().clock() + " " + Clayfolk.cities().seen().truces() + Clayfolk.cities().trips() + Clayfolk.cities().seen().all()));
                 game.waitTicks(5);

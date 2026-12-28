@@ -23,12 +23,20 @@ Last updated for version 0.15.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Avatars dig, fell and carry for real | **Pass** | Auto: digging time matches a player's with the same tools, nothing near what a player built is touched, and work the game has shown is not counted twice. `LabourClientTest` in the hills of seed `hills`: it walked out, dug a stair down to iron, and what it did while nobody was near was dug afterwards. Pictures were looked at |
 | Great cities build wonders | **Pass** | Simulator, new in 0.13.0: with nobody playing, about 2 finished in each world by day 400. Auto: all four were built, damaged and mended, and pictures were looked at |
 | Cities trade, and caravans can be robbed | **Pass** | Simulator, new in 0.13.0: about 290 caravans per world in 400 days, 15 of them robbed. Auto: a caravan goes there and back, and robbers fight it for the load |
+| Sixteen factions keep the balance | **Pass** | Simulator, new in 0.15.0: 120 worlds of 400 days had about 4.3 great cities, 1.1 avatars and 2.1 wonders each, and war a tenth of the time. The first four factions keep their number, so older worlds load |
+| Clay people are made of clay in sixteen colours | **Pass** | Auto, new in 0.15.0: all sixteen side by side, and strays of plain clay. Pictures were looked at |
+| Friends form alliances and send help, and the weak can pay for peace | **Pass** | Simulator and auto, new in 0.15.0: help on its way to a city under attack, and clay changing hands instead of a siege |
+| Caravans supply outposts, and soldiers ride small animals | **Pass** | Auto, new in 0.15.0 |
+| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed |
+| Camps dig tiny mines and make better tools | **Pass** | Auto, new in 0.15.0: a camp made tools by itself and took others from a player. You can lend them real tools, and they put out fires |
 | Letters arrive, or are lost, once each | **Pass** | Auto, new in 0.13.0: a runner's letter, one that a player carries, reads or takes back, and an offer of peace with its answer |
 | Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers and all three kinds of giant told to get inside never did, until a hole was made |
 | Long walls have gates | **Pass** | Auto: every gap is a gate, shut to rivals even if there is no way round, and open to envoys and the city's own faction. Walls from older saves got gates in the same places |
 | Travellers do not walk through walls | **Pass** | Auto: 360 scouts and 360 moving camps of each of two sides, followed step by step past two walled cities and a long wall. Camps go round the end of a rival's wall |
 | People shut in behind a rival's wall join it or die | **Pass** | Auto: `boxed.rs` for the rules and that no clay is lost, `ShutClientTest` for real workers shut in at their pit, let out, and shut in again |
 | Gates open for the right people | **Pass** | Auto: they open for the city's own people and for guests it has let in, stay shut for rivals, and shut again. Walls from older saves get gates too |
+| Living walls | **Pass** | Auto: a few guards walk along the wall at night and are home by dawn. Gates stay shut for strangers at night, with a message, and let anyone out. Warnings pass along finished long walls, and rivals' caravans pay there. `NightClientTest` takes pictures of the patrol, the gate and the fires |
+| Walls fit the country | **Pass** | Auto: 300 cities get 300 shapes, all outside their houses. Walls end in towers at rivers and cliffs, with no way around on foot, also on an island, in rough hills and with a path up the cliff. Rivals find no way in over the water. `OutlineClientTest` takes pictures and walls 16 places in natural country: none had a way in, against 14 of 16 for the round walls before |
 | Raids happen at the wall | **Pass** | Auto: every way in, won and lost, played until the right side is left and the horse or engine is gone. Ladders, catapults and fusers are new in 0.14.0. Pictures of each were looked at |
 | Weapons matter | **Pass** | Auto, new in 0.14.0: an army carrying only what beats the other side won 87% of even fights, and none the other way round. Real armies are mixed, so they differ less. Fusers broke no block |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
@@ -63,6 +71,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 ## Running them
 
+`CLAYFOLK_ONLY` picks play tests, with or without `ClientTest` at the end. A name that does not exist fails.
+
 ```
 cd mod
 CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
@@ -83,6 +93,8 @@ CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
 ```
 
 `CLAYFOLK_TWO=dedicated` hosts on a dedicated server instead. It needs `eula=true` in `mod/build/run/clientGameTest/eula.txt`, which means you accept Minecraft's EULA. This variant has not been run.
+
+Until 0.15.0 a short name such as `Avatar` picked nothing, and the run still passed. Play tests of the changes merged on 28 December 2026 were therefore only really run at the end, all together. They turned up one fault: an avatar rarely came for a player its city hated.
 
 ## By hand
 

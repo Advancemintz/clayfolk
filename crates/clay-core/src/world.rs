@@ -466,11 +466,12 @@ impl World {
                         self.post(from, self.now, Kind::Lone(m));
                     }
                 }
+                Msg::March { to, lands } => self.alarm(from, to, lands),
                 Msg::Trade => {
                     if let Some((to, offer)) = trade::best_deal(&self.cities, &self.map.cfg, from, self.now, &booked) {
                         booked.push((from, to, offer));
-                        let pos = self.cities[to as usize].pos;
-                        self.post(from, self.now, Kind::Deal { to, pos, offer });
+                        let (pos, tolls) = (self.cities[to as usize].pos, self.tolls(from, to));
+                        self.post(from, self.now, Kind::Deal { to, pos, offer, tolls });
                     }
                 }
                 Msg::Rob => {

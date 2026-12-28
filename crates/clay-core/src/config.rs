@@ -15,11 +15,14 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] avatar: AvatarCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
-    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] lone: LoneCfg,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
+    #[serde(default)] living: Living,
+    #[serde(default)] rumors: Rumors,
+    #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -114,6 +117,28 @@ impl Default for Campaigns {
             tribute_days: 5,
             tribute_percent: 50,      // of what those who answer to another can spare
             tribute_ticks: 2400,      // on the road
+        }
+    }
+}
+
+// What cities hear about players and rivals. This section may be left out of the file too.
+section!(Rumors {
+    hops: u32, most: usize, forget_days: u64, grow_percent: i64, twist_percent: i64,
+    trust_each: i64, trust_most: i64, calm_trust: i64, warned_percent: i64,
+});
+
+impl Default for Rumors {
+    fn default() -> Self {
+        Rumors {
+            hops: 4,            // from city to city, before nobody passes it on
+            most: 8,            // that a city remembers
+            forget_days: 12,
+            grow_percent: 40,   // each time it is told
+            twist_percent: 10,  // to get it the wrong way round, if they were not there themselves
+            trust_each: 2,      // for each bit of it, up to 20 bits
+            trust_most: 25,     // that hearsay is worth, for or against someone they never met
+            calm_trust: 10,     // with this much they do not hide at first sight
+            warned_percent: 50, // as ready for peace, with a rival their friends warned them about
         }
     }
 }
@@ -462,24 +487,6 @@ impl Default for LoneCfg {
     }
 }
 
-// Full-size tools that players give them, each carried by a crew. This section may be left out of the file too.
-section!(GearCfg {
-    dig_blocks: i64, dig_percent: i64, carry_blocks: i64, find_blocks: i64, distance: i64, work_ticks: i64,
-});
-
-impl Default for GearCfg {
-    fn default() -> Self {
-        GearCfg {
-            dig_blocks: 8,    // of clay on each trip, and what that takes off the shovel
-            dig_percent: 50,  // of the time it would take them by hand
-            carry_blocks: 2,  // that come home on the blade
-            find_blocks: 4,   // of wood with an axe, or stone with a pickaxe
-            distance: 40,     // to where they find it
-            work_ticks: 1000, // and how long they are at it
-        }
-    }
-}
-
 // What an avatar digs and carries, see `avatar`. This section may be left out of the file too.
 section!(AvatarCfg {
     work_ticks: i64, trip_ticks: i64, load_blocks: i64, clay_reach: i64, stairs_blocks: [i64; 3], ore_per_1000: [i64; 3], look_again_days: u64,
@@ -495,6 +502,40 @@ impl Default for AvatarCfg {
             stairs_blocks: [180, 320, 440], // dug on the way down to iron, gold and diamonds
             ore_per_1000: [65, 15, 13],     // found by digging that many blocks down there, see OreClientTest
             look_again_days: 3,             // for something there was none of nearby
+        }
+    }
+}
+
+// Signal fires and tolls at long walls. This section may be left out of the file too.
+section!(Living { warn_ticks: u64, hop_ticks: u64, burn_ticks: u64, ready_ticks: u64, ready_percent: i64, toll_percent: i64 });
+
+impl Default for Living {
+    fn default() -> Self {
+        Living {
+            warn_ticks: 3000,   // before an army arrives
+            hop_ticks: 60,      // from one city to the next
+            burn_ticks: 1200,   // after it was to arrive
+            ready_ticks: 24000, // that a warned city stays on guard
+            ready_percent: 15,  // better at defending while it does
+            toll_percent: 10,   // of the load of a rival's caravan, or 0 for none
+        }
+    }
+}
+
+// Full-size tools that players give them, each carried by a crew. This section may be left out of the file too.
+section!(GearCfg {
+    dig_blocks: i64, dig_percent: i64, carry_blocks: i64, find_blocks: i64, distance: i64, work_ticks: i64,
+});
+
+impl Default for GearCfg {
+    fn default() -> Self {
+        GearCfg {
+            dig_blocks: 8,    // of clay on each trip, and what that takes off the shovel
+            dig_percent: 50,  // of the time it would take them by hand
+            carry_blocks: 2,  // that come home on the blade
+            find_blocks: 4,   // of wood with an axe, or stone with a pickaxe
+            distance: 40,     // to where they find it
+            work_ticks: 1000, // and how long they are at it
         }
     }
 }
@@ -696,9 +737,10 @@ impl Config {
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
             (self.lone.day_percent >= 0 && self.lone.skill_percent > 0 && self.lone.reach >= 0, "a lone avatar needs some strength"),
+            (self.avatar.trip_ticks > 0 && self.avatar.load_blocks > 0 && self.avatar.stairs_blocks.iter().all(|n| *n >= 0) && self.avatar.ore_per_1000.iter().all(|n| *n > 0), "an avatar's work must take time and bring something home"),
+            (self.living.ready_percent >= 0 && (0..100).contains(&self.living.toll_percent), "a toll must leave something of the load"),
             (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
-            (self.avatar.trip_ticks > 0 && self.avatar.load_blocks > 0 && self.avatar.stairs_blocks.iter().all(|n| *n >= 0) && self.avatar.ore_per_1000.iter().all(|n| *n > 0), "an avatar's work must take time and bring something home"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
@@ -714,6 +756,7 @@ impl Config {
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
+            ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),
