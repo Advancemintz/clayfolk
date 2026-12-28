@@ -41,6 +41,17 @@ public final class WallTests {
         return new BlockPos(x, Ground.top(level, x, z), z);
     }
 
+    /** Once anyone put there can be found again. New ground takes a while for that. */
+    static void ready(GameTestHelper test, BlockPos at, int reach, Runnable then) {
+        boolean[] done = new boolean[1];
+        test.onEachTick(() -> {
+            if (done[0]) return;
+            for (int i = 0; i < 9; i++) if (!test.getLevel().isPositionEntityTicking(at.offset((i % 3 - 1) * reach, 0, (i / 3 - 1) * reach))) return;
+            done[0] = true;
+            then.run();
+        });
+    }
+
     static Site site(BlockPos at) {
         return new Site(-7, 1, at, 0, 0, List.of(), 0, false, "", Map.of(), List.of(), List.of(), List.of());
     }

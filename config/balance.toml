@@ -254,6 +254,28 @@ carry_days = 4        # before a letter counts as lost
 lost_weight = 2       # of the theft that is held against them, 4 trust each
 opened_percent = 50   # how far an offer of peace is believed with a broken seal
 
+# What armies carry. Swords beat shields, shields beat bows, bows beat pikes, and
+# pikes help against giants. Fusers are clay people with gunpowder.
+[arms]
+# Percent of swords, bows, shields and pikes, for each faction in turn.
+usual = [[30, 20, 40, 10], [35, 40, 15, 10], [50, 15, 10, 25], [25, 40, 25, 10]]
+adapt_percent = 40           # take up whatever beats the other side
+edge_percent = 40            # better, if everyone met the kind they beat
+pike_percent = 50            # better against giants, if everyone had a pike
+fusers = [5, 5, 15, 0]       # for every 100 who go to war
+most_fusers = 8
+fusers_a_day = 2
+stop_percent = 20            # of fusers never get there, and one more for each percent of bows
+wet_percent = 50             # more of them in the rain
+blast_percent = 20           # of the wall's help, gone with each fuser
+blast_soldiers = 2           # lost to each, where there is no wall
+blast_walls = [50, 100, 100, 100] # how much of a blast each faction's walls feel
+engine_guard = 12            # percent that a wall helps, before it is worth an engine
+use_percent = 80             # of those who have one plan on using it
+ladder_percent = 60          # of the wall's help left with a ladder
+catapult_percent = 45        # and with a catapult
+ballista_percent = 15        # chance to shoot an engine down from a stone wall, twice that from a great one
+
 # People shut in behind a rival's wall join the people whose wall it is, or die.
 [boxed]
 patience_ticks = 12000       # half a day for somebody to let them out
