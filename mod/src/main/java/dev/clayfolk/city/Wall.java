@@ -148,6 +148,11 @@ public final class Wall {
         return out;
     }
 
+    /** The height of the top of a column. */
+    static double top(int tier, Column c) {
+        return c.pos.getY() + height(tier, c.tower()) / (double) N;
+    }
+
     private static int blocks(int tier, Column c) {
         return (height(tier, c.tower()) + N - 1) / N;
     }

@@ -1,7 +1,6 @@
 package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
-import com.mojang.math.Transformation;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
@@ -14,20 +13,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
  * Acts out a raid on a walled city, which the core has already decided. The
- * raiders break a gate or some of the wall, or are let in by a trick. If they
+ * raiders break a gate or some of the wall, climb it, shoot at it or blow it up,
+ * or are let in by a trick. If they
  * are to lose, the wall holds and the defenders come out to them.
  */
 final class Siege {
@@ -40,7 +36,13 @@ final class Siege {
     /** How far the horse or the guests get before they show what they are. */
     private static final double INSIDE = 6;
 
-    private enum Stage { TRICK, BATTER, FIGHT }
+    private enum Stage { TRICK, BATTER, CLIMB, FIGHT }
+
+    /** How long a catapult takes for each stone, how long the stone flies, and when a ballista answers. */
+    private static final int LOAD = 45, FLY = 18, ANSWER = 50;
+    /** How long one of them takes to get over the wall, and how soon the next one follows. */
+    private static final int CLIMB = 34, NEXT = 9;
+    private static final int FUSERS = 4;
 
     private final Cities cities;
     private final Director director;
@@ -58,7 +60,12 @@ final class Siege {
     private final int them;
     private final Host host;
     private GolemMob big;
-    private Horse horse;
+    private Rig horse, engine, ballista;
+    private final List<SoldierMob> fusers = new ArrayList<>();
+    /** How many of them get to the wall. The rest are shot on the way. */
+    private int through;
+    private final List<Shot> shots = new ArrayList<>();
+    private final boolean wrecked;
     private Stage stage;
     private long since, began, cleared;
 
@@ -74,6 +81,7 @@ final class Siege {
         this.fooled = fooled;
         this.news = n;
         this.host = host;
+        wrecked = n.has("wrecked") && n.get("wrecked").getAsBoolean();
         yielded = n.has("yielded") && n.get("yielded").getAsBoolean();
         gate = middle(ring, aim);
         out = away(s, gate);
@@ -101,7 +109,7 @@ final class Siege {
         ServerLevel level = cities.level();
         List<Integer> best = gate(level, s, ring, toward(level, s, came));
         if (best == null) return null;
-        if (way.equals("wall")) {
+        if (!way.equals("gate") && !way.equals("gift") && !way.equals("guests")) {
             List<Integer> soft = beside(level, s, ring, best);
             if (soft != null) best = soft;
         }
@@ -164,9 +172,12 @@ final class Siege {
     }
 
     static Vec3 spot(ServerLevel level, Vec3 gate, Vec3 out, double far, double side) {
-        Vec3 p = gate.add(out.scale(far)).add(-out.z * side, 0, out.x * side);
+        return onGround(level, gate.add(out.scale(far)).add(-out.z * side, 0, out.x * side), gate.y);
+    }
+
+    static Vec3 onGround(ServerLevel level, Vec3 p, double otherwise) {
         int y = Ground.top(level, (int) Math.floor(p.x), (int) Math.floor(p.z));
-        return new Vec3(p.x, y == Ground.NONE ? gate.y : y, p.z);
+        return new Vec3(p.x, y == Ground.NONE ? otherwise : y, p.z);
     }
 
     static double row(int i) {
@@ -182,7 +193,7 @@ final class Siege {
         switch (way) {
             case "gift" -> {
                 stage = Stage.TRICK;
-                horse = new Horse(level, spot(4.5, 0), out);
+                horse = Rig.horse(level, spot(4.5, 0), out.reverse());
             }
             case "guests" -> {
                 stage = Stage.TRICK;
@@ -196,6 +207,7 @@ final class Siege {
             }
             default -> {
                 raiders(8);
+                bring(level);
                 assault(level);
             }
         }
@@ -205,9 +217,10 @@ final class Siege {
         if (host != null) {
             enlist(host.army(), theirs, them + 3, yielded ? EVEN : won ? STRONG : WEAK);
             big = host.big();
+            host.park();
         }
         for (int i = theirs.size(); i < them; i++) {
-            SoldierMob m = director.fighter(spot(far + i / 3, row(i)), faction, i, yielded ? EVEN : won ? STRONG : WEAK, RAIDERS, LAST);
+            SoldierMob m = director.fighter(spot(far + i / 3, row(i)), faction, Troops.role(Troops.side(news, 0), i), yielded ? EVEN : won ? STRONG : WEAK, RAIDERS, LAST);
             if (m == null) continue;
             m.holds = true;
             theirs.add(m);
@@ -219,15 +232,46 @@ final class Siege {
     private void enlist(List<SoldierMob> from, List<SoldierMob> side, int most, int health) {
         for (SoldierMob m : from) {
             if (!m.isAlive()) continue;
+            if (m.role == SoldierMob.Role.FUSER) {
+                m.discard(); // the news says how many there are
+                continue;
+            }
             if (side.size() >= most) m.discard();
             else side.add(director.ready(m, health, LAST));
         }
     }
 
+    /** Whatever they made for this wall, and those who are to blow it up. */
+    private void bring(ServerLevel level) {
+        boolean far = way.equals("catapult");
+        if (far) engine = Rig.catapult(level, spot(8, 2.2), gate.subtract(spot(8, 2.2)).multiply(1, 0, 1).normalize());
+        if (way.equals("ladder")) engine = Rig.ladder(level, spot(5, -1.6), out.reverse(), Math.hypot(0.55, high()) + 0.2);
+        if (engine != null && ring.tier >= Wall.STONE) {
+            // From the nearest tower, if there is one in reach.
+            ring.columns.stream().filter(c -> c.tower() && site.walls().contains(ring)).map(c -> Vec3.atBottomCenterOf(c.pos()).multiply(1, 0, 1).add(0, Wall.top(ring.tier, c), 0))
+                    .min(Comparator.comparingDouble(t -> t.distanceToSqr(gate))).filter(t -> t.distanceTo(gate) < 24)
+                    .ifPresent(t -> ballista = Rig.ballista(level, t, engine.at.subtract(t).multiply(1, 0, 1).normalize()));
+        }
+        int all = news.has("fusers") ? news.get("fusers").getAsInt() : 0, show = Math.min(all, FUSERS);
+        for (int i = 0; i < show; i++) {
+            SoldierMob m = director.fighter(spot(9.5 + i, row(i)), faction, SoldierMob.Role.FUSER, 3, RAIDERS, LAST);
+            if (m == null) continue;
+            m.holds = true;
+            m.post = spot(0.9, row(i) * 0.4);
+            fusers.add(m);
+        }
+        through = all == 0 ? 0 : (news.get("through").getAsInt() * show + all - 1) / all;
+    }
+
+    /** From the foot of the wall to its top. */
+    private double high() {
+        return aim.stream().mapToDouble(i -> Wall.top(ring.tier, ring.columns.get(i))).max().orElse(gate.y + 1) - spot(0.9, 0).y;
+    }
+
     private void defenders() {
         if (host != null) enlist(host.guards(), ours, us, yielded ? EVEN : won ? WEAK : STRONG);
         for (int i = ours.size(); i < us; i++) {
-            SoldierMob m = director.fighter(spot(-3.5 - i / 3, row(i)), site.faction, i, yielded ? EVEN : won ? WEAK : STRONG, site.city, LAST);
+            SoldierMob m = director.fighter(spot(-3.5 - i / 3, row(i)), site.faction, Troops.role(Troops.side(news, 1), i), yielded ? EVEN : won ? WEAK : STRONG, site.city, LAST);
             if (m == null) continue;
             m.holds = true;
             ours.add(m);
@@ -261,10 +305,101 @@ final class Siege {
                 m.post = spot(5, row(i));
                 continue;
             }
-            m.post = spot(1.1, row(i) * 0.8);
-            m.batter = ring.columns.get(aim.get(i % aim.size())).pos();
+            // Out of the way of stones and blasts, or by the ladder.
+            boolean waits = engine != null && !way.equals("ladder") || way.equals("fuse") && !fusers.isEmpty();
+            if (waits) m.post = spot(4.5 + i / 3, row(i));
+            else if (engine != null) m.post = spot(1.6 + i / 3 * 0.7, row(i) * 0.8);
+            else batter(m, i);
         }
-        if (big != null) big.post = spot(2.5, 0);
+        if (big != null) big.post = spot(2.5, engine != null || !fusers.isEmpty() ? -3 : 0);
+    }
+
+    private void batter(SoldierMob m, int i) {
+        m.post = spot(1.1, row(i) * 0.8);
+        m.batter = ring.columns.get(aim.get(i % aim.size())).pos();
+    }
+
+    /** What engines and fusers do before anyone crosses swords. {@code t} counts from the start of the assault. */
+    private void work(ServerLevel level, long t) {
+        shots.removeIf(x -> !x.tick());
+        if (ballista != null && engine != null && t == ANSWER) {
+            Vec3 to = engine.at.add(0, 0.4, 0).add(wrecked ? Vec3.ZERO : out.scale(1.5));
+            level.playSound(null, BlockPos.containing(ballista.at), SoundEvents.CROSSBOW_SHOOT, SoundSource.HOSTILE, 1, 0.6f);
+            shots.add(new Shot(level, Blocks.SPRUCE_PLANKS, new Vector3f(0.7f, 0.07f, 0.07f), ballista.at.add(0, 0.4, 0), to, 0.4, 8, () -> {
+                level.playSound(null, BlockPos.containing(to), SoundEvents.ARROW_HIT, SoundSource.HOSTILE, 1, 0.6f);
+                if (wrecked) wreck();
+            }));
+        } else if (wrecked && ballista == null && t == ANSWER) wreck();
+        if (engine != null && way.equals("ladder")) {
+            // Carried up to the wall, then put against it.
+            if (t < 60) engine.move(spot(5 - t / 60.0 * 4.1, -1.6 + t / 60.0 * 1.6));
+            if (t == 60) engine.lean(Math.atan2(0.55, high()), 12);
+            if (t == BATTER && !won && !yielded) engine.lean(-1.4, 16); // pushed off
+        }
+        if (engine != null && way.equals("catapult")) {
+            long step = t % LOAD;
+            if (step == 5) engine.lean(0, 25);
+            if (step == 0 && t > 0 && t <= BATTER + 20) {
+                engine.lean(1.35, 4);
+                int column = aim.get((int) (t / LOAD) % aim.size());
+                Wall.Column c = ring.columns.get(column);
+                Vec3 to = Vec3.atBottomCenterOf(c.pos()).add(0, 0.7, 0);
+                level.playSound(null, BlockPos.containing(engine.at), SoundEvents.CROSSBOW_SHOOT, SoundSource.HOSTILE, 1, 0.5f);
+                shots.add(new Shot(level, Blocks.COBBLESTONE, new Vector3f(0.24f), engine.at.add(0, 1.3, 0), to, 2.2, FLY, () -> {
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.COBBLESTONE.defaultBlockState()), to.x, to.y, to.z, 30, 0.2, 0.2, 0.2, 0.1);
+                    level.playSound(null, BlockPos.containing(to), SoundEvents.MACE_SMASH_GROUND, SoundSource.HOSTILE, 1, 0.6f);
+                }));
+            }
+        }
+        for (SoldierMob m : List.copyOf(fusers)) {
+            if (!m.isAlive()) {
+                fusers.remove(m);
+                continue;
+            }
+            double left = m.position().distanceTo(m.post);
+            if (fusers.indexOf(m) >= through && left < 5) {
+                m.fizzle(level);
+                fusers.remove(m);
+            } else if (left < 0.9 || t > BATTER + 30) {
+                m.blow(level);
+                fusers.remove(m);
+                through--;
+            }
+        }
+    }
+
+    /** Shot to pieces from the wall. They go on by hand. */
+    private void wreck() {
+        engine.burst();
+        engine = null;
+        for (int i = 0; i < theirs.size(); i++) if (theirs.get(i).role != SoldierMob.Role.ARCHER) batter(theirs.get(i), i);
+    }
+
+    /** Over the wall one by one, up the ladder and down the other side. */
+    private void climb(ServerLevel level, long t) {
+        Vec3 foot = spot(0.75, 0), top = new Vec3(gate.x, foot.y + high(), gate.z);
+        boolean busy = false;
+        for (int i = 0; i < theirs.size(); i++) {
+            SoldierMob m = theirs.get(i);
+            long at = t - (long) i * NEXT;
+            if (!m.isAlive() || at >= CLIMB) continue;
+            busy = true;
+            if (at < 0) continue;
+            Vec3 down = spot(-1.4 - i / 3 * 0.8, row(i));
+            m.setNoAi(at < CLIMB - 1);
+            m.fallDistance = 0;
+            double f = at / (double) CLIMB;
+            Vec3 p = f < 0.6 ? foot.lerp(top, f / 0.6) : top.lerp(down, (f - 0.6) / 0.4).add(0, Math.sin((f - 0.6) / 0.4 * Math.PI) * 0.4, 0);
+            if (at == CLIMB - 1) {
+                p = down;
+                m.post = down;
+            }
+            float yaw = (float) Math.toDegrees(Math.atan2(out.x, -out.z));
+            m.snapTo(p.x, p.y, p.z, yaw, 0);
+            m.yBodyRot = m.yHeadRot = yaw;
+            if (at % 8 == 0 && f < 0.6) level.playSound(null, BlockPos.containing(p), SoundEvents.PAINTING_PLACE, SoundSource.HOSTILE, 0.4f, 1.5f);
+        }
+        if (!busy) fight(level);
     }
 
     private void fight(ServerLevel level) {
@@ -311,14 +446,23 @@ final class Siege {
                 else guests(level, t);
             }
             case BATTER -> {
-                if (t < BATTER + 40 && !(t >= BATTER && theirs.stream().anyMatch(m -> m.batter != null && m.distanceToSqr(m.post) < 2.5))) return true;
+                work(level, t);
+                if (engine != null && way.equals("ladder") && t >= BATTER && (won || yielded)) {
+                    for (SoldierMob m : theirs) m.guestOf = site.faction;
+                    go(level, Stage.CLIMB);
+                    return true;
+                }
+                boolean blown = way.equals("fuse") && fusers.isEmpty() && t > 40;
+                if (!blown && t < BATTER + 40 && !(t >= BATTER && theirs.stream().anyMatch(m -> m.batter != null && m.distanceToSqr(m.post) < 2.5))) return true;
                 if (won || yielded) {
                     level.playSound(null, BlockPos.containing(gate), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 0.7f, 1.2f);
                     for (int i : aim) Wall.smash(level, ring.tier, ring.columns.get(i));
                 }
                 fight(level);
             }
+            case CLIMB -> climb(level, t);
             case FIGHT -> {
+                shots.removeIf(x -> !x.tick());
                 if (now % 10 == 0) match();
                 if (yielded && t > YIELD) {
                     end();
@@ -365,12 +509,12 @@ final class Siege {
             return;
         }
         Vec3 at = horse.at;
-        horse.burst(level);
+        horse.burst();
         horse = null;
         site.cart = null;
         double far = fooled ? -INSIDE : 4.5;
         for (int i = 0; i < them; i++) {
-            SoldierMob m = director.fighter(spot(far, row(i) * 0.6), faction, i, won ? STRONG : WEAK, RAIDERS, LAST);
+            SoldierMob m = director.fighter(spot(far, row(i) * 0.6), faction, Troops.role(Troops.side(news, 0), i), won ? STRONG : WEAK, RAIDERS, LAST);
             if (m == null) continue;
             m.holds = true;
             theirs.add(m);
@@ -393,8 +537,12 @@ final class Siege {
     void end() {
         site.siege = false;
         site.cart = null;
-        if (horse != null) horse.gone();
-        horse = null;
+        for (Rig r : new Rig[] {horse, engine, ballista}) if (r != null) r.gone();
+        horse = engine = ballista = null;
+        shots.forEach(Shot::gone);
+        shots.clear();
+        fusers.forEach(SoldierMob::discard);
+        theirs.forEach(m -> m.setNoAi(false));
         // The show is over for whoever is left.
         for (SoldierMob m : theirs) {
             m.post = null;
@@ -402,60 +550,5 @@ final class Siege {
             m.holds = false;
         }
         for (SoldierMob m : ours) if (m.isAlive()) m.goHome();
-    }
-
-    /** A wooden horse on wheels, big enough to hide in. Never saved. */
-    private static final class Horse {
-        private final List<Display.BlockDisplay> parts = new ArrayList<>();
-        Vec3 at;
-
-        Horse(ServerLevel level, Vec3 at, Vec3 out) {
-            this.at = at;
-            // Facing the gate. Along, up and across from the middle of its feet, in blocks, then the size.
-            float yaw = (float) Math.atan2(out.z, -out.x);
-            add(level, yaw, Blocks.OAK_PLANKS, -0.65, 0.55, -0.3, 1.3, 0.6, 0.6);
-            for (int i = 0; i < 4; i++) {
-                double x = i < 2 ? -0.6 : 0.42, z = i % 2 == 0 ? -0.28 : 0.1;
-                add(level, yaw, Blocks.OAK_LOG, x, 0.2, z, 0.18, 0.4, 0.18);
-                add(level, yaw, Blocks.DARK_OAK_PLANKS, x - 0.05, 0, i % 2 == 0 ? -0.42 : 0.32, 0.28, 0.28, 0.1);
-            }
-            add(level, yaw, Blocks.SPRUCE_PLANKS, -0.75, 0.14, -0.32, 1.5, 0.08, 0.64);
-            add(level, yaw, Blocks.OAK_PLANKS, 0.4, 0.95, -0.15, 0.3, 0.75, 0.3);
-            add(level, yaw, Blocks.OAK_PLANKS, 0.45, 1.45, -0.17, 0.65, 0.32, 0.34);
-            add(level, yaw, Blocks.SPRUCE_LOG, 0.33, 1.1, -0.06, 0.1, 0.72, 0.12);
-            add(level, yaw, Blocks.SPRUCE_LOG, -0.78, 0.55, -0.06, 0.13, 0.55, 0.12);
-        }
-
-        private void add(ServerLevel level, float yaw, Block of, double x, double y, double z, double dx, double dy, double dz) {
-            Display.BlockDisplay d = new Display.BlockDisplay(EntityTypes.BLOCK_DISPLAY, level) {
-                @Override
-                public boolean shouldBeSaved() {
-                    return false;
-                }
-            };
-            Quaternionf turn = new Quaternionf().rotationY(yaw);
-            d.setBlockState(of.defaultBlockState());
-            d.setTransformation(new Transformation(turn.transform(new Vector3f((float) x, (float) y, (float) z)), turn, new Vector3f((float) dx, (float) dy, (float) dz), null));
-            d.setPosRotInterpolationDuration(3);
-            d.setPos(at);
-            if (level.addFreshEntity(d)) parts.add(d);
-        }
-
-        void move(Vec3 to) {
-            // Up and down steps gently.
-            at = new Vec3(to.x, at.y + Math.clamp(to.y - at.y, -0.08, 0.08), to.z);
-            parts.forEach(d -> d.setPos(at));
-        }
-
-        void burst(ServerLevel level) {
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.defaultBlockState()), at.x, at.y + 0.8, at.z, 80, 0.5, 0.4, 0.5, 0.1);
-            level.playSound(null, BlockPos.containing(at), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 0.8f, 1);
-            gone();
-        }
-
-        void gone() {
-            parts.forEach(d -> d.discard());
-            parts.clear();
-        }
     }
 }

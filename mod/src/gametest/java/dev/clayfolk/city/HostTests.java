@@ -1,6 +1,5 @@
 package dev.clayfolk.city;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clayfolk.Clayfolk;
@@ -31,7 +30,7 @@ public final class HostTests {
     }
 
     private static Host raise(Director d, Site s, String goal) {
-        return Host.raise(Clayfolk.cities(), d, s, new CoreView.Demand(3, goal, Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null, new JsonArray());
+        return Host.raise(Clayfolk.cities(), d, s, new CoreView.Demand(3, goal, Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null, new JsonObject());
     }
 
     private static List<SoldierMob> of(ServerLevel level, BlockPos at, int faction) {
@@ -97,11 +96,18 @@ public final class HostTests {
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY() + 30, at.getZ() + 45);
         Director director = new Director(Clayfolk.cities());
-        Host h = raise(director, s, "rule");
-        test.assertTrue(h != null, "no army");
+        Host[] host = new Host[1];
         JsonObject n = JsonParser.parseString("{\"attackers\":6,\"defenders\":6,\"attacking_golems\":[],\"defending_golems\":[],\"way\":\"gate\",\"won\":" + won + ",\"yielded\":" + yielded + "}").getAsJsonObject();
         Siege[] siege = new Siege[1];
-        test.runAfterDelay(150, () -> {
+        long[] since = new long[1];
+        WallTests.ready(test, at, 32, () -> {
+            host[0] = raise(director, s, "rule");
+            test.assertTrue(host[0] != null, "no army");
+            since[0] = level.getGameTime();
+        });
+        test.onEachTick(() -> {
+            if (since[0] == 0 || level.getGameTime() - since[0] != 150) return;
+            Host h = host[0];
             var stood = List.copyOf(h.army());
             siege[0] = Siege.lay(Clayfolk.cities(), director, s, s.ring(), RIVAL, null, "gate", won, false, n, h);
             var now = of(level, at, RIVAL);
@@ -143,18 +149,47 @@ public final class HostTests {
         Site s = WallTests.site(at);
         Arms arms = new Arms();
         AABB all = new AABB(at).inflate(12);
-        test.runAfterDelay(100, () -> {
-        int last = 0;
-        for (int armed : new int[] {0, 40, 100}) {
-            arms.show(level, s, new CoreView.Campaign(3, "riches", "rule", 0, 1000, armed));
-            int up = level.getEntitiesOfClass(Display.class, all).size();
-            test.assertTrue(up > last && up == arms.size(s.city), armed + "% of the arms are " + up + " after " + last);
-            last = up;
-        }
-        test.assertTrue(level.getEntitiesOfClass(Display.class, all).stream().noneMatch(d -> d.position().distanceTo(Vec3.atBottomCenterOf(at)) < 1), "they lie in the fire");
-        arms.show(level, s, null);
-        test.assertTrue(level.getEntitiesOfClass(Display.class, all).isEmpty(), "they are not put away");
-        test.succeed();
+        WallTests.ready(test, at, 8, () -> {
+            int last = 0;
+            for (int armed : new int[] {0, 40, 100}) {
+                arms.show(level, s, new CoreView.Campaign(3, "riches", "rule", 0, 1000, armed, new int[] {30, 20, 40, 10}, 2, null));
+                int up = level.getEntitiesOfClass(Display.class, all).size();
+                test.assertTrue(up > last && up == arms.size(s.city), armed + "% of the arms are " + up + " after " + last);
+                last = up;
+            }
+            arms.show(level, s, new CoreView.Campaign(3, "riches", "rule", 0, 1000, 100, new int[] {30, 20, 40, 10}, 2, "catapult"));
+            int with = level.getEntitiesOfClass(Display.class, all).size();
+            test.assertTrue(with > last + 10, "no catapult: " + with + " after " + last);
+            test.assertTrue(level.getEntitiesOfClass(Display.class, all).stream().noneMatch(d -> d.position().distanceTo(Vec3.atBottomCenterOf(at)) < 1), "they lie in the fire");
+            arms.show(level, s, null);
+            test.assertTrue(level.getEntitiesOfClass(Display.class, all).isEmpty(), "they are not put away");
+            test.succeed();
+        });
+    }
+
+    /** They bring what the news says, and take it away again. */
+    @GameTest(maxTicks = 700)
+    public void anArmyBringsItsEngine(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 8400, 10_400, 48);
+        Site s = WallTests.site(at);
+        AABB all = new AABB(at).inflate(48, 20, 48);
+        Host[] h = new Host[1];
+        WallTests.ready(test, at, 32, () -> {
+            JsonObject n = JsonParser.parseString("{\"golems\":[],\"arms\":[0,50,0,50],\"garrison\":[0,0,100,0],\"fusers\":5,\"engine\":\"catapult\"}").getAsJsonObject();
+            h[0] = Host.raise(Clayfolk.cities(), new Director(Clayfolk.cities()), s, new CoreView.Demand(3, "rule", Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null, n);
+            test.assertTrue(h[0] != null, "no army");
+            var roles = h[0].army().stream().collect(java.util.stream.Collectors.groupingBy(m -> m.role, java.util.stream.Collectors.counting()));
+            test.assertTrue(roles.size() == 3 && roles.get(SoldierMob.Role.FUSER) == 2 && Math.abs(roles.get(SoldierMob.Role.ARCHER) - roles.get(SoldierMob.Role.PIKE)) <= 1, "the wrong soldiers: " + roles);
+            test.assertTrue(h[0].guards().stream().allMatch(m -> m.role == SoldierMob.Role.SHIELD && !m.getOffhandItem().isEmpty()), "guards without shields");
+            test.assertTrue(!level.getEntitiesOfClass(Display.class, all).isEmpty(), "no catapult");
+            h[0].leave(false);
+        });
+        test.onEachTick(() -> {
+            if (h[0] == null || h[0].tick(level)) return;
+            test.assertTrue(level.getEntitiesOfClass(Display.class, all).isEmpty(), "they left the catapult");
+            of(level, at, s.faction).forEach(SoldierMob::discard);
+            test.succeed();
         });
     }
 }
