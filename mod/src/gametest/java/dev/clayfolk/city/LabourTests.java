@@ -137,6 +137,19 @@ public final class LabourTests {
         test.succeed();
     }
 
+    /** Stones it put there itself do not wall it in, but one from a player does. */
+    @GameTest
+    public void itsOwnStonesAreNoWall(GameTestHelper test) {
+        BlockPos start = test.absolutePos(new BlockPos(1, 1, 1)), beside = start.east(), far = start.east(6);
+        Dig dig = new Dig(CITY, Dig.Kind.MINE, Direction.EAST, start);
+        for (BlockPos p : List.of(beside, far)) test.getLevel().setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
+        test.assertTrue(dig.diggable(test.getLevel(), beside), "its own stone is in its way");
+        test.assertTrue(!dig.diggable(test.getLevel(), far), "a stone it never was near is not its own");
+        Placed.add(test.getLevel(), beside);
+        test.assertTrue(!dig.diggable(test.getLevel(), beside), "it takes a stone from a player");
+        test.succeed();
+    }
+
     /** Trees go as a whole, and a young one is planted. */
     @GameTest(maxTicks = 900, padding = 16, skyAccess = true)
     public void itFellsATree(GameTestHelper test) {

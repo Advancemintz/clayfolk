@@ -277,7 +277,7 @@ public final class AvatarWork {
                 if (dig != null) Dig.dam(level, cell, left);
             }
             BlockState s = level.getBlockState(cell);
-            if (s.isAir() || dig == null && !s.is(BlockTags.LOGS) || dig != null && !Dig.diggable(s)) {
+            if (s.isAir() || dig == null && !s.is(BlockTags.LOGS) || dig != null && !dig.diggable(level, cell)) {
                 rest(level);
                 return;
             }
