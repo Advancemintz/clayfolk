@@ -523,7 +523,7 @@ public final class Cities {
     }
 
     private int faction(int city) {
-        return city < view.all().size() ? view.all().get(city).faction() : -1;
+        return city >= 0 && city < view.all().size() ? view.all().get(city).faction() : -1;
     }
 
     private void route(Site s, CoreView.City c) {

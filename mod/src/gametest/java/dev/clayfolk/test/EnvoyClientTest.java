@@ -54,8 +54,13 @@ public final class EnvoyClientTest implements FabricClientGameTest {
         Clayfolk.LOG.info("Envoy client test passed");
     }
 
+    /** There may be caravans about as well. */
+    private static Trip envoys() {
+        return Clayfolk.cities().trips().stream().filter(t -> t.what() == Trip.What.ENVOYS).findFirst().orElseThrow();
+    }
+
     private static Trip trip(TestSingleplayerContext world) {
-        return world.getServer().computeOnServer(s -> Clayfolk.cities().trips().getFirst());
+        return world.getServer().computeOnServer(s -> envoys());
     }
 
     /** Lets time pass until they have walked for {@code after}, and goes along with them. */
@@ -78,7 +83,7 @@ public final class EnvoyClientTest implements FabricClientGameTest {
         game.waitTicks(100); // for the way to be found
         if (name.equals("envoys-talk")) atTheFire(game, world);
         // Where they will be once the picture is taken.
-        Scene.Pose p = server.computeOnServer(s -> Clayfolk.cities().trips().getFirst().pose(0, Clayfolk.cities().clock() + 60));
+        Scene.Pose p = server.computeOnServer(s -> envoys().pose(0, Clayfolk.cities().clock() + 60));
         BlockPos at = server.computeOnServer(s -> s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(p.x(), 0, p.z())));
         Vec3 way = t.b().subtract(t.a()).normalize();
         double side = Math.atan2(way.z, way.x) + 0.9;
@@ -103,7 +108,7 @@ public final class EnvoyClientTest implements FabricClientGameTest {
         for (int i = 0; i < 60 && off > 4; i++) {
             game.waitTicks(5);
             off = server.computeOnServer(s -> {
-                Scene.Pose p = Clayfolk.cities().trips().getFirst().pose(0, Clayfolk.cities().clock());
+                Scene.Pose p = envoys().pose(0, Clayfolk.cities().clock());
                 return Clayfolk.cities().places().stream().mapToDouble(x -> Math.hypot(x.center.getX() + 0.5 - p.x(), x.center.getZ() + 0.5 - p.z())).min().orElse(99);
             });
         }
