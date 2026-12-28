@@ -64,6 +64,8 @@ public final class TabletItem extends Item {
         if (all == 0) return InteractionResult.PASS;
         if (player instanceof ServerPlayer p) {
             p.giveExperiencePoints(all);
+            // Adding it up level by level can end a hair short of the next one.
+            if (p.experienceProgress > 0.999f) p.giveExperiencePoints(1);
             stack.shrink(1); // even in creative, or it could be read again and again
             level.playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 0.8f);
         }

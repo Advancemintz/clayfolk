@@ -236,6 +236,7 @@ public final class AltarTests {
         p.setExperienceLevels(20);
         p.getInventory().add(new ItemStack(FolkContent.MEMORY_TABLET));
         BlockPos at = p.blockPosition();
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket()); // until then nothing can hurt them
         p.hurtServer(test.getLevel(), test.getLevel().damageSources().genericKill(), Float.MAX_VALUE);
         test.assertTrue(!p.isAlive(), "still alive");
         test.succeedWhen(() -> {
