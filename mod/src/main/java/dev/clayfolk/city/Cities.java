@@ -1606,6 +1606,11 @@ public final class Cities {
         return r == null ? 14 : Math.max(14, r.radius + 4);
     }
 
+    /** -1 if there is no such city. */
+    public int factionOf(int city) {
+        return city < 0 || city >= view.all().size() ? -1 : view.all().get(city).faction();
+    }
+
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */
     public boolean found(double x, double z, int count, boolean made) {
         return found(x, z, count, made, null);

@@ -288,5 +288,7 @@
 	"message.clayfolk.struck": "%s has struck %s in its mine",
 	"ore.clayfolk.flint": "flint",
 	"ore.clayfolk.copper": "copper",
-	"ore.clayfolk.iron": "iron"
+	"ore.clayfolk.iron": "iron",
+	"tooltip.clayfolk.plain": "Craft it with a dye to stain its clay",
+	"tooltip.clayfolk.stained": "%s clay, with no city yet"
 }
