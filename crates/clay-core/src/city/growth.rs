@@ -52,6 +52,7 @@ impl City {
         self.consider_truce(cfg);
         self.trade_day(cfg);
         self.post_day(cfg);
+        self.stable_day(cfg);
         self.posts_day(map);
         self.supply_day(cfg);
     }
@@ -59,7 +60,7 @@ impl City {
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.
     fn night_hunt(&mut self, cfg: &Config) {
         let p = &cfg.predators;
-        if self.rng.below(10_000) < p.night_percent[self.stage] * self.wildness {
+        if self.rng.below(10_000) < p.night_percent[self.stage] * self.wildness * self.guarded(cfg) / 100 {
             for _ in 0..(1 + self.rng.below(2)).min(self.pop - p.min_population) {
                 self.remove_random();
                 self.totals.fallen += cfg.clay.soldier_pieces;
@@ -125,6 +126,7 @@ impl City {
         self.mission = None;
         self.close_trade();
         self.post = Post::default();
+        self.open_stable();
         self.gear = gear::Store::default();
         self.mine = mine::Mine::default();
         self.quit_posts();

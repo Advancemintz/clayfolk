@@ -114,8 +114,11 @@ impl City {
             left -= c.trip_ticks;
             left -= match want {
                 Want::Clay => {
-                    self.far_clay(map, n, left);
-                    return; // they are a long way off, so that is it for today
+                    if self.far_clay(map, n, left) {
+                        return; // it is a long way off, so that is it for today
+                    }
+                    self.none_here(&map.cfg, want);
+                    0
                 }
                 Want::Stone | Want::Wood => {
                     let per = block_ticks(if want == Want::Stone { 150 } else { 200 }, self.tool_speed());
@@ -156,20 +159,22 @@ impl City {
     }
 
     /// From the best place that is too far for the others, or else from their own furthest one.
-    fn far_clay(&mut self, map: &Map, blocks: i64, left: i64) {
+    fn far_clay(&mut self, map: &Map, blocks: i64, left: i64) -> bool {
         let c = &map.cfg.avatar;
         let blocks = blocks.min(c.load_blocks).min(left / block_ticks(60, self.tool_speed()));
         if let Some(dep) = self.best_known(map, self.reach(&map.cfg) + 1, c.clay_reach) {
-            return self.send(Msg::Scoop { dep, pieces: blocks * crate::BLOCK });
+            self.send(Msg::Scoop { dep, pieces: blocks * crate::BLOCK });
+            return true;
         }
         let far = self.holdings.iter_mut().filter(|h| h.active).max_by_key(|h| h.ground - h.dig_reserved);
-        if let Some(h) = far {
+        far.is_some_and(|h| {
             // The diggers close the pit, so the last of it is theirs.
             let most = blocks.min(map.cfg.golems.avatar_haul_blocks) * crate::BLOCK;
             let load = (h.ground - h.dig_reserved - crate::BLOCK).min(most).max(0);
             h.ground -= load;
             self.stock += load;
-        }
+            load > 0
+        })
     }
 
     /// Home with clay from a place that is nobody's. There may have been none.

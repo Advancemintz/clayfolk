@@ -17,7 +17,7 @@ section!(Config {
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] avatar: AvatarCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
-    #[serde(default)] campaigns: Campaigns,
+    #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     factions: Vec<Faction>,
 });
@@ -113,6 +113,45 @@ impl Default for Campaigns {
             tribute_days: 5,
             tribute_percent: 50,      // of what those who answer to another can spare
             tribute_ticks: 2400,      // on the road
+        }
+    }
+}
+
+// Animals to ride. This section may be left out of the file. Most lists have
+// one entry per kind: chicken, rabbit, cat, fox, frog,
+// spider, bee, axolotl, silverfish.
+section!(Animals {
+    stalls: [usize; 5], liking: [i64; 9], chance: [i64; 9], favorite_percent: i64, tries: u32, tame_ticks: u64,
+    hurt_percent: i64, wait_days: u64, bait_pieces: i64, feed_pieces: i64,
+    strength: [i64; 9], most_help_percent: i64, climbers: [i64; 9], loot_pieces: [i64; 9],
+    guard_percent: [i64; 9], most_guard_percent: i64, scout_percent: i64, capture_percent: i64,
+    dig_percent: [i64; 9], most_dig_percent: i64, pike_stops_percent: i64,
+});
+
+impl Default for Animals {
+    fn default() -> Self {
+        Animals {
+            stalls: [0, 0, 1, 3, 5],           // for each stage, and one more for each district
+            liking: [2, 3, 3, 2, 3, 3, 3, 2, 2],        // which they would rather have, and four times that for a favorite
+            chance: [70, 50, 35, 40, 45, 35, 40, 50, 35],  // percent, each time they try
+            favorite_percent: 30,              // better, with a favorite
+            tries: 3,
+            tame_ticks: 9000,
+            hurt_percent: 15,                  // of failures cost a soldier, but never with a favorite
+            wait_days: 5,                      // between animals
+            bait_pieces: 16,
+            feed_pieces: 2,                    // a day, and half that for a favorite
+            strength: [0, 0, 2, 1, 1, 2, 1, 0, 1],      // soldiers that one is worth in a fight
+            most_help_percent: 25,
+            climbers: [0, 0, 0, 0, 2, 4, 4, 0, 3],      // soldiers that one gets over a wall
+            loot_pieces: [0, 0, 0, 48, 0, 0, 0, 0, 0],  // that one gets away with, on top of the usual
+            guard_percent: [10, 0, 20, 0, 0, 0, 0, 0, 0], // fewer people eaten, for each
+            most_guard_percent: 60,
+            scout_percent: 60,                 // of the time, on a rabbit
+            capture_percent: 50,               // of the stable goes to raiders who win
+            dig_percent: [0, 0, 0, 0, 0, 0, 0, 5, 4], // faster digging, for each
+            most_dig_percent: 20,
+            pike_stops_percent: 200,           // of what riders are worth, against nothing but pikes
         }
     }
 }

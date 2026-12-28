@@ -26,10 +26,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools, Labour labour) {
+                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, null);
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, Stable.EMPTY, null);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -48,6 +48,16 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
     public record Demand(int from, String goal, long until, int party, int might, int home) {}
+
+    /** The animals it rides, how many it has room for, and the one it is breaking in, if any. */
+    public record Stable(List<Beast> beasts, int stalls, Taming taming) {
+        static final Stable EMPTY = new Stable(List.of(), 0, null);
+    }
+
+    public record Beast(int id, Critter kind) {}
+
+    /** {@code until} is when someone tries to ride it for good, and {@code tries} how often that went wrong. */
+    public record Taming(Critter kind, long since, long until, int tries) {}
 
     public record March(long fromX, long fromZ, long start, long end) {}
 
@@ -253,10 +263,17 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonArray a = o.getAsJsonArray("demand");
             demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5));
         }
+        List<Beast> beasts = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("beasts")) beasts.add(new Beast(e.getAsJsonObject().get("id").getAsInt(), Critter.of(e.getAsJsonObject().get("kind").getAsString())));
+        Taming taming = null;
+        if (!o.get("taming").isJsonNull()) {
+            JsonObject t = o.getAsJsonObject("taming");
+            taming = new Taming(Critter.of(t.get("kind").getAsString()), t.get("since").getAsLong(), t.get("until").getAsLong(), t.get("tries").getAsInt());
+        }
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), labour(o.getAsJsonArray("labour")));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")));
     }
 
     private static List<Lent> gear(JsonArray a) {

@@ -106,3 +106,16 @@ fn none_nearby_means_something_else() {
     }
     assert_eq!(wants(&mut w)[0], "iron");
 }
+
+/// A city that is short of clay, with none to be had, still puts it to work.
+#[test]
+fn no_clay_means_something_else() {
+    let mut w = city(|c| {
+        (c.golems.avatar_haul_blocks, c.avatar.clay_reach) = (0, 0);
+        c.stages.storage_blocks = [100_000; 5];
+    });
+    assert_eq!(wants(&mut w)[0], "clay");
+    let before = w.cities[0].labour().stairs;
+    day(&mut w);
+    assert!(w.cities[0].labour().stairs > before && wants(&mut w)[0] == "iron", "{:?}", w.cities[0].labour());
+}

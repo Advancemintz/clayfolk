@@ -70,6 +70,7 @@ CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving,
 CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
 CLAYFOLK_ONLY=SupplyClientTest ./gradlew runClientGameTest    # caravans to an outpost and to a friend
+CLAYFOLK_ONLY=LabourClientTest CLAYFOLK_SEEDS=hills ./gradlew runClientGameTest   # an avatar at work in real land
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 

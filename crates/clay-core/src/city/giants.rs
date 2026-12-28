@@ -53,6 +53,10 @@ pub struct CityView<'a> {
     /// What its wonder needs besides clay: what, how many it has, and how many it takes.
     treasure: (super::goods::Good, i64, i64),
     goods: &'a [i64],
+    /// Animals at home, how many there is room for, and one being broken in.
+    beasts: &'a [super::animals::Beast],
+    stalls: usize,
+    taming: Option<&'a super::animals::Taming>,
     tools: &'a super::tools::Tools,
     gear: &'a super::gear::Store,
     mine: &'a super::mine::Mine,
@@ -92,6 +96,9 @@ impl City {
             wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
             treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
             goods: self.goods.list(),
+            beasts: self.beasts(),
+            stalls: self.stalls(&map.cfg),
+            taming: self.taming(),
             tools: self.tools(),
             gear: self.gear(),
             mine: self.mine(),
