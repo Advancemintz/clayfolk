@@ -149,6 +149,9 @@ public final class Site {
     long hiddenFrom, hiddenUntil;
     final Map<Integer, Route> routes = new HashMap<>();
     boolean raining;
+    /** What people know of the city, and when it was last drawn. */
+    private Streets map;
+    private long drawn;
     /** Raiders are at the wall, so nobody works on it. */
     boolean siege;
     /** Something other than people that a gate opens for. */
@@ -204,6 +207,15 @@ public final class Site {
 
     public int piecesUp() {
         return buildings.stream().filter(b -> !b.art()).mapToInt(b -> b.done - b.gaps.size()).sum();
+    }
+
+    /** The streets and houses as they were a moment ago. It stays the same one until something has changed. */
+    Streets map(long now) {
+        if (map != null && Math.abs(now - drawn) < 40) return map;
+        Streets fresh = Streets.of(this);
+        if (map == null || !map.same(fresh)) map = fresh;
+        drawn = now;
+        return map;
     }
 
     /** Pieces that raiders have yet to knock out. */

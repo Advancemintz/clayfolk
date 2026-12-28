@@ -88,7 +88,7 @@ final class Siege {
         wrecked = n.has("wrecked") && n.get("wrecked").getAsBoolean();
         yielded = n.has("yielded") && n.get("yielded").getAsBoolean();
         gate = middle(ring, aim);
-        out = away(s, gate);
+        out = ring.out(aim, s.center);
         them = Math.clamp(n.get("attackers").getAsInt(), 2, 6);
         us = Math.clamp(n.get("defenders").getAsInt(), 2, 6);
     }
@@ -97,10 +97,6 @@ final class Siege {
         Vec3 sum = Vec3.ZERO;
         for (int i : columns) sum = sum.add(Vec3.atBottomCenterOf(ring.columns.get(i).pos()));
         return sum.scale(1.0 / columns.size());
-    }
-
-    static Vec3 away(Site s, Vec3 from) {
-        return from.subtract(Vec3.atBottomCenterOf(s.center)).multiply(1, 0, 1).normalize();
     }
 
     /** Starts one at the gate of {@code ring} nearest to where they come from. Null if there is no good gate to go for. */
@@ -138,7 +134,7 @@ final class Siege {
         List<Integer> best = null;
         double most = -2;
         for (Ring.Gate g : ring.gates()) {
-            Vec3 at = middle(ring, g.columns), out = away(s, at);
+            Vec3 at = middle(ring, g.columns), out = ring.out(g.columns, s.center);
             double facing = out.dot(to);
             if (facing <= most || g.columns.size() > 6) continue;
             if (!g.columns.stream().allMatch(i -> ring.up(i) && Wall.isGate(level.getBlockState(ring.columns.get(i).pos())))) continue;
@@ -159,7 +155,7 @@ final class Siege {
                     Wall.Column c = ring.columns.get(j);
                     return ring.up(j) && !c.gate() && !c.tower() && dev.clayfolk.mini.MiniBlock.part(level.getBlockState(c.pos())) == dev.clayfolk.mini.MiniBlock.Part.WALL;
                 });
-                Vec3 at = middle(ring, two), out = away(s, at);
+                Vec3 at = middle(ring, two), out = ring.out(two, s.center);
                 if (plain && open(level, at, out, 2) && open(level, at, out, 5) && open(level, at, out, -3)) return two;
             }
         }
@@ -493,7 +489,7 @@ final class Siege {
                 boolean lost = theirs.stream().noneMatch(LivingEntity::isAlive);
                 if (t <= 20 || !lost && ours.stream().anyMatch(LivingEntity::isAlive)) return true;
                 // If the defenders fell in front of the wall, the winners still have to go in.
-                if (won && !lost && theirs.stream().noneMatch(m -> m.isAlive() && site.fromCenter(m.getX(), m.getZ()) < ring.radius - 4)) {
+                if (won && !lost && theirs.stream().noneMatch(m -> m.isAlive() && ring.outline(site.center).in(m.getX(), m.getZ(), 5))) {
                     if (cleared == 0) cleared = now;
                     walk(theirs, -INSIDE);
                     if (now - cleared < ENTER) return true;

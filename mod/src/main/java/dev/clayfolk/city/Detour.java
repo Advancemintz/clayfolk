@@ -12,7 +12,6 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Detour {
     private static final double CLEAR = 3, STRAIGHT = 0.05;
-    private static final int AROUND_CITY = 12;
 
     private record Step(int node, double cost, double guess) {}
 
@@ -29,7 +28,7 @@ final class Detour {
         Detour d = new Detour();
         d.add(a);
         d.add(b);
-        for (Around.Round r : around.rounds) if (!r.gates().isEmpty() || Around.off(r, a) >= r.r() && Around.off(r, b) >= r.r()) d.city(r);
+        for (Around.Round r : around.rounds) if (!r.gates().isEmpty() || !r.line().in(a) && !r.line().in(b)) d.city(r);
         for (Around.Line l : around.lines) if (!l.own() || !l.gates().isEmpty()) d.line(l);
         List<Vec3> way = d.search();
         return way == null ? null : new Around.Way(new Route(way, true, true), a.distanceTo(b), false);
@@ -42,15 +41,12 @@ final class Detour {
 
     private void city(Around.Round r) {
         cities.add(r);
-        double wide = (r.r() + 0.5) / Math.cos(Math.PI / AROUND_CITY) + 0.1;
-        for (int i = 0; i < AROUND_CITY; i++) {
-            double w = i * 2 * Math.PI / AROUND_CITY;
-            add(new Vec3(r.x() + Math.cos(w) * wide, 0, r.z() + Math.sin(w) * wide));
-        }
-        Vec3 middle = new Vec3(r.x(), 0, r.z());
+        // Nobody turns where it only bends in.
+        for (int k = 0; k < r.line().corners(); k++) if (r.line().juts(k)) add(r.line().corner(k, 0.6));
+        Vec3 middle = r.middle();
         for (Vec3 g : r.gates()) {
             Vec3 out = g.subtract(middle).normalize();
-            pair(g.subtract(out.scale(2)), middle.add(out.scale(Math.max(r.r() + 1, g.distanceTo(middle) + 2))));
+            pair(g.subtract(out.scale(2)), Around.beyond(r, g));
         }
     }
 
@@ -112,8 +108,8 @@ final class Detour {
     private boolean clear(Vec3 a, Vec3 b) {
         for (Around.Stretch s : walls) if (Around.crosses(s, a, b) <= 1) return false;
         for (Around.Round r : cities) {
-            boolean inside = Around.off(r, a) < r.r() && Around.off(r, b) < r.r();
-            if (!inside && Around.off(r, a.lerp(b, Math.clamp(Around.nearest(r, a, b), 0, 1))) < r.r()) return false;
+            boolean in = r.line().in(a);
+            if (in != r.line().in(b) || !in && r.line().crossed(a, b) != null) return false;
         }
         return true;
     }
