@@ -109,7 +109,7 @@ final class Builder {
         int up = 0;
         for (int i = 0; i < site.buildings.size(); i++) {
             Site.Building b = site.buildings.get(i);
-            if (!b.plan.startsWith("mural") && !b.plan.equals("tent")) up += b.done;
+            if (!b.art() && !b.plan.equals("tent")) up += b.done;
         }
         boolean tents = site.planned < FREE || site.buildings.stream().anyMatch(b -> b.plan.equals("tent") && !b.finished());
         if (up >= target && !tents) return;
@@ -205,7 +205,7 @@ final class Builder {
             int i = site.planned++;
             String plan = ORDER[i < ORDER.length ? i : REPEAT + (i - ORDER.length) % (ORDER.length - REPEAT)];
             double to = quarter == 0 ? RADIUS - 4 : WIDE;
-            Site.Building b = Trees.instead(level, site, fire, to, plan);
+            Site.Building b = Trees.instead(level, site, fire, to, plan, level.getRandom().nextInt(100));
             if (b == null) b = place(level, site, fire, to, plan, plan.equals("tent") ? 3.2 : 5);
             if (b != null) {
                 site.buildings.add(b);
@@ -217,7 +217,7 @@ final class Builder {
 
     /** Makes a home in a tree at once. False if no tree near the fire will do. */
     static boolean nest(ServerLevel level, Site site, TreeHome.Kind kind) {
-        Site.Building b = Trees.find(level, site, site.center, RADIUS - 4, List.of(kind));
+        Site.Building b = Trees.find(level, site, site.center, Trees.near(level, site.center, RADIUS - 4), List.of(kind));
         if (b == null) return false;
         site.buildings.add(b);
         raise(level, site, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
@@ -241,6 +241,31 @@ final class Builder {
         if (b == null) return;
         site.buildings.add(b);
         site.mural = plan;
+    }
+
+    /** What an avatar looks like while they shape it. */
+    static final String STATUE = "avatar";
+
+    /** The city's avatar goes up in the open, day by day, and is gone from its stand once it walks. */
+    static void statue(ServerLevel level, Site site, CoreView.City c, long tick, long now) {
+        Site.Building b = null;
+        for (Site.Building x : site.buildings) if (x.plan.equals(STATUE)) b = x;
+        if (!c.gems().shaping()) {
+            if (b == null || !loaded(level, b)) return;
+            site.buildings.remove(b);
+            clear(level, b);
+            site.statue = b.corner;
+            return;
+        }
+        if (b == null) {
+            if (now < site.statueAfter) return;
+            site.statueAfter = now + 1200;
+            b = place(level, site, site.center, RADIUS - 4, STATUE, 3.5);
+            if (b == null) return;
+            site.buildings.add(b);
+        }
+        int most = b.blueprint().parts().size(), want = Math.min(most - 1, 1 + (int) (most * c.gems().done(tick)));
+        if (b.done < want && loaded(level, b)) raise(level, site, b, want - b.done > 20 ? 4 : 1, true, Long.MAX_VALUE);
     }
 
     static void paint(ServerLevel level, Site site) {
@@ -347,7 +372,7 @@ final class Builder {
     }
 
     /** Puts up {@code count} pieces, or as many as there is time for, but always a few. */
-    private static void raise(ServerLevel level, Site site, Site.Building b, int count, boolean noisy, long until) {
+    static void raise(ServerLevel level, Site site, Site.Building b, int count, boolean noisy, long until) {
         // Each block is changed once however many of its pieces go up, as every change is sent to players.
         Map<BlockPos, PieceGrid> changed = new LinkedHashMap<>();
         fill(level, site, b, count, noisy, until, changed);

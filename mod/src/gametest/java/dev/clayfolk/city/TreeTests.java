@@ -130,20 +130,22 @@ public final class TreeTests {
         for (int k = 0; k < 12; k++) grow(level, k % 3 == 0 ? "birch" : "oak", at.offset((int) (Math.cos(k * Math.PI / 6) * (10 + k % 2 * 7)), 0, (int) (Math.sin(k * Math.PI / 6) * (10 + k % 2 * 7))));
         Site s = WallTests.site(at);
         CoreView.City city = new CoreView.City(-7, 1, 0, 0, 1, 0, false, 60, 0, 3500, 0, 3500, 0, 0, true, null, List.of(), List.of(), List.of(),
-                new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of());
+                new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE);
         double slowest = WallTests.build(test, () -> Builder.work(level, s, city, Long.MAX_VALUE), () -> s.piecesUp() >= city.shown());
         long nests = s.buildings.stream().filter(b -> TreeHome.is(b.plan)).count();
         Clayfolk.LOG.info("A village among trees: {} homes in trees of {} buildings, slowest turn {} ms", nests, s.buildings.size(), slowest);
-        test.assertTrue(nests >= 3 && nests < s.buildings.size() / 2 + 1, nests + " of " + s.buildings.size() + " in trees");
+        test.assertTrue(nests >= 1 && nests < s.buildings.size(), nests + " of " + s.buildings.size() + " in trees");
 
         double[] took = new double[9];
         for (int i = 0; i < took.length; i++) {
             long t = System.nanoTime();
-            Trees.find(level, s, at, 22, List.of(TreeHome.Kind.values()));
+            Trees.find(level, s, at, Trees.near(level, at, 22), List.of(TreeHome.Kind.values()));
             took[i] = (System.nanoTime() - t) / 1e6;
         }
         java.util.Arrays.sort(took);
         Clayfolk.LOG.info("A village among trees: looking for one more tree takes {} ms, {} at most", took[4], took[8]);
+
+        if (s.buildings.stream().noneMatch(x -> x.plan.startsWith("tree/hollow") && x.finished())) test.assertTrue(Builder.nest(level, s, TreeHome.Kind.HOLLOW), "no tree left to hollow out");
 
         // Saved whole, mended when smashed, and the tree outlives the city.
         var json = Site.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, s).getOrThrow();
@@ -157,6 +159,70 @@ public final class TreeTests {
         test.assertTrue(level.getBlockEntity(trunk) instanceof MiniBlockEntity m && m.grid().equals(was), "the trunk was not mended");
         Builder.decay(level, again);
         test.assertTrue(level.getBlockEntity(trunk) instanceof MiniBlockEntity m && m.grid().pieces().stream().filter(p -> p.material() == TreeHome.of(b.plan).trunk()).count() >= 40, "the trunk fell apart");
+        test.succeed();
+    }
+
+    /** Every plan there can be, without a tree: nothing is in the way of those going in, and they never leave the plot by much. */
+    @GameTest
+    public void everyPlanHasAClearWayIn(GameTestHelper test) {
+        for (TreeHome.Kind kind : TreeHome.Kind.values()) {
+            for (int wide = 1; wide <= 2; wide++) {
+                for (int up = 2; up <= 14; up++) {
+                    if (kind == TreeHome.Kind.HOLLOW ? up > 2 : kind != TreeHome.Kind.LOOKOUT && up > 6) continue;
+                    String plan = new TreeHome(kind, kind == TreeHome.Kind.HOLLOW ? 0 : up, wide, "minecraft:oak_log").plan();
+                    Blueprint print = Blueprint.get(plan);
+                    Map<BlockPos, Character> parts = new HashMap<>();
+                    for (Blueprint.Part p : print.parts()) parts.put(new BlockPos(p.x(), p.y(), p.z()), p.kind());
+                    int trunk = kind == TreeHome.Kind.HOLLOW ? 0 : 4 * wide;
+                    Vec3 from = new Vec3(print.width() / 2.0, 0, print.depth() + 1.6);
+                    test.assertTrue(print.way().size() <= 128, plan + " is too long to send");
+                    for (Vec3 to : print.way()) {
+                        for (double f = 0; f <= 1; f += 0.01) {
+                            Vec3 v = from.lerp(to, f);
+                            for (double high : new double[] {0.5, 1.6}) {
+                                Vec3 w = v.add(0, high, 0);
+                                Character kindOf = parts.get(BlockPos.containing(w));
+                                double x = Math.abs(w.x - Math.floor(w.x) - 0.5), z = Math.abs(w.z - Math.floor(w.z) - 0.5);
+                                boolean thin = kindOf != null && (kindOf == 'p' || kindOf == 'q'), slab = kindOf != null && kindOf == 's';
+                                boolean hit = kindOf != null && (thin ? x < 0.19 && z < 0.19 : !slab || w.y - Math.floor(w.y) < 0.5);
+                                hit |= w.x > 4 && w.x < 4 + trunk && w.z > 4 && w.z < 4 + trunk;
+                                test.assertTrue(!hit, plan + " is blocked at " + w + " by " + kindOf);
+                            }
+                        }
+                        from = to;
+                    }
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    /** The more trees, the more likely, and there is no limit but the trees. */
+    @GameTest(maxTicks = 100)
+    public void forestCampsPreferTrees(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        test.assertTrue(Trees.chance(0) == 0 && Trees.chance(1) < 10 && Trees.chance(3) < 10 && Trees.chance(8) > 50 && Trees.chance(40) >= 80 && Trees.chance(400) < 100, "odd odds");
+        BlockPos forest = WallTests.country(test, 9600, 9400, 48), field = WallTests.country(test, 9800, 9400, 48);
+        for (int k = 0; k < 24; k++) {
+            double r = k % 2 == 0 ? 11 : 19, a = k * Math.PI / 12;
+            grow(level, "birch", forest.offset((int) Math.round(Math.cos(a) * r), 0, (int) Math.round(Math.sin(a) * r)));
+        }
+        grow(level, "birch", field.offset(10, 0, 0));
+        Site woods = WallTests.site(forest), open = WallTests.site(field);
+        int most = 0, trees = Trees.near(level, forest, 22).size();
+        // Every roll that a forest camp wins and a camp with one tree loses.
+        for (int i = 0; i < 40; i++) {
+            Site.Building b = Trees.instead(level, woods, forest, 22, "hut", 60);
+            if (b == null) break;
+            woods.buildings.add(b);
+            Builder.raise(level, woods, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+            most++;
+        }
+        Clayfolk.LOG.info("A forest camp made {} homes among {} trees", most, trees);
+        test.assertTrue(most > 6, "only " + most + " homes among " + trees + " trees");
+        test.assertTrue(Trees.instead(level, open, field, 22, "hut", 60) == null, "one tree is no forest");
+        test.assertTrue(Trees.instead(level, open, field, 22, "hut", 0) != null, "nobody ever took the only tree");
+        test.assertTrue(Trees.instead(level, woods, forest, 22, "store", 0) == null, "a store in a tree");
         test.succeed();
     }
 

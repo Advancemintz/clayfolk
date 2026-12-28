@@ -186,19 +186,20 @@ public final class ClientFolk {
             if (top != Ground.NONE && (y - top > 2 || buried)) y = Ground.feet(level, p.x(), p.z(), top);
         }
         if (!level.getFluidState(net.minecraft.core.BlockPos.containing(p.x(), y - 0.05, p.z())).isEmpty()) y -= WADE;
+        net.minecraft.world.phys.Vec3 at = aside(level, p.x(), y, p.z());
         if (m == null) {
             m = FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);
             if (m == null) return false;
             m.puppet = true;
             m.setId(nextId--);
             m.setFaction(faction);
-            m.snapTo(p.x(), y, p.z(), s.roll(12) * 360, 0);
+            m.snapTo(at.x, at.y, at.z, s.roll(12) * 360, 0);
             m.yBodyRot = m.yHeadRot = m.getYRot();
             PICTURES.put(key, m);
             BY_ID.put(m.getId(), key);
             level.addEntity(m);
         }
-        m.pose(p.x(), y, p.z(), true);
+        m.pose(at.x, at.y, at.z, true);
         hold(m, EquipmentSlot.MAINHAND, switch (p.carry()) {
             case NONE -> null;
             case CLAY -> Items.CLAY_BALL;
@@ -212,6 +213,23 @@ public final class ClientFolk {
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
         return true;
+    }
+
+    /** Around a tree rather than through its trunk. */
+    private static net.minecraft.world.phys.Vec3 aside(ClientLevel level, double x, double y, double z) {
+        var here = net.minecraft.core.BlockPos.containing(x, y + 0.2, z);
+        var best = new net.minecraft.world.phys.Vec3(x, y, z);
+        if (!level.getBlockState(here).is(net.minecraft.tags.BlockTags.LOGS)) return best;
+        double least = Double.MAX_VALUE;
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (!level.getBlockState(here.relative(d)).getCollisionShape(level, here.relative(d)).isEmpty()) continue;
+            double nx = d.getStepX() == 0 ? x : here.getX() + 0.5 + d.getStepX() * 0.65, nz = d.getStepZ() == 0 ? z : here.getZ() + 0.5 + d.getStepZ() * 0.65;
+            double far = Math.abs(nx - x) + Math.abs(nz - z);
+            if (far >= least) continue;
+            least = far;
+            best = new net.minecraft.world.phys.Vec3(nx, Ground.feet(level, nx, nz, y), nz);
+        }
+        return best;
     }
 
     private static void hold(SoldierMob m, EquipmentSlot slot, Item item) {

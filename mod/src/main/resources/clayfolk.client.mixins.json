@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "dev.clayfolk.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"SkinTextureDownloaderMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

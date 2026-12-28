@@ -30,6 +30,7 @@ impl City {
         if !matches!(self.plan, Plan::Gather | Plan::Join) {
             self.consider_golem(cfg);
         }
+        self.avatar_day(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.
         if self.plan == Plan::Join {

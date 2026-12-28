@@ -117,5 +117,14 @@
 	"screen.clayfolk.wall": "Around it: a %s",
 	"screen.clayfolk.wall.part": "Around it: a %s, %s%% done",
 	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
-	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp"
+	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp",
+	"entity.clayfolk.avatar": "Clay Avatar",
+	"message.clayfolk.shaping": "%s has begun to shape a clay person as tall as you",
+	"message.clayfolk.shaping.like": "%s has begun to shape a giant of clay. It looks a lot like %s",
+	"message.clayfolk.avatar_fell": "The avatar of %s has fallen",
+	"message.clayfolk.hunted": "The avatar of %s is coming for you",
+	"message.clayfolk.present": "The avatar of %s has something for you",
+	"screen.clayfolk.avatar": "Their avatar stands",
+	"screen.clayfolk.avatar.shaping": "Shaping an avatar, %s%% done",
+	"screen.clayfolk.avatar.gems": "For an avatar: %s of %s diamonds"
 }

@@ -295,6 +295,7 @@ public final class Cities {
                 pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
+                if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -581,7 +582,7 @@ public final class Cities {
     public Scene scene(Site s, CoreView.City c) {
         Map<BlockPos, List<Scene.Door>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
-            if (b.finished() && !b.plan.startsWith("mural") && !b.plan.equals("store") && !b.plan.equals("tower")) {
+            if (b.finished() && !b.art() && !b.plan.equals("store") && !b.plan.equals("tower")) {
                 doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door());
             }
         }
@@ -650,6 +651,12 @@ public final class Cities {
             }
             case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
+            case "shaping" -> {
+                ServerPlayer like = n.get("like").isJsonNull() ? null : level.getServer().getPlayerList().getPlayer(UUID.fromString(n.get("like").getAsString()));
+                near(s, 128, like == null ? Component.translatable("message.clayfolk.shaping", s.name())
+                        : Component.translatable("message.clayfolk.shaping.like", s.name(), like.getDisplayName()));
+            }
+            case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
@@ -724,6 +731,14 @@ public final class Cities {
         return true;
     }
 
+    /** For trying things out: the nearest city starts on its avatar. */
+    public boolean shape(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("shape", cityAt(at));
+        return true;
+    }
+
     /** For trying things out: the nearest city gets a finished wall, and a long one to its nearest neighbour if {@code far}. */
     public boolean wall(double x, double z, int tier, boolean far) {
         BlockPos at = nearestCamp(x, z, 200);
@@ -787,14 +802,25 @@ public final class Cities {
             return true;
         }
         int blocks = player.isShiftKeyDown() ? stack.getCount() : 1;
-        if (!accept(s, player, stack.copyWithCount(blocks))) return false;
-        stack.consume(blocks, player);
+        int taken = accept(s, player, stack.copyWithCount(blocks));
+        if (taken == 0) return false;
+        stack.consume(taken, player);
         return true;
     }
 
-    private boolean accept(Site s, ServerPlayer giver, ItemStack stack) {
+    /** Takes what they have a use for, and returns how many of the stack that was. */
+    private int accept(Site s, ServerPlayer giver, ItemStack stack) {
         int n = stack.getCount();
-        if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
+        if (stack.is(Items.DIAMOND)) {
+            CoreView.City c = view.cities().get(s.city);
+            n = c == null ? 0 : Math.min(n, c.gems().need() - c.gems().have());
+            if (n <= 0) return 0;
+            cityAct("gems", s.city, "count", n);
+            if (giver != null) {
+                deed(giver, s.city, "gift", n * 4);
+                director.pleased(giver, s.city);
+            }
+        } else if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
             int pieces = n * (stack.is(Items.CLAY) ? BLOCK : BALL);
             if (giver != null) gift(giver, s.city, pieces);
             else cityAct("give", s.city, "pieces", pieces);
@@ -807,10 +833,10 @@ public final class Cities {
                 director.pleased(giver, s.city);
             }
         } else {
-            return false;
+            return 0;
         }
         cheer(s);
-        return true;
+        return n;
     }
 
     /** Plain full blocks that look right on a small house. */
@@ -829,7 +855,10 @@ public final class Cities {
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(s.center).inflate(3, 2, 3), e -> e.onGround() && e.tickCount > 30)) {
             ServerPlayer giver = e.getOwner() instanceof ServerPlayer p ? p : null;
             // Only presents: not the remains of soldiers or broken blocks.
-            if (giver != null && accept(s, giver, e.getItem())) e.discard();
+            int taken = giver == null ? 0 : accept(s, giver, e.getItem());
+            if (taken == 0) continue;
+            if (taken >= e.getItem().getCount()) e.discard();
+            else e.setItem(e.getItem().copyWithCount(e.getItem().getCount() - taken));
         }
     }
 
@@ -1013,7 +1042,8 @@ public final class Cities {
                 r == null ? "unknown" : r.theory(), r == null ? "avoid" : r.approach(), r == null ? 0 : r.trust(),
                 Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
-                h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city)));
+                h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
+                c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need()));
     }
 
     /** The names of the rivals a city has a truce with. */

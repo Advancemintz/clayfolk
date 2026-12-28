@@ -28,8 +28,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * leaves nobody placed, with nothing built on or against it.
  */
 final class Trees {
-    /** Tree homes in one district. The rest live on the ground. */
-    private static final int MOST = 6;
     private static final int HIGHEST_HOUSE = 6, HIGHEST_DECK = 14;
 
     /** A trunk. {@code pos} is its lowest block, furthest back and left if it is two wide. */
@@ -45,17 +43,28 @@ final class Trees {
         return s.is(BlockTags.LOGS) && s.hasProperty(RotatedPillarBlock.AXIS) && s.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y;
     }
 
-    /** What the city would build in a tree near a fire instead of {@code plan}, or null for something on the ground. */
-    static Site.Building instead(ServerLevel level, Site site, BlockPos fire, double to, String plan) {
-        if (!plan.equals("hut") && !plan.equals("tower")) return null;
+    /**
+     * How likely a new home near a fire is to go into a tree, in percent, by how
+     * many trees are around it that could take one or already have.
+     */
+    static int chance(int trees) {
+        return trees >= 15 ? 85 : trees >= 8 ? 65 : trees >= 4 ? 30 : trees > 0 ? 8 : 0;
+    }
+
+    /**
+     * What the city builds in a tree near a fire instead of {@code plan}, or null
+     * for something on the ground. {@code roll} is from 0 to 99.
+     */
+    static Site.Building instead(ServerLevel level, Site site, BlockPos fire, double to, String plan, int roll) {
+        if (!plan.equals("hut") && !plan.equals("tower") || roll >= chance(Integer.MAX_VALUE)) return null;
         int here = 0, all = 0;
         for (Site.Building b : site.buildings) {
             if (!TreeHome.is(b.plan)) continue;
             all++;
             if (site.fire(b.doorX(), b.doorZ()).equals(fire)) here++;
         }
-        // Every other home at most, so that a forest camp still has streets.
-        if (here >= MOST || plan.equals("hut") && !site.buildings.isEmpty() && TreeHome.is(site.buildings.getLast().plan)) return null;
+        List<Tree> trees = near(level, fire, (int) to);
+        if (trees.isEmpty() || roll >= chance(trees.size() + here)) return null;
         List<TreeHome.Kind> kinds = new ArrayList<>();
         if (plan.equals("tower")) {
             kinds.add(TreeHome.Kind.LOOKOUT);
@@ -63,12 +72,11 @@ final class Trees {
             TreeHome.Kind[] homes = {TreeHome.Kind.HOLLOW, TreeHome.Kind.STAIRS, TreeHome.Kind.STRING, TreeHome.Kind.LADDER};
             for (int i = 0; i < homes.length; i++) kinds.add(homes[Math.floorMod(all + site.city + i, homes.length)]);
         }
-        return find(level, site, fire, to, kinds);
+        return find(level, site, fire, trees, kinds);
     }
 
-    /** The first kind there is a tree for, in the nearest one. The area must be loaded. */
-    static Site.Building find(ServerLevel level, Site site, BlockPos fire, double to, List<TreeHome.Kind> kinds) {
-        List<Tree> trees = near(level, fire, (int) to);
+    /** The first kind there is a tree for, in the first of {@code trees} that will do. The area must be loaded. */
+    static Site.Building find(ServerLevel level, Site site, BlockPos fire, List<Tree> trees, List<TreeHome.Kind> kinds) {
         if (trees.isEmpty()) return null;
         Builder.Lot lot = new Builder.Lot(level, site, fire, true);
         for (TreeHome.Kind kind : kinds) {

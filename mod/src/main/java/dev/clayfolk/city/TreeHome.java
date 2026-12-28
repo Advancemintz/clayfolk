@@ -127,7 +127,7 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
         List<int[]> open = new ArrayList<>();
         if (kind == Kind.STAIRS) {
             for (int i = 0; i <= steps; i++) {
-                int[] at = ring(end - steps + i, side, around, 0);
+                int[] at = ring(end - steps + i, side, 0);
                 s.put(at[0], i / 2, at[1], (i & 1) == 0 ? 's' : 'f');
                 if (i / 2 < f && i / 2 > f - 4) open.add(at);
             }
@@ -176,17 +176,16 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
         for (int x = mid - 1; x <= mid; x++) for (int y = f - 1; y >= f - 2; y--) s.put(x, y, n - 1, 'c');
 
         if (kind == Kind.STAIRS) {
-            // Round to where they begin, whichever way is shorter.
-            double front = side * 2.5;
-            double begin = Math.floorMod(end - steps, around), go = begin - front;
-            if (go > around / 2.0) go -= around;
-            if (go < -around / 2.0) go += around;
-            for (int k = 0; k <= 4; k++) {
-                int[] at = ring((int) Math.round(front + go * k / 4), side, around, 1);
+            // Round to where they begin, one cell further out, whichever way is shorter.
+            int first = Math.floorMod(end - steps, around), out = side + 2, all = out * 4;
+            int begin = first / side * out + first % side + 1, front = out * 5 / 2, go = Math.floorMod(begin - front, all);
+            if (go > all / 2) go -= all;
+            for (int k = 0; k <= Math.abs(go); k++) {
+                int[] at = ring(front + k * Integer.signum(go), out, 1);
                 s.go(at[0] + 0.5, 0, at[1] + 0.5);
             }
             for (int i = 0; i <= steps; i++) {
-                int[] at = ring(end - steps + i, side, around, 0);
+                int[] at = ring(end - steps + i, side, 0);
                 s.go(at[0] + 0.5, i / 2 + ((i & 1) == 0 ? 0.5 : 1), at[1] + 0.5);
             }
         } else {
@@ -198,14 +197,14 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
         s.go(2.5, f + 1, 2);
     }
 
-    /** Cells around the trunk, clockwise from the back left, {@code off} further out. */
-    private static int[] ring(int at, int side, int around, int off) {
-        int j = Math.floorMod(at, around), k = j % side, lo = M - 1 - off, hi = M - 1 + side + off;
+    /** Cells around the trunk, clockwise from the back left, {@code off} further out than right against it. */
+    private static int[] ring(int at, int side, int off) {
+        int j = Math.floorMod(at, side * 4), k = j % side, lo = M - 1 - off, hi = lo + side;
         return switch (j / side) {
-            case 0 -> new int[] {M - 1 + k, lo};
-            case 1 -> new int[] {hi, M - 1 + k};
-            case 2 -> new int[] {M - 1 + side - k, hi};
-            default -> new int[] {lo, M - 1 + side - k};
+            case 0 -> new int[] {lo + k, lo};
+            case 1 -> new int[] {hi, lo + k};
+            case 2 -> new int[] {hi - k, hi};
+            default -> new int[] {lo, hi - k};
         };
     }
 

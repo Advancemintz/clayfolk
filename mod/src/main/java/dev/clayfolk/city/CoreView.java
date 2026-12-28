@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.clayfolk.folk.GolemMob;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,7 +15,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {}
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations) {
+                       boolean alive, March march, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems) {
         /** Visible pieces for each piece of clay in the buildings. */
         double perClay() {
             long clay = buildings + damage;
@@ -28,6 +29,23 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record March(long fromX, long fromZ, long start, long end) {}
 
     public record Holding(int index, int deposit, long x, long z, long ground, long pile) {}
+
+    /**
+     * What there is for an avatar: diamonds in store and how many it takes, whom it looks like ("" for nobody), and
+     * when shaping began and ends (0 if they are not at it).
+     */
+    public record Gems(int have, int need, String like, long since, long until) {
+        public static final Gems NONE = new Gems(0, 8, "", 0, 0);
+
+        public boolean shaping() {
+            return until > 0;
+        }
+
+        /** How far along it is, from 0 to 1. */
+        public double done(long now) {
+            return Math.clamp((now - since) / (double) Math.max(1, until - since), 0, 1);
+        }
+    }
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
     public record Golem(int id, int kind, int health, int most, int remains) {}
@@ -134,10 +152,15 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             relations.put(r.get("player").getAsString(), new Relation(r.get("approach").getAsString(), r.get("theory").getAsString(),
                     r.get("trust").getAsInt(), r.get("met_at").getAsLong(), r.get("alarm_until").getAsLong()));
         }
+        JsonArray gems = o.getAsJsonArray("gems");
+        JsonArray making = o.get("moulding").isJsonNull() ? null : o.getAsJsonArray("moulding");
+        boolean avatar = making != null && i(making, 0) == GolemMob.Kind.AVATAR.ordinal();
+        JsonElement like = o.get("likeness");
+        Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0);
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations);
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept);
     }
 
     private static int i(JsonArray a, int i) {
