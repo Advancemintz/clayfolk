@@ -112,7 +112,7 @@ impl City {
         &self.posts
     }
 
-    fn post(&mut self, id: u32) -> Option<&mut Outpost> {
+    fn outpost(&mut self, id: u32) -> Option<&mut Outpost> {
         self.posts.list.iter_mut().find(|p| p.id == id)
     }
 
@@ -157,8 +157,7 @@ impl City {
 
     /// A few who can be spared, those at rest first.
     fn spare_hands(&self, n: usize) -> Vec<usize> {
-        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Post, Job::Foray];
-        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !busy.contains(&self.soldiers.job[i])).collect();
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| self.soldiers.job[i] != Job::Dead && !AWAY.contains(&self.soldiers.job[i])).collect();
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(n);
         who
@@ -214,7 +213,7 @@ impl City {
     }
 
     fn walk_out_to(&mut self, cfg: &Config, i: usize, id: u32) {
-        let walk = self.post(id).map_or(1, |p| p.walk(cfg));
+        let walk = self.outpost(id).map_or(1, |p| p.walk(cfg));
         self.soldiers.load[i] = GOING;
         self.wake(i, self.now + walk);
     }
@@ -223,7 +222,7 @@ impl City {
     fn settle_in(&mut self, cfg: &Config, i: usize, id: u32) {
         let (now, day) = (self.now, cfg.world.day_ticks);
         let ware = {
-            let Some(p) = self.post(id) else { return };
+            let Some(p) = self.outpost(id) else { return };
             let first = p.opened.is_none();
             p.opened.get_or_insert(now);
             first.then_some((p.ware, p.pos))
@@ -239,7 +238,7 @@ impl City {
     /// Someone who lives at an outpost has got there, or home, or it is evening.
     pub(super) fn post_due(&mut self, cfg: &Config, i: usize) {
         let (id, load) = (self.soldiers.target[i], self.soldiers.load[i]);
-        let Some(p) = self.post(id).cloned() else { return self.next_job(cfg, i) };
+        let Some(p) = self.outpost(id).cloned() else { return self.next_job(cfg, i) };
         if load < THERE {
             self.bring_home(cfg, Load { good: p.ware, n: -load - 1 });
             if p.closed {
@@ -250,9 +249,9 @@ impl City {
         if load == THERE {
             self.day_done(cfg, i, &p);
             // When there is enough of it, one of them takes it home.
-            let store = self.post(id).map_or(0, |p| p.store);
+            let store = self.outpost(id).map_or(0, |p| p.store);
             if store >= cfg.posts.carry_pieces {
-                self.post(id).unwrap().store -= cfg.posts.carry_pieces;
+                self.outpost(id).unwrap().store -= cfg.posts.carry_pieces;
                 return self.walk_back(i, &p, cfg.posts.carry_pieces, p.walk(cfg));
             }
         }
@@ -272,7 +271,7 @@ impl City {
                     h.pile += done;
                 }
             }
-            None => self.post(p.id).unwrap().store += done,
+            None => self.outpost(p.id).unwrap().store += done,
         }
     }
 
@@ -296,7 +295,7 @@ impl City {
 
     /// Everyone there packs up and goes home, wherever they are on the way.
     fn send_home(&mut self, cfg: &Config, id: u32) {
-        let Some(p) = self.post(id).cloned() else { return };
+        let Some(p) = self.outpost(id).cloned() else { return };
         for i in self.crew(id, false) {
             let away = match self.soldiers.load[i] {
                 THERE => p.walk(cfg),
@@ -310,7 +309,7 @@ impl City {
 
     /// Nothing is left to do there. They bring the clay in the huts along.
     fn close_post(&mut self, cfg: &Config, id: u32) {
-        let Some(p) = self.post(id) else { return };
+        let Some(p) = self.outpost(id) else { return };
         p.closed = true;
         let clay = std::mem::take(&mut p.clay);
         let store = std::mem::take(&mut p.store).min(cfg.posts.carry_pieces);
@@ -400,7 +399,7 @@ impl City {
 
     fn consider_foray(&mut self, cfg: &Config) {
         let mood = cfg.factions[self.faction].raid_percent * cfg.posts.raid_percent / 100;
-        if self.pop >= cfg.trade.min_people && self.away == 0 && self.posts.foray.is_none() && self.posts.foray_after <= self.now
+        if self.at_hand() >= cfg.trade.min_people && self.away == 0 && self.posts.foray.is_none() && self.posts.foray_after <= self.now
             && !matches!(self.plan, Plan::Recover | Plan::Join) && self.rng.percent(mood)
         {
             self.send(Msg::Foray);
@@ -408,7 +407,7 @@ impl City {
     }
 
     pub(super) fn set_upon(&mut self, cfg: &Config, whose: u32, post: u32, end: Pos) {
-        if self.marching || self.collapsed_at.is_some() || self.posts.foray.is_some() || self.pop < cfg.trade.min_people {
+        if self.marching || self.collapsed_at.is_some() || self.posts.foray.is_some() || self.at_hand() < cfg.trade.min_people {
             return;
         }
         let c: &PostsCfg = &cfg.posts;
@@ -451,7 +450,7 @@ impl City {
 
     /// Raiders are at one of this city's outposts.
     pub(super) fn beset(&mut self, cfg: &Config, r: Raiders) {
-        let Some(p) = self.post(r.post).filter(|p| p.open()).cloned() else { return };
+        let Some(p) = self.outpost(r.post).filter(|p| p.open()).cloned() else { return };
         if self.truce_with(r.from, self.now) {
             return;
         }
@@ -476,7 +475,7 @@ impl City {
         if won {
             load.n = self.plunder(cfg, &p, them * c.loot_pieces);
         } else {
-            self.post(r.post).unwrap().safe_until = now + c.safe_days * cfg.world.day_ticks;
+            self.outpost(r.post).unwrap().safe_until = now + c.safe_days * cfg.world.day_ticks;
         }
         self.quarrel(r.from);
         self.totals.posts_lost += won as u32;
@@ -489,7 +488,7 @@ impl City {
     fn plunder(&mut self, cfg: &Config, p: &Outpost, most: i64) -> i64 {
         let hut = p.clay;
         self.outposts -= hut;
-        let old = self.post(p.id).unwrap();
+        let old = self.outpost(p.id).unwrap();
         (old.closed, old.clay) = (true, 0);
         self.send_home(cfg, p.id);
         let Some(dep) = p.dep else {
@@ -510,7 +509,7 @@ impl City {
         self.totals.ruins += hut - scraps;
         let id = self.new_post(Ware::Clay, Some(dep), p.pos, 0);
         let now = self.now;
-        self.post(id).unwrap().safe_until = now + cfg.posts.safe_days * cfg.world.day_ticks;
+        self.outpost(id).unwrap().safe_until = now + cfg.posts.safe_days * cfg.world.day_ticks;
         pile + scraps
     }
 
@@ -610,13 +609,13 @@ impl City {
                 None => self.new_post(ware, Some(dep), map.deposits[dep as usize].pos, 0),
             };
             self.holdings[t].outpost = 0;
-            let clay = (most - self.post(id).unwrap().clay).max(0);
+            let clay = (most - self.outpost(id).unwrap().clay).max(0);
             (id, clay)
         } else {
             let Some(pos) = self.find_quarry(map, 50, 80) else { return 0 };
             (self.new_post(ware, None, pos, 0), most)
         };
-        self.post(id).unwrap().clay += clay;
+        self.outpost(id).unwrap().clay += clay;
         self.outposts += clay;
         self.man(cfg, id, true);
         clay

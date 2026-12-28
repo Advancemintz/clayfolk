@@ -216,6 +216,7 @@ public final class ClientFolk {
             case TORCH -> Items.TORCH;
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
+            case LETTER -> FolkContent.LETTER;
             case FLAG, LOAD -> null;
         });
         if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar

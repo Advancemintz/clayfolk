@@ -322,6 +322,7 @@ fn a_truce_only_one_side_knows_of_stops_nobody() {
     let mut w = World::load(w.map.cfg.clone(), &serde_json::to_vec(&old).unwrap(), 1).unwrap();
     w.run_until(left + 2 * walk + 1000);
     assert!(w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now));
+    w.map.cfg.diplomacy.ask_percent = 0; // or they may make peace again right after it
     w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     w.run_until(w.now + 2 * DAY);
     assert!(raids(&w) == 1 && !w.cities[1].truce_with(0, w.now) && balanced(&w));

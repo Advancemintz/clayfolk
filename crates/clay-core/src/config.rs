@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] posts: Posts,
     factions: Vec<Faction>,
@@ -237,6 +237,30 @@ impl Default for Diplomacy {
             wary_days: 40,     // to trust someone who broke a truce
             talk_ticks: 600,   // that envoys stay
             break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
+    }
+}
+
+// Runners, and letters that players carry. This section may be left out of the file too.
+section!(LetterCfg {
+    min_people: i64, reach: i64, clay_reach: i64, run_percent: i64, wait_days: u64, stay_ticks: u64,
+    trust: i64, hand_days: u64, carry_days: u64, lost_weight: i64, opened_percent: i64,
+});
+
+impl Default for LetterCfg {
+    fn default() -> Self {
+        LetterCfg {
+            min_people: 12,
+            reach: 2500,
+            clay_reach: 600,    // clay further from them than this is no use to them
+            run_percent: 20,    // a day
+            wait_days: 3,       // between runners from one city
+            stay_ticks: 200,    // to catch their breath
+            trust: 30,          // a player needs this much to be given a letter
+            hand_days: 2,       // between letters handed to players
+            carry_days: 4,      // before a letter counts as lost
+            lost_weight: 2,     // of the theft that is held against them, 4 trust each
+            opened_percent: 50, // how far an offer of peace is believed with a broken seal
         }
     }
 }

@@ -1,5 +1,5 @@
 //! Things that just happened, for the game to show.
-use crate::city::trade::Load;
+use crate::city::{letters::Letter, trade::Load};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]
@@ -38,6 +38,16 @@ pub enum News {
     Traded { city: u32, with: u32, got: Load },
     /// Robbers attacked this city's caravan there. `won` if they got the load.
     Robbed { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
+    /// Sent a runner with a letter to a friend.
+    Runner { city: u32, to: u32 },
+    /// A player is to carry this letter for the city.
+    Entrusted { city: u32, player: String, letter: Letter },
+    /// This city has read a letter. `player` brought it, or a runner if empty.
+    Letter { city: u32, player: Option<String>, opened: bool, letter: Letter },
+    /// A player brought a letter that nobody waits for any more.
+    OldLetter { city: u32, player: String },
+    /// A letter that this player was given never arrived.
+    Lost { city: u32, player: String },
     /// People moved into a new outpost of this city.
     Outpost { city: u32, ware: crate::city::trade::Ware, x: i64, z: i64 },
     /// Raiders attacked an outpost of this city. `won` if they plundered it.

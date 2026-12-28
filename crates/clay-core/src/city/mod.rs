@@ -6,6 +6,7 @@ pub mod goods;
 pub mod golems;
 mod growth;
 mod jobs;
+pub mod letters;
 pub mod outpost;
 pub mod siege;
 pub mod status;
@@ -16,6 +17,7 @@ mod war;
 pub mod wonder;
 
 pub use giants::CityView;
+use letters::{Letter, Post, Topic};
 use goods::Goods;
 use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
@@ -88,6 +90,12 @@ pub enum Kind {
     Ambushers { left: u64 },
     Robbers(Box<Robbers>),
     Robbed(Box<Robbed>),
+    /// Someone to write to, where they live, and what to say.
+    Write { to: u32, pos: Pos, topic: Topic },
+    /// The runner who left then has arrived, there or back.
+    Runner { left: u64 },
+    /// Brought by a runner.
+    Letter(Letter),
     /// A rival's outpost to go for.
     Prowl { whose: u32, post: u32, pos: Pos },
     /// The raiders who left then are at the outpost, or home again.
@@ -178,6 +186,8 @@ pub enum Msg {
     Trade,
     /// Looking for a caravan to rob.
     Rob,
+    /// Looking for someone to write to.
+    Write,
     /// Looking for an outpost to plunder.
     Foray,
     Send { to: u32, kind: Kind },
@@ -198,11 +208,14 @@ pub enum Job {
     Shut,
     Trade,
     Rob,
+    Run,
     /// Lives and works at an outpost, or walks there or back.
     Post,
     /// Off to plunder one.
     Foray,
 }
+/// Those far from home, whom nobody there can count on.
+const AWAY: [Job; 7] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray];
 /// How many jobs there are.
 const JOBS: usize = Job::Foray as usize + 1;
 
@@ -298,6 +311,12 @@ pub struct Totals {
     /// Caravans of this city that lost their load to robbers.
     #[serde(default)]
     pub robbed: u32,
+    /// Runners sent out with one.
+    #[serde(default)]
+    pub letters: u32,
+    /// From others, whoever brought them.
+    #[serde(default)]
+    pub letters_read: u32,
     /// Outposts of this city that raiders plundered.
     #[serde(default)]
     pub posts_lost: u32,
@@ -421,6 +440,8 @@ pub struct City {
     #[serde(default)]
     trade: Trading,
     #[serde(default)]
+    post: Post,
+    #[serde(default)]
     posts: Posts,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
@@ -441,7 +462,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -572,6 +593,9 @@ impl City {
                 Kind::Ambushers { left } => self.ambush_due(&map.cfg, left),
                 Kind::Robbers(r) => self.waylaid(&map.cfg, *r),
                 Kind::Robbed(r) => self.robbed(&map.cfg, *r),
+                Kind::Write { to, pos, topic } => self.run_out(&map.cfg, to, pos, topic),
+                Kind::Runner { left } => self.runner_due(left),
+                Kind::Letter(l) => self.read(&map.cfg, l, None, false),
                 Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
                 Kind::Foray { left } => self.foray_due(&map.cfg, left),
                 Kind::Raiders(r) => self.beset(&map.cfg, *r),
@@ -648,11 +672,10 @@ impl City {
     fn remove_random(&mut self) {
         debug_assert!(self.pop > 0);
         // Travellers, and those shut in behind a wall, are far away from whatever happens here.
-        let out = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Post, Job::Foray];
-        let others = self.pop > out.iter().map(|j| self.jobs[*j as usize]).sum();
+        let others = self.pop > AWAY.iter().map(|j| self.jobs[*j as usize]).sum();
         loop {
             let i = self.rng.below(self.soldiers.job.len() as i64) as usize;
-            if self.soldiers.job[i] != Job::Dead && !(others && out.contains(&self.soldiers.job[i])) {
+            if self.soldiers.job[i] != Job::Dead && !(others && AWAY.contains(&self.soldiers.job[i])) {
                 return self.remove_soldier(i);
             }
         }
@@ -742,6 +765,7 @@ impl City {
         }
         self.feed_dealings(add);
         self.feed_trade(add);
+        self.feed_post(add);
         self.feed_posts(add);
         self.goods.list().iter().for_each(|n| add(*n));
         if let Some(w) = &self.wonder {

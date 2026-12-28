@@ -269,9 +269,9 @@ fn saves_carry_on_the_same_and_old_ones_still_load() {
             }
         }
         let jobs = c["jobs"].as_array_mut().unwrap();
-        let post = jobs[12].as_i64().unwrap();
+        let post = jobs[13].as_i64().unwrap();
         jobs[1] = (jobs[1].as_i64().unwrap() + post).into();
-        jobs.truncate(12);
+        jobs.truncate(13);
     }
     let mut w = World::load(w.map.cfg.clone(), &serde_json::to_vec(&old).unwrap(), 1).unwrap();
     assert!(balanced(&w));

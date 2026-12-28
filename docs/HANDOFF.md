@@ -386,6 +386,15 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 
 **Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages.
 
+## 14d. Trade, letters and wonders
+
+Built in 0.13.0. The rules are in the core: `city/trade.rs`, `city/letters.rs` and `city/wonder.rs`. The numbers are in `[trade]`, `[letters]` and `[wonders]` of `config/balance.toml`.
+
+- **Goods** (`city/goods.rs`) hold what a city has besides clay. What comes from outside is counted as arrived, so the clay ledger still balances.
+- **Everyone on the road** is a `Trip` in the mod: envoys, caravans, robbers and runners. Server and clients work out where they are from the same few numbers.
+- **A letter** is only paper in the mod. The core keeps the list of letters that are out, so none counts twice and none can be made up.
+- **Wonders:** one kind per faction, one per great city, and never at the same time as an avatar.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.

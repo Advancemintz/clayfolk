@@ -79,7 +79,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Post => return self.post_due(cfg, i),
-            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Foray | Job::Dead => {}
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }

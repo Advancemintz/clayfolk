@@ -365,7 +365,7 @@ final class Director {
         p.sendOverlayMessage(Component.translatable("message.clayfolk.volunteer", m.getDisplayName()));
     }
 
-    private SoldierMob send(Site s, Role role, int i) {
+    SoldierMob send(Site s, Role role, int i) {
         double a = i * 0.9 + s.city;
         Vec3 at = new Vec3(s.center.getX() + 0.5 + Math.cos(a) * 1.8, s.center.getY(), s.center.getZ() + 0.5 + Math.sin(a) * 1.8);
         SoldierMob m = SoldierMob.send(cities.level(), at, role, s.faction, s.city, true);
