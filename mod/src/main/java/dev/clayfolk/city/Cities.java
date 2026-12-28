@@ -97,6 +97,7 @@ public final class Cities {
     private final Gates gates = new Gates(this);
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
+    private final Rack rack = new Rack();
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -148,6 +149,7 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        rack.clear();
         highest.clear();
         born.clear();
         paused = "no world is running";
@@ -329,6 +331,7 @@ public final class Cities {
                 int chipped = wonders.work(level, s, c, now);
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
                 wonders.show(level, s, c, now);
+                if (now % 20 == 13) rack.show(level, s, c.tools());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -1059,6 +1062,17 @@ public final class Cities {
                 deed(giver, s.city, "gift", n * 2);
                 director.pleased(giver, s.city);
             }
+        } else if (Tool.of(stack) != null) {
+            CoreView.City c = view.cities().get(s.city);
+            Tool t = Tool.of(stack);
+            // No more than there are hands for.
+            n = c == null ? 0 : Math.min(n, c.people() - c.tools().whole().get(t.ordinal()));
+            if (n <= 0) return 0;
+            cityAct("tools", s.city, "tool", t.id(), "count", n);
+            if (giver != null) {
+                deed(giver, s.city, "gift", 1);
+                director.pleased(giver, s.city);
+            }
         } else if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
             int pieces = n * (stack.is(Items.CLAY) ? BLOCK : BALL);
             if (giver != null) gift(giver, s.city, pieces);
@@ -1180,6 +1194,7 @@ public final class Cities {
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
+        letFall(it, player.position());
         return true;
     }
 
@@ -1235,7 +1250,14 @@ public final class Cities {
         cityAct("slay", city, "soldier", it.index(), "generation", it.generation());
         SoldierMob.crumble(level, at);
         level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
+        letFall(it, at);
         return true;
+    }
+
+    /** The tool they were using, for whoever wants it. */
+    private void letFall(Soldier it, Vec3 at) {
+        Tool t = Tool.held(it.tool());
+        if (t != null) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(t.item)));
     }
 
     /** Where a pose really is, or null if hidden. */
@@ -1629,6 +1651,19 @@ public final class Cities {
         return true;
     }
 
+    /** Where a city lays out its tools, for tests. */
+    Vec3 rack(int city) {
+        return rack.at(city);
+    }
+
+    /** For trying things out: the nearest camp gets some of every tool. */
+    public boolean tools(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        for (Tool t : Tool.values()) cityAct("tools", siteAt(at).city, "tool", t.id(), "count", 5);
+        return true;
+    }
+
     /** For trying things out: the nearest camp sends a runner to the nearest other city. */
     public boolean runner(ServerPlayer p) {
         return toNeighbor(p, "write");
@@ -1676,15 +1711,23 @@ public final class Cities {
 
     /** For trying things out: the nearest rival marches on the nearest city, and says what it wants before it fights. */
     public boolean demand(ServerPlayer p, String goal) {
-        if (!deal(p, "raid", "to", "from")) return false;
+        if (nothingToFightOver(p) || !deal(p, "raid", "to", "from")) return false;
         acts.get(acts.size() - 1).getAsJsonObject().addProperty("goal", goal);
         return true;
+    }
+
+    /** The nearest camp has dug up all its clay and not yet found more, so nobody marches on it. */
+    private boolean nothingToFightOver(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        CoreView.City c = at == null ? null : view.cities().get(siteAt(at).city);
+        return c != null && c.holdings().isEmpty();
     }
 
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
     public boolean raid(ServerPlayer p, String way) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
+        if (nothingToFightOver(p)) return false;
         Site s = siteAt(at);
         CoreView.Brief target = view.all().get(s.city);
         CoreView.Brief from = view.all().stream().filter(b -> b.alive() && b.id() != s.city)

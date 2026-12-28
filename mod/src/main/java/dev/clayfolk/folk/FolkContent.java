@@ -40,6 +40,10 @@ public final class FolkContent {
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
     public static final Item LETTER = item("letter", LetterItem::new, new Item.Properties().stacksTo(1));
+    /** Made by the clay people, see {@code Tool}. */
+    public static final Item CLAY_SHOVEL = item("clay_shovel", Item::new, new Item.Properties());
+    public static final Item CLAY_POT = item("clay_pot", Item::new, new Item.Properties());
+    public static final Item CLAY_TROWEL = item("clay_trowel", Item::new, new Item.Properties());
     /** Worn in the rain. */
     public static final Item LEAF_HAT = item("leaf_hat", Item::new, new Item.Properties());
 

@@ -83,7 +83,7 @@ public final class WallClientTest implements FabricClientGameTest {
     }
 
     /** From {@code away} blocks out in direction {@code way}, above the ground there, looking at a point near the fire. */
-    static void shoot(ClientGameTestContext game, TestSingleplayerContext world, BlockPos c, double away, double up, double way, Vec3 at, String name) {
+    public static void shoot(ClientGameTestContext game, TestSingleplayerContext world, BlockPos c, double away, double up, double way, Vec3 at, String name) {
         Vec3 look = Vec3.atBottomCenterOf(c).add(at);
         double x = c.getX() + 0.5 + Math.cos(way) * away, z = c.getZ() + 0.5 + Math.sin(way) * away;
         double y = world.getServer().computeOnServer(s -> Math.max(c.getY(), s.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) x, (int) z)) + up);
