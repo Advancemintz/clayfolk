@@ -31,7 +31,10 @@ public final class WallTests {
 
     /** Open country far from the other tests, with its chunks loaded. Returns the first open block in the middle. */
     static BlockPos country(GameTestHelper test, int x, int z, int reach) {
-        ServerLevel level = test.getLevel();
+        return country(test.getLevel(), x, z, reach);
+    }
+
+    static BlockPos country(ServerLevel level, int x, int z, int reach) {
         for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) {
             for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) {
                 level.setChunkForced(cx, cz, true);
@@ -288,7 +291,7 @@ public final class WallTests {
         test.assertTrue(Site.CODEC.parse(ops, json).getOrThrow().ring() == null, "a wall from nowhere");
         LongWall w = new LongWall(List.of(1L, 2L, 3L, 4L, 5L, 6L), List.of(0, 4), Map.of(4, BlockPos.ZERO));
         w.faction = 2;
-        w.stretches.add(LongWall.Stretch.of(wall));
+        w.stretches.add(LongWall.Stretch.of(wall.stream().map(Wall.Column::pos).toList(), wall, Set.of()));
         LongWall again = LongWall.CODEC.parse(ops, LongWall.CODEC.encodeStart(ops, w).getOrThrow()).getOrThrow();
         test.assertTrue(again.line.equals(w.line) && again.done.equals(w.done) && again.posts.equals(w.posts), "long wall lost something");
         test.succeed();

@@ -1,7 +1,9 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
+pub mod alliance;
 pub mod animals;
 pub mod arms;
+pub mod beacon;
 pub mod boxed;
 mod callup;
 pub mod campaign;
@@ -14,6 +16,7 @@ mod jobs;
 pub mod letters;
 pub mod mine;
 pub mod outpost;
+pub mod rumors;
 pub mod siege;
 pub mod status;
 pub mod supply;
@@ -21,9 +24,11 @@ pub mod tools;
 pub mod trade;
 pub mod truce;
 pub mod walls;
+pub mod tribute;
 mod war;
 pub mod wonder;
 
+use alliance::Aid;
 use animals::Stable;
 use arms::{Foe, Kit, Opening, edge, reach};
 use campaign::{Campaign, Demand, Goal, Reason, Report};
@@ -34,6 +39,7 @@ use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
+use beacon::{Paid, Toll, Watch};
 use supply::{Need, Supplies};
 use tools::Tools;
 use trade::{Load, Market, Offer, Robbed, Robbers, Traded, Trading, Walk, Ware};
@@ -84,22 +90,28 @@ pub enum Kind {
     Refuge { to: u32, pos: Pos },
     Refugees(Box<Refugees>),
     /// A rival wants to talk peace.
-    Envoy { from: u32, walk: u64 },
-    /// A rival's answer to our envoys. `until` is 0 for no.
-    Truce { with: u32, until: u64 },
+    /// `gift` is clay they brought, which is taken only if there is to be peace.
+    Envoy { from: u32, walk: u64, #[serde(default)] gift: i64 },
+    /// A rival's answer to our envoys. `until` is 0 for no, and `back` is clay they did not take.
+    Truce { with: u32, until: u64, #[serde(default)] ally: bool, #[serde(default)] back: i64 },
     /// A rival is still there to talk to, at this place.
-    Talk { to: u32, pos: Pos },
+    Talk { to: u32, pos: Pos, #[serde(default)] gift: i64 },
     /// The envoys who left then have arrived, there or back.
     Mission { left: u64 },
     Betrayed { by: u32 },
     /// Their envoys never brought the news home, so only what was agreed before still holds.
-    Lapsed { with: u32, until: u64 },
+    Lapsed { with: u32, until: u64, #[serde(default)] ally: bool },
     /// Those shut in at this holding have waited long enough.
     Fate { holding: u32 },
     /// Someone to trade with, and what for.
-    Deal { to: u32, pos: Pos, offer: Offer },
+    Deal { to: u32, pos: Pos, offer: Offer, #[serde(default)] tolls: Vec<Toll> },
     /// The caravan that left then has arrived, there or back.
     Caravan { left: u64 },
+    /// The caravan that left then is at a gate of this city's long wall.
+    Gate { left: u64, to: u32 },
+    Paid(Paid),
+    /// An army of `foe` gets to `of` at `lands`, as the fires along the wall tell.
+    Beacon { of: u32, foe: u32, lands: u64 },
     Market(Box<Market>),
     Traded(Box<Traded>),
     /// A rival's caravan will pass there at that time. It left home at `prey`.
@@ -128,6 +140,18 @@ pub enum Kind {
     Train { left: u64 },
     /// Brought by friends.
     Aided { from: u32, load: Load },
+    /// An army of `by` is on its way to an ally, who lives there and needs help until then.
+    Rally { to: u32, by: u32, pos: Pos, until: u64 },
+    /// Those who left then to help have arrived, there or back.
+    Aid { left: u64 },
+    /// Allies are here to help, or have left if there are no `people`.
+    Helpers { from: u32, people: i64, until: u64 },
+    /// How it went for those who helped.
+    Fought { beside: u32, by: Option<u32>, fallen: i64 },
+    /// Scouts of a stronger city have been seen.
+    Threat(tribute::Threat),
+    /// Someone from that city tells them what they have heard.
+    Rumor { by: u32, rumor: Box<rumors::Rumor> },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -228,6 +252,8 @@ pub enum Msg {
     Envoy { to: u32 },
     /// Boxed in by that city: whether they join its people or die. `roll` is from 0 to 99.
     Yield { by: u32, who: boxed::Caught, roll: i64 },
+    /// Sent an army to that city, which gets there then.
+    March { to: u32, lands: u64 },
     /// Looking for someone to trade with.
     Trade,
     /// Looking for a caravan to rob.
@@ -238,6 +264,8 @@ pub enum Msg {
     Foray,
     /// Looking for a friend in need.
     Aid,
+    /// An army marches openly on that city and will be there then.
+    Rally { to: u32, at: u64 },
     Send { to: u32, kind: Kind },
 }
 
@@ -263,11 +291,13 @@ pub enum Job {
     Foray,
     /// With supplies for an outpost or a friend.
     Supply,
+    /// Helping an ally.
+    Aid,
 }
 /// Those far from home, whom nobody there can count on.
-const AWAY: [Job; 8] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray, Job::Supply];
+const AWAY: [Job; 9] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray, Job::Supply, Job::Aid];
 /// How many jobs there are.
-const JOBS: usize = Job::Supply as usize + 1;
+const JOBS: usize = Job::Aid as usize + 1;
 
 /// Soldiers in packed arrays. `target` is a holding number and `load` is
 /// pieces reserved, or distance for scouts.
@@ -392,6 +422,12 @@ pub struct Totals {
     /// Caravans of this city that lost their load to robbers.
     #[serde(default)]
     pub robbed: u32,
+    /// Times a caravan of this city paid at a rival's long wall.
+    #[serde(default)]
+    pub tolls: u32,
+    /// Armies that signal fires warned it of.
+    #[serde(default)]
+    pub warnings: u32,
     /// Supply caravans sent out.
     #[serde(default)]
     pub supplies: u32,
@@ -419,6 +455,21 @@ pub struct Totals {
     /// Outposts of this city that raiders plundered.
     #[serde(default)]
     pub posts_lost: u32,
+    #[serde(default)]
+    pub alliances: u32,
+    /// Times it sent soldiers to an ally, and how many of them fell.
+    #[serde(default)]
+    pub rescues: u32,
+    #[serde(default)]
+    pub rescuers_fallen: u32,
+    /// Times it sent clay for peace, and times it took some.
+    #[serde(default)]
+    pub offers: u32,
+    #[serde(default)]
+    pub bought_off: u32,
+    /// Heard from others, and new.
+    #[serde(default)]
+    pub rumors: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -549,6 +600,8 @@ pub struct City {
     #[serde(default)]
     trade: Trading,
     #[serde(default)]
+    rumors: rumors::Rumors,
+    #[serde(default)]
     post: Post,
     #[serde(default)]
     stable: Stable,
@@ -560,9 +613,13 @@ pub struct City {
     #[serde(default)]
     mine: mine::Mine,
     #[serde(default)]
+    watch: Watch,
+    #[serde(default)]
     posts: Posts,
     #[serde(default)]
     supplies: Supplies,
+    #[serde(default)]
+    aid: Aid,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -582,8 +639,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), posts: Posts::default(),
-            supplies: Supplies::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -702,14 +758,17 @@ impl City {
                 Kind::Rival { owner, dep, reason, room } => self.scheme(&map.cfg, owner, dep, reason, room),
                 Kind::Scouted(r) => self.scouted(r),
                 Kind::Tribute { from, pieces } => self.receive_tribute(from, pieces),
-                Kind::Envoy { from, walk } => self.envoy(&map.cfg, from, walk),
-                Kind::Truce { with, until } => self.answered(with, until),
-                Kind::Talk { to, pos } => self.set_out(&map.cfg, to, pos),
+                Kind::Envoy { from, walk, gift } => self.envoy(&map.cfg, from, walk, gift),
+                Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
+                Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
                 Kind::Mission { left } => self.mission_due(left),
-                Kind::Lapsed { with, until } => self.lapsed(with, until),
+                Kind::Lapsed { with, until, ally } => self.lapsed(with, until, ally),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
                 Kind::Fate { holding } => self.fate(holding as usize),
-                Kind::Deal { to, pos, offer } => self.trade_with(&map.cfg, to, pos, offer),
+                Kind::Deal { to, pos, offer, tolls } => self.trade_with(&map.cfg, to, pos, offer, &tolls),
+                Kind::Gate { left, to } => self.toll_due(&map.cfg, left, to),
+                Kind::Paid(p) => self.toll_paid(p),
+                Kind::Beacon { of, foe, lands } => self.warned(&map.cfg, of, foe, lands),
                 Kind::Caravan { left } => self.caravan_due(left),
                 Kind::Market(m) => self.market(&map.cfg, *m),
                 Kind::Traded(t) => self.traded(*t),
@@ -719,6 +778,7 @@ impl City {
                 Kind::Robbed(r) => self.robbed(&map.cfg, *r),
                 Kind::Write { to, pos, topic } => self.run_out(&map.cfg, to, pos, topic),
                 Kind::Runner { left } => self.runner_due(left),
+                Kind::Rumor { by, rumor } => self.hear(&map.cfg, by, *rumor),
                 Kind::Letter(l) => self.read(&map.cfg, l, None, false),
                 Kind::Broken => self.broken(&map.cfg),
                 Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
@@ -728,6 +788,11 @@ impl City {
                 Kind::Help { to, pos, need } => self.help(&map.cfg, to, pos, need),
                 Kind::Train { left } => self.train_due(&map.cfg, left),
                 Kind::Aided { from, load } => self.aided(from, load),
+                Kind::Rally { to, by, pos, until } => self.go_and_help(&map.cfg, to, by, pos, until),
+                Kind::Aid { left } => self.aid_due(left),
+                Kind::Helpers { from, people, until } => self.helped(from, people, until),
+                Kind::Fought { beside, by, fallen } => self.fought_beside(&map.cfg, beside, by, fallen),
+                Kind::Threat(t) => self.threatened(&map.cfg, t),
             }
         }
     }
@@ -865,7 +930,7 @@ impl City {
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
-        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay())
+        l.transit += self.mission.as_ref().map_or(0, |m| m.gift) + self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay())
             + self.supplies_clay() + self.posts.list.iter().map(|p| p.larder).sum::<i64>();
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
@@ -877,7 +942,7 @@ impl City {
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
-                k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k),
+                k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k) + tribute::in_transit(k),
             };
         }
     }
@@ -908,14 +973,17 @@ impl City {
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.feed_rumors(add);
         self.feed_stable(add);
         self.feed_tools(add);
+        self.feed_watch(add);
         self.feed_mine(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);
         }
         self.feed_posts(add);
+        self.feed_aid(add);
         self.feed_supplies(add);
         self.goods.list().iter().for_each(|n| add(*n));
         if let Some(w) = &self.wonder {

@@ -117,7 +117,7 @@ class Brigade {
     /** They do not go out of their gates for it. */
     private static boolean inside(Site s, double x, double z) {
         Ring edge = s.edge();
-        return edge == null || s.fromCenter(x, z) < edge.radius - 1;
+        return edge == null || edge.outline(s.center).in(x, z, 2);
     }
 
     /** One on the ground here, or in a tree. */

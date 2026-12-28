@@ -10,112 +10,15 @@ B={'head':(0,0,8,8,8),'hat':(32,0,8,8,8),'body':(16,16,8,12,4),'arm':(40,16,4,12
 def faces(n):
     u,v,w,h,d=B[n]
     return {'top':(u+d,v,w,d),'bottom':(u+d+w,v,w,d),'right':(u,v+d,d,h),'front':(u+d,v+d,w,h),'left':(u+d+w,v+d,d,h),'back':(u+2*d+w,v+d,w,h)}
-LOOK={ # clay, cloth, trim
- 'brick':(0xB9614A,0x7E3527,0xD9CDBF),'terracotta':(0xD58A5B,0xE0B050,0x3E8E8A),
- 'mud':(0x8A6B50,0x55663A,0x3D2E22),'porcelain':(0xEEF1F4,0x3E66A8,0xD8B24A),'stray':(0xA4ACBA,0xA4ACBA,0x8C94A3)}
-for name,(clay,cloth,trim) in LOOK.items():
-    rnd=random.Random(name); clay,cloth,trim=map(hx,(clay,cloth,trim))
-    im=Image.new('RGBA',(64,64)); px=im.load()
-    def paint(part,face,fn):
-        x0,y0,w,h=faces(part)[face]
-        for y in range(h):
-            for x in range(w):
-                c=fn(x,y,w,h)
-                if c: px[x0+x,y0+y]=c+(255,)
-    def skin(x,y,w,h): return sh(clay,rnd.uniform(.93,1.05)*(1.04-.12*y/h))
-    for p in ('head','body','arm','leg'):
-        for f in faces(p): paint(p,f,skin)
-    # face: two big dark eyes with a glint, and a small mouth
-    x0,y0,_,_=faces('head')['front']
-    dark=(38,30,34) if name!='porcelain' else (30,48,92)
-    for ex in(1,5):
-        for dx in(0,1):
-            for dy in(3,4): px[x0+ex+dx,y0+dy]=dark+(255,)
-        px[x0+ex+(0 if ex==1 else 1),y0+3]=(250,250,250,255)
-    px[x0+3,y0+6]=px[x0+4,y0+6]=sh(clay,.62)+(255,)
-    if name=='stray':
-        for _ in range(26):  # thumb marks
-            f=rnd.choice(['front','back','left','right']); p=rnd.choice(['body','arm','leg'])
-            a,b,w,h=faces(p)[f]; px[a+rnd.randrange(w),b+rnd.randrange(h)]=sh(clay,.8)+(255,)
-    else:
-        def tunic(x,y,w,h):
-            if y==7: return sh(trim,1)
-            if y<10:
-                if name=='brick': return sh(cloth,.75) if y%3==2 or (x+(y//3)*2)%4==3 else sh(cloth,rnd.uniform(1.0,1.2))
-                if name=='terracotta': return trim if y in(2,4) and (x+y//2)%2 else sh(cloth,rnd.uniform(.94,1.05))
-                if name=='mud': return sh(cloth,rnd.uniform(.7,1.15)) if y<8 or rnd.random()<.6 else None
-                if name=='porcelain': return cloth if (abs(x%4-1.5)+abs(y%4-1.5))<1.6 else sh(clay,1.03)
-        for f in('front','back','left','right'): paint('body',f,tunic)
-        paint('body','top',lambda x,y,w,h:cloth)
-        for f in('front','back','left','right'):
-            paint('arm',f,lambda x,y,w,h:sh(cloth,1.05) if y<3 else trim if y==3 else None)
-            paint('leg',f,lambda x,y,w,h:sh(cloth,.7) if y>9 else None)
-        paint('leg','bottom',lambda x,y,w,h:sh(cloth,.6))
-        # headgear on the hat layer
-        if name=='brick':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,.8) if y==2 else sh(cloth,1.15) if y<2 else None)
-            paint('hat','top',lambda x,y,w,h:sh(cloth,1.25 if (x+y)%4 else .85))
-        if name=='terracotta':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:(trim if x%2 else cloth) if y==1 else None)
-            paint('hat','back',lambda x,y,w,h:cloth if y in(2,3,4,5) and x in(3,4) else (trim if x%2 else cloth) if y==1 else None)
-        if name=='mud':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.3)) if y<rnd.choice([1,2,3]) else None)
-            paint('hat','top',lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.4)))
-        if name=='porcelain':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:trim if y==2 else cloth if y==1 and x%2 else None)
-    im.save(R+f'textures/entity/soldier/{name}.png'); im.save(R+f'textures/item/soldier_{name}.png')
-# clay giants: rougher clay, painted bands, and cracks that spread in three steps
-os.makedirs(R+'textures/entity/golem',exist_ok=True)
-for name,(clay,cloth,trim) in LOOK.items():
-    if name=='stray': continue
-    rnd=random.Random(name+' golem'); clay,cloth,trim=map(hx,(clay,cloth,trim))
-    im=Image.new('RGBA',(64,64)); px=im.load()
-    for p in ('head','body','arm','leg'):
-        for f,(x0,y0,w,h) in faces(p).items():
-            for y in range(h):
-                for x in range(w):
-                    c=sh(clay,rnd.uniform(.82,1.04)*(1.02-.16*y/h))
-                    if f not in('top','bottom'):
-                        if p=='body' and y in(4,7): c=sh(trim,rnd.uniform(.9,1.05))
-                        if p=='body' and y in(5,6): c=trim if (x+y)%3==0 else sh(cloth,rnd.uniform(.9,1.05))
-                        if p=='arm' and y in(3,8): c=sh(cloth,rnd.uniform(.9,1.05))
-                        if p=='arm' and y>9 or p=='leg' and y>9: c=sh(clay,rnd.uniform(.6,.75))
-                    px[x0+x,y0+y]=c+(255,)
-    x0,y0,_,_=faces('head')['front']
-    for x in range(1,7): px[x0+x,y0+2]=sh(clay,.6)+(255,) # heavy brow
-    for ex in(1,2,5,6): px[x0+ex,y0+3]=(255,214,110,255); px[x0+ex,y0+4]=(226,140,52,255)
-    for x in(2,3,4,5): px[x0+x,y0+6]=sh(clay,.5)+(255,)
-    for level in range(3):
-        if level:
-            for p,n in(('head',2),('body',4),('arm',3),('leg',2)):
-                for f in('front','back','left','right'):
-                    a,b,w,h=faces(p)[f]
-                    for _ in range(n*level//2+(rnd.random()<.5)):
-                        x,y=rnd.randrange(w),rnd.randrange(h)
-                        for _ in range(3+3*level):
-                            px[a+x,b+y]=sh(clay,.34)+(255,)
-                            if rnd.random()<.65: y=min(h-1,y+1)
-                            else: x=max(0,min(w-1,x+rnd.choice((-1,1))))
-        im.save(R+f'textures/entity/golem/{name}_{level}.png')
-# the figure held in the hand, using the same skins. 1 skin pixel = 0.4 of a model unit
-U=0.4
-def el(part,x,y,z,grow=0,scale=1):
-    _,_,w,h,d=B[part]; s=U*scale
-    fr=[8+x*U-grow, y*U-grow, 8+z*U-grow]; to=[fr[0]+w*s+2*grow, fr[1]+h*s+2*grow, fr[2]+d*s+2*grow]
-    m={'up':'top','down':'bottom','west':'right','south':'front','east':'left','north':'back'}; f={}
-    for mc,k in m.items():
-        a,b,fw,fh=faces(part)[k]; f[mc]={'uv':[a/4,b/4,(a+fw)/4,(b+fh)/4],'texture':'#skin'}
-    return {'from':[round(v,3) for v in fr],'to':[round(v,3) for v in to],'faces':f}
-els=[el('leg',-4,0,-2),el('leg',0,0,-2),el('body',-4,12,-2),el('arm',-8,12,-2),el('arm',4,12,-2),el('head',-5.2,24,-5.2,0,1.3),el('hat',-5.2,24,-5.2,.2,1.3)]
+# the figure held in the hand is drawn by the game itself (PersonItem.java), with skins it makes from the clay texture
 disp={'gui':{'rotation':[20,-30,0],'translation':[0,-1,0],'scale':[1.05]*3},'ground':{'translation':[0,2,0],'scale':[.55]*3},
  'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1]*3},'head':{'translation':[0,14,0],'scale':[1]*3},
  'thirdperson_righthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},'thirdperson_lefthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},
  'firstperson_righthand':{'rotation':[0,150,0],'translation':[0,3,0],'scale':[.62]*3},'firstperson_lefthand':{'rotation':[0,-150,0],'translation':[0,3,0],'scale':[.62]*3}}
 def w(p,o): open(R+p,'w').write(json.dumps(o,indent='\t')+'\n')
-w('models/item/companion.json',{'gui_light':'front','textures':{'particle':'#skin'},'elements':els,'display':disp})
-for n in LOOK: w(f'models/item/companion_{n}.json',{'parent':'clayfolk:item/companion','textures':{'skin':f'clayfolk:item/soldier_{n}'}})
+w('models/item/companion.json',{'gui_light':'front','textures':{'particle':'minecraft:block/clay'},'display':disp})
 mod=lambda m:{'type':'minecraft:model','model':'clayfolk:item/'+m}
-w('items/companion.json',{'model':{'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,'cases':[{'when':n,'model':mod('companion_'+n)} for n in LOOK if n!='stray'],'fallback':mod('companion_stray')}})
+w('items/companion.json',{'model':{'type':'minecraft:special','base':'clayfolk:item/companion','model':{'type':'clayfolk:person'}}})
 w('items/leaf_hat.json',{'model':mod('leaf_hat')})
 def box(a,b,t,**k):
     return {'from':a,'to':b,'faces':{f:{'texture':'#'+t,'uv':[0,0,8,8] if t in('leaf','stem') else [4,4,12,12]} for f in('up','down','north','south','east','west')},**k}
@@ -170,9 +73,12 @@ L.update({
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
 "tooltip.clayfolk.stray":"Belongs to nobody but you","tooltip.clayfolk.from":"From %s","tooltip.clayfolk.hurt":"Knocked out. Hold a clay ball in your other hand to mend",
 "message.clayfolk.offer":"They offer %s %s for %s %s","message.clayfolk.knocked_out":"%s is out cold and needs a clay ball","message.clayfolk.behind":"%s tugs your sleeve: %s behind you!",
-"message.clayfolk.clay":"%s points %s  Clay, %s blocks","message.clayfolk.horn":"A tiny horn sounds. They have seen you","message.clayfolk.hide":"They scatter and hide. Crouch to look harmless","message.clayfolk.crowded":"Another camp is too near for them to start their own","tooltip.clayfolk.free":"Crouch and use on the ground to set down. Four together start a camp","message.clayfolk.cold":"Nobody is home",
+"message.clayfolk.clay":"%s points %s  Clay, %s blocks","message.clayfolk.horn":"A tiny horn sounds. They have seen you","message.clayfolk.hide":"They scatter and hide. Crouch to look harmless","message.clayfolk.crowded":"Another camp is too near for them to start their own","tooltip.clayfolk.plain":"Craft it with a dye to stain its clay","tooltip.clayfolk.stained":"%s clay, with no city yet","tooltip.clayfolk.free":"Crouch and use on the ground to set down. Four together start a camp","message.clayfolk.cold":"Nobody is home",
 "message.clayfolk.runner":"%s has sent a runner to %s","message.clayfolk.letter.given":"%s trusts you with a letter to %s","message.clayfolk.letter.way":"To %s  %s  %s blocks","message.clayfolk.letter.sealed":"It is sealed, and meant for %s. Crouch to open it anyway","message.clayfolk.letter.wrong":"This letter is for %s","message.clayfolk.letter.back":"%s has taken its letter back","message.clayfolk.letter.read":"%s has got a letter from %s","message.clayfolk.letter.yours":"%s is glad of the letter you brought from %s","message.clayfolk.letter.nosy":"%s sees that someone has opened the letter from %s","message.clayfolk.letter.old":"Nobody in %s was waiting for this letter any more","message.clayfolk.letter.lost":"%s has given up on the letter it gave you","message.clayfolk.gear.lent":"%s will put your %s to good use","message.clayfolk.gear.full":"%s has one of these already","message.clayfolk.gear.back":"You have your %s back","message.clayfolk.gear.busy":"They are out with your %s. Ask again later","message.clayfolk.gear.worn":"%s has worn out your %s","message.clayfolk.fire.out":"%s has put out a fire","item.clayfolk.letter":"Letter","item.clayfolk.clay_shovel":"Tiny Shovel","item.clayfolk.clay_pot":"Tiny Pot","item.clayfolk.clay_trowel":"Tiny Trowel","tooltip.clayfolk.letter.from":"From %s","tooltip.clayfolk.letter.to":"To %s","tooltip.clayfolk.letter.sealed":"Sealed","tooltip.clayfolk.letter.opened":"The seal is broken",
 "message.clayfolk.caravan":"%s has sent a caravan to %s with %s","message.clayfolk.traded":"The caravan of %s is back from %s with %s","message.clayfolk.robbed":"A caravan from %s has been robbed by %s","message.clayfolk.held_off":"A caravan from %s has beaten off robbers from %s","good.clayfolk.clay":"%s clay","good.clayfolk.stone":"%s stone","good.clayfolk.wood":"%s wood","good.clayfolk.gunpowder":"%s gunpowder","good.clayfolk.glowstone":"%s glowstone","good.clayfolk.books":"%s books","good.clayfolk.gold":"%s gold","good.clayfolk.copper":"%s copper",
+"message.clayfolk.offer":"%s sends %s clay to %s, to be left in peace","message.clayfolk.paid":"%s has taken %s clay from %s to leave them in peace","chronicle.clayfolk.paid":"%s took clay from %s for peace.",
+"message.clayfolk.rumor":"They say in %s: %s","message.clayfolk.known":"They have heard of you in %s: %s","rumor.clayfolk.someone":"a giant","rumor.clayfolk.giver.1":"%s gives clay away","rumor.clayfolk.giver.2":"%s brings clay by the cartload","rumor.clayfolk.giver.3":"wherever %s steps, clay grows","rumor.clayfolk.guardian.1":"%s stood up for clay people","rumor.clayfolk.guardian.2":"%s chased off a whole army","rumor.clayfolk.guardian.3":"%s holds up the sky so it cannot fall on us","rumor.clayfolk.killer.1":"%s hits clay people","rumor.clayfolk.killer.2":"%s tramples whole camps","rumor.clayfolk.killer.3":"%s eats clay people for breakfast","rumor.clayfolk.thief.1":"%s took a block of clay","rumor.clayfolk.thief.2":"%s empties whole stores","rumor.clayfolk.thief.3":"%s eats houses",
+"message.clayfolk.allied":"%s and %s are allies now","message.clayfolk.alliance_over":"The alliance between %s and %s has run out","message.clayfolk.rescue":"%s sends %s soldiers to help %s","message.clayfolk.helped":"%s soldiers from %s have come to help %s","screen.clayfolk.ally":"Allied with %s","screen.clayfolk.allies":"Allies: %s","chronicle.clayfolk.allied":"%s and %s became allies.",
 "message.clayfolk.preparing":"%s is piling up weapons","message.clayfolk.called_off":"%s has put its weapons away","message.clayfolk.demand.deposit":"An army from %s is outside %s and wants its clay","message.clayfolk.demand.rule":"An army from %s is outside %s and wants to rule it","message.clayfolk.demand.destroy":"An army from %s has come to tear down %s","message.clayfolk.withdrew":"The army from %s has left %s without a fight","message.clayfolk.yielded":"%s has given in to %s","message.clayfolk.raid_yielded":"%s has laid down its arms","message.clayfolk.bowed":"%s now answers to %s","message.clayfolk.tribute":"%s has received %s clay from %s","message.clayfolk.destroyed":"Soldiers from %s have torn down %s","message.clayfolk.stand":"You stand with %s. The army outside has seen you","screen.clayfolk.demand.deposit":"%s is outside and wants our clay","screen.clayfolk.demand.rule":"%s is outside and wants to rule us","screen.clayfolk.demand.destroy":"%s is outside and wants us gone","screen.clayfolk.demand.might":"Strength: %s of theirs, %s of ours","screen.clayfolk.war.deposit":"War on %s, for its clay","screen.clayfolk.war.rule":"War on %s, to rule it","screen.clayfolk.war.destroy":"War on %s, to tear it down","screen.clayfolk.war.ready":"They leave in %s days. Weapons: %s%%","screen.clayfolk.war.ready.1": "They leave in a day. Weapons: %2$s%%","screen.clayfolk.war.ready.0": "They leave today. Weapons: %2$s%%","screen.clayfolk.war.secret":"They are making weapons, and hide them","screen.clayfolk.liege":"Answers to %s","screen.clayfolk.rules":"Cities that answer to it: %s","chronicle.clayfolk.bowed":"%s came to answer to %s.","chronicle.clayfolk.destroyed":"%s was torn down by soldiers from %s.",
 "message.clayfolk.stage":"%s is now a %s","message.clayfolk.moved":"%s has packed up and moved on","message.clayfolk.fell":"%s has fallen silent",
 "message.clayfolk.turned":"%s has changed its mind about you","message.clayfolk.volunteer":"%s steps forward and wants to go with you","message.clayfolk.hunter":"A %s is stalking %s",

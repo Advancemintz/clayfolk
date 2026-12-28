@@ -69,9 +69,9 @@ public final class Site {
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
         }
 
-        /** Drawings and statues, which cost the city no clay, and a wonder, which is paid for by itself. */
+        /** Drawings, statues and bridges between trees, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || wonder();
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || wonder();
         }
 
         boolean wonder() {
@@ -161,6 +161,11 @@ public final class Site {
     int paved;
     /** The building looked over last, and gaps too small to be worth a piece of clay. */
     int looked, loose;
+    /** How many homes in trees there were when no two were left to join. */
+    int bridged;
+    /** Where people stroll to from each home in a tree, and for how many buildings and which whole bridges that was worked out. */
+    final Map<Building, List<net.minecraft.world.phys.Vec3>> strolls = new java.util.IdentityHashMap<>();
+    List<Object> strollsFor = List.of();
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     long statueAfter;
