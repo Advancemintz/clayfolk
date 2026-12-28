@@ -1,4 +1,5 @@
 //! Things that just happened, for the game to show.
+use crate::city::arms::{Engine, Mix, Opening};
 use crate::city::campaign::{Goal, Reason};
 use crate::city::{letters::Letter, trade::Load};
 use serde::Serialize;
@@ -68,13 +69,17 @@ pub enum News {
         way: crate::city::siege::Way, fooled: bool,
         /// They gave in before it was over, and `won` is false.
         yielded: bool,
+        /// What each side's soldiers carried, attackers first.
+        arms: [Mix; 2],
+        #[serde(flatten)]
+        opening: Opening,
     },
     /// Getting ready for war. They leave in this many days.
     Preparing { city: u32, target: u32, reason: Reason, goal: Goal, days: u64 },
     /// Gave up on it before it began.
     CalledOff { city: u32, target: u32 },
     /// An army with these golems stands outside and waits until then for an answer.
-    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64 },
+    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64, arms: Mix, garrison: Mix, fusers: i64, engine: Option<Engine> },
     /// It left again without a fight.
     Withdrew { city: u32, from: u32 },
     /// Gave in to what the army wanted. `fought` if only after losing people.

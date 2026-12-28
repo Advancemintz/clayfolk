@@ -375,7 +375,7 @@ impl World {
                 Msg::Scout { to } => {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
                     let gone = b.collapsed_at.is_some() || a.friends_with(b);
-                    let report = Report { of: to, might: b.might_home(&self.map.cfg) + self.help_for(to, from), dep: b.best_deposit().filter(|_| !gone) };
+                    let report = Report { of: to, might: b.might_home(&self.map.cfg) + self.help_for(to, from), foe: b.looks(&self.map.cfg), dep: b.best_deposit().filter(|_| !gone) };
                     self.post(from, self.now, Kind::Scouted(report));
                 }
                 Msg::Bow { to } => {

@@ -42,8 +42,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** How a city is doing, each from 0 to 100, and what it has decided to do: grow, hold, gather, recover or join. */
     public record Status(int health, int people, int food, int supply, int homes, int safety, String plan) {}
 
-    /** A war being prepared. {@code goal} is deposit, rule or destroy, and {@code armed} is how much of the arms is made, in percent. */
-    public record Campaign(int target, String reason, String goal, long since, long leaves, int armed) {}
+    /** A war being prepared. {@code goal} is deposit, rule or destroy, and {@code armed} is how much of the arms is made, in percent.
+     *  {@code mix} is what they carry, as in {@link Troops}, and {@code engine} is a ladder, a catapult or null. */
+    public record Campaign(int target, String reason, String goal, long since, long leaves, int armed, int[] mix, int fusers, String engine) {}
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
     public record Demand(int from, String goal, long until, int party, int might, int home) {}
@@ -206,7 +207,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         Campaign campaign = null;
         if (!o.get("campaign").isJsonNull()) {
             JsonArray a = o.getAsJsonArray("campaign");
-            campaign = new Campaign(i(a, 0), a.get(1).getAsString(), a.get(2).getAsString(), l(a, 3), l(a, 4), i(a, 5));
+            campaign = new Campaign(i(a, 0), a.get(1).getAsString(), a.get(2).getAsString(), l(a, 3), l(a, 4), i(a, 5),
+                    Troops.mix(o.getAsJsonArray("kit").get(0).getAsJsonArray()), i(o.getAsJsonArray("kit"), 1), text(o.getAsJsonArray("kit").get(2)));
         }
         Demand demand = null;
         if (!o.get("demand").isJsonNull()) {
@@ -217,6 +219,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand);
+    }
+
+    static String text(com.google.gson.JsonElement e) {
+        return e == null || e.isJsonNull() ? null : e.getAsString();
     }
 
     private static int i(JsonArray a, int i) {

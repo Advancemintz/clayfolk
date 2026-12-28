@@ -131,7 +131,7 @@ public final class Clayfolk implements ModInitializer {
                         ? say(c.getSource(), "The nearest camp mends its streets") : fail(c.getSource(), "There is no camp within 200 blocks")));
             }
             var raids = Commands.literal("raid").requires(admin).executes(c -> raid(c.getSource(), null));
-            for (String w : List.of("gate", "wall", "gift", "guests")) raids.then(Commands.literal(w).executes(c -> raid(c.getSource(), w)));
+            for (String w : List.of("gate", "wall", "gift", "guests", "ladder", "catapult", "fuse")) raids.then(Commands.literal(w).executes(c -> raid(c.getSource(), w)));
             var demands = Commands.literal("demand").requires(admin).executes(c -> demand(c.getSource(), "rule"));
             var wars = Commands.literal("war").requires(admin).executes(c -> war(c.getSource(), "rule"));
             for (String goal : List.of("deposit", "rule", "destroy")) {

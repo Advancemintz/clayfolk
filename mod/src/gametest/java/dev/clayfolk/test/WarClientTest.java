@@ -144,6 +144,8 @@ public final class WarClientTest extends Play {
             Map<String, Integer> kinds = new HashMap<>();
             for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p)) {
                 if (e instanceof ItemEntity i && i.getItem().is(net.minecraft.world.item.Items.CLAY_BALL)) continue;
+                // The city's own pile of weapons grows while it gets ready for a war.
+                if (e instanceof net.minecraft.world.entity.Display.ItemDisplay) continue;
                 kinds.merge(e.getType().toShortString(), 1, Integer::sum);
                 n++;
             }

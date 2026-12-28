@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::campaign::{Campaign, Goal, Kit, Reason};
+use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
 use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, siege::Way, trade::{self, Load, Walk, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
@@ -304,7 +304,10 @@ impl World {
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
                     self.cities[a].wind(now);
                     let way = way.unwrap_or_else(|| if goal.is_some() { Way::Gate } else { self.cities[a].choose_way(&self.map.cfg, to) });
-                    let war = Campaign { target: to, dep, reason: Reason::Riches, goal: goal.unwrap_or_default(), since: now, leaves: now, kit: Kit::default(), seen: 0 };
+                    let war = Campaign { target: to, dep, reason: Reason::Riches, goal: goal.unwrap_or_default(), since: now, leaves: now, kit: Kit::for_show(way), seen: 0, foe: Some(self.cities[b].looks(&self.map.cfg)) };
+                    if self.cities[a].at_home() {
+                        self.arrived += war.kit.clay();
+                    }
                     self.cities[a].march_on(&self.map, war, way, goal.is_some());
                     self.deliver();
                 }
