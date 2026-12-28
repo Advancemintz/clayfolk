@@ -147,8 +147,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     private Pose trip(Soldier s, Home home, double t, double hx, double hz) {
         Route r = routes.get(s.target());
         if (r == null) return new Pose(home.fire.getX() + 0.5 + hx, home.fire.getY(), home.fire.getZ() + 0.5 + hz, Act.IDLE, Carry.NONE);
-        // Diggers spend real time at the pit. 25 ticks a piece, as in balance.toml.
-        double stay = s.job() == Soldier.DIG ? Math.min(0.8, s.load() * 25.0 / Math.max(1, s.until() - s.since())) : 0.02;
+        // Diggers spend real time at the pit. 25 ticks a piece, as in balance.toml, and less with a shovel.
+        double stay = s.job() == Soldier.DIG ? Math.min(0.8, s.load() * (Tool.held(s.tool()) == Tool.SHOVEL ? 17.5 : 25) / Math.max(1, s.until() - s.since())) : 0.02;
         double walk = (1 - stay) / 2;
         double f = t < walk ? t / walk : t > 1 - walk ? (1 - t) / walk : 1;
         double a = s.roll(4) * Mth.TWO_PI, spread = 0.4 + s.roll(5) * 1.6;
