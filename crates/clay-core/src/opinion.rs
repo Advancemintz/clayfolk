@@ -138,6 +138,13 @@ impl Relation {
         self.choose(cfg, f);
     }
 
+    /// Something they had heard before they met.
+    pub fn told(&mut self, theory: Theory, n: i64) {
+        if theory != Theory::Unknown {
+            self.evidence[theory as usize - 1] += n;
+        }
+    }
+
     pub fn hostile(&self) -> bool {
         matches!(self.approach, Approach::Kill | Approach::DriveOff)
     }

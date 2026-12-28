@@ -138,6 +138,20 @@ fn an_ear_and_a_champion_help_at_home_until_they_are_looted() {
     assert!(with.0 > without.0 + 4 && many.1 > 4);
 }
 
+#[test]
+fn a_second_one_is_only_clay() {
+    let mut w = city(6);
+    raise(&mut w, Marvel::Bell);
+    while w.cities[0].altar().making.is_none() {
+        days(&mut w, 1);
+    }
+    w.act(Act::Craft { city: 0, kind: Marvel::Bell });
+    while w.cities[0].altar().making.is_some_and(|m| m.kind == Marvel::Bell) {
+        days(&mut w, 1); // which looks at the ledger
+    }
+    assert!(w.cities[0].has_thing(Marvel::Bell));
+}
+
 /// Whole worlds, with many altars: made, looted, carried along and lost.
 #[test]
 fn altars_are_the_same_on_any_number_of_threads() {

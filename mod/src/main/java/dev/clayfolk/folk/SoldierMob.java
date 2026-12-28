@@ -134,8 +134,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     /** One made by a player and set down to live its own life. */
-    static SoldierMob free(ServerLevel level, Vec3 at, Rider rider) {
-        SoldierMob m = send(level, at, Role.STRAY, -1, -1, false);
+    public static SoldierMob free(ServerLevel level, Vec3 at, Rider rider) {
+        SoldierMob m = send(level, at, Role.STRAY, rider.faction(), -1, false);
         if (m == null) return null;
         m.name = rider.name();
         m.setHealth(Math.clamp(rider.health(), 1, m.getMaxHealth()));
@@ -244,15 +244,16 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Puts a picture in its place for this tick. */
     public void pose(double x, double y, double z, boolean face) {
         double dx = x - getX(), dz = z - getZ();
-        if (face && dx * dx + dz * dz > 1e-5) {
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            float turn = net.minecraft.util.Mth.wrapDegrees(yaw - yBodyRot);
-            yBodyRot += turn * 0.4f;
-            yHeadRot = yBodyRot;
-            setYRot(yBodyRot);
-        }
+        if (face && dx * dx + dz * dz > 1e-5) face((float) Math.toDegrees(Math.atan2(-dx, dz)), 0.4f);
         setPos(x, y, z);
         calculateEntityAnimation(false);
+    }
+
+    /** Turns some of the way to look there. */
+    public void face(float yaw, float share) {
+        yBodyRot += net.minecraft.util.Mth.wrapDegrees(yaw - yBodyRot) * share;
+        yHeadRot = yBodyRot;
+        setYRot(yBodyRot);
     }
 
     @Override
@@ -497,12 +498,14 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         if (tickCount % 20 != 0) return;
         BlockPos camp = cities.nearestCamp(getX(), getZ(), 48);
+        // Someone stained is for a camp of that colour, or starts one.
+        if (camp != null && getFaction() >= 0 && cities.factionOf(cities.cityAt(camp)) != getFaction()) camp = null;
         if (camp != null) {
             if (camp.closerToCenterThan(position(), 3.5)) {
                 cities.join(cities.cityAt(camp), 1);
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.4, getZ(), 5, 0.2, 0.2, 0.2, 0);
                 discard();
-            } else if (bold() && camp.closerToCenterThan(position(), cities.edge(camp))) {
+            } else if (getFaction() < 0 && bold() && camp.closerToCenterThan(position(), cities.edge(camp))) {
                 foe = cities.defend(level, camp, this, 1);
                 if (foe == null) walk(Vec3.atBottomCenterOf(camp), 1);
             } else {
@@ -518,7 +521,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
         if (band.size() >= 4 && tickCount > 400 && tickCount % 200 == 0 || band.size() >= 4 && tickCount == 400) {
-            if (cities.found(getX(), getZ(), band.size(), made)) {
+            if (cities.found(getX(), getZ(), band.size(), made, colour(band))) {
                 band.forEach(Entity::discard);
                 return;
             }
@@ -532,6 +535,15 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         Vec3 around = friend != null && distanceTo(friend) > 4 ? friend.position() : position();
         int roam = made ? 3 : 6;
         walk(around.add(random.nextInt(roam * 2 + 1) - roam, 0, random.nextInt(roam * 2 + 1) - roam), 0.8);
+    }
+
+    /** The colour most of them have. Plain ones have no say, and if all are plain it is null, and anything can come of it. */
+    static Faction colour(java.util.Collection<SoldierMob> band) {
+        int[] votes = new int[Faction.values().length];
+        for (SoldierMob m : band) if (m.getFaction() >= 0) votes[m.getFaction() % votes.length]++;
+        int best = 0;
+        for (int i = 1; i < votes.length; i++) if (votes[i] > votes[best]) best = i;
+        return votes[best] == 0 ? null : Faction.of(best);
     }
 
     /** About a third of strays would rather take than ask. */

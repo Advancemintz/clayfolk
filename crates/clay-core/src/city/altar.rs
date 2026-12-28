@@ -60,7 +60,10 @@ impl City {
                 self.clear_altar(); // knocked down
             } else if self.now >= m.until {
                 self.altar.making = None;
-                self.altar.things[m.kind as usize] = m.clay;
+                // They may have carried one home in the meantime.
+                let mut things = [0; 4];
+                things[m.kind as usize] = m.clay;
+                self.keep_things(things);
                 self.totals.things += 1;
                 self.news.push(News::Crafted { city: self.id, thing: m.kind });
             }

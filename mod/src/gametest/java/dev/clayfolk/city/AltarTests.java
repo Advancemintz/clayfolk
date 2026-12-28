@@ -11,6 +11,7 @@ import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.TabletItem;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.test.Steps;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -67,6 +68,7 @@ public final class AltarTests {
     public void eachWonderGetsOneAltar(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         int i = 0;
+        List<BlockPos> dropped = new ArrayList<>(), forced = new ArrayList<>();
         for (Marvel m : Marvel.values()) {
             BlockPos at = WallTests.country(test, 15400 + 400 * i++, 7000, 48);
             Site s = WallTests.site(at);
@@ -88,13 +90,17 @@ public final class AltarTests {
             ((AltarEntity) level.getBlockEntity(altar)).put(UUID.randomUUID(), new ItemStack(Items.CLAY, 3), 0);
             Builder.decay(level, s);
             test.assertTrue(level.getBlockState(altar).isAir(), "it is still there");
-            var left = level.getEntitiesOfClass(ItemEntity.class, new AABB(altar).inflate(2), e -> e.getItem().is(Items.CLAY));
-            test.assertTrue(left.size() == 1 && left.getFirst().getItem().getCount() == 3, "what a player put there is gone");
-            left.forEach(net.minecraft.world.entity.Entity::discard);
+            dropped.add(altar);
+            forced.add(at);
             for (BlockPos p : BlockPos.betweenClosed(b.corner.offset(-1, -3, -1), b.corner.offset(10, 16, 10))) if (level.getBlockState(p).is(MiniContent.MINI_BLOCK)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            for (int cx = at.getX() - 48 >> 4; cx <= at.getX() + 48 >> 4; cx++) for (int cz = at.getZ() - 48 >> 4; cz <= at.getZ() + 48 >> 4; cz++) level.setChunkForced(cx, cz, false);
         }
-        test.succeed();
+        // A chunk's entities may only be there some ticks after its blocks.
+        test.succeedWhen(() -> {
+            var left = dropped.stream().map(p -> level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(3), e -> e.getItem().is(Items.CLAY))).toList();
+            test.assertTrue(left.stream().allMatch(l -> l.size() == 1 && l.getFirst().getItem().getCount() == 3), "what a player put there is gone: " + left);
+            left.forEach(l -> l.getFirst().discard());
+            for (BlockPos at : forced) for (int cx = at.getX() - 48 >> 4; cx <= at.getX() + 48 >> 4; cx++) for (int cz = at.getZ() - 48 >> 4; cz <= at.getZ() + 48 >> 4; cz++) level.setChunkForced(cx, cz, false);
+        });
     }
 
     @GameTest
