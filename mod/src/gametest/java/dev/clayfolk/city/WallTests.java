@@ -41,7 +41,9 @@ public final class WallTests {
                 level.getChunk(cx, cz);
             }
         }
-        return new BlockPos(x, Ground.top(level, x, z), z);
+        int y = Ground.top(level, x, z);
+        if (y == Ground.NONE) throw new IllegalStateException("no ground at " + x + " " + z + ", another test may have been there");
+        return new BlockPos(x, y, z);
     }
 
     /** Once anyone put there can be found again. New ground takes a while for that. */
