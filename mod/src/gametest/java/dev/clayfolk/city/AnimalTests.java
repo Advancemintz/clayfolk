@@ -30,7 +30,7 @@ public final class AnimalTests {
         List<CoreView.Beast> beasts = new ArrayList<>();
         for (Critter k : kinds) beasts.add(new CoreView.Beast(beasts.size(), k));
         return new CoreView.City(-7, 1, 0, 0, 3, 0, false, 60, 0, 0, 0, 0, 0, 0, true, null, false, List.of(), List.of(), List.of(),
-                new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, null, null, null, null,
+                new CoreView.Wall(0, 0, 0, 0, 0, 0), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, null, null, null, null, CoreView.Kit.NONE,
                 new CoreView.Stable(beasts, 6, taming));
     }
 
@@ -104,6 +104,58 @@ public final class AnimalTests {
                 Steps.leave(p);
                 test.succeed();
             }
+        });
+    }
+
+    /** The one with the bait cannot get all the way there, and still gets on. */
+    @GameTest(maxTicks = 1200)
+    public void aStepInTheWayIsNoTrouble(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 9_600, 11_000, 32);
+        Site s = WallTests.site(at);
+        Stables st = new Stables(Clayfolk.cities(), new Director(Clayfolk.cities()));
+        ServerPlayer p = watcher(test, at);
+        long now = Clayfolk.cities().view().now();
+        CoreView.City c = city(new CoreView.Taming(Critter.RABBIT, now - 5000, now + 4000, 0));
+        Vec3 spot = Vec3.atBottomCenterOf(at).add(6, 0, 0);
+        boolean[] over = {false};
+        test.onEachTick(() -> {
+            if (over[0]) return;
+            Mob wild = st.wild(s.city);
+            SoldierMob who = st.tamer(s.city);
+            if (who != null && who.isPassenger()) {
+                over[0] = true;
+                st.clear();
+                Steps.leave(p);
+                test.succeed();
+                return;
+            }
+            if (wild != null && who != null) {
+                wild.snapTo(spot);
+                who.snapTo(spot.add(2.5, 0, 0));
+            }
+            if (level.getGameTime() % 20 == 0) st.show(level, s, c);
+        });
+    }
+
+    /** A wide animal does not keep its rider from hitting anyone. */
+    @GameTest(maxTicks = 300)
+    public void ridersReachPastTheirMounts(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 9_800, 11_000, 16);
+        Vec3 mid = Vec3.atBottomCenterOf(at);
+        SoldierMob rider = SoldierMob.send(level, mid, SoldierMob.Role.WARRIOR, 0, -1, false), foe = SoldierMob.send(level, mid.add(1.05, 0, 0), SoldierMob.Role.WARRIOR, 1, -2, false);
+        Stables.ride(level, rider, Critter.SPIDER);
+        foe.setNoAi(true);
+        float health = foe.getHealth();
+        rider.fight(foe);
+        test.onEachTick(() -> {
+            // As far as the spider lets them come.
+            if (rider.getVehicle() != null) rider.getVehicle().snapTo(mid);
+            if (foe.isAlive() && foe.getHealth() >= health) return;
+            rider.discard();
+            foe.discard();
+            test.succeed();
         });
     }
 

@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
  * The riders among those who attack a wall. They wait behind the others. When
  * the way is open, spiders climb over, frogs leap, bees fly and silverfish dig
  * under, and the rest ride through the hole. If the attackers are to lose, none
- * of them gets further than the top.
+ * of them gets further than the top. They fall off there, and the animal runs
+ * away, or a spider would climb right back up.
  */
 final class Riders {
     private static final int MOST = 3, TAKES = 36, NEXT = 7;
@@ -47,6 +48,7 @@ final class Riders {
     }
 
     private final List<Rider> all = new ArrayList<>();
+    private boolean in;
 
     /** Up to half of {@code men} get on, archers last. With {@code whole}, there will be no hole in the wall to ride through. */
     Riders(ServerLevel level, List<SoldierMob> men, List<Critter> mounts, boolean whole) {
@@ -65,6 +67,7 @@ final class Riders {
 
     /** Off they go. {@code over} gives the way across for someone this far to the side. */
     void cross(ServerLevel level, DoubleFunction<Vec3[]> over, boolean in) {
+        this.in = in;
         int i = 0;
         for (Rider r : all) {
             if (!r.kind.crosses() || !r.man.isAlive() || r.man.getVehicle() != r.mount) continue;
@@ -81,6 +84,7 @@ final class Riders {
             if (r.path == null || t < 0) continue;
             if (t >= TAKES || !r.man.isAlive() || !r.mount.isAlive() || r.man.getVehicle() != r.mount) {
                 land(r);
+                if (!in) lose(level, r);
                 continue;
             }
             if (t == 0) r.hold(true);
@@ -110,6 +114,13 @@ final class Riders {
         Mob low = r.man.getVehicle() == r.mount ? r.mount : r.man;
         low.snapTo(end.x, end.y, end.z);
         if (low == r.man && r.mount.isAlive()) r.mount.snapTo(end.x, end.y, end.z);
+    }
+
+    private static void lose(ServerLevel level, Rider r) {
+        r.man.stopRiding();
+        if (!r.mount.isAlive()) return;
+        level.sendParticles(ParticleTypes.POOF, r.mount.getX(), r.mount.getY() + 0.3, r.mount.getZ(), 10, 0.3, 0.2, 0.3, 0.03);
+        r.mount.discard();
     }
 
     /** The show is over. */

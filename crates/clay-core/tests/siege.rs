@@ -19,6 +19,7 @@ fn rivals(seed: u64, walled: bool) -> World {
     cfg.predators.per_100_blocks_ppm = 0;
     cfg.diplomacy.ask_percent = 0;
     cfg.arms.edge_percent = 0; // only the way in counts here
+    cfg.tools.per_100_people = [0; 3];
     for f in &mut cfg.factions {
         (f.attack, f.defense, f.raid_percent) = (100, 100, 0);
     }

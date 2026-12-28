@@ -366,3 +366,14 @@ approaches = ["study", "trade", "avoid", "appease"]
 stubborn = 1
 pride = 60
 goals = [55, 45, 0]
+
+# Tools of fired clay. Each list is shovels, pots and trowels.
+[tools]
+per_100_people = [10, 16, 6]
+uses = [25, 40, 40]          # jobs until one breaks
+dig_percent = 70             # of the time it takes by hand
+haul_percent = 150           # of what fits in two hands
+build_percent = 75           # of the time
+mud_pieces = 1               # more from each job, with a pot to fetch water
+make_ticks = 800
+people_per_maker = 40        # one more may make tools at once for each

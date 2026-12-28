@@ -26,10 +26,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
-                       Campaign campaign, Demand demand, Stable stable) {
+                       Campaign campaign, Demand demand, Kit tools, Stable stable) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Stable.EMPTY);
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, Stable.EMPTY);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -121,6 +121,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
+    /** How many of each {@link Tool} they have, and how many of those are not in use. */
+    public record Kit(List<Integer> whole, List<Integer> idle) {
+        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0));
+    }
+
     public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
         public boolean is(String a) {
             return approach.equals(a);
@@ -192,7 +197,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Soldier> soldiers = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("soldiers")) {
             JsonArray a = e.getAsJsonArray();
-            soldiers.add(new Soldier(i(a, 0), i(a, 1), i(a, 2), (int) l(a, 3), i(a, 4), l(a, 5), l(a, 6)));
+            soldiers.add(new Soldier(i(a, 0), i(a, 1), i(a, 2), (int) l(a, 3), i(a, 4), l(a, 5), l(a, 6), i(a, 7)));
         }
         List<Holding> holdings = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("holdings")) {
@@ -248,7 +253,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Stable(beasts, o.get("stalls").getAsInt(), taming));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
+    }
+
+    private static List<Integer> ints(JsonArray a) {
+        List<Integer> out = new ArrayList<>();
+        for (JsonElement e : a) out.add(e.getAsInt());
+        return out;
     }
 
     static String text(com.google.gson.JsonElement e) {

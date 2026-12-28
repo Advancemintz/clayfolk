@@ -404,8 +404,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             if (d < 1 + foe.getBbWidth() / 2) blow(level);
             return;
         }
-        // A pike reaches further.
-        if (d < (role == Role.PIKE ? 1.1 : 0.7) + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
+        // A pike reaches further. Whoever rides leans down past the animal, and so do those who fight a rider.
+        double between = foe.getBbWidth() / 2 + (getVehicle() == null ? 0 : getVehicle().getBbWidth() / 2) + (foe.getVehicle() == null ? 0 : foe.getVehicle().getBbWidth() / 2);
+        if (d < (role == Role.PIKE ? 1.1 : 0.7) + between && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
             nextBlow = tickCount + 20;
             swingForAttack(InteractionHand.MAIN_HAND);
             doHurtTarget(level, foe);

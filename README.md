@@ -85,6 +85,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - **You count as strength.** Stand with a city that trusts you while an army waits, and the army steps back and may leave.
 - A city that trusts you tells you its war plans at the fire.
 
+**Tools.** Cities make their own shovels, pots and trowels from a clay ball each. Shovels dig faster, pots carry half as much again and fetch water, and trowels build faster. They wear out after 25 to 40 jobs, and the ones not in use lie by the fire. Hit someone who holds one and it drops. You can keep it, or give it to any city at its fire.
+
+![Tools by the fire, a digger, pots on heads and trowels](docs/images/tools.png)
+
 **Outposts.** Clay too far for a day's walk gets a small camp of its own, where one to four people live, dig and carry it home. Towns also send people for wood or stone while their wall needs it. They fell at most three wild trees or dig up to 12 blocks of natural ground, never anything you made. Rivals may plunder an outpost, and the city sets it up again later.
 
 If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders without anything made for it try one of the first four ways in, a little over half the time the gate:
@@ -223,6 +227,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse), `guests`, `ladder`, `catapult` or `fuse` to choose how they get in |
 | `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
+| `/clayfolk tools` | The nearest camp gets five of each tiny tool |
 | `/clayfolk outpost` | The nearest camp gets a finished outpost, and says where. Add `clay`, `stone` or `wood` to choose what for, or `raid` to have a rival go after one |
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |

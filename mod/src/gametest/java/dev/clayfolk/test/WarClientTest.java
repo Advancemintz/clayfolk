@@ -115,8 +115,9 @@ public final class WarClientTest extends Play {
     private void raid() {
         shot(6, 4, 6, 135, 30, "before-raid");
         int before = litter("before the raid");
-        run("execute as @p run clayfolk raid");
-        for (int i = 0; i < 8 && raiders() == 0; i++) {
+        for (int i = 0; i < 16 && raiders() == 0; i++) {
+            // Nobody comes while the camp is between clay pits, so keep asking.
+            if (i % 4 == 0) run("execute as @p run clayfolk raid");
             run("clayfolk skip 1");
             game.waitTicks(30);
         }
