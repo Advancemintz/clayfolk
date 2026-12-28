@@ -138,19 +138,22 @@ public final class WonderTests {
         run(level, wonders, s, city(Marvel.COLOSSEUM, MOST, true), new long[] {1}, 12_000);
         Site.Building b = Wonders.of(s);
         test.assertTrue(b != null && b.finished(), "it is not finished");
-        var all = new net.minecraft.world.phys.AABB(at).inflate(40);
-        wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
-        test.assertTrue(level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all).isEmpty(), "they fight with nobody to see it");
-        var p = test.makeMockServerPlayerInLevel();
-        p.teleportTo(b.corner.getX() + 4, b.corner.getY() + 9, b.corner.getZ() + 4);
-        wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
-        var both = level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all);
-        test.assertTrue(both.size() == 2 && both.stream().allMatch(dev.clayfolk.folk.SoldierMob::isFighting), both.size() + " in the arena");
-        test.succeedWhen(() -> {
-            test.assertTrue(both.stream().filter(m -> m.isAlive()).count() == 1, "the bout is not over");
-            both.forEach(net.minecraft.world.entity.Entity::discard);
-            dev.clayfolk.test.Steps.leave(p);
-            done(test, level, b, at);
+        // Whoever is put into country that was loaded this very tick may not be found there yet.
+        test.runAfterDelay(20, () -> {
+            var all = new net.minecraft.world.phys.AABB(at).inflate(40);
+            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
+            test.assertTrue(level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all).isEmpty(), "they fight with nobody to see it");
+            var p = test.makeMockServerPlayerInLevel();
+            p.teleportTo(b.corner.getX() + 4, b.corner.getY() + 9, b.corner.getZ() + 4);
+            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
+            var both = level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all);
+            test.assertTrue(both.size() == 2 && both.stream().allMatch(dev.clayfolk.folk.SoldierMob::isFighting), both.size() + " in the arena");
+            test.succeedWhen(() -> {
+                test.assertTrue(both.stream().filter(m -> m.isAlive()).count() == 1, "the bout is not over");
+                both.forEach(net.minecraft.world.entity.Entity::discard);
+                dev.clayfolk.test.Steps.leave(p);
+                done(test, level, b, at);
+            });
         });
     }
 
