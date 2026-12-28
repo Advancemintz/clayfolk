@@ -31,6 +31,7 @@ impl City {
             self.consider_golem(cfg);
         }
         self.avatar_day(cfg);
+        self.labour_day(map);
         self.wonder_day(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.
@@ -298,7 +299,7 @@ impl City {
     }
 
     /// Best remembered deposit by size, distance and danger.
-    fn best_known(&self, map: &Map, from: i64, to: i64) -> Option<u32> {
+    pub(super) fn best_known(&self, map: &Map, from: i64, to: i64) -> Option<u32> {
         self.known.iter().filter(|k| k.blocked_until <= self.now)
             .filter_map(|k| {
                 let d = &map.deposits[k.dep as usize];

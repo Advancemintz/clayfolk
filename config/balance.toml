@@ -596,3 +596,13 @@ skill_percent = 150   # of what the same avatar does in an army
 courage_percent = 110 # of the other side's strength that it wants to have
 caught_percent = 50   # of those beaten never get home
 rest_days = 12        # before the next time
+
+# What an avatar digs, fells and carries for its city on a day without war.
+[avatar]                     # what an avatar digs and carries
+work_ticks = 10_000          # a day
+trip_ticks = 1200            # there and back, and to unload
+load_blocks = 2304           # a player's 36 stacks
+clay_reach = 2500            # blocks, for clay that is too far for the others
+stairs_blocks = [170, 270, 400] # dug on the way down to iron, gold and diamonds
+ore_per_1000 = [25, 8, 8]    # found by digging that many blocks down there
+look_again_days = 3          # for something there was none of nearby

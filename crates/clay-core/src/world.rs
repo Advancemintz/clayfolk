@@ -340,6 +340,13 @@ impl World {
                     };
                     self.post(from, self.now, reply);
                 }
+                Msg::Scoop { dep, pieces } => {
+                    let c = &mut self.claims[dep as usize];
+                    // Someone who claims it is told how much is left, so never take from under them.
+                    let load = if c.owner == NOBODY { pieces.min(c.ground) } else { 0 };
+                    c.ground -= load;
+                    self.post(from, self.now, Kind::Scooped { dep, pieces: load });
+                }
                 Msg::Release { dep, pieces } => {
                     let c = &mut self.claims[dep as usize];
                     c.ground += pieces;
