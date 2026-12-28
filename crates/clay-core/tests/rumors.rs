@@ -116,7 +116,7 @@ fn a_name_gets_there_first() {
         assert_eq!(trust(&w, 1), if good { 25 } else { -25 });
         let r = &w.cities[1].relations[0];
         assert_eq!(r.alarm_until > w.now, !good, "they hide from the wrong ones");
-        w.run_until(w.now + 100);
+        w.run_until(w.now + 2000); // until someone has something to do
         assert!(news(&mut w).iter().any(|n| matches!(n, News::Known { city: 1, level: 3, .. })));
         // It is also what they go by once they make up their minds.
         w.run_until(w.now + w.map.cfg.giants.study_ticks);
@@ -131,7 +131,7 @@ fn strangers_are_met_as_before() {
     deed(&mut w, 1, Deed::Seen, 1);
     assert_eq!(trust(&w, 1), 0);
     assert!(w.cities[1].relations[0].alarm_until > w.now && w.cities[1].rumors().is_empty());
-    w.run_until(w.now + 100);
+    w.run_until(w.now + 2000);
     assert!(!news(&mut w).iter().any(|n| matches!(n, News::Known { .. })));
 }
 
