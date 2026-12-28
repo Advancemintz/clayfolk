@@ -27,7 +27,7 @@ final class Empires {
         if (liege != c.id()) {
             out.add(Component.translatable("screen.clayfolk.liege", cities.name(liege)));
             if (friend && c.bond() != null && c.bond().unrest() >= UNEASY) {
-                out.add(Component.translatable("screen.clayfolk.unrest." + (c.bond().unrest() >= FED_UP ? "most" : c.bond().cause()), cities.name(liege)));
+                out.add(Component.translatable("screen.clayfolk.unrest." + (c.bond().unrest() >= FED_UP ? "most" : c.bond().cause())));
             }
             return out;
         }

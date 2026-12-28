@@ -36,11 +36,21 @@ public final class OutlineClientTest implements FabricClientGameTest {
                         if (t > 3000) throw new AssertionError("no wall: " + kind);
                         walls.work(level, site, WallTests.city(Wall.GREAT, 100), t);
                     }
+                    OutlineTests.last = site.ring();
                     Clayfolk.LOG.info("Photographing the wall on {}: {} columns, {} blocks of shore", kind, site.ring().columns.size(), site.ring().shore().size());
                     return p;
                 });
                 game.waitTicks(40);
                 WallClientTest.shoot(game, world, at, 30, 38, 0.9, Vec3.ZERO, "outline-" + kind);
+                if (kind.equals("hill")) {
+                    // Where it goes up most.
+                    for (int k = 0; k < 2; k++) {
+                        int nth = k + 1;
+                        BlockPos steep = server.computeOnServer(l -> StepTests.steepest(OutlineTests.last, nth));
+                        Vec3 off = Vec3.atLowerCornerOf(steep.subtract(at)).multiply(1, 0, 1).normalize();
+                        WallClientTest.shoot(game, world, steep, 9, 5, Math.atan2(off.z, off.x) + 0.6, Vec3.ZERO, "steps-" + k);
+                    }
+                }
                 WallClientTest.shoot(game, world, at, 34, 6, kind.equals("river") ? 0.7 : 0.35, new Vec3(18, 1, kind.equals("river") ? 20 : 4), "outline-" + kind + "-near");
             }
         }
