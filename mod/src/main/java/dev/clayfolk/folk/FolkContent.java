@@ -44,6 +44,8 @@ public final class FolkContent {
     public static final Item CLAY_SHOVEL = item("clay_shovel", Item::new, new Item.Properties());
     public static final Item CLAY_POT = item("clay_pot", Item::new, new Item.Properties());
     public static final Item CLAY_TROWEL = item("clay_trowel", Item::new, new Item.Properties());
+    /** The better ones they make from what they dig up, see {@code Fine}. */
+    public static final java.util.Map<String, Item> TINY = tiny("flint_shovel", "flint_trowel", "flint_pick", "copper_shovel", "copper_pot", "copper_trowel", "copper_pick", "iron_shovel", "iron_pot", "iron_trowel", "iron_pick");
     /** Worn in the rain. */
     public static final Item LEAF_HAT = item("leaf_hat", Item::new, new Item.Properties());
 
@@ -72,6 +74,12 @@ public final class FolkContent {
 
     private static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
         return Registry.register(BuiltInRegistries.BLOCK, id(name), make.apply(properties.setId(ResourceKey.create(Registries.BLOCK, id(name)))));
+    }
+
+    private static java.util.Map<String, Item> tiny(String... names) {
+        java.util.Map<String, Item> out = new java.util.LinkedHashMap<>();
+        for (String n : names) out.put(n, item("tiny_" + n, Item::new, new Item.Properties()));
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     private static Item item(String name, Function<Item.Properties, Item> make, Item.Properties properties) {
