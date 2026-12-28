@@ -47,7 +47,7 @@ public final class AllianceTests {
             test.succeed();
             return;
         }
-        for (String m : List.of("message.clayfolk.allied", "message.clayfolk.alliance_over", "message.clayfolk.aid", "message.clayfolk.helped", "screen.clayfolk.ally", "screen.clayfolk.allies", "chronicle.clayfolk.allied")) {
+        for (String m : List.of("message.clayfolk.allied", "message.clayfolk.alliance_over", "message.clayfolk.rescue", "message.clayfolk.helped", "screen.clayfolk.ally", "screen.clayfolk.allies", "chronicle.clayfolk.allied")) {
             test.assertTrue(Language.getInstance().has(m), "no words for " + m);
         }
         ServerPlayer p = Steps.survivor(test);
@@ -78,7 +78,7 @@ public final class AllianceTests {
             var home = view.cities().get(on.city());
             test.assertTrue(home == null || home.soldiers().stream().filter(s -> s.job() == Soldier.AID).count() == on.party().size(), "not counted at home");
             for (String kind : List.of("allied", "alliance_over")) tell(cities, "{\"kind\":\"" + kind + "\",\"city\":" + here + ",\"with\":" + there + "}");
-            tell(cities, "{\"kind\":\"aid\",\"city\":" + here + ",\"to\":" + there + ",\"against\":0,\"people\":5}");
+            tell(cities, "{\"kind\":\"rescue\",\"city\":" + here + ",\"to\":" + there + ",\"against\":0,\"people\":5}");
             tell(cities, "{\"kind\":\"helped\",\"city\":" + here + ",\"from\":" + there + ",\"people\":5}");
             Steps.leave(p);
         });

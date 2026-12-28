@@ -143,7 +143,7 @@ fn allies_come_and_go_home_again() {
     assert!(w.cities[2].aid().sent.is_none() && balanced(&w));
     // Together they are too many for so few, who leave again.
     assert!(fought(&w) || w.cities[1].totals.faced_down == 1);
-    assert!(w.cities[2].population() >= people - w.cities[2].totals.aid_fallen as i64, "some got lost");
+    assert!(w.cities[2].population() >= people - w.cities[2].totals.rescuers_fallen as i64, "some got lost");
 }
 
 /// Of many fights, allies win more, some of them fall, and they hold it against whoever did it.
@@ -161,10 +161,10 @@ fn it_is_worth_having_allies() {
             until(&mut w, 4, |w| fought(w) || w.cities[1].totals.faced_down > 0);
             w.run_until(w.now + 300);
             held[i] += (count(&w, |n| matches!(n, News::Raid { city: 1, won: false, .. } | News::Withdrew { city: 1, .. })) > 0) as i32;
-            came += w.cities[2].totals.aid;
-            let lost = w.cities[2].totals.aid_fallen;
+            came += w.cities[2].totals.rescues;
+            let lost = w.cities[2].totals.rescuers_fallen;
             fell += lost;
-            assert!(ally || lost == 0 && w.cities[2].totals.aid == 0);
+            assert!(ally || lost == 0 && w.cities[2].totals.rescues == 0);
             assert!(balanced(&w));
         }
     }
@@ -179,20 +179,20 @@ fn nobody_comes_against_a_trick_or_a_friend() {
     w.act(Act::Ally { a: 1, b: 2 });
     attack(&mut w, None);
     until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.aid == 0);
+    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
     // They have a truce with the attackers.
     let mut w = three(2, |_| {});
     w.act(Act::Ally { a: 1, b: 2 });
     w.act(Act::Truce { a: 0, b: 2 });
     attack(&mut w, Some(Goal::Rule));
     until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.aid == 0);
+    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
     // Or only a truce with those who need help.
     let mut w = three(2, |_| {});
     w.act(Act::Truce { a: 1, b: 2 });
     attack(&mut w, Some(Goal::Rule));
     until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.aid == 0);
+    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
 }
 
 /// Whoever plans a war hears of the allies first.
@@ -230,7 +230,7 @@ fn helpers_can_be_stopped() {
 #[test]
 fn help_can_be_sent_for() {
     let mut w = three(2, |c| c.world.camp_soldiers = 8);
-    w.act(Act::Aid { from: 2, to: 1 });
+    w.act(Act::Rescue { from: 2, to: 1 });
     assert!(w.allied(1, 2) && until(&mut w, 2, helping));
     w.run_until(w.now + 200);
     assert!(count(&w, |n| matches!(n, News::Helped { city: 1, from: 2, .. })) == 1 && balanced(&w));
