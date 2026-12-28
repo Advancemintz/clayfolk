@@ -256,7 +256,7 @@ public final class RoadTests {
         List<BlockPos> way = land.path(at.offset(-15, 0, 0), at.offset(15, 0, 0), 3000);
         test.assertTrue(way != null && way.size() < 40, "no way across: " + way);
         Road r = new Road(at, way, Road.TRAIL);
-        while (!r.finished()) test.assertTrue(r.lay(level, Faction.BRICK, false), "could not lay it");
+        while (!r.finished()) test.assertTrue(r.lay(level, Faction.RED, false), "could not lay it");
         List<BlockPos> pads = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-5, 0, -20), at.offset(4, 0, 19))) if (level.getBlockState(p).is(Blocks.LILY_PAD)) pads.add(p.immutable());
         for (int x = -5; x < 5; x++) {
@@ -269,7 +269,7 @@ public final class RoadTests {
         level.removeBlock(taken, false);
         for (int tier : new int[] {Road.GRAVEL, Road.STONE}) {
             r.improve(tier);
-            while (!r.finished()) test.assertTrue(r.lay(level, Faction.BRICK, false), "could not build it");
+            while (!r.finished()) test.assertTrue(r.lay(level, Faction.RED, false), "could not build it");
         }
         test.assertTrue(level.getBlockState(taken).isAir(), "built where a player took a pad away");
         Set<BlockPos> bridge = roads(level, at, 24);

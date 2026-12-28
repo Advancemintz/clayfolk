@@ -245,7 +245,7 @@ public final class BridgeTests {
     @GameTest(maxTicks = 100)
     public void playersBlocksAreNotTouched(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        Block[] kinds = {Blocks.GLASS, Blocks.OAK_PLANKS, Blocks.COBBLESTONE, Blocks.OAK_FENCE, MiniContent.MINI_BLOCK};
+        Block[] kinds = {Blocks.GLASS, Blocks.OAK_PLANKS, Blocks.COBBLESTONE, Blocks.OAK_FENCE, MiniContent.MINI_BLOCK, Blocks.OAK_LOG};
         // Where it goes when nothing is in the way. Every place looks the same.
         Site free = pair(test, 9000);
         Site.Building b = Bridges.next(level, free);
@@ -264,7 +264,10 @@ public final class BridgeTests {
                 }
             }
             test.assertTrue(built.size() >= 6, "only " + built);
-            for (BlockPos p : built) level.setBlock(p, kinds[i].defaultBlockState(), Block.UPDATE_ALL);
+            for (BlockPos p : built) {
+                level.setBlock(p, kinds[i].defaultBlockState(), Block.UPDATE_ALL);
+                Placed.add(level, p); // a log could have grown there otherwise
+            }
             Site.Building made = Bridges.next(level, s);
             if (made == null) continue;
             for (Blueprint.Part p : made.blueprint().parts()) {

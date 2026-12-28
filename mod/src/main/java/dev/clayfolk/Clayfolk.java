@@ -3,6 +3,7 @@ package dev.clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
+import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -64,6 +65,7 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         Packets.register();
+        Placed.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

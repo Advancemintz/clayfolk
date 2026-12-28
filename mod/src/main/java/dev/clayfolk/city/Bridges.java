@@ -264,7 +264,7 @@ final class Bridges {
             if (ground == Ground.NONE || p.getY() <= ground) return false;
             for (Ring r : site.walls()) if (r.covers(p.getX(), p.getZ(), p.getX() + 1, p.getZ() + 1)) return false;
             for (Site.Building b : site.buildings) if (b != one && b != two && !b.finished() && !is(b.plan) && b.covers(p)) return false;
-            for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (!Trees.grown(level.getBlockState(q)) && !ours(level, site, q)) return false;
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (Placed.is(level, q) || !Trees.grown(level.getBlockState(q)) && !ours(level, site, q)) return false;
         }
         return true;
     }

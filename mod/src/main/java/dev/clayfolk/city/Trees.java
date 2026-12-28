@@ -225,7 +225,7 @@ final class Trees {
             if (!level.getBlockState(at).is(home.trunk())) return;
             Piece[] left = new Piece[PieceGrid.CELLS];
             for (Blueprint.Part p : parts) {
-                left[PieceGrid.index(p.x() & 3, p.y() & 3, p.z() & 3)] = new Piece(p.kind() == 't' ? home.trunk() : Faction.BRICK.material('g'), dev.clayfolk.mini.Shape.CUBE);
+                left[PieceGrid.index(p.x() & 3, p.y() & 3, p.z() & 3)] = new Piece(p.kind() == 't' ? home.trunk() : Faction.RED.material('g'), dev.clayfolk.mini.Shape.CUBE);
             }
             level.setBlock(at, MiniContent.MINI_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
             if (level.getBlockEntity(at) instanceof MiniBlockEntity m) m.setGrid(PieceGrid.of(left));
