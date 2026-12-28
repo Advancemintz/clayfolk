@@ -288,7 +288,7 @@ final class Builder {
     }
 
     /** The nearest open spot, with its door towards the hearth. */
-    private static Site.Building place(ServerLevel level, Site site, BlockPos fire, double to, String plan, double from) {
+    static Site.Building place(ServerLevel level, Site site, BlockPos fire, double to, String plan, double from) {
         // Not on a street, unless there is nowhere else.
         Site.Building b = place(level, site, fire, to, plan, from, true);
         return b != null ? b : place(level, site, fire, to, plan, from, false);

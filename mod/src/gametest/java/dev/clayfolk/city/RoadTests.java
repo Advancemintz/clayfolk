@@ -62,7 +62,7 @@ public final class RoadTests {
         ServerLevel level = test.getLevel();
         int doors = (int) s.buildings.stream().filter(Site.Building::finished).count();
         CoreView.City c = WallTests.city(stage, 0);
-        double slowest = WallTests.build(test, () -> roads.work(level, s, c, clock++),
+        double slowest = WallTests.build(test, () -> roads.work(level, s, c.stage(), clock++),
                 () -> s.streets.size() == doors + 1 && s.streets.stream().allMatch(r -> r.finished() && r.tier == Roads.tier(stage)));
         Clayfolk.LOG.info("Streets of stage {}, slowest turn {} ms", stage, slowest);
     }
@@ -186,7 +186,7 @@ public final class RoadTests {
             var all = List.of(new CoreView.Brief(100_001, 0, x - 400, z, stage, 9, true), new CoreView.Brief(100_002, 0, x + 400, z, 4, 9, true));
             for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
-                if (i % 10 == 0) roads.extend(level, built, all, List.of());
+                if (i % 10 == 0) roads.extend(level, built, all, List.of(), List.of());
                 roads.tick(level, built);
                 times.add((System.nanoTime() - t) / 1e6);
             }

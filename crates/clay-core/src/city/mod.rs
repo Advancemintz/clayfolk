@@ -10,6 +10,7 @@ pub mod golems;
 mod growth;
 mod jobs;
 pub mod letters;
+pub mod outpost;
 pub mod siege;
 pub mod status;
 pub mod trade;
@@ -25,6 +26,7 @@ pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
 use golems::{Force, Golem, Moulding};
+use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
 use trade::{Market, Offer, Robbed, Robbers, Traded, Trading};
@@ -105,6 +107,12 @@ pub enum Kind {
     Runner { left: u64 },
     /// Brought by a runner.
     Letter(Letter),
+    /// A rival's outpost to go for.
+    Prowl { whose: u32, post: u32, pos: Pos },
+    /// The raiders who left then are at the outpost, or home again.
+    Foray { left: u64 },
+    Raiders(Box<Raiders>),
+    Plunder(Box<Plunder>),
     /// An army of `by` is on its way to an ally, who lives there and needs help until then.
     Rally { to: u32, by: u32, pos: Pos, until: u64 },
     /// Those who left then to help have arrived, there or back.
@@ -219,6 +227,8 @@ pub enum Msg {
     Rob,
     /// Looking for someone to write to.
     Write,
+    /// Looking for an outpost to plunder.
+    Foray,
     /// An army marches openly on that city and will be there then.
     Rally { to: u32, at: u64 },
     Send { to: u32, kind: Kind },
@@ -240,11 +250,15 @@ pub enum Job {
     Trade,
     Rob,
     Run,
+    /// Lives and works at an outpost, or walks there or back.
+    Post,
+    /// Off to plunder one.
+    Foray,
     /// Helping an ally.
     Aid,
 }
 /// Those far from home, whom nobody there can count on.
-const AWAY: [Job; 6] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Aid];
+const AWAY: [Job; 8] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray, Job::Aid];
 /// How many jobs there are.
 const JOBS: usize = Job::Aid as usize + 1;
 
@@ -374,6 +388,9 @@ pub struct Totals {
     /// From others, whoever brought them.
     #[serde(default)]
     pub letters_read: u32,
+    /// Outposts of this city that raiders plundered.
+    #[serde(default)]
+    pub posts_lost: u32,
     #[serde(default)]
     pub alliances: u32,
     /// Times it sent soldiers to an ally, and how many of them fell.
@@ -513,6 +530,8 @@ pub struct City {
     #[serde(default)]
     post: Post,
     #[serde(default)]
+    posts: Posts,
+    #[serde(default)]
     aid: Aid,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
@@ -533,7 +552,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), aid: Aid::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -670,6 +689,10 @@ impl City {
                 Kind::Write { to, pos, topic } => self.run_out(&map.cfg, to, pos, topic),
                 Kind::Runner { left } => self.runner_due(left),
                 Kind::Letter(l) => self.read(&map.cfg, l, None, false),
+                Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
+                Kind::Foray { left } => self.foray_due(&map.cfg, left),
+                Kind::Raiders(r) => self.beset(&map.cfg, *r),
+                Kind::Plunder(p) => self.plundered(&map.cfg, *p),
                 Kind::Rally { to, by, pos, until } => self.go_and_help(&map.cfg, to, by, pos, until),
                 Kind::Aid { left } => self.aid_due(left),
                 Kind::Helpers { from, people, until } => self.helped(from, people, until),
@@ -762,9 +785,10 @@ impl City {
             return;
         }
         let far = dist > map.cfg.outposts.distance;
+        let outpost = if far { self.plan_post(&map.cfg, dep, map.deposits[dep as usize].pos) } else { 0 };
         self.holdings.push(Holding {
             dep, active: true, ground: pieces, pile: 0, dig_reserved: 0, haul_reserved: 0, dist,
-            outpost: if far { map.cfg.outposts.pieces } else { 0 }, outpost_reserved: 0, shut: None,
+            outpost, outpost_reserved: 0, shut: None,
         });
         self.deposits_claimed += 1;
         self.known.retain(|k| k.dep != dep);
@@ -798,7 +822,7 @@ impl City {
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
         l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
-        l.transit += self.on_the_road();
+        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
         l.made += self.totals.made;
@@ -809,7 +833,7 @@ impl City {
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
-                k => trade::in_transit(k),
+                k => trade::in_transit(k) + outpost::in_transit(k),
             };
         }
     }
@@ -840,6 +864,7 @@ impl City {
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.feed_posts(add);
         self.feed_aid(add);
         self.goods.list().iter().for_each(|n| add(*n));
         if let Some(w) = &self.wonder {

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** What the core last told us. Places are in the core's own coordinates. */
-public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<JsonObject> news) {
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news) {
     /** {@code liege} is the city it answers to, which may be itself. */
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
         public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
@@ -107,6 +107,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** Envoys, a caravan, robbers, a runner or soldiers helping an ally from one city, and how long they walk each way. {@code letter} is what a runner has with them, or null. {@code to} is whose city it is about. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
     public record Envoys(int city, int faction, int to, long x0, long z0, long x1, long z1, long left, long walk, long stay, Trip.What what, int answer, Cargo load, JsonObject letter, List<Long> party) {}
 
+    /**
+     * A few people from a city who live where there is something to dig. {@code deposit} is -1 for stone and wood,
+     * {@code clay} what is in their huts, {@code waiting} what they have dug, and {@code crew} who is there.
+     */
+    public record Outpost(int city, int faction, int id, Cargo.Good ware, int deposit, long x, long z, long clay, long most, boolean open, long waiting, List<Long> crew) {}
+
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
     public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
@@ -115,7 +121,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -148,16 +154,27 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (JsonElement e : o.getAsJsonArray("envoys")) {
             JsonObject t = e.getAsJsonObject();
             JsonArray from = t.getAsJsonArray("from"), end = t.getAsJsonArray("end");
-            List<Long> party = new ArrayList<>();
-            for (JsonElement s : t.getAsJsonArray("party")) party.add(Soldier.key(i(s.getAsJsonArray(), 0), i(s.getAsJsonArray(), 1)));
+            List<Long> party = people(t.getAsJsonArray("party"));
             JsonElement agreed = t.get("agreed");
             JsonObject load = t.getAsJsonObject("load");
             envoys.add(new Envoys(t.get("city").getAsInt(), t.get("faction").getAsInt(), t.get("to").getAsInt(), l(from, 0), l(from, 1), l(end, 0), l(end, 1),
                     t.get("left").getAsLong(), t.get("walk").getAsLong(), t.get("stay").getAsLong(), Trip.What.valueOf(t.get("what").getAsString().toUpperCase(java.util.Locale.ROOT)), agreed.isJsonNull() ? -1 : agreed.getAsBoolean() ? 1 : 0, cargo(load), t.get("letter").isJsonNull() ? null : t.getAsJsonObject("letter"), party));
         }
+        List<Outpost> outposts = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("outposts")) {
+            JsonObject p = e.getAsJsonObject();
+            outposts.add(new Outpost(p.get("city").getAsInt(), p.get("faction").getAsInt(), p.get("id").getAsInt(), Cargo.Good.of(p.get("ware").getAsString()), p.get("deposit").getAsInt(),
+                    p.get("x").getAsLong(), p.get("z").getAsLong(), p.get("clay").getAsLong(), p.get("most").getAsLong(), p.get("open").getAsBoolean(), p.get("waiting").getAsLong(), people(p.getAsJsonArray("crew"))));
+        }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, news);
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news);
+    }
+
+    private static List<Long> people(JsonArray all) {
+        List<Long> out = new ArrayList<>();
+        for (JsonElement s : all) out.add(Soldier.key(i(s.getAsJsonArray(), 0), i(s.getAsJsonArray(), 1)));
+        return out;
     }
 
     private static City city(JsonObject o) {

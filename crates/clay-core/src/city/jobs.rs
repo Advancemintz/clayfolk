@@ -63,13 +63,14 @@ impl City {
                 } else {
                     let h = &mut self.holdings[t];
                     h.outpost_reserved -= load;
-                    if h.active {
-                        h.outpost -= load;
-                        self.outposts += load;
-                        self.outposts_built += (load > 0 && h.outpost == 0) as u32;
-                    } else {
-                        self.stock += load;
-                    }
+                    // Someone may have finished it meanwhile.
+                    let used = if h.active { load.min(h.outpost) } else { 0 };
+                    h.outpost -= used;
+                    self.outposts += used;
+                    self.outposts_built += (used > 0 && h.outpost == 0) as u32;
+                    self.stock += load - used;
+                    let dep = h.dep;
+                    self.raise_post(dep, used);
                 }
             }
             Job::Renew => {
@@ -77,7 +78,8 @@ impl City {
                 self.totals.made += cfg.clay.renew_pieces;
                 self.consider_birth(cfg);
             }
-            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Aid | Job::Dead => {}
+            Job::Post => return self.post_due(cfg, i),
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Aid | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }
@@ -128,7 +130,7 @@ impl City {
         self.start(cfg, i, Job::Build, HOME, load, cfg.work.build_ticks)
     }
 
-    fn next_job(&mut self, cfg: &Config, i: usize) {
+    pub(super) fn next_job(&mut self, cfg: &Config, i: usize) {
         let day = cfg.world.day_ticks;
         if self.now % day >= cfg.world.work_ticks {
             // Sleep, then set out at slightly different times in the morning.

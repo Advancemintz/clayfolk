@@ -268,7 +268,7 @@ impl City {
         }
     }
 
-    fn keep(&mut self, l: Load) {
+    pub(super) fn keep(&mut self, l: Load) {
         match (l.good, l.good.rare()) {
             (_, Some(g)) => _ = self.goods.add(g, l.n),
             (Ware::Stone, _) => self.trade.stone += l.n,
@@ -396,6 +396,9 @@ impl City {
         if !self.has(i, generation) {
             return 0;
         }
+        if let Some(clay) = self.drop_loot(i) {
+            return clay;
+        }
         let Some(l) = self.bundle(i) else { return 0 };
         let trade = self.soldiers.job[i as usize] == Job::Trade;
         let t = &mut self.trade;
@@ -414,7 +417,7 @@ impl City {
     }
 
     /// Lost on the road, for good.
-    fn spill(&mut self, l: Load) {
+    pub(super) fn spill(&mut self, l: Load) {
         self.totals.ruins += l.clay();
     }
 

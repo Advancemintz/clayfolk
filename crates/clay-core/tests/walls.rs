@@ -46,6 +46,7 @@ fn walls_grow_with_the_city_and_reach_for_friends() {
 fn grown(seed: u64) -> bool {
     let mut w = world(seed);
     w.map.cfg.trade.reach = 0; // clay only
+    w.map.cfg.posts.least_pieces = i64::MAX;
     let (mut news, mut whole) = (Vec::new(), false);
     for day in 1..=300 {
         w.run_until(day * DAY);

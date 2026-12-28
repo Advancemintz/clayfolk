@@ -1,6 +1,6 @@
 //! The map, deposit claims, time steps and message delivery.
 use crate::city::campaign::{Reason, Report};
-use crate::city::{City, Event, Kind, Msg, letters, trade};
+use crate::city::{City, Event, Kind, Msg, letters, outpost, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -470,6 +470,11 @@ impl World {
                         self.post(from, self.now, Kind::Write { to, pos, topic });
                     }
                 }
+                Msg::Foray => {
+                    if let Some((whose, post, pos)) = outpost::best_prey(&self.cities, &self.map.cfg, from, None, self.now) {
+                        self.post(from, self.now, Kind::Prowl { whose, post, pos });
+                    }
+                }
                 Msg::Rally { to, at } => self.rally(to, from, at),
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
                 Msg::Stray { members, stock } => {
@@ -493,6 +498,25 @@ impl World {
     /// Cities that answer to this one.
     pub fn vassals(&self, of: u32) -> impl Iterator<Item = &City> {
         self.cities.iter().filter(move |c| c.overlord == Some(of))
+    }
+
+    /// The nearest clay nobody works, given to this city.
+    pub(crate) fn hand_over(&mut self, city: usize, reach: i64) -> bool {
+        let pos = self.cities[city].pos;
+        let mut best: Option<(i64, u32)> = None;
+        self.map.deposits_near(pos, reach, |d| {
+            let c = &self.claims[d as usize];
+            if c.owner == NOBODY && c.ground > 0 {
+                let near = (distance(pos, self.map.deposits[d as usize].pos), d);
+                best = Some(best.map_or(near, |b| b.min(near)));
+            }
+        });
+        let Some((_, dep)) = best else { return false };
+        let c = &mut self.claims[dep as usize];
+        c.owner = city as u32;
+        let ground = std::mem::take(&mut c.ground);
+        self.cities[city].take_over(&self.map, dep, ground);
+        true
     }
 
     pub(crate) fn unclaimed(&self, dep: u32) -> i64 {
