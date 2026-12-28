@@ -10,7 +10,6 @@ import dev.clayfolk.mini.MiniBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.Comparator;
 import java.util.EnumSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -233,10 +232,9 @@ public final class GateTests {
                 if (!m.isPassenger()) continue;
                 Critter k = Critter.of(m.getVehicle());
                 ridden.add(k);
-                // The ring is not quite round, so measure from the nearest piece of wall.
-                BlockPos wall = s.ring().columns.stream().map(Wall.Column::pos).min(Comparator.comparingDouble(c -> Vec3.atBottomCenterOf(c).distanceToSqr(m.position()))).orElseThrow();
-                double far = s.distanceTo(m.getX(), m.getZ()) - s.distanceTo(wall.getX() + 0.5, wall.getZ() + 0.5);
-                seen[3] |= k.crosses() && far < -1;
+                // The ring is not round, so what counts is how far the nearest piece of wall is.
+                double off = s.ring().columns.stream().mapToDouble(c -> Vec3.atBottomCenterOf(c.pos()).subtract(m.position()).horizontalDistance()).min().orElseThrow();
+                seen[3] |= k.crosses() && inside(s, m) && off > 1;
             }
             seen[1] |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty();
             if (on) return;

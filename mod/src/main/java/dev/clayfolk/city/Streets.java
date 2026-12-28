@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -169,36 +168,73 @@ public final class Streets {
     }
 
     private Lane find(int from, int to, double y0, double y1) {
-        record Node(int cell, int cost, int guess) {}
-        Map<Integer, Integer> best = new HashMap<>(), back = new HashMap<>();
-        PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> a.guess != b.guess ? Integer.compare(a.guess, b.guess) : Integer.compare(a.cell, b.cell));
-        best.put(from, 0);
-        open.add(new Node(from, 0, 0));
-        while (!open.isEmpty()) {
-            Node n = open.poll();
-            if (n.cost > best.get(n.cell)) continue;
-            if (n.cell == to) break;
-            int x = n.cell % wide, z = n.cell / wide;
+        int[] best = new int[cost.length], back = new int[cost.length];
+        Arrays.fill(best, Integer.MAX_VALUE);
+        int tx = to % wide, tz = to / wide;
+        Heap open = new Heap();
+        best[from] = 0;
+        back[from] = -1;
+        open.add(guess(from, tx, tz), from);
+        while (!open.empty()) {
+            long n = open.poll();
+            int cell = (int) n, sum = (int) (n >> 32) - guess(cell, tx, tz);
+            if (sum > best[cell]) continue;
+            if (cell == to) break;
+            int x = cell % wide, z = cell / wide;
             for (int[] d : SIDES) {
                 int nx = x + d[0], nz = z + d[1];
                 if (nx < 0 || nz < 0 || nx >= wide || nz >= deep) continue;
                 int c = nz * wide + nx;
                 if (cost[c] == 0 && c != to) continue;
-                int all = n.cost + Math.max(STREET, cost[c]);
-                if (all >= best.getOrDefault(c, Integer.MAX_VALUE)) continue;
-                best.put(c, all);
-                back.put(c, n.cell);
-                open.add(new Node(c, all, all + STREET * (Math.abs(to % wide - nx) + Math.abs(to / wide - nz))));
+                int all = sum + Math.max(STREET, cost[c]);
+                if (all >= best[c]) continue;
+                best[c] = all;
+                back[c] = cell;
+                open.add(all + guess(c, tx, tz), c);
             }
         }
-        if (!best.containsKey(to)) return null;
+        if (best[to] == Integer.MAX_VALUE) return null;
         List<Vec3> out = new ArrayList<>();
-        for (Integer c = to; c != null; c = back.get(c)) out.add(new Vec3(c % wide + x0 + 0.5, high[c] == Short.MIN_VALUE ? Double.NaN : high[c], c / wide + z0 + 0.5));
+        for (int c = to; c >= 0; c = back[c]) out.add(new Vec3(c % wide + x0 + 0.5, high[c] == Short.MIN_VALUE ? Double.NaN : high[c], c / wide + z0 + 0.5));
         java.util.Collections.reverse(out);
         out.set(0, new Vec3(out.getFirst().x, y0, out.getFirst().z));
         if (out.size() > 1) out.set(out.size() - 1, new Vec3(out.getLast().x, y1, out.getLast().z));
         level(out);
         return new Lane(this, out, 2);
+    }
+
+    private int guess(int cell, int tx, int tz) {
+        return STREET * (Math.abs(tx - cell % wide) + Math.abs(tz - cell / wide));
+    }
+
+    /** What to look at next, the cheapest first and then by cell. Plain numbers, as whole towns ask for their ways at once. */
+    private static final class Heap {
+        private long[] all = new long[256];
+        private int size;
+
+        boolean empty() {
+            return size == 0;
+        }
+
+        void add(int cost, int cell) {
+            if (size == all.length) all = Arrays.copyOf(all, size * 2);
+            long v = (long) cost << 32 | cell;
+            int i = size++;
+            for (int up; i > 0 && all[up = (i - 1) / 2] > v; i = up) all[i] = all[up];
+            all[i] = v;
+        }
+
+        long poll() {
+            long top = all[0], v = all[--size];
+            int i = 0;
+            for (int next; (next = 2 * i + 1) < size; i = next) {
+                if (next + 1 < size && all[next + 1] < all[next]) next++;
+                if (all[next] >= v) break;
+                all[i] = all[next];
+            }
+            all[i] = v;
+            return top;
+        }
     }
 
     /** Fills in heights nobody knows, between those next to them. */
