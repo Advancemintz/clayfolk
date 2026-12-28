@@ -110,11 +110,15 @@ public final class BrigadeTests {
                 level.setBlockAndUpdate(log[0].east(3), Blocks.NETHERRACK.defaultBlockState());
                 level.setBlockAndUpdate(log[0].east(3).above(), Blocks.FIRE.defaultBlockState());
             }
+            // They hide first from players they fear, and other tests have some near this camp too.
+            s.hiddenUntil = 0;
+            // Pots break now and then.
+            if (c.tools().whole().get(Tool.POT.ordinal()) == 0 && level.getGameTime() % 40 == 0) cities.offer(p, camp, new ItemStack(Tool.POT.item, 4));
             BlockPos fire = log[0].above();
             BucketLine line = cities.brigade().line(s.city);
             // It could go out by itself, but not before they are there.
             if (cities.brigade().saved(s.city) == 0) {
-                if (level.getBlockState(log[0]).isAir()) level.setBlockAndUpdate(log[0], Blocks.OAK_LOG.defaultBlockState()); // burnt
+                if (!level.getBlockState(log[0]).is(Blocks.OAK_LOG)) level.setBlockAndUpdate(log[0], Blocks.OAK_LOG.defaultBlockState()); // burnt, and there may be a street by now
                 if (!level.getBlockState(fire).is(Blocks.FIRE)) level.setBlockAndUpdate(fire, Blocks.FIRE.defaultBlockState());
                 return;
             }

@@ -140,6 +140,7 @@ public final class ClientFolk {
 
     private static void clear() {
         BigTools.clear();
+        Props.clear();
         CITIES.clear();
         MAPS.clear();
         envoys = List.of();
@@ -174,11 +175,16 @@ public final class ClientFolk {
             PICTURES.clear();
             BY_ID.clear();
             BigTools.clear();
+            Props.clear();
             shownIn = level;
         }
         TAKEN.replaceAll((k, t) -> t - 1);
         TAKEN.values().removeIf(t -> t <= 0);
         Set<Key> still = new HashSet<>();
+        List<Entity> passing = new java.util.ArrayList<>(level.players());
+        passing.removeIf(Entity::isSpectator);
+        for (Trip t : envoys) for (long who : t.party()) if (PICTURES.get(new Key(t.city(), who)) instanceof SoldierMob m) passing.add(m);
+        Moves.passing(passing);
         Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
         Map<Scene, Long> times = new java.util.IdentityHashMap<>();
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
@@ -213,6 +219,8 @@ public final class ClientFolk {
         }
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
         BigTools.tick(level, hands, times::get);
+        Moves.talk(PICTURES.values(), level.getGameTime());
+        Props.tick(level, player, level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of());
     }
 
     private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {
@@ -246,11 +254,15 @@ public final class ClientFolk {
         boolean stands = !Float.isNaN(p.face());
         m.pose(at.x, at.y, at.z, !stands);
         if (stands) m.face(p.face(), 0.4f);
+        m.act = p.act();
+        m.carries = p.carry() == Scene.Carry.CLAY || p.carry() == Scene.Carry.BRICK || p.carry() == Scene.Carry.ORE;
+        Moves.look(m);
         hold(m, EquipmentSlot.MAINHAND, switch (p.carry()) {
             case NONE -> null;
             case CLAY -> Items.CLAY_BALL;
             case BRICK -> Items.BRICK;
             case TOOL -> Items.STICK;
+            case BROOM -> Items.BRUSH;
             case TORCH -> Items.TORCH;
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
@@ -260,7 +272,7 @@ public final class ClientFolk {
         });
         if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, dev.clayfolk.city.Fine.shown(p.carry(), s), p.carry() == Scene.Carry.FULL_POT);
         else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
-        boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
+        boolean busy = p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
         return true;
     }

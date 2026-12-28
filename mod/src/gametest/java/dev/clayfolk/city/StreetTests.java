@@ -11,11 +11,11 @@ import net.minecraft.world.phys.Vec3;
 
 /** How people get about in a city. Nothing here needs the world or the core. */
 public final class StreetTests {
-    private static final BlockPos FIRE = new BlockPos(1000, 64, -500);
-    private static final long DAWN = 24_000 * 50;
+    static final BlockPos FIRE = new BlockPos(1000, 64, -500);
+    static final long DAWN = 24_000 * 50;
 
     /** A town with a ring of houses, a street to each door, and one still going up. */
-    private static Site town(int houses) {
+    static Site town(int houses) {
         Site s = WallTests.site(FIRE);
         for (int i = 0; i < houses; i++) {
             double a = Math.PI * 2 * i / Math.min(houses, 9), r = i < 9 ? 9 : 17;
@@ -37,7 +37,7 @@ public final class StreetTests {
         return s;
     }
 
-    private static Scene scene(Site s, Streets map, long hiddenFrom, long hiddenUntil) {
+    static Scene scene(Site s, Streets map, long hiddenFrom, long hiddenUntil) {
         List<Scene.Door> doors = s.buildings.stream().map(Site.Building::door).toList();
         List<Vec3> pit = new ArrayList<>();
         for (int i = 0; i <= 30; i++) pit.add(Vec3.atBottomCenterOf(FIRE.offset(i * 2, 0, i / 2)));
@@ -45,12 +45,12 @@ public final class StreetTests {
         return new Scene(1, 0, 2, FIRE, hiddenFrom, hiddenUntil, false, work, work, List.of(new Scene.Home(FIRE, Scene.Home.HERE, doors)), Map.of(0, new Route(pit, true, true)), null, 0, 0, Around.NOTHING, null, List.of()).on(map);
     }
 
-    private static double jump(Scene.Pose a, Scene.Pose b) {
+    static double jump(Scene.Pose a, Scene.Pose b) {
         return Math.hypot(a.x() - b.x(), a.z() - b.z());
     }
 
     /** Whether someone who is at home everywhere else is in a house. Doors are just outside. */
-    private static boolean inside(Streets map, Scene.Pose p) {
+    static boolean inside(Streets map, Scene.Pose p) {
         return map.houses.stream().anyMatch(h -> h.covers(p.x(), p.z(), -0.05));
     }
 
@@ -72,7 +72,12 @@ public final class StreetTests {
     public void nobodyLeapsOrWalksThroughHouses(GameTestHelper test) {
         Site s = town(16);
         Streets map = Streets.of(s);
-        Scene here = scene(s, map, 0, 0), there = scene(s, Streets.read(map.write()), 0, 0);
+        everyDay(test, map, scene(s, map, 0, 0), scene(s, Streets.read(map.write()), 0, 0));
+        test.succeed();
+    }
+
+    /** {@code there} is the same on a client. */
+    static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there) {
         int[] jobs = {Soldier.REST, Soldier.DIG, Soldier.HAUL, Soldier.BUILD, Soldier.SCOUT};
         int slept = 0, strolled = 0, turned = 0, street = 0, steps = 0;
         for (int i = 0; i < 100; i++) {
@@ -106,7 +111,7 @@ public final class StreetTests {
                     test.assertTrue(off > 0.8, i + " is in the fire, in job " + job + ": " + p);
                     if (off < 26) test.assertTrue(!inside(map, p), i + " is in a house, in job " + job + " after " + (now - from) + ": " + p);
                     if (job == Soldier.REST && off > 6) strolled++;
-                    if (p.act() == Scene.Act.WALK && job != Soldier.SCOUT && job != Soldier.DIG && job != Soldier.HAUL && off > 5) {
+                    if (p.act() == Scene.Act.WALK && job != Soldier.SCOUT && job != Soldier.DIG && job != Soldier.HAUL && off > 5 && (job != Soldier.BUILD || Math.hypot(p.x() - here.work().x, p.z() - here.work().z) > 5)) { // builders go around the house
                         steps++;
                         if (map.ways.stream().anyMatch(w -> w.stream().anyMatch(b -> Math.hypot(b.getX() + 0.5 - p.x(), b.getZ() + 0.5 - p.z()) < 1.1))) street++;
                     }
@@ -116,7 +121,6 @@ public final class StreetTests {
         Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", slept, strolled, turned, street, steps);
         test.assertTrue(slept > 10_000 && strolled > 1000 && turned > 200, "too little happened: " + slept + " " + strolled + " " + turned);
         test.assertTrue(street > steps * 0.95, "off the streets: " + street + " of " + steps);
-        test.succeed();
     }
 
     /** Those who stand somewhere have room, and those who meet pass each other. */
