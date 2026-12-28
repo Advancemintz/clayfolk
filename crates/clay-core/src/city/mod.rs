@@ -412,9 +412,9 @@ pub struct Totals {
     pub alliances: u32,
     /// Times it sent soldiers to an ally, and how many of them fell.
     #[serde(default)]
-    pub aid: u32,
+    pub rescues: u32,
     #[serde(default)]
-    pub aid_fallen: u32,
+    pub rescuers_fallen: u32,
 }
 
 #[derive(Serialize, Deserialize)]

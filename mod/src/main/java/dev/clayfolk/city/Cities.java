@@ -801,7 +801,7 @@ public final class Cities {
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
             case "allied" -> near(s, 128, Component.translatable("message.clayfolk.allied", s.name(), name(n.get("with").getAsInt())));
             case "alliance_over" -> near(s, 128, Component.translatable("message.clayfolk.alliance_over", s.name(), name(n.get("with").getAsInt())));
-            case "aid" -> near(s, 128, Component.translatable("message.clayfolk.aid", s.name(), n.get("people").getAsInt(), name(n.get("to").getAsInt())));
+            case "rescue" -> near(s, 128, Component.translatable("message.clayfolk.rescue", s.name(), n.get("people").getAsInt(), name(n.get("to").getAsInt())));
             case "helped" -> near(s, 128, Component.translatable("message.clayfolk.helped", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
@@ -1576,7 +1576,7 @@ public final class Cities {
 
     /** For trying things out: that ally sends soldiers to the nearest camp. */
     public boolean help(ServerPlayer p) {
-        return deal(p, "aid", "to", "from");
+        return deal(p, "rescue", "to", "from");
     }
 
     /** A fight on the road, for whoever is near enough to see it, and news for those at the caravan's home. */

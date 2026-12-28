@@ -91,8 +91,8 @@ impl City {
         self.at(trip.left + walk, Kind::Aid { left: trip.left });
         self.at(trip.home_at(), Kind::Aid { left: trip.left });
         self.see_home(&trip);
-        self.totals.aid += 1;
-        self.news.push(News::Aid { city: self.id, to, against, people: trip.party.len() as i64 });
+        self.totals.rescues += 1;
+        self.news.push(News::Rescue { city: self.id, to, against, people: trip.party.len() as i64 });
         self.aid.sent = Some(Sent { trip, against, there: false });
     }
 
@@ -154,7 +154,7 @@ impl City {
         for _ in 0..fallen {
             if let Some((i, _)) = s.trip.party.pop() {
                 self.remove_soldier(i as usize);
-                self.totals.aid_fallen += 1;
+                self.totals.rescuers_fallen += 1;
                 self.totals.fallen += cfg.clay.soldier_pieces - cfg.clay.fallen_pieces;
                 self.stock += cfg.clay.fallen_pieces;
             }

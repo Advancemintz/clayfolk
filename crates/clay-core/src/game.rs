@@ -38,7 +38,7 @@ pub enum Act {
     /// For trying things out: the same, but they become allies.
     Ally { a: u32, b: u32 },
     /// For trying things out: one city sends soldiers to stand by another, as an ally with people enough would.
-    Aid { from: u32, to: u32 },
+    Rescue { from: u32, to: u32 },
     /// For trying things out: one city sends envoys to a rival.
     Envoys { from: u32, to: u32 },
     /// For trying things out: one city sends a caravan to another, even without a truce.
@@ -402,7 +402,7 @@ impl World {
                     self.deliver();
                 }
             }
-            Act::Aid { from, to } => {
+            Act::Rescue { from, to } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 if a != b {
                     let few = (self.map.cfg.alliances.min_people - self.cities[a].at_hand()).clamp(0, 50);

@@ -36,7 +36,7 @@ pub enum News {
     Allied { city: u32, with: u32 },
     AllianceOver { city: u32, with: u32 },
     /// Sent soldiers to an ally whom `against` marches on.
-    Aid { city: u32, to: u32, against: u32, people: i64 },
+    Rescue { city: u32, to: u32, against: u32, people: i64 },
     /// Soldiers of an ally have come to stand by this city.
     Helped { city: u32, from: u32, people: i64 },
     /// This city went to war on someone it had a truce with.
