@@ -316,8 +316,18 @@ final class Bridges {
 
     /** Where someone who looks out from this home can stroll to: over up to three bridges. Empty if there is none. */
     static List<Vec3> stroll(Site site, Site.Building home) {
+        if (!TreeHome.is(home.plan)) return List.of();
+        // This is asked for all the time, and hardly ever changes.
+        int now = site.buildings.size() << 10;
+        for (Site.Building b : site.buildings) if (is(b.plan) && b.finished()) now++;
+        if (now != site.strollsFor) site.strolls.clear();
+        site.strollsFor = now;
+        return site.strolls.computeIfAbsent(home, h -> walk(site, h));
+    }
+
+    private static List<Vec3> walk(Site site, Site.Building home) {
         List<Vec3> out = new ArrayList<>();
-        if (!TreeHome.is(home.plan) || TreeHome.of(home.plan).gates().isEmpty()) return out;
+        if (TreeHome.of(home.plan).gates().isEmpty()) return out;
         Set<Site.Building> been = new HashSet<>(Set.of(home));
         Site.Building at = home;
         for (int i = 0; i < 3; i++) {

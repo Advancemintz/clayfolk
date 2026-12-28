@@ -172,7 +172,10 @@ public final class BridgeTests {
                 check(test, level, over, "the way from " + b.plan);
                 crossed++;
             }
-            test.assertTrue(crossed >= made + 1 || crossed >= 2, "nobody can cross");
+            test.assertTrue(crossed > made, "only " + crossed + " can cross " + made + " bridges");
+            long t = System.nanoTime();
+            for (int i = 0; i < 1000; i++) for (Site.Building b : s.buildings) Bridges.stroll(s, b);
+            Clayfolk.LOG.info("Bridges: {} ms to know where a city strolls", (System.nanoTime() - t) / 1e9);
             for (var e : before.entrySet()) {
                 BlockState now = level.getBlockState(e.getKey());
                 test.assertTrue(now.getBlock() == e.getValue().getBlock() || Trees.leaf(e.getValue()) || e.getValue().canBeReplaced(), e + " became " + now);

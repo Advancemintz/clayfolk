@@ -159,6 +159,9 @@ public final class Site {
     int looked, loose;
     /** How many homes in trees there were when no two were left to join. */
     int bridged;
+    /** Where people stroll to from each home in a tree, and for how many buildings and finished bridges that was worked out. */
+    final Map<Building, List<net.minecraft.world.phys.Vec3>> strolls = new java.util.IdentityHashMap<>();
+    int strollsFor;
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     long statueAfter;
