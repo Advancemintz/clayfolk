@@ -83,14 +83,14 @@ public final class Hunts {
             boolean fair = fair(level, p);
             if (m == null) {
                 // Whoever leaves the game or makes up with them before then is spared for now.
-                if (!fair || !hates(why.city, p) || late()) return false;
+                if (!fair || !hates(why.city, p) || late(level)) return false;
                 if (warn == WARNING || warn == 1200) sound(level, p, warn == WARNING);
                 if (--warn > 0) return true;
                 return come(level, p);
             }
             if (m.isRemoved() || !m.isAlive()) return false;
             if (leaving >= 0) return leave(level);
-            if (!fair || late() || m.getHealth() * 4 < m.getMaxHealth() || m.distanceTo(p) > AWAY || chase.slow > PATIENCE) {
+            if (!fair || late(level) || m.getHealth() * 4 < m.getMaxHealth() || m.distanceTo(p) > AWAY || chase.slow > PATIENCE) {
                 if (p != null && !p.hasDisconnected()) p.sendOverlayMessage(Component.translatable("message.clayfolk.hunt.over", name()));
                 stop(level);
                 leaving = 0;
@@ -232,7 +232,7 @@ public final class Hunts {
                 cities.changed();
             }
         }
-        long clock = cities.clock(), time = Math.floorMod(clock, DAY);
+        long clock = cities.clock(), time = time(level);
         if (grudges.removeIf(g -> {
             CoreView.City c = cities.view().cities().get(g.city);
             boolean gone = cities.view().all().size() <= g.city || !cities.view().all().get(g.city).alive();
@@ -282,8 +282,13 @@ public final class Hunts {
         return r.trust() <= HATED;
     }
 
-    private boolean late() {
-        long time = Math.floorMod(cities.clock(), DAY);
+    /** By the sun, which is not the clock the cities go by. */
+    private static long time(ServerLevel level) {
+        return Math.floorMod(level.getDefaultClockTime(), DAY);
+    }
+
+    private static boolean late(ServerLevel level) {
+        long time = time(level);
         return time >= DAWN || time < DUSK - 500;
     }
 

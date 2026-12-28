@@ -32,7 +32,8 @@ public final class TradeClientTest implements FabricClientGameTest {
             }
             server.runCommand("clayfolk skip 6"); // a new camp cannot spare anyone
             game.waitTicks(20);
-            server.runOnServer(s -> Clayfolk.cities().seen().all().stream().filter(b -> b.alive()).forEach(b -> Clayfolk.cities().join(b.id(), 25)));
+            // Only those who go. More people at the other end would build with what they are to pay with.
+            server.runOnServer(s -> Clayfolk.cities().join(Clayfolk.cities().places().getFirst().city, 25));
             BlockPos camp = server.computeOnServer(s -> Clayfolk.cities().places().getFirst().center);
             server.runCommand("execute as @p at @s run clayfolk caravan");
             await(game, world, Trip.What.CARAVAN, "caravan-out");
@@ -44,6 +45,10 @@ public final class TradeClientTest implements FabricClientGameTest {
             server.runOnServer(s -> Clayfolk.cities().skipTo(t.left() + 2 * t.walk() + t.stay() + 200));
 
             // The next one is not so lucky, or has to fight for it.
+            server.runOnServer(s -> {
+                int first = Clayfolk.cities().places().getFirst().city;
+                Clayfolk.cities().seen().all().stream().filter(b -> b.alive() && b.id() != first).forEach(b -> Clayfolk.cities().join(b.id(), 25));
+            });
             server.runCommand("tp @a " + camp.getX() + " 90 " + camp.getZ());
             game.waitTicks(20);
             server.runCommand("execute as @p at @s run clayfolk caravan");
