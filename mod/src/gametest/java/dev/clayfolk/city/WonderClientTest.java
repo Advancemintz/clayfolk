@@ -64,6 +64,7 @@ public final class WonderClientTest implements FabricClientGameTest {
             Site.Building b = server.computeOnServer(s -> Wonders.of(site));
             game.waitTicks(60);
             look(game, world, b, 2.6, 1.2, "wonder-city");
+            Play.found(game, server, "wonder." + t.kind().id());
             if (t.kind() == Marvel.LIGHTHOUSE) {
                 server.runCommand("time set 18000");
                 look(game, world, b, 3, 0.8, "wonder-night");

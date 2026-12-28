@@ -161,4 +161,17 @@ public abstract class Play implements FabricClientGameTest {
     static void check(boolean ok, String problem) {
         if (!ok) throw new AssertionError(problem);
     }
+
+    /** Fails unless whoever is looking notices all of these soon. Spectators never do, so they are in creative mode for as long as it takes. */
+    public static void found(ClientGameTestContext game, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server, String... what) {
+        boolean ghost = server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().isSpectator());
+        if (ghost) server.runCommand("gamemode creative @a");
+        for (String w : what) {
+            for (int i = 0; !server.computeOnServer(s -> dev.clayfolk.folk.Found.has(s.getPlayerList().getPlayers().getFirst(), w)); i++) {
+                if (i > 12) throw new AssertionError("not noticed: " + w);
+                game.waitTicks(5);
+            }
+        }
+        if (ghost) server.runCommand("gamemode spectator @a");
+    }
 }
