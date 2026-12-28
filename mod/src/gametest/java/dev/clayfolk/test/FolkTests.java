@@ -130,4 +130,17 @@ public final class FolkTests {
         m.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(), 100);
         test.succeedWhen(() -> test.assertTrue(c.isRemoved() && !m.isAlive(), "the chicken stayed"));
     }
+
+    /** Every dye has one faction, and they can be told apart from each other and from strays. */
+    @GameTest
+    public void noTwoFactionsLookAlike(GameTestHelper test) {
+        Faction[] all = Faction.values();
+        test.assertTrue(java.util.Arrays.stream(all).map(f -> f.dye).distinct().count() == net.minecraft.world.item.DyeColor.VALUES.size(), "not every dye once");
+        for (int a = -1; a < all.length; a++) for (int b = a + 1; b < all.length; b++) {
+            int x = a < 0 ? Faction.STRAY_COLOR : all[a].color, y = all[b].color, far = 0;
+            for (int shift = 0; shift < 24; shift += 8) far += Math.abs((x >> shift & 255) - (y >> shift & 255));
+            test.assertTrue(far > 40, a + " and " + b + " look alike");
+        }
+        test.succeed();
+    }
 }

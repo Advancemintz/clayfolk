@@ -69,9 +69,9 @@ public final class Site {
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
         }
 
-        /** Drawings and statues, which cost the city no clay, and a wonder, which is paid for by itself. */
+        /** Drawings, statues and bridges between trees, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || wonder();
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || wonder();
         }
 
         boolean wonder() {
@@ -149,6 +149,9 @@ public final class Site {
     long hiddenFrom, hiddenUntil;
     final Map<Integer, Route> routes = new HashMap<>();
     boolean raining;
+    /** What people know of the city, and when it was last drawn. */
+    private Streets map;
+    private long drawn;
     /** Raiders are at the wall, so nobody works on it. */
     boolean siege;
     /** Something other than people that a gate opens for. */
@@ -157,6 +160,11 @@ public final class Site {
     int paved;
     /** The building looked over last, and gaps too small to be worth a piece of clay. */
     int looked, loose;
+    /** How many homes in trees there were when no two were left to join. */
+    int bridged;
+    /** Where people stroll to from each home in a tree, and for how many buildings and which whole bridges that was worked out. */
+    final Map<Building, List<net.minecraft.world.phys.Vec3>> strolls = new java.util.IdentityHashMap<>();
+    List<Object> strollsFor = List.of();
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     long statueAfter;
@@ -199,6 +207,15 @@ public final class Site {
 
     public int piecesUp() {
         return buildings.stream().filter(b -> !b.art()).mapToInt(b -> b.done - b.gaps.size()).sum();
+    }
+
+    /** The streets and houses as they were a moment ago. It stays the same one until something has changed. */
+    Streets map(long now) {
+        if (map != null && Math.abs(now - drawn) < 40) return map;
+        Streets fresh = Streets.of(this);
+        if (map == null || !map.same(fresh)) map = fresh;
+        drawn = now;
+        return map;
     }
 
     /** Pieces that raiders have yet to knock out. */

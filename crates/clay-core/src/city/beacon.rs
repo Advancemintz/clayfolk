@@ -63,7 +63,7 @@ impl City {
         self.send_at(self.now, to, Kind::Paid(Paid { from: self.id, load }));
     }
 
-    pub(super) fn paid(&mut self, p: Paid) {
+    pub(super) fn toll_paid(&mut self, p: Paid) {
         if self.collapsed_at.is_some() {
             return self.spill(p.load);
         }

@@ -93,6 +93,19 @@ public final class AvatarClientTest extends Play {
         return r == null ? 0 : r.trust();
     }
 
+    /** Lets more days go by if need be: a lost raid sets the statue back by three, and the avatar may be away on a raid. */
+    private void later(java.util.function.BooleanSupplier ready, String what) {
+        for (int day = 0; day < 15; day++) {
+            for (int i = 0; i < 600; i += 10) {
+                if (ready.getAsBoolean()) return;
+                game.waitTicks(10);
+            }
+            Clayfolk.LOG.info("Audit wait: {}, {} days late. Statue {} pieces, {}, giants at home {}, march {}", what, day, statue() == null ? "no" : statue().done, view().gems(), view().golems(), view().march());
+            run("clayfolk skip 1");
+        }
+        throw new AssertionError("never happened: " + what);
+    }
+
     private Site.Building statue() {
         return cities(x -> site.buildings.stream().filter(b -> b.plan.equals("avatar")).findFirst().orElse(null));
     }
@@ -103,11 +116,11 @@ public final class AvatarClientTest extends Play {
         waitFor(1000, () -> statue() != null, "the statue was begun");
         check(view().gems().like().equals(server(ServerPlayer::getStringUUID)), "it is not like the player");
         run("clayfolk skip 6");
-        waitFor(1000, () -> statue().done > 32, "half the statue went up");
+        later(() -> statue().done > 32, "half the statue went up");
         BlockPos b = statue().corner;
         shot(b, "avatar-1-half");
         run("clayfolk skip 4");
-        waitFor(1000, () -> statue().done > 54, "most of the statue went up");
+        later(() -> statue().done > 54, "most of the statue went up");
         shot(b, "avatar-2-statue");
         world.getServer().runOnServer(s -> Clayfolk.cities().showCard(s.getPlayerList().getPlayers().getFirst(), site.center));
         game.waitTicks(10);
@@ -136,7 +149,7 @@ public final class AvatarClientTest extends Play {
         run("gamemode survival @a");
         run("effect give @a resistance 600 4 true");
         run("clayfolk skip 3");
-        waitFor(600, () -> avatar() != null, "it stood up");
+        later(() -> avatar() != null, "it stood up");
         GolemMob m = avatar();
         waitFor(200, () -> statue() == null, "the statue was gone");
         check(m.getLike().equals(server(ServerPlayer::getStringUUID)) && m.getMaxHealth() == 160, "it is not the one they made");

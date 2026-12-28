@@ -20,6 +20,7 @@ public final class Packets {
 
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().registerLarge(City.TYPE, City.CODEC, LARGEST);
+        PayloadTypeRegistry.clientboundPlay().registerLarge(Map.TYPE, Map.CODEC, LARGEST);
         PayloadTypeRegistry.clientboundPlay().registerLarge(Envoys.TYPE, Envoys.CODEC, LARGEST);
         PayloadTypeRegistry.clientboundPlay().register(Gone.TYPE, Gone.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Card.TYPE, Card.CODEC);
@@ -39,6 +40,20 @@ public final class Packets {
 
         @Override
         public Type<City> type() {
+            return TYPE;
+        }
+    }
+
+    /** The streets and houses of a city, as written by {@link dev.clayfolk.city.Streets}. Only sent when they have changed, before the orders that go with it. */
+    public record Map(int city, byte[] body) implements CustomPacketPayload {
+        public static final Type<Map> TYPE = new Type<>(MiniContent.id("map"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Map> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.city);
+            b.writeByteArray(p.body);
+        }, b -> new Map(b.readVarInt(), b.readByteArray(LARGEST)));
+
+        @Override
+        public Type<Map> type() {
             return TYPE;
         }
     }

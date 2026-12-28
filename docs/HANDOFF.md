@@ -227,10 +227,11 @@ Camps and settlements move easily. Villages move only as a last resort. Towns st
 
 How each one treats players is in section 14. Favorite mounts are in section 21.
 
-- **Brick:** defensive builders, blast walls against Fusers
-- **Terracotta:** desert traders
-- **Mud:** swamp raiders who love Fusers
-- **Porcelain:** wealthy, fragile, diplomatic, refuses Fusers
+**[User]** One faction for each Minecraft dye. New camps get different colours, and a group crafted in a new colour starts a new faction.
+
+**Built:** 16 factions in `[[factions]]` of `config/balance.toml`, each with its own nature. The order never changes, because saves hold the number. The first four are the old ones: red (Brick, defensive), orange (Terracotta, traders), brown (Mud, raiders), white (Porcelain, diplomats). `config::style` (the number modulo 4) says which of the four building styles, mixes of weapons, wonders and favourite animals a faction has. `kin_percent` is how many new camps take the colour of the nearest city. In the mod, `Faction.java` has the dyes.
+
+Where this document names Brick, Terracotta, Mud or Porcelain, read it as one of these four styles.
 
 They can ally, trade, fight over clay, split in civil wars and leave ruins. First jobs: gatherer, hauler, builder. Later: scout, guard, farmer.
 
@@ -378,13 +379,15 @@ A village is a nuisance. A town is a threat to a careless player. A city with go
 
 **[User]** Rivals may make truces, and only then share a road. There should still be more war between cities, not less. The rest is **[Proposed]**.
 
-**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys (see below). Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 12 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
+**Built: truces.** `city/truce.rs` in the core. A city remembers rivals it fought, or that wanted the same clay. Now and then it sends one of them envoys (see below). Each side is as ready to talk as its faction is slow to raid (100 less `raid_percent`), and more so when worn down. During a truce neither raids the other. It lasts 9 days unless renewed. A city with no clay of its own may break one to take a partner's clay, and is not believed again for 40 days. Numbers have defaults in `config.rs` (`Diplomacy`) until `[diplomacy]` is added to `balance.toml`. Truces cost about 5% of all raids (227 to 215 a world over 200 days), so there is still plenty of war.
 
 **Built: envoys you can see.** Two soldiers leave their work (`Job::Envoy`) and walk to the rival, stay for `talk_ticks`, and walk home. `Mission` in `city/truce.rs` holds the trip and who is on it. The rival hears of them only if one arrives, and the answer counts at home only once one is back, so killing both stops it. A rival who said yes is told that it is off when they should have been home (`Lapsed`), and raiders who set out after a truce was agreed are fought and not sent home (`turns_back`). A city sends nobody with fewer than 6 people, while raiding or moving, or while others are away, and does not raid a city its envoys are visiting. Older saves load.
 
 In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way in legs of 24 blocks, only near players and at most 1 ms a tick, and takes over finished legs of a `Highway`. `Trip` works out where each one is, on the server and on every client, as `Scene` does for soldiers in a city, so movement is never sent. They are pictures: a hit or an empty hand goes through `Cities.touch`. `/clayfolk envoys` tries it out.
 
-**Not built:** trade between cities, tribute, lasting alliances, civil wars, letters and rumors, and players carrying messages.
+**Built in 0.15.0: alliances and tribute.** `city/alliance.rs` and `city/tribute.rs` in the core, `[alliances]` and `[tribute]` in the balance file. A truce renewed twice is an alliance. When an army marches openly, `Msg::Rally` asks the allies, who send people if they can be there in time. A city whose scouts see a much stronger rival prepare may send envoys with clay (`Mission.gift`).
+
+**Not built:** civil wars and rumors.
 
 ## 14d. Trade, letters and wonders
 
@@ -411,10 +414,15 @@ The rules are in `city/campaign.rs`, the fighting in `city/war.rs`, the numbers 
 
 ## 14f. Outposts
 
-The rules are in `city/outpost.rs` and `[posts]`, the world side in `Outposts.java`. Those who live there have `Job::Post`, raiders `Job::Foray`, and everyone away from home is covered by `AWAY`. A city finishes its wonder before it opens another district, or some wonders would never get done.
+The rules are in `city/outpost.rs` and `[posts]`, the world side in `Outposts.java`. Those who live there have `Job::Post`, raiders `Job::Foray`, and everyone away from home is covered by `AWAY`. A half-built wonder holds up the next district, but only for twice as long as it should take. `city/supply.rs` and `[supply]` are the caravans to outposts and to friends in need, which use the same fight on the road as trade caravans.
 
 ## 14g. Tiny tools
 `city/tools.rs` in the core, `Tool.java` and `Rack.java` in the mod, and `[tools]` in `config/balance.toml`. A tool is one ball of clay. People borrow one when a job starts and put it back when it ends, so nothing moves when there is none. Whoever makes one is a builder whose target number comes just after the wall's. With tools, 60 worlds of 400 days had 4.2 great cities each instead of 3.7.
+
+- **Players' tools:** `city/gear.rs`, `Loans.java`, `BigTools.java`, `[gear]`. One of each kind, carried by four.
+- **Mines:** `city/mine.rs`, `[mines]`. Flint, copper and iron, and the smith.
+- **Bucket lines:** `city/callup.rs`, `Brigade.java`, `BucketLine.java`. `Act::Call` keeps people at home for a while.
+- `Placed.java` remembers which blocks players place, from 0.15.0 on. `Placed.near` also counts beds, chests, torches and the like as built.
 
 ## 15. Walls
 
@@ -489,7 +497,7 @@ Choices Claude made while building stages 4 to 8:
 - Staying crouched lets a player get close without a panic. Crouching twice quickly is a greeting.
 - A companion comes from a volunteer or a naked stray. A snatched soldier also works but costs trust.
 - A city's theory about a player appears as a large drawing in the village.
-- Chickens carry patrols from village size up. Players cannot tame mounts yet.
+- Chickens carried patrols from village size up. Since 0.15.0 there are nine animals, see section 21.
 - Broken homes are mended from the camp's own clay (`Repair.java` in the mod, `damage` in the core), and won raids wreck homes. The user asked for this and for faster towns and wars, so camps look 60 to 90 days ahead for clay instead of 100 to 150, rest 3 days between raids, and villages start wars without needing clay.
 
 The first version is one small story: *you find a camp, they notice you, and what you do changes how they treat you.*
@@ -599,6 +607,8 @@ Each message is one small server event. The client draws signs and plays sounds.
 - Mud hunts them for trophies, Terracotta pays players to remove them, Brick walls them out, Porcelain befriends them.
 
 ### Mounts
+**Built in 0.15.0:** `city/animals.rs` and `[animals]` in the core, `Riders.java` in the mod. All nine below, but without names, special moves, trade in animals or underwater digging.
+
 **[User]** Clay people ride tamed small creatures. Any city can tame anything, and factions are better with their favorites. The details are **[Proposed]**.
 
 | Mount | Good at | Drawback |

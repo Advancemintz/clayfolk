@@ -52,7 +52,7 @@ worn_percent = 30            # more ready when short of clay or just beaten
 ask_percent = 10             # of that, the chance a day to send envoys
 wait_days = 6                # between envoys to the same city
 talk_ticks = 600             # how long envoys stay
-truce_days = 12
+truce_days = 9
 renew_days = 4               # before the end, they may ask again
 memory_days = 15             # a quarrel is forgotten after this
 wary_days = 40               # to trust someone who broke a truce
@@ -126,7 +126,7 @@ bold_ratio = 2               # attack only cities up to this many times their si
 attack = 70
 founders = 4                 # needed to start a camp
 found_percent = 50
-kin_percent = 33             # new camps in the colour of the city nearest to them
+kin_percent = 25             # new camps in the colour of the city nearest to them
 
 [giants]                     # how cities treat players
 alarm_ticks = 400            # everyone hides this long at a first meeting
@@ -568,3 +568,42 @@ capture_percent = 50                           # of the stable goes to raiders w
 dig_percent = [0, 0, 0, 0, 0, 0, 0, 5, 4]      # faster digging, for each
 most_dig_percent = 20
 pike_stops_percent = 200                       # of what riders are worth, against nothing but pikes
+
+# Rivals who keep renewing a truce become allies, and allies come to help.
+[alliances]
+renewals = 2        # of a truce, until it becomes an alliance
+keep_percent = 800  # of the usual chance to send envoys, to renew one that held
+days = 60           # that one lasts, and it can be renewed like a truce
+reach = 1500        # blocks they will walk to help
+min_people = 15     # at home, before a city can spare anyone
+aid_percent = 20    # of its people go
+most = 12           # at once
+
+# Clay that a weak city brings a stronger one, so that it stays at home.
+[tribute]
+fear_percent = 250  # stronger than this, next to those at home, and they think of paying
+offer_percent = 3   # of the times such a city's scouts are seen, with a pride of 100
+stock_percent = 40  # of their clay, at most
+raider_pieces = 12  # for each of the others' raiders is a full price
+least_percent = 25  # of that, or they do not try
+
+# Walls by night, signal fires and tolls.
+[living]
+warn_ticks = 3000    # before an army arrives
+hop_ticks = 60       # from one city to the next
+burn_ticks = 1200    # after it was to arrive
+ready_ticks = 24000  # that a warned city stays on guard
+ready_percent = 15   # better at defending while it does
+toll_percent = 10    # of the load of a rival's caravan, or 0 for none
+
+# What cities tell each other about players and rivals.
+[rumors]
+hops = 4            # from city to city, before nobody passes it on
+most = 8            # that a city remembers
+forget_days = 12
+grow_percent = 40   # each time it is told
+twist_percent = 10  # to get it the wrong way round, if they were not there themselves
+trust_each = 2      # for each bit of it, up to 20 bits
+trust_most = 25     # that hearsay is worth, for or against someone they never met
+calm_trust = 10     # with this much they do not hide at first sight
+warned_percent = 50 # as ready for peace, with a rival their friends warned them about

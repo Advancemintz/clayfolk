@@ -349,7 +349,7 @@ impl City {
     }
 
     /// Everyone who is neither away already nor shut in somewhere.
-    pub(super) fn at_hand(&self) -> i64 {
+    pub(crate) fn at_hand(&self) -> i64 {
         self.pop - AWAY.iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
     }
 
@@ -381,6 +381,10 @@ impl City {
 
     /// Whoever a soldier walks with, and what each of them carries.
     fn bundle(&self, i: u32) -> Option<Load> {
+        if let (Job::Envoy, Some(m)) = (self.soldiers.job[i as usize], &self.mission) {
+            let n = m.party.iter().filter(|p| self.has(p.0, p.1) && self.soldiers.job[p.0 as usize] == Job::Envoy).count() as i64;
+            return Some(Load { good: Ware::Clay, n: (m.gift + n - 1) / n.max(1) });
+        }
         let (w, job) = match self.soldiers.job[i as usize] {
             Job::Trade => (&self.trade.caravan.as_ref()?.trip, Job::Trade),
             Job::Rob => (&self.trade.ambush.as_ref()?.trip, Job::Rob),
@@ -400,6 +404,10 @@ impl City {
             return clay;
         }
         let Some(l) = self.bundle(i) else { return 0 };
+        if let (Job::Envoy, Some(m)) = (self.soldiers.job[i as usize], &mut self.mission) {
+            m.gift -= l.n;
+            return l.clay();
+        }
         let trade = self.soldiers.job[i as usize] == Job::Trade;
         let t = &mut self.trade;
         let w = if trade { &mut t.caravan.as_mut().unwrap().trip } else { &mut t.ambush.as_mut().unwrap().trip };
@@ -458,6 +466,7 @@ impl City {
                 let offer = Offer { give, want: c.want };
                 self.send_at(self.now, c.trip.to, Kind::Market(Box::new(Market { from: self.id, left, offer })));
             }
+            self.gossip(c.trip.to);
             self.trade.caravan = Some(c);
             return;
         }

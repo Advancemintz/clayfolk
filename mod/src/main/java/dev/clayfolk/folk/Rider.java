@@ -25,6 +25,10 @@ public record Rider(String name, int faction, int city, int health) {
         return NAMES[Math.floorMod(n, NAMES.length)];
     }
 
+    public Rider withFaction(int f) {
+        return new Rider(name, f, city, health);
+    }
+
     public Rider withHealth(int h) {
         return new Rider(name, faction, city, Math.clamp(h, 0, MAX_HEALTH));
     }

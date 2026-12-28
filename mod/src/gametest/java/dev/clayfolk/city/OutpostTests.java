@@ -174,6 +174,7 @@ public final class OutpostTests {
         int[] city = {-1};
         // Another test may give the same camp one more, so it is about the first of them.
         Vec3[] spot = {null};
+        boolean[] went = {false};
         Set<Long> hit = new HashSet<>();
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
@@ -187,7 +188,9 @@ public final class OutpostTests {
             if (spot[0] == null) spot[0] = cities.seen().outposts().stream().filter(o -> o.city() == city[0] && o.open()).findFirst().map(o -> cities.place(o.x(), o.z())).orElse(null);
             if (spot[0] == null) return;
             Vec3 at = spot[0];
-            if (Math.hypot(p.getX() - at.x, p.getZ() - at.z) > 60) {
+            // Even if it is near, as nothing goes up until someone is really close.
+            if (!went[0] || Math.hypot(p.getX() - at.x, p.getZ() - at.z) > 60) {
+                went[0] = true;
                 WallTests.country(test, (int) at.x, (int) at.z, 60);
                 p.teleportTo(at.x, Ground.top(p.level(), (int) at.x, (int) at.z) + 1, at.z);
             }

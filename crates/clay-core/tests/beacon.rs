@@ -186,6 +186,6 @@ fn where_ways_cross() {
 #[test]
 fn a_toll_leaves_something() {
     let text = include_str!("../../../config/balance.toml");
-    let with = |n: i64| Config::parse(&format!("{text}\n[living]\nwarn_ticks = 3000\nhop_ticks = 60\nburn_ticks = 1200\nready_ticks = 24000\nready_percent = 15\ntoll_percent = {n}\n"));
+    let with = |n: i64| Config::parse(&text.replace("toll_percent = 10 ", &format!("toll_percent = {n} ")));
     assert!(with(10).is_ok() && with(0).is_ok() && with(100).is_err());
 }

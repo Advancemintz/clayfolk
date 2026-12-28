@@ -1,41 +1,9 @@
 {
 	"model": {
-		"type": "minecraft:select",
-		"property": "minecraft:custom_model_data",
-		"index": 0,
-		"cases": [
-			{
-				"when": "brick",
-				"model": {
-					"type": "minecraft:model",
-					"model": "clayfolk:item/companion_brick"
-				}
-			},
-			{
-				"when": "terracotta",
-				"model": {
-					"type": "minecraft:model",
-					"model": "clayfolk:item/companion_terracotta"
-				}
-			},
-			{
-				"when": "mud",
-				"model": {
-					"type": "minecraft:model",
-					"model": "clayfolk:item/companion_mud"
-				}
-			},
-			{
-				"when": "porcelain",
-				"model": {
-					"type": "minecraft:model",
-					"model": "clayfolk:item/companion_porcelain"
-				}
-			}
-		],
-		"fallback": {
-			"type": "minecraft:model",
-			"model": "clayfolk:item/companion_stray"
+		"type": "minecraft:special",
+		"base": "clayfolk:item/companion",
+		"model": {
+			"type": "clayfolk:person"
 		}
 	}
 }
