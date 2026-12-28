@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -77,7 +77,14 @@ pub enum Act {
     /// People leave their work at home for a moment, until there are this many.
     Call { city: u32, count: usize, ticks: u64 },
     /// Tools of theirs that someone brought them.
-    Tools { city: u32, tool: Tool, count: i64 },
+    Tools {
+        city: u32, tool: Tool, count: i64,
+        /// 0 for clay, and 1 to 3 for flint, copper and iron.
+        #[serde(default)]
+        grade: usize,
+    },
+    /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
+    Sink { city: u32, depth: i64 },
     /// For trying things out: a city starts on its wonder, or has it at once.
     Wonder { city: u32, whole: bool },
     /// Somebody broke this much clay out of the wonder and it is gone.
@@ -542,11 +549,20 @@ impl World {
                     self.deliver(); // they are standing there waiting
                 }
             }
-            Act::Tools { city, tool, count } => {
+            Act::Sink { city, depth } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].grant_mine(&self.map.cfg, depth);
+                }
+            }
+            Act::Tools { city, tool, count, grade } => {
                 if let Some(c) = self.living(city) {
                     let count = count.clamp(0, 64);
-                    self.arrived += count * tools::COST;
-                    self.cities[c].add_tools(tool, count);
+                    if (1..=mine::ORES).contains(&grade) {
+                        self.cities[c].add_fine(tool, grade, count);
+                    } else {
+                        self.arrived += count * tools::COST;
+                        self.cities[c].add_tools(tool, count);
+                    }
                 }
             }
             Act::Wonder { city, whole } => {
