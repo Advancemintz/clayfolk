@@ -56,6 +56,7 @@ public final class BridgeClientTest implements FabricClientGameTest {
             server.runCommand("clayfolk skip 2");
             server.runCommand("time set 1000");
             int most = 0;
+            java.util.Map<Scene.Act, Integer> did = new java.util.TreeMap<>();
             for (int i = 0; i < 100 && most < 2; i++) {
                 server.runOnServer(s -> Clayfolk.cities().skipTo(Clayfolk.cities().clock() + 90));
                 game.waitTicks(10);
@@ -67,6 +68,7 @@ public final class BridgeClientTest implements FabricClientGameTest {
                     Scene scene = cities.scene(site, city);
                     for (Soldier x : city.soldiers()) {
                         Scene.Pose p = scene.pose(x, cities.clock() + 45);
+                        did.merge(p.act(), 1, Integer::sum);
                         if (p.act() == Scene.Act.CROSS) all.add(new Vec3(p.x(), p.y(), p.z()));
                     }
                     return all;
@@ -77,7 +79,7 @@ public final class BridgeClientTest implements FabricClientGameTest {
                 Site.Building b = bridges.stream().min(java.util.Comparator.comparingDouble(x -> mid(x).distanceToSqr(p))).orElseThrow();
                 look(game, world, b, 3, "bridge-crossed-" + most);
             }
-            if (most == 0) throw new AssertionError("nobody went across");
+            if (most == 0) throw new AssertionError("nobody went across: " + did);
             Clayfolk.LOG.info("Bridge client test: {} on the way over at once", most);
         }
         Clayfolk.LOG.info("Bridge client test passed");
