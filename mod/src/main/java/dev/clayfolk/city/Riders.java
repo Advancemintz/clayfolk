@@ -74,7 +74,7 @@ final class Riders {
             Vec3[] p = over.apply((i % 3 - 1) * 0.9);
             Vec3 from = r.mount.position(), high = r.kind == Critter.SILVERFISH ? new Vec3(p[1].x, p[0].y - 0.9, p[1].z) : p[1];
             r.path = new Vec3[] {from, p[0], high, in ? p[2] : p[0]};
-            r.at = level.getGameTime() + (long) i++ * NEXT;
+            r.at = level.getGameTime() + 1 + (long) i++ * NEXT; // the first of them on the next tick
         }
     }
 
