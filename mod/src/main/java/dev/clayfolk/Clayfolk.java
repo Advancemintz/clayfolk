@@ -184,11 +184,11 @@ public final class Clayfolk implements ModInitializer {
     }
 
     private static int raid(CommandSourceStack from, String way) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid, or to do the raiding");
+        return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid or to do the raiding, or no clay pit to fight over yet");
     }
 
     private static int demand(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return CITIES.demand(from.getPlayerOrException(), goal) ? say(from, "An army is on its way, and will say what it wants") : fail(from, "There is no camp nearby, or it has no rivals");
+        return CITIES.demand(from.getPlayerOrException(), goal) ? say(from, "An army is on its way, and will say what it wants") : fail(from, "There is no camp nearby, or it has no rivals, or no clay pit to fight over yet");
     }
 
     private static int war(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

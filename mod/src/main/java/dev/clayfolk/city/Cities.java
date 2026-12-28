@@ -1764,15 +1764,23 @@ public final class Cities {
 
     /** For trying things out: the nearest rival marches on the nearest city, and says what it wants before it fights. */
     public boolean demand(ServerPlayer p, String goal) {
-        if (!deal(p, "raid", "to", "from")) return false;
+        if (nothingToFightOver(p) || !deal(p, "raid", "to", "from")) return false;
         acts.get(acts.size() - 1).getAsJsonObject().addProperty("goal", goal);
         return true;
+    }
+
+    /** The nearest camp has dug up all its clay and not yet found more, so nobody marches on it. */
+    private boolean nothingToFightOver(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        CoreView.City c = at == null ? null : view.cities().get(siteAt(at).city);
+        return c != null && c.holdings().isEmpty();
     }
 
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
     public boolean raid(ServerPlayer p, String way) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
+        if (nothingToFightOver(p)) return false;
         Site s = siteAt(at);
         CoreView.Brief target = view.all().get(s.city);
         CoreView.Brief from = view.all().stream().filter(b -> b.alive() && b.id() != s.city)
