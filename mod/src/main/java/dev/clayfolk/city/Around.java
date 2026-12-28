@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Around {
     static final Around NOTHING = new Around(List.of(), List.of());
     /** How far to the side of a long wall its gates are looked for, and how far before one a stranger stops. */
-    static final double ASIDE = 96, SHORT = 4;
+    static final double ASIDE = 96, SHORT = 4, END = 1.5;
     private static final int DEEP = 8;
 
     /** A wall around a city. With gates if they may go through it. */
@@ -148,7 +148,9 @@ public final class Around {
         double dx = b.x - a.x, dz = b.z - a.z, ex = s.x1 - s.x0, ez = s.z1 - s.z0, det = dx * ez - dz * ex;
         if (Math.abs(det) < 1e-9) return 2;
         double t = ((s.x0 - a.x) * ez - (s.z0 - a.z) * ex) / det, u = ((s.x0 - a.x) * dz - (s.z0 - a.z) * dx) / det;
-        return t >= 0 && t <= 1 && u >= -0.02 && u <= 1.02 ? t : 2;
+        // The last block of a wall sticks out past its line, and so do shoulders.
+        double more = Math.max(0.02, END / Math.hypot(ex, ez));
+        return t >= 0 && t <= 1 && u >= -more && u <= 1 + more ? t : 2;
     }
 
     private boolean past(Round r, Vec3 a, Vec3 b, boolean stops, List<Line> passed, int deep, List<Vec3> out) {
