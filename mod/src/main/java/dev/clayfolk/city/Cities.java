@@ -99,6 +99,7 @@ public final class Cities {
     private Pit.Opening opening;
     private final Director director = new Director(this);
     private final Post post = new Post(this);
+    private final Visitors visitors = new Visitors(this, director, post);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
@@ -241,6 +242,7 @@ public final class Cities {
         nowhere.clear();
         struck.clear();
         post.clear();
+        visitors.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -380,6 +382,7 @@ public final class Cities {
             pace.lap("feet");
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
+            if (now % 20 == 11) visitors.think(level);
             if (now % 20 == 11) loans.think();
             if (now % 20 == 15) sights.think(level);
             if (now % 10 == 3) brigade.think();
@@ -998,6 +1001,10 @@ public final class Cities {
         return Notes.write(p);
     }
 
+    Visitors visitors() {
+        return visitors;
+    }
+
     /** Someone who fights for show, on this spot. */
     dev.clayfolk.folk.SoldierMob fighter(Vec3 at, Site s, int ticks) {
         return director.fighter(at, s.faction, dev.clayfolk.folk.SoldierMob.Role.WARRIOR, 12, s.city, ticks);
@@ -1394,6 +1401,10 @@ public final class Cities {
     }
 
     private boolean grab(ServerPlayer player, Soldier it, int city, int faction) {
+        if (dev.clayfolk.folk.Shrinking.small(player)) {
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.small.heavy"));
+            return false;
+        }
         if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return false;
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
@@ -1519,7 +1530,7 @@ public final class Cities {
     /** Big careless feet. Crouching is always safe, and most jump clear. */
     private void stomp() {
         for (ServerPlayer p : level.players()) {
-            if (p.isShiftKeyDown() || p.isSpectator() || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
+            if (p.isShiftKeyDown() || p.isSpectator() || dev.clayfolk.folk.Shrinking.small(p) || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
             for (Site s : sites()) {
                 if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > 80) continue;
                 for (var e : visible(s).entrySet()) {

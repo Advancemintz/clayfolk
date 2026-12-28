@@ -191,7 +191,7 @@ final class Director {
         }
         if (r == null) return;
         // Someone crouching is only half a giant.
-        if ((r.is("avoid") || r.trust() <= -10 && !r.is("kill") && !r.is("drive_off")) && d < SCARED && !p.isShiftKeyDown()) {
+        if ((r.is("avoid") || r.trust() <= -10 && !r.is("kill") && !r.is("drive_off")) && d < SCARED && !p.isShiftKeyDown() && !dev.clayfolk.folk.Shrinking.small(p)) {
             if (s.hiddenUntil < cities.clock()) {
                 s.hiddenFrom = cities.clock();
                 p.sendOverlayMessage(Component.translatable("message.clayfolk.hide"));
