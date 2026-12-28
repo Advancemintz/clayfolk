@@ -204,11 +204,8 @@ public final class BridgeTests {
     @GameTest(maxTicks = 100)
     public void playersBlocksAreNotInTheWay(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        BlockPos at = WallTests.country(test, 9000, 15300, 48);
-        TreeTests.grow(level, "birch", at.offset(-6, 0, 6));
-        TreeTests.grow(level, "birch", at.offset(6, 0, 6));
-        Site s = WallTests.site(at);
-        test.assertTrue(Builder.nest(level, s, TreeHome.Kind.LADDER) && Builder.nest(level, s, TreeHome.Kind.LADDER), "no homes");
+        Site s = pair(test, 10700);
+        BlockPos at = s.center;
         WallTests.fill(level, at.offset(0, 0, -10), 1, 14, 30, Blocks.GLASS);
         Map<BlockPos, BlockState> before = TreeTests.all(level, at, 30);
         test.assertTrue(Bridges.next(level, s) == null && TreeTests.all(level, at, 30).equals(before), "a bridge through a wall of glass");
@@ -230,15 +227,18 @@ public final class BridgeTests {
         test.succeed();
     }
 
-    /** Two homes with room between them. */
+    /** Two homes with room between them for a bridge. Trees grow as they like, and rope between two low ones would hang too near the ground. */
     private static Site pair(GameTestHelper test, int x) {
         ServerLevel level = test.getLevel();
-        BlockPos at = WallTests.country(test, x, 15600, 48);
-        TreeTests.grow(level, "birch", at.offset(-6, 0, 6));
-        TreeTests.grow(level, "birch", at.offset(6, 0, 6));
-        Site s = WallTests.site(at);
-        test.assertTrue(Builder.nest(level, s, TreeHome.Kind.LADDER) && Builder.nest(level, s, TreeHome.Kind.LADDER), "no homes");
-        return s;
+        for (int i = 0; i < 12; i++) {
+            BlockPos at = WallTests.country(test, x, 15600 + i * 120, 48);
+            TreeTests.grow(level, "birch", at.offset(-6, 0, 6));
+            TreeTests.grow(level, "birch", at.offset(6, 0, 6));
+            Site s = WallTests.site(at);
+            test.assertTrue(Builder.nest(level, s, TreeHome.Kind.LADDER) && Builder.nest(level, s, TreeHome.Kind.LADDER), "no homes");
+            if (s.buildings.stream().filter(b -> TreeHome.is(b.plan)).anyMatch(b -> TreeHome.of(b.plan).level() > 2)) return s;
+        }
+        throw new AssertionError("only low trees");
     }
 
     /** Nor does a bridge touch what a player built beside it, whatever it is made of. */
