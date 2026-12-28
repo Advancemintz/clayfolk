@@ -119,6 +119,8 @@ pub enum News {
     Wonder { city: u32, wonder: crate::city::wonder::Marvel, finished: bool },
     /// An avatar fell, at home or away.
     AvatarFell { city: u32 },
+    /// Its avatar went out alone, against that city.
+    Lone { city: u32, to: u32 },
     /// A golem of this kind was finished.
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.

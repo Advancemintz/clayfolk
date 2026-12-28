@@ -119,7 +119,7 @@ impl City {
     pub(crate) fn might_home(&self, cfg: &Config) -> i64 {
         self.might_against(cfg, &Force { soldiers: 1, golems: Vec::new() })
     }
-    fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
+    pub(crate) fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
         units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100
     }

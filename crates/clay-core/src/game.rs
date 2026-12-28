@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
+use crate::city::{animals::Animal, lone::Mark, arms::Kit, campaign::{Campaign, Goal, Reason}};
 use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
@@ -35,6 +35,8 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
+    /// Sends a fresh avatar out alone, with one from nowhere if there is none.
+    Lone { from: u32, to: u32 },
     Raid { from: u32, to: u32, #[serde(default)] way: Option<Way>, #[serde(default)] goal: Option<Goal> },
     /// For trying things out: one city prepares a war on another for this many days.
     War { from: u32, to: u32, goal: Goal, days: u64 },
@@ -376,6 +378,16 @@ impl World {
                     if let Some(c) = self.living(c) {
                         self.cities[c].raining = raining;
                     }
+                }
+            }
+            Act::Lone { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if a != b && let Some(dep) = self.cities[b].any_deposit() {
+                    let now = self.now;
+                    self.cities[a].wind(now);
+                    self.arrived += self.cities[a].make_ready_alone(&self.map.cfg);
+                    self.cities[a].go_alone(&self.map, Mark { to, dep });
+                    self.deliver();
                 }
             }
             Act::Raid { from, to, way, goal } => {

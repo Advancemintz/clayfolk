@@ -586,3 +586,13 @@ offer_percent = 3   # of the times such a city's scouts are seen, with a pride o
 stock_percent = 40  # of their clay, at most
 raider_pieces = 12  # for each of the others' raiders is a full price
 least_percent = 25  # of that, or they do not try
+
+# A warlike great city may send its avatar out alone, to end a rival by itself.
+[lone]
+day_percent = 30      # the chance a day, times the faction's raid_percent
+reach = 2000          # blocks it will walk
+prize_blocks = 20     # of clay it must be worth
+skill_percent = 150   # of what the same avatar does in an army
+courage_percent = 110 # of the other side's strength that it wants to have
+caught_percent = 50   # of those beaten never get home
+rest_days = 12        # before the next time

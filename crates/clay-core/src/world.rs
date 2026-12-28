@@ -454,6 +454,11 @@ impl World {
                         self.post(to, self.now, Kind::Refugees(Box::new(guests)));
                     }
                 }
+                Msg::Lone => {
+                    if let Some(m) = self.mark(from) {
+                        self.post(from, self.now, Kind::Lone(m));
+                    }
+                }
                 Msg::Trade => {
                     if let Some((to, offer)) = trade::best_deal(&self.cities, &self.map.cfg, from, self.now, &booked) {
                         booked.push((from, to, offer));

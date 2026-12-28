@@ -43,6 +43,7 @@ impl City {
             }
             if matches!(self.plan, Plan::Grow | Plan::Hold) {
                 self.consider_war(cfg);
+                self.lone_day(cfg);
             }
             self.consider_wall(cfg);
         }

@@ -54,7 +54,7 @@ pub struct Moulding {
 }
 
 /// One side of a battle.
-pub(super) struct Force {
+pub(crate) struct Force {
     pub soldiers: i64,
     pub golems: Vec<Golem>,
 }
@@ -147,7 +147,7 @@ impl City {
     }
 
     fn may_shape_avatar(&self, cfg: &Config) -> bool {
-        self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
+        self.lone.to.is_none() && self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
     }
 
     /// Once a day. A great city that wants an avatar comes across a diamond
@@ -155,7 +155,7 @@ impl City {
     pub(super) fn avatar_day(&mut self, cfg: &Config) {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
-        if self.avatar().is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
+        if self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
             && self.gems < g.gems && self.rng.below(g.gem_days) == 0
         {
             self.gems += 1;
@@ -193,7 +193,7 @@ impl City {
 
     /// Starts on an avatar at once, with everything it takes. Returns the clay it brought.
     pub(crate) fn begin_avatar(&mut self, cfg: &Config) -> i64 {
-        if self.marching || self.pop == 0 || self.moulding.is_some() {
+        if self.marching || self.pop == 0 || self.moulding.is_some() || self.lone.to.is_some() {
             return 0;
         }
         self.gems += cfg.golems.gems;

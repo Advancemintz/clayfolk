@@ -117,10 +117,10 @@ impl City {
         if demand {
             self.send(Msg::Rally { to: owner, at });
         }
-        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
+        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit, lone: false })));
     }
 
-    fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
+    pub(super) fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
         (distance(self.pos, map.deposits[dep as usize].pos) * map.cfg.work.ticks_per_block) as u64
     }
 
@@ -134,7 +134,7 @@ impl City {
         let worth = if raid.goal == Goal::Deposit { self.holdings.iter().any(|h| h.active && h.dep == raid.dep) } else { self.standing() };
         if truce || !worth {
             // Nothing left to fight over.
-            let back = RaidBack { survivors: raid.party, golems: raid.golems, dep: raid.dep, kit: raid.kit, ..Default::default() };
+            let back = RaidBack { survivors: raid.party, golems: raid.golems, dep: raid.dep, kit: raid.kit, lone: raid.lone, ..Default::default() };
             return self.send_back(map, raid.from, back);
         }
         if raid.demand && self.demand.is_none() {
@@ -145,7 +145,7 @@ impl City {
 
     /// `offered` if they could have given in, and still can.
     pub(super) fn clash(&mut self, map: &Map, raid: Raid, offered: bool) {
-        let Raid { from, dep, attack, way, friends, goal, mut kit, .. } = raid;
+        let Raid { from, dep, attack, way, friends, goal, mut kit, lone, .. } = raid;
         let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
         self.totals.raids_suffered += 1;
@@ -170,14 +170,20 @@ impl City {
         let attack = attack * animals::against_pikes(cfg, riders, &self.garrison(cfg)) / riders;
         // For next time.
         let came = Foe { mix, giants: (party.units(cfg) - start) * 100 / party.units(cfg).max(1), guard: 0 };
-        let (party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening });
+        let (mut party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening });
         self.faced = Some(came);
         dropped += fallen + kit.thin(party.soldiers, start);
         if end == End::Held {
             dropped += kit.leave_engine();
+            if lone {
+                dropped += self.bring_down(cfg, &mut party.golems);
+                if party.golems.is_empty() {
+                    self.hoard(cfg.golems.gems / 2);
+                }
+            }
         }
         let sly = self.after_fight(cfg, from, &mut kit.mounts, (party.soldiers, start), (self.pop, people), end == End::Lost);
-        let mut back = RaidBack { survivors: party.soldiers, dep, won: end == End::Lost, kept: goal == Goal::Rule, kit, ..Default::default() };
+        let mut back = RaidBack { survivors: party.soldiers, dep, won: end == End::Lost, kept: goal == Goal::Rule, kit, lone, ..Default::default() };
         match end {
             End::Yielded => return self.submit(map, from, party, dep, goal, back.kit, dropped),
             End::Held => self.stock += dropped,
@@ -210,8 +216,13 @@ impl City {
     }
 
     pub(super) fn raid_back(&mut self, map: &Map, raid: RaidBack) {
-        // Only one raid is out at a time, so everyone missing has fallen.
-        self.away = 0;
+        if raid.lone {
+            self.lone.to = None;
+            self.totals.lone_won += raid.won as u32;
+        } else {
+            // Only one raid is out at a time, so everyone missing has fallen.
+            self.away = 0;
+        }
         if self.collapsed_at.is_some() {
             // Home is gone.
             self.totals.ruins += raid.golems.iter().map(|g| g.clay).sum::<i64>();
@@ -226,7 +237,7 @@ impl City {
         for _ in 0..raid.survivors {
             self.add_soldier();
         }
-        if std::mem::take(&mut self.avatar_out) && !raid.golems.iter().any(|g| g.kind == golems::AVATAR) {
+        if (raid.lone || std::mem::take(&mut self.avatar_out)) && !raid.golems.iter().any(|g| g.kind == golems::AVATAR) {
             self.lost_avatar(&map.cfg);
         }
         self.golems.extend(raid.golems);

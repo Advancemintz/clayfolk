@@ -13,6 +13,7 @@ pub mod golems;
 mod growth;
 mod jobs;
 pub mod letters;
+pub mod lone;
 pub mod mine;
 pub mod outpost;
 pub mod siege;
@@ -33,6 +34,7 @@ use campaign::{Campaign, Demand, Goal, Reason, Report};
 pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
+use lone::{Lone, Mark};
 use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
@@ -100,6 +102,8 @@ pub enum Kind {
     Lapsed { with: u32, until: u64, #[serde(default)] ally: bool },
     /// Those shut in at this holding have waited long enough.
     Fate { holding: u32 },
+    /// Someone the avatar can go for alone.
+    Lone(Mark),
     /// Someone to trade with, and what for.
     Deal { to: u32, pos: Pos, offer: Offer },
     /// The caravan that left then has arrived, there or back.
@@ -167,6 +171,9 @@ pub struct Raid {
     demand: bool,
     #[serde(default)]
     kit: Kit,
+    /// An avatar on its own.
+    #[serde(default)]
+    lone: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -188,6 +195,8 @@ pub struct RaidBack {
     more: Vec<(u32, i64)>,
     #[serde(default)]
     kit: Kit,
+    #[serde(default)]
+    lone: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -242,6 +251,8 @@ pub enum Msg {
     Envoy { to: u32 },
     /// Boxed in by that city: whether they join its people or die. `roll` is from 0 to 99.
     Yield { by: u32, who: boxed::Caught, roll: i64 },
+    /// Looking for someone to send the avatar against.
+    Lone,
     /// Looking for someone to trade with.
     Trade,
     /// Looking for a caravan to rob.
@@ -358,6 +369,11 @@ pub struct Totals {
     /// On either side of a fight here.
     #[serde(default)]
     pub avatars_fallen: u32,
+    /// Times one went out alone against a rival, and how often that ended the rival.
+    #[serde(default)]
+    pub lone_raids: u32,
+    #[serde(default)]
+    pub lone_won: u32,
     /// Gave up their city to live with friends.
     #[serde(default)]
     pub merged: u32,
@@ -532,6 +548,8 @@ pub struct City {
     #[serde(default)]
     avatar_out: bool,
     #[serde(default)]
+    lone: Lone,
+    #[serde(default)]
     pub first_avatar_at: Option<u64>,
     #[serde(default)]
     wall: Wall,
@@ -612,7 +630,7 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
@@ -737,6 +755,7 @@ impl City {
                 Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
                 Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
                 Kind::Mission { left } => self.mission_due(left),
+                Kind::Lone(m) => self.go_alone(map, m),
                 Kind::Lapsed { with, until, ally } => self.lapsed(with, until, ally),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
                 Kind::Fate { holding } => self.fate(holding as usize),
@@ -941,6 +960,7 @@ impl City {
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
         self.feed_dealings(add);
+        self.feed_lone(add);
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
