@@ -62,6 +62,7 @@ public final class LetterClientTest extends Play {
             game.waitTicks(5);
             check(held().opened() && held().id() == second.id(), "the seal still holds");
             // Which need not be to the same city.
+            // They may have heard of the player before, and think well of them already.
             int glad = deliver(second.to().city(), second.to().x(), second.to().z());
             waitFor(200, () -> relationWith(second.to().city()) < glad, "they saw that it had been opened");
 
@@ -127,7 +128,7 @@ public final class LetterClientTest extends Play {
         });
     }
 
-    /** Goes there, and uses the letter on the fire. Returns what they thought of the player before, as only those nearby are known. */
+    /** Goes there, and uses the letter on the fire. Returns what they thought of the player until then. */
     private int deliver(int city, int x, int z) {
         Letter l = held();
         run("gamemode creative @a");
@@ -136,9 +137,12 @@ public final class LetterClientTest extends Play {
         BlockPos fire = cities(c -> c.places().stream().filter(s -> s.city == city).findFirst().orElseThrow().center);
         tp(fire.getX() + 0.5, fire.getY(), fire.getZ() + 2.4, 180, 40);
         game.waitTicks(20);
-        aim(Vec3.atBottomCenterOf(fire).add(0, 0.12, 0));
-        waitFor(100, () -> cities(c -> c.seen().cities().containsKey(city)), "their city is known");
+        waitFor(200, () -> server(p -> {
+            var c = Clayfolk.cities().seen().cities().get(city);
+            return c != null && c.relations().containsKey(p.getStringUUID());
+        }), "they saw the player");
         int before = relationWith(city);
+        aim(Vec3.atBottomCenterOf(fire).add(0, 0.12, 0));
         press(1);
         // They may have given an answer to bring home.
         waitFor(60, () -> server(p -> !p.getInventory().contains(i -> i.is(FolkContent.LETTER) && LetterItem.letter(i).equals(l))), "the letter was taken at the fire");

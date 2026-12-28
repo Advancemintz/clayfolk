@@ -155,6 +155,8 @@ pub struct View<'a> {
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
     /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
     truces: Vec<(u32, u32, u64, bool)>,
+    /// Cities whose signal fires burn.
+    fires: Vec<u32>,
     envoys: Vec<Trip>,
     outposts: Vec<PostView>,
     news: Vec<News>,
@@ -235,6 +237,7 @@ impl World {
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
             truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
+            fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
             envoys: self.cities.iter().flat_map(|c| {
                 let w = |w: &Walk, what, agreed| Trip {
                     city: c.id, faction: c.faction, to: w.to, from: c.pos, end: w.end, left: w.left, walk: w.walk, stay: w.stay,
@@ -300,7 +303,7 @@ impl World {
                             && distance(o.pos, pos) <= map.cfg.giants.news_range
                             && o.relations.iter().any(|r| r.player == player);
                         if told {
-                            o.judge(&map.cfg, now, &player, if deed == Deed::Kill { Deed::Punch } else { Deed::Gift }, 1);
+                            o.make_of(&map.cfg, now, &player, if deed == Deed::Kill { Deed::Punch } else { Deed::Gift }, 1);
                         }
                     }
                 }
@@ -467,7 +470,8 @@ impl World {
                     let (pos, offer) = (self.cities[b].pos, self.cities[b].sample(cfg));
                     self.arrived += offer.give.n;
                     self.cities[a].fund(offer.give.n);
-                    self.post(from, self.now, Kind::Deal { to, pos, offer });
+                    let tolls = self.tolls(from, to);
+                    self.post(from, self.now, Kind::Deal { to, pos, offer, tolls });
                 }
             }
             Act::Rob { from, to } => {

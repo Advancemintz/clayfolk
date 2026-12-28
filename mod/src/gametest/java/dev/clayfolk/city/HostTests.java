@@ -50,19 +50,19 @@ public final class HostTests {
         test.assertTrue(h != null && h.army().size() >= 10 && h.guards().size() == 4, "no army");
         test.assertTrue(h.army().stream().filter(m -> !m.getItemBySlot(EquipmentSlot.HEAD).isEmpty()).count() == 2, "no flags");
         test.assertTrue(!h.army().getFirst().getBubble().isEmpty(), "nobody says what they want");
-        double edge = wall ? s.ring().radius : 13;
+        java.util.function.Predicate<SoldierMob> in = m -> wall ? s.ring().inside(m.getX(), m.getZ()) : s.fromCenter(m.getX(), m.getZ()) < 13;
         double[] before = new double[1];
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY() + 30, at.getZ() + 45);
         boolean[] over = new boolean[1];
         test.onEachTick(() -> {
             if (!over[0]) over[0] = !h.tick(level);
-            for (SoldierMob m : h.army()) test.assertTrue(s.fromCenter(m.getX(), m.getZ()) > edge, "one of them went in");
+            for (SoldierMob m : h.army()) test.assertTrue(!in.test(m), "one of them went in");
         });
         test.runAfterDelay(200, () -> {
             before[0] = far(s, h.army());
             test.assertTrue(h.army().stream().allMatch(m -> m.position().distanceTo(m.post) < 0.7), "they do not stand in their places");
-            test.assertTrue(h.guards().stream().allMatch(m -> s.fromCenter(m.getX(), m.getZ()) < edge), "the guards went out");
+            test.assertTrue(h.guards().stream().allMatch(in), "the guards went out");
             p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 3.5);
         });
         test.runAfterDelay(320, () -> {

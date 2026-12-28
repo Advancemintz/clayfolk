@@ -3,6 +3,7 @@ package dev.clayfolk.client;
 import dev.clayfolk.city.Ground;
 import dev.clayfolk.city.Scene;
 import dev.clayfolk.city.Soldier;
+import dev.clayfolk.city.Streets;
 import dev.clayfolk.city.Trip;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.SoldierMob;
@@ -45,6 +46,7 @@ public final class ClientFolk {
     }
 
     private static final Map<Integer, City> CITIES = new HashMap<>();
+    private static final Map<Integer, Streets> MAPS = new HashMap<>();
     private static final Map<Key, SoldierMob> PICTURES = new HashMap<>();
     private static final Map<Integer, Key> BY_ID = new HashMap<>();
     /** Just hit or picked up, so not drawn again before the server says so. */
@@ -54,21 +56,43 @@ public final class ClientFolk {
     private static ClientLevel shownIn;
     private static int nextId = -1_000_000;
 
+    /** At least this many people in each city, for tests. Those who are not really there have nothing to do. */
+    public static int crowd;
+
     private ClientFolk() {}
+
+    private static List<Soldier> people(City c, long now) {
+        if (crowd <= c.soldiers.size()) return c.soldiers;
+        List<Soldier> all = new java.util.ArrayList<>(c.soldiers);
+        for (int i = all.size(); i < crowd; i++) {
+            long since = Math.floorDiv(now + i * 37L, 1200) * 1200 - i * 37L;
+            all.add(new Soldier(i, 77, Soldier.REST, -1, 0, since, since + 1200));
+        }
+        return all;
+    }
 
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(Packets.City.TYPE, (p, c) -> {
             Packets.Seen seen = Packets.read(p.body());
             City city = CITIES.computeIfAbsent(seen.scene().city(), k -> new City());
-            city.scene = seen.scene();
+            city.scene = seen.scene().on(MAPS.getOrDefault(seen.scene().city(), Streets.none()));
             city.soldiers = seen.soldiers();
             city.ahead = p.ahead();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Packets.Map.TYPE, (p, c) -> {
+            Streets map = Streets.read(p.body());
+            MAPS.put(p.city(), map);
+            City city = CITIES.get(p.city());
+            if (city != null) city.scene = city.scene.on(map);
         });
         ClientPlayNetworking.registerGlobalReceiver(Packets.Envoys.TYPE, (p, c) -> {
             envoys = Trip.read(p.body());
             envoysAhead = p.ahead();
         });
-        ClientPlayNetworking.registerGlobalReceiver(Packets.Gone.TYPE, (p, c) -> CITIES.remove(p.city()));
+        ClientPlayNetworking.registerGlobalReceiver(Packets.Gone.TYPE, (p, c) -> {
+            CITIES.remove(p.city());
+            MAPS.remove(p.city());
+        });
         ClientPlayNetworking.registerGlobalReceiver(Packets.Card.TYPE, (p, c) -> c.client().gui.setScreen(new CityScreen(p)));
         ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> clear());
         ClientTickEvents.END_LEVEL_TICK.register(ClientFolk::tick);
@@ -117,6 +141,7 @@ public final class ClientFolk {
     private static void clear() {
         BigTools.clear();
         CITIES.clear();
+        MAPS.clear();
         envoys = List.of();
         PICTURES.clear();
         BY_ID.clear();
@@ -159,7 +184,7 @@ public final class ClientFolk {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             for (City c : CITIES.values()) {
                 long now = level.getGameTime() + c.ahead;
-                for (Soldier s : c.soldiers) {
+                for (Soldier s : people(c, now)) {
                     Key key = new Key(c.scene.city(), s.key());
                     Scene.Pose p = c.scene.pose(s, now);
                     if (TAKEN.containsKey(key) || !show(level, player, c.scene.faction(), c.scene.raining(), s, key, p, now)) continue;
@@ -218,7 +243,9 @@ public final class ClientFolk {
             BY_ID.put(m.getId(), key);
             level.addEntity(m);
         }
-        m.pose(at.x, at.y, at.z, true);
+        boolean stands = !Float.isNaN(p.face());
+        m.pose(at.x, at.y, at.z, !stands);
+        if (stands) m.face(p.face(), 0.4f);
         hold(m, EquipmentSlot.MAINHAND, switch (p.carry()) {
             case NONE -> null;
             case CLAY -> Items.CLAY_BALL;
