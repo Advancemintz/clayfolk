@@ -59,7 +59,7 @@ pub(super) fn in_transit(kind: &Kind) -> i64 {
 
 /// The friend who needs help most, and what to send. `helped` are those someone
 /// else has just set out for.
-pub(crate) fn best_aid(cities: &[City], cfg: &Config, from: u32, helped: &[u32]) -> Option<(u32, Load)> {
+pub(crate) fn best_gift(cities: &[City], cfg: &Config, from: u32, helped: &[u32]) -> Option<(u32, Load)> {
     let (a, c) = (&cities[from as usize], &cfg.supply);
     let on_the_way = |to: u32| helped.contains(&to) || cities.iter().any(|x| x.supply.convoys.iter().any(|v| v.errand == Errand::Friend && v.trip.to == to));
     cities.iter()
@@ -89,6 +89,11 @@ impl City {
         self.sends_supplies(cfg) && self.posts.list.iter().any(|p| p.open() && p.dep == Some(dep))
     }
 
+    /// More waits at an outpost than the next caravan can carry, so digging there helps nobody.
+    pub(super) fn enough_there(&self, cfg: &Config, h: &Holding) -> bool {
+        h.pile >= cfg.supply.party[self.stage] * cfg.supply.carry_pieces && self.by_caravan(cfg, h.dep)
+    }
+
     /// Once a day, in the morning.
     pub(super) fn supply_day(&mut self, cfg: &Config) {
         if !self.sends_supplies(cfg) {
@@ -103,7 +108,7 @@ impl City {
             }
         }
         if self.plan == Plan::Grow && self.supply.aid_after <= self.now && !self.supply.convoys.iter().any(|c| c.errand == Errand::Friend) {
-            self.send(Msg::Aid);
+            self.send(Msg::Gift);
         }
     }
 
@@ -134,11 +139,11 @@ impl City {
         Load { good, n: if n >= c.use_pieces * 2 { n } else { 0 } }
     }
 
-    /// How many can go, or 0 if nobody can be spared.
-    fn drivers(&self, cfg: &Config) -> usize {
+    /// How many go for so many loads, or 0 if nobody can be spared.
+    fn drivers(&self, cfg: &Config, loads: i64) -> usize {
         let c = &cfg.supply;
         let out: i64 = self.supply.convoys.iter().map(|v| v.trip.party.len() as i64).sum();
-        let n = c.party[self.stage].min(self.pop * c.most_percent / 100 - out);
+        let n = loads.clamp(2, c.party[self.stage]).min(self.pop * c.most_percent / 100 - out);
         if self.at_hand() < c.min_people || n < 2 { 0 } else { n as usize }
     }
 
@@ -160,22 +165,27 @@ impl City {
     }
 
     /// A friend needs this.
-    pub(super) fn aid(&mut self, cfg: &Config, to: u32, pos: Pos, load: Load) {
+    pub(super) fn send_gift(&mut self, cfg: &Config, to: u32, pos: Pos, load: Load) {
         if !self.sends_supplies(cfg) || self.gift(cfg, load.good) < load.n {
             return;
         }
         if self.just_left() {
-            return self.at(self.now + 1, Kind::Aid { to, pos, load });
+            return self.at(self.now + 1, Kind::Gift { to, pos, load });
         }
         if self.depart_with(cfg, to, pos, Errand::Friend, load) {
             self.supply.aid_after = self.now + cfg.supply.aid_wait_days * cfg.world.day_ticks;
             self.totals.aid_sent += 1;
-            self.news.push(News::Aid { city: self.id, to, load });
+            self.news.push(News::Gift { city: self.id, to, load });
         }
     }
 
     fn depart_with(&mut self, cfg: &Config, to: u32, end: Pos, errand: Errand, load: Load) -> bool {
-        let n = self.drivers(cfg);
+        let carry = cfg.supply.carry_pieces;
+        let loads = match errand {
+            Errand::Post(id) => self.posts.list.iter().find(|p| p.id == id).map_or(0, |p| self.waiting(p)),
+            Errand::Friend => load.clay(),
+        };
+        let n = self.drivers(cfg, (loads + carry - 1) / carry);
         if n == 0 {
             return false;
         }
@@ -209,6 +219,10 @@ impl City {
             if load.n > 0 && c.errand != Errand::Friend {
                 self.totals.hauled += load.clay();
                 self.news.push(News::Supplied { city: self.id, load });
+            }
+            // Others may go for what is left, if it is still early.
+            if let Errand::Post(post) = c.errand && self.now % cfg.world.day_ticks < cfg.world.work_ticks {
+                self.at(self.now + GAP, Kind::Convoy { post });
             }
             return self.consider_birth(cfg);
         }

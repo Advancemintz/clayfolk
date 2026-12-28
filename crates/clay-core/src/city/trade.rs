@@ -310,7 +310,7 @@ impl City {
             return 0;
         }
         let days = cfg.clay.lookahead_days[self.stage];
-        let keep = self.reserve(cfg).max(self.storage(cfg) * cfg.trade.keep_percent / 100);
+        let keep = self.reserve(cfg).max(self.storage(cfg).saturating_mul(cfg.trade.keep_percent) / 100);
         (self.stock - keep).min(self.prospects(cfg, days) - self.upkeep(cfg, self.pop, days)).max(0)
     }
 

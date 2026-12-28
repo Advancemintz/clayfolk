@@ -92,9 +92,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /**
      * A few people from a city who live where there is something to dig. {@code deposit} is -1 for stone and wood,
-     * {@code clay} what is in their huts, {@code waiting} what they have dug, and {@code crew} who is there.
+     * {@code clay} what is in their huts, {@code waiting} what they have dug, {@code supplies} the stone and wood from home they have left, and {@code crew} who is there.
      */
-    public record Outpost(int city, int faction, int id, Cargo.Good ware, int deposit, long x, long z, long clay, long most, boolean open, long waiting, List<Long> crew) {}
+    public record Outpost(int city, int faction, int id, Cargo.Good ware, int deposit, long x, long z, long clay, long most, boolean open, long waiting, long supplies, List<Long> crew) {}
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
@@ -147,7 +147,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (JsonElement e : o.getAsJsonArray("outposts")) {
             JsonObject p = e.getAsJsonObject();
             outposts.add(new Outpost(p.get("city").getAsInt(), p.get("faction").getAsInt(), p.get("id").getAsInt(), Cargo.Good.of(p.get("ware").getAsString()), p.get("deposit").getAsInt(),
-                    p.get("x").getAsLong(), p.get("z").getAsLong(), p.get("clay").getAsLong(), p.get("most").getAsLong(), p.get("open").getAsBoolean(), p.get("waiting").getAsLong(), people(p.getAsJsonArray("crew"))));
+                    p.get("x").getAsLong(), p.get("z").getAsLong(), p.get("clay").getAsLong(), p.get("most").getAsLong(), p.get("open").getAsBoolean(), p.get("waiting").getAsLong(), p.get("supplies").getAsLong(), people(p.getAsJsonArray("crew"))));
         }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());

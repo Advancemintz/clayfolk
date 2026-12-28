@@ -408,7 +408,8 @@ final class Outposts {
     /** What someone at the fire tells a player. */
     Component word(Camp c, String city) {
         int people = c.now == null ? 0 : c.now.crew().size();
-        return Component.translatable("message.clayfolk.outpost.card", city, people, ware(c.ware));
+        boolean supplied = c.now != null && c.now.supplies() > 0;
+        return Component.translatable("message.clayfolk.outpost.card" + (supplied ? ".supplied" : ""), city, people, ware(c.ware));
     }
 
     static Component ware(Cargo.Good g) {

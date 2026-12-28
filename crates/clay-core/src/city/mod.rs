@@ -109,7 +109,7 @@ pub enum Kind {
     /// The supply caravan that left then has arrived, there or back.
     Supply { left: u64 },
     /// A friend who needs this.
-    Aid { to: u32, pos: Pos, load: Load },
+    Gift { to: u32, pos: Pos, load: Load },
     Relief(Box<Relief>),
     /// Nobody was there to take it.
     Returned(Box<Relief>),
@@ -202,7 +202,7 @@ pub enum Msg {
     /// Looking for an outpost to plunder.
     Foray,
     /// Looking for a friend in need.
-    Aid,
+    Gift,
     Send { to: u32, kind: Kind },
 }
 
@@ -632,7 +632,7 @@ impl City {
                 Kind::Plunder(p) => self.plundered(&map.cfg, *p),
                 Kind::Convoy { post } => self.convoy_out(&map.cfg, post),
                 Kind::Supply { left } => self.supply_due(&map.cfg, left),
-                Kind::Aid { to, pos, load } => self.aid(&map.cfg, to, pos, load),
+                Kind::Gift { to, pos, load } => self.send_gift(&map.cfg, to, pos, load),
                 Kind::Relief(r) => self.relief(&map.cfg, *r),
                 Kind::Returned(r) => self.returned(*r),
             }

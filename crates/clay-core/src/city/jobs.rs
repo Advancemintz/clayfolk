@@ -199,7 +199,7 @@ impl City {
             return self.start(cfg, i, Job::Build, what, load, w.build_ticks);
         }
 
-        if room && let Some(t) = nearest(self, &|h| h.outpost == 0 && h.ground > h.dig_reserved) {
+        if room && let Some(t) = nearest(self, &|h| h.outpost == 0 && h.ground > h.dig_reserved && !self.enough_there(cfg, h)) {
             let h = &mut self.holdings[t];
             let load = w.dig_pieces.min(h.ground - h.dig_reserved);
             h.dig_reserved += load;

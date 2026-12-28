@@ -136,6 +136,8 @@ public final class Clayfolk implements ModInitializer {
             var outposts = Commands.literal("outpost").requires(admin).executes(c -> outpost(c.getSource(), Cargo.Good.CLAY))
                     .then(Commands.literal("raid").executes(c -> CITIES.foray(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for an outpost of the nearest camp") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")));
+            outposts.then(Commands.literal("supply").executes(c -> CITIES.supply(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                    ? say(c.getSource(), "The nearest camp sends a caravan to its nearest outpost, if it has one") : fail(c.getSource(), "There is no camp nearby")));
             for (Cargo.Good g : List.of(Cargo.Good.CLAY, Cargo.Good.STONE, Cargo.Good.WOOD)) {
                 outposts.then(Commands.literal(g.name().toLowerCase(java.util.Locale.ROOT)).executes(c -> outpost(c.getSource(), g)));
             }

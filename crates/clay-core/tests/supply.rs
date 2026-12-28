@@ -71,7 +71,7 @@ fn waiting(friends: bool, change: impl Fn(&mut Config)) -> World {
     let mut w = two(friends, |c| {
         c.supply.most_percent = 0;
         c.posts.crew = [3; 5];
-        c.world.deposit_min_blocks = 200;
+        (c.world.deposit_min_blocks, c.world.deposit_max_blocks) = (2000, 2000);
         change(c);
     });
     w.act(Act::Outpost { city: 0, ware: Ware::Clay });
@@ -115,12 +115,11 @@ fn supplies_go_out_and_clay_comes_home() {
 
 #[test]
 fn they_go_by_themselves() {
-    let mut w = two(true, |c| c.world.deposit_min_blocks = 200);
+    let mut w = two(true, |c| (c.world.deposit_min_blocks, c.world.deposit_max_blocks) = (2000, 2000));
     w.act(Act::Outpost { city: 0, ware: Ware::Clay });
     pass(&mut w, 12 * DAY);
     let t = w.cities[0].totals;
     assert!(t.convoys >= 2 && t.hauled > 0, "{} caravans brought {}", t.convoys, t.hauled);
-    assert!(n(&post(&mut w)["waiting"]) < 2000, "it piles up: {}", post(&mut w));
 }
 
 /// The same outpost for three days, with and without anything from home.
@@ -176,6 +175,22 @@ fn drivers_can_fight_them_off() {
     assert!(w.cities[0].totals.convoys_robbed == 0 && w.cities[0].totals.hauled > 0);
 }
 
+/// A caravan is as big as what it has to carry, and people from home leave the digging to those who live there.
+#[test]
+fn clay_does_not_pile_up() {
+    // With room at home for all of it, and as many living there as in the game.
+    let mut w = waiting(true, |c| {
+        c.stages.storage_blocks = [10_000; 5];
+        c.posts.crew = clay_core::config::Posts::default().crew;
+    });
+    let most = w.map.cfg.supply.party[w.cities[0].stage];
+    let before = n(&post(&mut w)["waiting"]);
+    assert!(before > most * 64);
+    assert_eq!(people(&send(&mut w)).len() as i64, most);
+    pass(&mut w, 15 * DAY);
+    assert!(n(&post(&mut w)["waiting"]) < before, "{before} before, and now {}", post(&mut w));
+}
+
 /// Killed or carried off one by one, on both legs, they lose exactly what they carry.
 #[test]
 fn anyone_can_be_killed_on_the_way() {
@@ -213,38 +228,36 @@ fn nobody_loads_up_behind_a_rivals_wall() {
     pass(&mut w, 3 * DAY);
 }
 
-/// A hungry city, and another that could help. Returns what happened.
+/// A city with far too many mouths, and a rich one. Returns what happened.
 fn hunger(friends: bool) -> (World, Vec<News>) {
     let mut w = two(friends, |c| {
         c.supply.aid_reach = 20_000;
+        c.clay.upkeep_days = 2;
         // Quick enough to see it.
         c.work.ticks_per_block = 1;
     });
     w.act(Act::Expand { city: 0, districts: 1 });
-    w.act(Act::Give { city: 0, pieces: 2000 * BLOCK });
-    // Too many mouths for what little they have.
-    w.act(Act::Join { city: 1, count: 50 });
-    w.act(Act::Join { city: 1, count: 50 });
-    let mut news = Vec::new();
-    for _ in 0..40 {
-        news.append(&mut pass(&mut w, DAY));
-        for c in &w.cities { eprintln!("{} pop {} {:?} hungry", c.id, c.population(), c.status(&w.map.cfg)); }
+    w.act(Act::Give { city: 0, pieces: 20_000 * BLOCK });
+    for _ in 0..3 {
+        w.act(Act::Join { city: 1, count: 50 });
     }
+    let news = pass(&mut w, 20 * DAY);
     (w, news)
 }
 
 #[test]
 fn friends_in_need_get_clay() {
     let (w, news) = hunger(true);
-    assert!(news.iter().any(|x| matches!(x, News::Aid { city: 0, to: 1, load } if load.good == Ware::Clay)), "no help was sent");
+    assert!(news.iter().any(|x| matches!(x, News::Gift { city: 0, to: 1, load } if load.good == Ware::Clay)), "no help was sent");
     assert!(news.iter().any(|x| matches!(x, News::Relief { city: 1, from: 0, .. })), "it never got there");
     assert!(w.cities[0].totals.aid_sent >= 1 && w.cities[1].totals.aid_had >= 1);
 }
 
 #[test]
 fn rivals_get_nothing() {
-    let (w, _) = hunger(false);
-    assert!(w.cities.iter().all(|c| c.totals.aid_sent == 0));
+    let (_, news) = hunger(false);
+    // Those who left may have started a camp of their own, and still have friends.
+    assert!(news.iter().all(|x| !matches!(x, News::Gift { city: 0, to: 1, .. } | News::Gift { city: 1, to: 0, .. })));
 }
 
 #[test]

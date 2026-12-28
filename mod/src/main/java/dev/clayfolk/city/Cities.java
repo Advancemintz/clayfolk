@@ -766,6 +766,9 @@ public final class Cities {
             case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "envoys" -> near(s, 128, Component.translatable("message.clayfolk.envoys", s.name(), name(n.get("to").getAsInt())));
             case "caravan" -> near(s, 128, Component.translatable("message.clayfolk.caravan", s.name(), name(n.get("to").getAsInt()), CoreView.cargo(n.getAsJsonObject("give")).text()));
+            case "supplied" -> near(s, 128, Component.translatable("message.clayfolk.supplied", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text()));
+            case "gift" -> near(s, 128, Component.translatable("message.clayfolk.gift", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text(), name(n.get("to").getAsInt())));
+            case "relief" -> near(s, 128, Component.translatable("message.clayfolk.relief", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text(), name(n.get("from").getAsInt())));
             case "traded" -> near(s, 128, Component.translatable("message.clayfolk.traded", s.name(), name(n.get("with").getAsInt()), CoreView.cargo(n.getAsJsonObject("got")).text()));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
@@ -1288,7 +1291,7 @@ public final class Cities {
         for (Soldier it : c.soldiers()) {
             jobs[switch (it.job()) {
                 case Soldier.DIG, Soldier.RENEW, Soldier.POST -> 1;
-                case Soldier.HAUL -> 2;
+                case Soldier.HAUL, Soldier.SUPPLY -> 2;
                 case Soldier.BUILD -> 3;
                 case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY -> 4;
                 default -> 0;
@@ -1467,6 +1470,14 @@ public final class Cities {
         BlockPos at = nearestCamp(x, z, 1000);
         if (at == null) return false;
         cityAct("outpost", cityAt(at), "ware", ware.name().toLowerCase(java.util.Locale.ROOT));
+        return true;
+    }
+
+    /** For trying things out: the nearest camp sends a supply caravan to its nearest outpost. */
+    public boolean supply(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 1000);
+        if (at == null) return false;
+        cityAct("supply", cityAt(at));
         return true;
     }
 

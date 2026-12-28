@@ -444,11 +444,11 @@ impl World {
                         self.post(from, self.now, Kind::Prowl { whose, post, pos });
                     }
                 }
-                Msg::Aid => {
-                    if let Some((to, load)) = supply::best_aid(&self.cities, &self.map.cfg, from, &helped) {
+                Msg::Gift => {
+                    if let Some((to, load)) = supply::best_gift(&self.cities, &self.map.cfg, from, &helped) {
                         helped.push(to);
                         let pos = self.cities[to as usize].pos;
-                        self.post(from, self.now, Kind::Aid { to, pos, load });
+                        self.post(from, self.now, Kind::Gift { to, pos, load });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

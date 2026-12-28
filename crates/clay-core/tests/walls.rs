@@ -40,6 +40,7 @@ fn walls_grow_with_the_city_and_reach_for_friends() {
     let mut w = world(503); // in some worlds no long wall is finished in time
     w.map.cfg.trade.reach = 0; // clay only
     w.map.cfg.posts.least_pieces = i64::MAX;
+    w.map.cfg.supply.aid_reach = 0;
     let mut news = Vec::new();
     for day in 1..=300 {
         w.run_until(day * DAY);

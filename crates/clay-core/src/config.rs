@@ -340,7 +340,7 @@ impl Default for SupplyCfg {
     fn default() -> Self {
         SupplyCfg {
             min_people: 10,
-            party: [2, 3, 3, 4, 5], // who go along, by stage
+            party: [3, 4, 5, 6, 8], // the most who go along, by stage
             most_percent: 25,       // of the people may be out with them at once
             carry_pieces: 64,       // of clay that each brings home
             least_pieces: 128,      // waiting there before it is worth the walk

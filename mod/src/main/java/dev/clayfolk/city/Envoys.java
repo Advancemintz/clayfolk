@@ -69,8 +69,8 @@ final class Envoys {
         List<Trip> out = new ArrayList<>();
         Map<List<Long>, Way> used = new HashMap<>();
         for (CoreView.Envoys e : all) {
-            // Robbers and those who live at an outpost do not go to a city. Nobody has a number below 0.
-            int to = e.what() == Trip.What.ROBBERS || e.what() == Trip.What.CREW ? -1 : e.to();
+            // Robbers and those who live at an outpost, or bring supplies there, do not go to a city. Nobody has a number below 0.
+            int to = e.what() == Trip.What.ROBBERS || e.what() == Trip.What.CREW || e.to() == e.city() ? -1 : e.to();
             boolean back = e.city() > to;
             List<Long> line = back ? List.of((long) to, (long) e.city(), e.x1(), e.z1(), e.x0(), e.z0())
                     : List.of((long) e.city(), (long) to, e.x0(), e.z0(), e.x1(), e.z1());

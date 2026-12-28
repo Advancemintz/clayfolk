@@ -29,7 +29,7 @@ public final class OutpostTests {
 
     private static CoreView.Outpost post(BlockPos at, Cargo.Good ware, long clay, long waiting) {
         Cities cities = Clayfolk.cities();
-        return new CoreView.Outpost(0, 1, 7, ware, -1, cities.coreX(at.getX()), cities.coreZ(at.getZ()), clay, 128, true, waiting, List.of(5L, 6L));
+        return new CoreView.Outpost(0, 1, 7, ware, -1, cities.coreX(at.getX()), cities.coreZ(at.getZ()), clay, 128, true, waiting, 0, List.of(5L, 6L));
     }
 
     private static int pieces(ServerLevel level, BlockPos p) {
@@ -161,7 +161,7 @@ public final class OutpostTests {
         test.succeed();
     }
 
-    /** The command, the core and the game together: a real one goes up, with a road home, and its people can be hit. */
+    /** The command, the core and the game together: a real one goes up, with a road home and a supply caravan, and its people can be hit. */
     @GameTest(maxTicks = 2400, skyAccess = true)
     public void aCampSetsOneUp(GameTestHelper test) {
         Cities cities = Clayfolk.cities();
@@ -172,17 +172,19 @@ public final class OutpostTests {
         ServerPlayer p = Steps.survivor(test);
         Steps.visit(test, p);
         int[] city = {-1}, hit = {0};
+        boolean[] supplied = {false};
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
             var camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
             if (city[0] < 0) {
                 if (camp == null) return;
                 city[0] = cities.cityAt(camp);
-                cities.join(city[0], 8); // too small to spare anyone
+                cities.join(city[0], 14); // too small to spare anyone
                 cities.outpost(p.getX(), p.getZ(), Cargo.Good.STONE);
             }
             var post = cities.seen().outposts().stream().filter(o -> o.city() == city[0] && o.open()).findFirst().orElse(null);
             if (post == null) return;
+            if (!supplied[0]) supplied[0] = SupplyTests.setsOut(test, city[0], post);
             Vec3 at = cities.place(post.x(), post.z());
             if (Math.hypot(p.getX() - at.x, p.getZ() - at.z) > 60) {
                 WallTests.country(test, (int) at.x, (int) at.z, 60);
@@ -194,6 +196,7 @@ public final class OutpostTests {
             Site s = cities.outposts().stream().filter(x -> x.city == city[0]).findFirst().orElse(null);
             test.assertTrue(s != null && s.buildings.size() == 2 && s.unfinished() == null, "not up yet: " + cities.seen().outposts() + cities.describe());
             test.assertTrue(s.streets.size() >= 3, "no streets");
+            test.assertTrue(supplied[0], "no supply caravan: " + cities.trips() + cities.describe());
             Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.CAMP && x.city() == city[0]).findFirst().orElse(null);
             if (hit[0] == 0) {
                 test.assertTrue(t != null, "nobody lives there");

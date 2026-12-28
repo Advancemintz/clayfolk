@@ -66,6 +66,7 @@ CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
 CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
+CLAYFOLK_ONLY=SupplyClientTest ./gradlew runClientGameTest    # a supply caravan, there and back
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 
@@ -93,7 +94,7 @@ Not done yet. Tick them off as you go.
 
 ## Trying outposts
 
-`/clayfolk outpost` gives the nearest camp a finished outpost at the nearest clay, with people in it, and says where. `/clayfolk outpost stone` and `/clayfolk outpost wood` do the same for a small quarry or a few trees. `/clayfolk outpost raid` sends the nearest rival after one. Stand by the outpost to see them arrive, which can take a few minutes from far away.
+`/clayfolk outpost` gives the nearest camp a finished outpost at the nearest clay, with people in it, and says where. `/clayfolk outpost stone` and `/clayfolk outpost wood` do the same for a small quarry or a few trees. `/clayfolk outpost raid` sends the nearest rival after one. Stand by the outpost to see them arrive, which can take a few minutes from far away. `/clayfolk outpost supply` sends a supply caravan from the nearest camp to its nearest outpost, whatever waits there.
 
 ## Tests that start by themselves
 
