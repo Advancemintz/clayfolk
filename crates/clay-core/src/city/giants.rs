@@ -50,6 +50,10 @@ pub struct CityView<'a> {
     goods: &'a [i64],
     tools: &'a super::tools::Tools,
     overlord: Option<u32>,
+    /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
+    campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
+    /// An army at the gates: whose, what for, until when it waits, how many came, how strong they are and how strong the city is.
+    demand: Option<(u32, super::campaign::Goal, u64, i64, i64, i64)>,
     status: super::status::Status,
     relations: &'a [Relation],
 }
@@ -78,6 +82,8 @@ impl City {
             goods: self.goods.list(),
             tools: self.tools(),
             overlord: self.overlord,
+            campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
+            demand: self.demand().map(|d| (d.from, d.goal, d.until, d.party, d.might, self.might_home(&map.cfg))),
             status: self.status(&map.cfg),
             relations: &self.relations,
         }

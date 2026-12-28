@@ -122,6 +122,11 @@ final class Gates {
         for (Vec3 v : walking(s, known)) {
             if (s.distanceTo(v.x, v.z) > 8 && s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
         }
+        // Friends come past on their way to work.
+        for (Site o : cities.sites()) {
+            if (o == s || o.ruin || !cities.friends(o.city, s.city) || o.distanceTo(s.center.getX(), s.center.getZ()) > 500) continue;
+            for (Vec3 v : walking(o, known)) if (s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
+        }
         // Envoys come to talk, so they are let in and out.
         for (Vec3 at : envoys) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
         AABB all = new AABB(s.center).inflate(r + 12, 24, r + 12);

@@ -132,13 +132,19 @@ public final class Clayfolk implements ModInitializer {
             }
             var raids = Commands.literal("raid").requires(admin).executes(c -> raid(c.getSource(), null));
             for (String w : List.of("gate", "wall", "gift", "guests")) raids.then(Commands.literal(w).executes(c -> raid(c.getSource(), w)));
+            var demands = Commands.literal("demand").requires(admin).executes(c -> demand(c.getSource(), "rule"));
+            var wars = Commands.literal("war").requires(admin).executes(c -> war(c.getSource(), "rule"));
+            for (String goal : List.of("deposit", "rule", "destroy")) {
+                demands.then(Commands.literal(goal).executes(c -> demand(c.getSource(), goal)));
+                wars.then(Commands.literal(goal).executes(c -> war(c.getSource(), goal)));
+            }
             dispatcher.register(Commands.literal("clayfolk").executes(c -> say(c.getSource(), CITIES.describe()))
                     .then(Commands.literal("goto").requires(admin).executes(c -> visit(c.getSource().getPlayerOrException(), c.getSource())))
                     .then(Commands.literal("skip").requires(admin).then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
                         int days = IntegerArgument.getInteger(c, "days");
                         return CITIES.skip(days) ? say(c.getSource(), days + " days pass for the clay people") : fail(c.getSource(), CITIES.describe());
                     })))
-                    .then(raids)
+                    .then(raids).then(demands).then(wars)
                     .then(Commands.literal("truce").requires(admin).executes(c -> CITIES.truce(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp makes peace with a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("envoys").requires(admin).executes(c -> CITIES.envoys(c.getSource().getPlayerOrException())
@@ -167,6 +173,14 @@ public final class Clayfolk implements ModInitializer {
 
     private static int raid(CommandSourceStack from, String way) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid, or to do the raiding");
+    }
+
+    private static int demand(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return CITIES.demand(from.getPlayerOrException(), goal) ? say(from, "An army is on its way, and will say what it wants") : fail(from, "There is no camp nearby, or it has no rivals");
+    }
+
+    private static int war(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return CITIES.war(from.getPlayerOrException(), goal, 3) ? say(from, "The nearest camp gets ready for war") : fail(from, "There is no camp nearby, or it has no rivals");
     }
 
     private static int say(CommandSourceStack to, String text) {

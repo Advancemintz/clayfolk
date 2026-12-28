@@ -91,8 +91,11 @@ final class CityScreen extends Screen {
         g.text(font, Component.translatable("theory.clayfolk." + card.theory()), x + 32, y + 90, INK, false);
         g.text(font, Component.translatable("approach.clayfolk." + card.approach()), x + 32, y + 102, FAINT, false);
         bar(g, x + 10, y + 122);
-        g.text(font, Component.translatable("screen.clayfolk.hint.1"), x + 8, y + 142, FAINT, false);
-        g.text(font, Component.translatable("screen.clayfolk.hint.2"), x + 8, y + 153, FAINT, false);
+        // What there is to say about war matters more than how to give presents.
+        for (int i = 0; i < 2; i++) {
+            if (card.war().isEmpty()) g.text(font, Component.translatable("screen.clayfolk.hint." + (i + 1)), x + 8, y + 142 + i * 11, FAINT, false);
+            else if (i < card.war().size()) g.text(font, card.war().get(i), x + 8, y + 142 + i * 11, INK, false);
+        }
     }
 
     /** How they are doing, and what they mean to do about it. */

@@ -137,6 +137,7 @@ impl City {
             return None;
         }
         self.recall();
+        self.stand_down();
         let members = self.pop;
         while self.pop > 0 {
             self.remove_random();

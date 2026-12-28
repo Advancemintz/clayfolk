@@ -1,6 +1,14 @@
 //! Sharing and fighting over deposits.
 use super::*;
 
+/// How a fight ended for the defenders.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum End {
+    Held,
+    Yielded,
+    Lost,
+}
+
 impl City {
     pub(super) fn contested(&mut self, cfg: &Config, dep: u32, owner: u32, friend: bool) {
         self.claiming = false;
@@ -17,7 +25,7 @@ impl City {
         if !truce {
             self.quarrel(owner);
         }
-        if self.war_target.is_none() && self.now >= self.raid_ready_at {
+        if self.war_target.is_none() && self.campaign.is_none() && self.now >= self.raid_ready_at {
             // Cities with no clay left are twice as willing to fight. Only they
             // would break a truce over it.
             let desperate = self.active_holdings() == 0;
@@ -46,23 +54,26 @@ impl City {
     pub(super) fn consider_raid(&mut self, map: &Map) {
         let w = &map.cfg.war;
         let Some((owner, dep)) = self.war_target.take() else { return };
-        // Not while their own envoys are there.
-        if self.mission.as_ref().is_some_and(|m| m.to == owner) {
-            return;
-        }
-        if self.pop >= w.min_population {
-            let way = self.choose_way(&map.cfg, owner);
-            self.march_on(map, owner, dep, way);
+        if self.pop >= w.min_population && self.campaign.is_none() {
+            // With no clay left there is no time to get ready.
+            let days = if self.active_holdings() == 0 { 0 } else { map.cfg.campaigns.days[self.stage] };
+            self.prepare(&map.cfg, owner, dep, Reason::Clay, Goal::Deposit, days);
         }
     }
 
     pub(crate) fn any_deposit(&self) -> Option<u32> {
         self.holdings.iter().find(|h| h.active).map(|h| h.dep)
     }
+    /// The one most worth taking.
+    pub(crate) fn best_deposit(&self) -> Option<u32> {
+        self.holdings.iter().filter(|h| h.active).max_by_key(|h| (h.ground + h.pile, Reverse(h.dep))).map(|h| h.dep)
+    }
 
-    pub(crate) fn march_on(&mut self, map: &Map, owner: u32, dep: u32, way: Way) {
+    pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
+        let Campaign { target: owner, dep, goal, kit, .. } = war;
         if self.away > 0 {
+            self.stock += kit.clay();
             return; // one raid at a time
         }
         let friends = way == Way::Guests && self.truce_with(owner, self.now);
@@ -83,24 +94,38 @@ impl City {
         self.totals.raids_sent += 1;
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
-        let attack = self.trained(cfg, cfg.factions[self.faction].attack);
-        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now })));
+        let attack = self.attack(cfg, kit.arms, party);
+        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
     }
 
     fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
         (distance(self.pos, map.deposits[dep as usize].pos) * map.cfg.work.ticks_per_block) as u64
     }
 
+    pub(super) fn send_back(&mut self, map: &Map, to: u32, back: RaidBack) {
+        self.send_at(self.now + self.raid_walk(map, back.dep), to, Kind::RaidBack(Box::new(back)));
+    }
+
+    /// Raiders arrive.
     pub(super) fn defend(&mut self, map: &Map, raid: Raid) {
-        let Raid { from, dep, attack, way, friends, .. } = raid;
+        let truce = !raid.friends && self.turns_back(raid.from, raid.sent);
+        let worth = if raid.goal == Goal::Deposit { self.holdings.iter().any(|h| h.active && h.dep == raid.dep) } else { self.standing() };
+        if truce || !worth {
+            // Nothing left to fight over.
+            let back = RaidBack { survivors: raid.party, golems: raid.golems, dep: raid.dep, kit: raid.kit, ..Default::default() };
+            return self.send_back(map, raid.from, back);
+        }
+        if raid.demand && self.demand.is_none() {
+            return self.face(&map.cfg, raid);
+        }
+        self.clash(map, raid, false);
+    }
+
+    /// `offered` if they could have given in, and still can.
+    pub(super) fn clash(&mut self, map: &Map, raid: Raid, offered: bool) {
+        let Raid { from, dep, attack, way, friends, goal, mut kit, .. } = raid;
         let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        let truce = !friends && self.turns_back(from, raid.sent);
-        let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep && !truce) else {
-            // Nothing left to fight over.
-            let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems, gems: 0 };
-            return self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
-        };
         self.totals.raids_suffered += 1;
         if friends || way == Way::Guests && self.wall.pieces > 0 {
             // Coming in peace was a lie, whether or not anyone believed it.
@@ -109,27 +134,56 @@ impl City {
         }
         self.quarrel(from);
         let fooled = self.fooled(cfg, way, friends);
-        let (party, dropped, won) = self.battle(cfg, Some(from), party, attack, way, fooled);
-        let (mut loot, mut pieces, mut gems) = (0, 0, 0);
-        if won {
-            pieces = self.close_holding(h);
-            let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
-            self.stock -= taken;
-            loot = taken + dropped;
-            gems = (self.gems + 1) / 2;
-            self.gems -= gems;
-            self.send(Msg::Transfer { dep, to: from });
-        } else {
-            self.stock += dropped;
+        let start = party.soldiers;
+        let terms = (offered && goal != Goal::Destroy).then_some(goal);
+        let (party, mut dropped, end) = self.battle(cfg, Some(from), party, attack, way, fooled, terms);
+        dropped += kit.thin(party.soldiers, start);
+        let mut back = RaidBack { survivors: party.soldiers, dep, won: end == End::Lost, kept: goal == Goal::Rule, kit, ..Default::default() };
+        match end {
+            End::Yielded => return self.submit(map, from, party, dep, goal, back.kit, dropped),
+            End::Held => self.stock += dropped,
+            End::Lost => {
+                back.gems = (self.gems + 1) / 2;
+                self.gems -= back.gems;
+                if goal != Goal::Rule {
+                    back.pieces = self.hand_over(dep, from);
+                }
+                if goal == Goal::Destroy {
+                    back.more = self.hand_over_rest(from);
+                }
+                back.loot = dropped + if goal == Goal::Destroy {
+                    self.sack(cfg, &party, from)
+                } else {
+                    let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
+                    self.stock -= taken;
+                    taken
+                };
+                if goal == Goal::Rule {
+                    self.bow(from);
+                }
+            }
         }
-        let back = RaidBack { survivors: party.soldiers, loot, dep, pieces, won, golems: party.golems, gems };
-        self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
-        self.update_stage(cfg);
+        back.golems = party.golems;
+        self.send_back(map, from, back);
+        if self.collapsed_at.is_none() {
+            self.update_stage(cfg);
+        }
     }
 
     pub(super) fn raid_back(&mut self, map: &Map, raid: RaidBack) {
         // Only one raid is out at a time, so everyone missing has fallen.
         self.away = 0;
+        if self.collapsed_at.is_some() {
+            // Home is gone.
+            self.totals.ruins += raid.golems.iter().map(|g| g.clay).sum::<i64>();
+            if raid.won && !raid.kept {
+                self.send(Msg::Release { dep: raid.dep, pieces: raid.pieces });
+            }
+            for (dep, pieces) in raid.more {
+                self.send(Msg::Release { dep, pieces });
+            }
+            return self.turn_out(raid.survivors, raid.loot + raid.kit.clay());
+        }
         for _ in 0..raid.survivors {
             self.add_soldier();
         }
@@ -138,30 +192,35 @@ impl City {
         }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
-        self.stock += raid.loot;
+        self.stock += raid.loot + raid.kit.clay();
         if raid.won {
             self.totals.raids_won += 1;
-            let far = distance(self.pos, map.deposits[raid.dep as usize].pos);
+        }
+        let first = (raid.won && !raid.kept).then_some((raid.dep, raid.pieces));
+        for (dep, pieces) in first.into_iter().chain(raid.more) {
+            let far = distance(self.pos, map.deposits[dep as usize].pos);
             if far <= self.reach(&map.cfg).max(map.cfg.stages.reach[VILLAGE]) {
-                self.add_holding(map, raid.dep, raid.pieces);
+                self.add_holding(map, dep, pieces);
             } else {
                 // Too far to dig there. It was only ever about the loot.
-                self.send(Msg::Release { dep: raid.dep, pieces: raid.pieces });
+                self.send(Msg::Release { dep, pieces });
             }
         }
         self.update_stage(&map.cfg);
     }
 
     /// Fights at home until a side breaks. Returns what is left of the
-    /// attackers, clay dropped by the fallen, and whether the attackers won.
+    /// attackers, clay dropped by the fallen, and how it ended.
     /// A city that was `fooled` opened its gate, so its wall is no help.
-    fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64, way: Way, fooled: bool) -> (Force, i64, bool) {
+    /// With `terms`, it can still give in to what the attackers want.
+    #[allow(clippy::too_many_arguments)]
+    fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64, way: Way, fooled: bool, mut terms: Option<Goal>) -> (Force, i64, End) {
         let skill = self.trained(cfg, cfg.factions[self.faction].defense);
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them) };
         // On the march nobody is ready to fight, big or small.
         let mut us = Force { soldiers: 0, golems: Vec::new() };
         if !self.marching {
-            us.soldiers = (self.pop * self.rallied(cfg) + 99) / 100;
+            us.soldiers = self.defenders(cfg);
             us.golems = std::mem::take(&mut self.golems);
         }
         let kinds = |f: &Force| f.golems.iter().map(|g| g.kind).collect::<Vec<_>>();
@@ -171,11 +230,12 @@ impl City {
         let holds = |n: i64, start: i64| n > 0 && n * 100 > start * cfg.war.retreat_percent;
         let (a0, d0) = (them.units(cfg), us.units(cfg));
         let (mut a, mut d) = (a0, d0);
-        let mut dropped = 0;
+        let backing = self.backing(self.now);
+        let (mut dropped, mut yielded) = (0, None);
         while holds(a, a0) && holds(d, d0) {
             // Each clash fells one soldier, or hurts a golem as much as that.
             // Numbers and skill set the odds.
-            let ours = self.rng.below(a * attack + d * defense) < a * attack;
+            let ours = self.rng.below(a * attack + (d + backing) * defense) < a * attack;
             let (soldier, golem) = (if ours { &mut us } else { &mut them }).suffer(cfg, &mut self.rng);
             if ours && soldier {
                 self.remove_random();
@@ -187,12 +247,19 @@ impl City {
                 dropped += self.mourn(g);
             }
             (a, d) = (them.units(cfg), us.units(cfg));
+            // Once it goes badly, they think again.
+            if d * 100 < d0 * cfg.campaigns.waver_percent && let Some(goal) = terms.take()
+                && self.loses_heart(cfg, a * attack * 100 / ((d + backing) * defense).max(1), goal)
+            {
+                yielded = Some(goal);
+                break;
+            }
         }
         let fallen = attackers - them.soldiers + defenders - us.soldiers;
         dropped += fallen * cfg.clay.fallen_pieces;
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
-        let won = !holds(d, d0);
+        let won = yielded.is_none() && !holds(d, d0);
         let mut razed = 0;
         if won {
             self.beaten_at = Some(self.now);
@@ -205,9 +272,12 @@ impl City {
             self.totals.ruins += razed;
         }
         self.news.push(News::Raid {
-            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, razed, attacking_golems, defending_golems, way, fooled,
+            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, razed, attacking_golems, defending_golems, way, fooled, yielded: yielded.is_some(),
         });
-        (them, dropped, won)
+        if let (Some(goal), Some(to)) = (yielded, from) {
+            self.news.push(News::Yielded { city: self.id, to, goal, fought: true });
+        }
+        (them, dropped, if won { End::Lost } else if yielded.is_some() { End::Yielded } else { End::Held })
     }
 
     /// Strays attack for clay. Whoever survives goes back to wandering.
@@ -216,10 +286,10 @@ impl City {
             return self.turn_out(members, stock);
         }
         let band = Force { soldiers: members, golems: Vec::new() };
-        let (band, dropped, won) = self.battle(cfg, None, band, cfg.strays.attack, Way::Gate, false);
+        let (band, dropped, end) = self.battle(cfg, None, band, cfg.strays.attack, Way::Gate, false, None);
         let a = band.soldiers;
         let mut spoils = stock + dropped;
-        if won && a > 0 {
+        if end == End::Lost && a > 0 {
             let taken = self.stock.min(a * cfg.war.loot_pieces);
             self.stock -= taken;
             spoils += taken;
