@@ -48,6 +48,10 @@ impl Wall {
     pub fn ring(&self, w: &Walls) -> i64 {
         w.pieces[self.tier] * if self.outer { w.outer_percent } else { 100 } / 100
     }
+    /// Stone or wood it could still use, on top of what has been given.
+    pub(super) fn wants(&self, w: &Walls) -> i64 {
+        if self.tier == 0 { 0 } else { (self.need(w) - self.stone - self.wood).max(0) }
+    }
     pub fn finished(&self, w: &Walls) -> bool {
         self.pieces >= self.ring(w)
     }

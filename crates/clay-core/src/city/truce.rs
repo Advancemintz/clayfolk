@@ -122,7 +122,7 @@ impl City {
         if self.marching || self.mission.is_some() || self.pop < MIN_POP {
             return;
         }
-        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !matches!(self.soldiers.job[i], Job::Dead | Job::Shut)).collect();
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !matches!(self.soldiers.job[i], Job::Dead | Job::Shut | Job::Trade | Job::Rob)).collect();
         if who.len() < PARTY {
             return;
         }

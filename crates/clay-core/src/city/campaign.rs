@@ -109,6 +109,10 @@ impl City {
     fn arms_wanted(&self, cfg: &Config) -> i64 {
         self.party(cfg) * cfg.campaigns.arms_pieces
     }
+    /// How much of the arms for a war is ready, in percent.
+    pub(super) fn armed(&self, cfg: &Config) -> i64 {
+        self.campaign.as_ref().map_or(0, |c| (c.kit.arms * 100 / self.arms_wanted(cfg).max(1)).min(100))
+    }
     /// How well its raiders fight, armed or not.
     pub(super) fn attack(&self, cfg: &Config, arms: i64, party: i64) -> i64 {
         let skill = self.trained(cfg, cfg.factions[self.faction].attack);

@@ -1,5 +1,6 @@
 //! Things that just happened, for the game to show.
 use crate::city::campaign::{Goal, Reason};
+use crate::city::trade::Load;
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]
@@ -32,6 +33,12 @@ pub enum News {
     TruceOver { city: u32, with: u32 },
     /// This city went to war on someone it had a truce with.
     Betrayed { city: u32, with: u32 },
+    /// Sent a caravan with `give` to swap it for `want`.
+    Caravan { city: u32, to: u32, give: Load, want: Load },
+    /// It came home with this.
+    Traded { city: u32, with: u32, got: Load },
+    /// Robbers attacked this city's caravan there. `won` if they got the load.
+    Robbed { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
     /// Turned a rival's envoys away.
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay

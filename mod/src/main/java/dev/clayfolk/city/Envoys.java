@@ -11,7 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Finds the way for envoys walking between two rivals. It is looked for in
+ * Finds the way for envoys and caravans walking between two cities, and for
+ * robbers on their way to a spot in the country. It is looked for in
  * legs, only near players, and follows a road where there is one. Until a leg
  * has been looked at they walk straight on.
  */
@@ -68,9 +69,11 @@ final class Envoys {
         List<Trip> out = new ArrayList<>();
         Map<List<Long>, Way> used = new HashMap<>();
         for (CoreView.Envoys e : all) {
-            boolean back = e.city() > e.to();
-            List<Long> line = back ? List.of((long) e.to(), (long) e.city(), e.x1(), e.z1(), e.x0(), e.z0())
-                    : List.of((long) e.city(), (long) e.to(), e.x0(), e.z0(), e.x1(), e.z1());
+            // Robbers do not go to a city. Nobody has a number below 0.
+            int to = e.what() == Trip.What.ROBBERS ? -1 : e.to();
+            boolean back = e.city() > to;
+            List<Long> line = back ? List.of((long) to, (long) e.city(), e.x1(), e.z1(), e.x0(), e.z0())
+                    : List.of((long) e.city(), (long) to, e.x0(), e.z0(), e.x1(), e.z1());
             Way w = ways.computeIfAbsent(line, k -> new Way(cities.place(k.get(2), k.get(3)), cities.place(k.get(4), k.get(5)), (int) (long) k.get(0), (int) (long) k.get(1)));
             used.put(line, w);
             BlockPos start = fire(w.first), finish = fire(w.second);
@@ -80,7 +83,7 @@ final class Envoys {
             w.start = start;
             w.finish = finish;
             follow(w, line, roads);
-            Trip t = new Trip(e.city(), e.faction(), e.left(), e.walk(), e.stay(), e.answer(), back, w.a, w.b, w.legs, Map.copyOf(w.known), e.party());
+            Trip t = new Trip(e.what(), e.city(), e.faction(), e.to(), e.left(), e.walk(), e.stay(), e.answer(), back, w.a, w.b, w.legs, Map.copyOf(w.known), e.load(), e.party());
             out.add(t);
             if (search == null) begin(level, w, t.along(0, now), now);
         }

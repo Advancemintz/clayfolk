@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::campaign::{Campaign, Goal, Kit, Reason};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, siege::Way};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, siege::Way, trade::{self, Load, Walk, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -36,6 +36,10 @@ pub enum Act {
     Truce { a: u32, b: u32 },
     /// For trying things out: one city sends envoys to a rival.
     Envoys { from: u32, to: u32 },
+    /// For trying things out: one city sends a caravan to another, even without a truce.
+    Trade { from: u32, to: u32 },
+    /// For trying things out: one city lies in wait for another's caravan, if there is one.
+    Rob { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
     Engage { city: u32, golem: u32, ticks: u64 },
     /// A golem was hurt in the world and has this much health left.
@@ -99,7 +103,7 @@ pub struct View<'a> {
     news: Vec<News>,
 }
 
-/// Envoys near one of the spots.
+/// Envoys, a caravan or robbers near one of the spots.
 #[derive(Serialize)]
 struct Trip {
     city: u32,
@@ -110,8 +114,11 @@ struct Trip {
     left: u64,
     walk: u64,
     stay: u64,
-    /// Empty while nobody has answered.
+    /// "envoys", "caravan" or "robbers"
+    what: &'static str,
+    /// Empty while nobody has answered. For robbers, whether they got the load.
     agreed: Option<bool>,
+    load: Load,
     /// number, generation
     party: Vec<(u32, u32)>,
 }
@@ -145,11 +152,22 @@ impl World {
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
             truces: self.truces(),
-            envoys: self.cities.iter().filter_map(|c| Some((c, c.mission()?)))
-                .filter(|(c, m)| ask.spots.iter().any(|p| distance(*p, m.at(c.pos, self.now)) <= ask.range))
-                .map(|(c, m)| Trip {
+            envoys: self.cities.iter().flat_map(|c| {
+                let w = |w: &Walk, what, agreed| Trip {
+                    city: c.id, faction: c.faction, to: w.to, from: c.pos, end: w.end, left: w.left, walk: w.walk, stay: w.stay,
+                    what, agreed, load: w.load, party: w.party.clone(),
+                };
+                let t = c.trade();
+                let m = c.mission().map(|m| Trip {
                     city: c.id, faction: c.faction, to: m.to, from: c.pos, end: m.end, left: m.left, walk: m.walk, stay: m.stay,
-                    agreed: m.answer.map(|t| t > 0), party: m.party.iter().copied().filter(|p| c.has(p.0, p.1)).collect(),
+                    what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load::NONE, party: m.party.clone(),
+                });
+                [m, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))]
+            }).flatten()
+                .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
+                .map(|mut t| {
+                    t.party.retain(|p| self.cities[t.city as usize].has(p.0, p.1));
+                    t
                 }).filter(|t| !t.party.is_empty()).collect(),
             news,
         }
@@ -195,12 +213,18 @@ impl World {
             }
             Act::Slay { city, soldier, generation } => {
                 let dropped = cfg.clay.fallen_pieces;
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].drop_share(soldier, generation);
+                }
                 if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
                     self.cities[c].totals.fallen += body - dropped;
                     self.arrived -= dropped;
                 }
             }
             Act::Grab { city, soldier, generation } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].drop_share(soldier, generation);
+                }
                 if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
                     self.arrived -= body;
                 }
@@ -292,6 +316,22 @@ impl World {
                 if !self.cities[a].friends_with(&self.cities[b]) {
                     let pos = self.cities[b].pos;
                     self.post(from, self.now, Kind::Talk { to, pos });
+                }
+            }
+            Act::Trade { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if a != b {
+                    let (pos, offer) = (self.cities[b].pos, self.cities[b].sample(cfg));
+                    self.arrived += offer.give.n;
+                    self.cities[a].fund(offer.give.n);
+                    self.post(from, self.now, Kind::Deal { to, pos, offer });
+                }
+            }
+            Act::Rob { from, to } => {
+                if self.living(from).is_some() && self.living(to).is_some()
+                    && let Some((whose, prey, spot, at)) = trade::best_ambush(&self.cities, cfg, from, Some(to), self.now)
+                {
+                    self.post(from, self.now, Kind::Prey { whose, prey, spot, at });
                 }
             }
             Act::Engage { city, golem, ticks } => {
