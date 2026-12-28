@@ -21,7 +21,7 @@ fn rivals(raid_percent: i64) -> World {
     for f in &mut cfg.factions {
         f.raid_percent = raid_percent;
     }
-    let mut w = (3..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
+    let mut w = (9..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
     w.news = Some(Vec::new());
     for city in 0..2 {
         w.act(Act::Give { city, pieces: 60 * BLOCK });

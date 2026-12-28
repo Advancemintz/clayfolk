@@ -3,6 +3,7 @@ package dev.clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
+import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -64,6 +65,7 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         Packets.register();
+        Placed.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -82,6 +84,7 @@ public final class Clayfolk implements ModInitializer {
             if (!(player instanceof ServerPlayer p)) return;
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
             boolean clay = state.is(Blocks.CLAY);
+            if (state.is(Blocks.LILY_PAD)) CITIES.dug(p.level(), pos);
             if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH)) CITIES.broken(p, pos, clay, mat);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

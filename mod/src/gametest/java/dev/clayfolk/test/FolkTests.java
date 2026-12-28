@@ -36,7 +36,7 @@ public final class FolkTests {
 
     @GameTest
     public void aFallenCompanionIsNeverLost(GameTestHelper test) {
-        Rider rider = new Rider("Dab", Faction.MUD.ordinal(), -1, 7);
+        Rider rider = new Rider("Dab", Faction.BROWN.ordinal(), -1, 7);
         SoldierMob m = SoldierMob.companion(test.getLevel(), floor(test), rider, java.util.UUID.randomUUID());
         test.assertTrue(m.rider().equals(rider), "changed when put down: " + m.rider());
         m.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(), 100);
