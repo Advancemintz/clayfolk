@@ -16,7 +16,14 @@ pub enum Way {
     Gift,
     /// Talk their way in as envoys or friends.
     Guests,
+    /// Over the wall. This and the rest take something made for it.
+    Ladder,
+    /// Shoot a hole in it.
+    Catapult,
+    /// Blow it up.
+    Fuse,
 }
+/// Those that take no preparation, in the order of `ways` in the balance file.
 pub const WAYS: [Way; 4] = [Way::Gate, Way::Wall, Way::Gift, Way::Guests];
 
 impl City {
