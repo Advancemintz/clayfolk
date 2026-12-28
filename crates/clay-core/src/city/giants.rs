@@ -159,11 +159,19 @@ impl City {
         self.update_stage(cfg);
     }
 
-    /// Something a giant did. New giants cause a panic first.
+    /// Something a giant did here, which they will tell others about.
     pub(crate) fn judge(&mut self, cfg: &Config, now: u64, player: &str, deed: Deed, weight: i64) {
+        self.make_of(cfg, now, player, deed, weight);
+        self.witness(cfg, player, deed, weight);
+    }
+
+    /// What they make of something a giant did. New giants cause a panic first.
+    pub(crate) fn make_of(&mut self, cfg: &Config, now: u64, player: &str, deed: Deed, weight: i64) {
         let f = &cfg.factions[self.faction];
         let i = self.relations.iter().position(|r| r.player == player).unwrap_or_else(|| {
-            self.relations.push(Relation::new(cfg, f, player, now));
+            let mut r = Relation::new(cfg, f, player, now);
+            self.think_back(cfg, &mut r);
+            self.relations.push(r);
             self.relations.len() - 1
         });
         let r = &mut self.relations[i];

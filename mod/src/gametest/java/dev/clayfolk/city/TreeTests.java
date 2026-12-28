@@ -27,7 +27,7 @@ public final class TreeTests {
                 "place feature minecraft:" + tree + " " + at.getX() + " " + at.getY() + " " + at.getZ());
     }
 
-    private static Map<BlockPos, BlockState> all(ServerLevel level, BlockPos at, int r) {
+    static Map<BlockPos, BlockState> all(ServerLevel level, BlockPos at, int r) {
         Map<BlockPos, BlockState> out = new HashMap<>();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -2, -r), at.offset(r, 30, r))) {
             BlockState s = level.getBlockState(p);
@@ -36,7 +36,7 @@ public final class TreeTests {
         return out;
     }
 
-    private static boolean piece(ServerLevel level, Vec3 v) {
+    static boolean piece(ServerLevel level, Vec3 v) {
         BlockPos p = BlockPos.containing(v);
         if (!(level.getBlockEntity(p) instanceof MiniBlockEntity m)) return false;
         double y = (v.y - p.getY()) * 4;
@@ -46,7 +46,7 @@ public final class TreeTests {
     }
 
     /** Whether every piece of a building is up. */
-    private static int missing(ServerLevel level, Site.Building b) {
+    static int missing(ServerLevel level, Site.Building b) {
         int n = 0;
         for (Blueprint.Part p : b.blueprint().parts()) {
             var c = Builder.cell(b, b.blueprint().turned(p, b.turns));

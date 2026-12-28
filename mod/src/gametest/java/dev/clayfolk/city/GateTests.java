@@ -48,7 +48,7 @@ public final class GateTests {
     }
 
     private static boolean inside(Site s, LivingEntity m) {
-        return s.distanceTo(m.getX(), m.getZ()) < s.ring().radius - 3;
+        return s.ring().inside(m.getX(), m.getZ());
     }
 
     /** The lowest wall is no easier than the highest, from any side. */
@@ -95,10 +95,10 @@ public final class GateTests {
         test.runAfterDelay(400, () -> {
             for (SoldierMob m : own) test.assertTrue(inside(s, m), "locked out of their own city, at " + m.position().subtract(Vec3.atBottomCenterOf(at)) + " by a wall of kind " + tier);
             for (GolemMob m : ours) test.assertTrue(inside(s, m), "their own " + m.kind() + " is locked out, at " + m.position().subtract(Vec3.atBottomCenterOf(at)) + " by a wall of kind " + tier);
-            test.assertTrue(giants.stream().anyMatch(m -> s.distanceTo(m.getX(), m.getZ()) < s.ring().radius + 4), "the giants never tried");
+            test.assertTrue(giants.stream().anyMatch(m -> s.ring().outline(s.center).in(m.getX(), m.getZ(), -3)), "the giants never tried");
             giants.forEach(GolemMob::discard);
             ours.forEach(GolemMob::discard);
-            test.assertTrue(rivals.stream().anyMatch(m -> s.distanceTo(m.getX(), m.getZ()) < s.ring().radius + 4), "they never tried");
+            test.assertTrue(rivals.stream().anyMatch(m -> s.ring().outline(s.center).in(m.getX(), m.getZ(), -3)), "they never tried");
             rivals.forEach(SoldierMob::discard);
             own.forEach(SoldierMob::discard);
             test.succeed();
@@ -227,7 +227,8 @@ public final class GateTests {
             if (seen[2]) return;
             boolean on = siege.tick(level);
             var rivals = level.getEntitiesOfClass(SoldierMob.class, all, m -> m.getFaction() == RIVAL && m.isAlive());
-            seen[0] |= rivals.stream().anyMatch(m -> inside(s, m));
+            // Not only on top of it.
+            seen[0] |= rivals.stream().anyMatch(m -> inside(s, m) && s.ring().columns.stream().allMatch(c -> Vec3.atBottomCenterOf(c.pos()).subtract(m.position()).horizontalDistance() > 1.5));
             for (SoldierMob m : rivals) {
                 if (!m.isPassenger()) continue;
                 Critter k = Critter.of(m.getVehicle());
@@ -343,7 +344,7 @@ public final class GateTests {
     @GameTest(maxTicks = 100)
     public void fusersHarmNoBlocks(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        BlockPos at = WallTests.country(test, 13_800, 9600, 16);
+        BlockPos at = WallTests.country(test, 15_000, 9600, 16);
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 0, 2))) if (!p.equals(at)) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
         WallTests.ready(test, at, 8, () -> {
             Vec3 mid = Vec3.atBottomCenterOf(at);

@@ -60,7 +60,7 @@ final class Host {
             List<Integer> at = Siege.gate(level, s, ring, to);
             if (at == null) continue;
             gate = Siege.middle(ring, at);
-            to = Siege.away(s, gate);
+            to = ring.out(at, s.center);
             break;
         }
         for (int i = 0; gate == null && i < 16; i++) {

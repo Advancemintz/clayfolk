@@ -33,6 +33,11 @@ impl City {
             self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
             return;
         }
+        // Allies share what they have, and never fight over it.
+        if self.allied_with(owner, self.now) {
+            self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
+            return;
+        }
         let truce = self.truce_with(owner, self.now);
         if !truce {
             self.quarrel(owner);
@@ -107,8 +112,15 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         kit.mix = self.mix(cfg, foe.as_ref());
+        // Those who come as friends, or with a present, look harmless.
+        if !matches!(way, Way::Gift | Way::Guests) {
+            self.send(Msg::March { to: owner, lands: at });
+        }
         kit.mounts = self.saddle(cfg, party);
         let attack = self.attack(cfg, kit.arms, party) * animals::mounted(cfg, kit.mounts.iter(), party) / 100;
+        if demand {
+            self.send(Msg::Rally { to: owner, at });
+        }
         self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
     }
 
@@ -251,6 +263,7 @@ impl City {
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, how: Assault) -> (Force, i64, End) {
         let Assault { attack, way, fooled, mut terms, mix, opening } = how;
         let skill = self.trained(cfg, cfg.factions[self.faction].defense) * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
+        let skill = if self.on_guard() { skill * (100 + cfg.living.ready_percent) / 100 } else { skill };
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
         let garrison = self.garrison(cfg);
         // On the march nobody is ready to fight, big or small.
@@ -271,12 +284,16 @@ impl City {
         // The rain falls on both, but not everybody minds.
         let (attack, defense) = (attack * them.heartened(cfg, self.raining) / 100, defense * us.heartened(cfg, self.raining) / 100);
         let (mut a, mut d) = (a0, d0);
-        let backing = self.backing(self.now);
+        let mut backing = self.backing(self.now);
         let (mut dropped, mut yielded) = (0, None);
         while holds(a, a0) && holds(d, d0) {
             // Each clash fells one soldier, or hurts a golem as much as that.
             // Numbers and skill set the odds.
             let ours = self.rng.below(a * attack + (d + backing) * defense) < a * attack;
+            if ours && self.ally_falls(d + self.helpers(self.now)) {
+                backing -= 1;
+                continue;
+            }
             let (soldier, golem) = (if ours { &mut us } else { &mut them }).suffer(cfg, &mut self.rng);
             if ours && soldier {
                 self.remove_random();
@@ -300,6 +317,7 @@ impl City {
         dropped += fallen * cfg.clay.fallen_pieces;
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
+        self.tell_allies(from);
         let won = yielded.is_none() && !holds(d, d0);
         if won {
             them.pick_up(&mut us);

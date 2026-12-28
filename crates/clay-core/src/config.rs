@@ -19,6 +19,9 @@ section!(Config {
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
+    #[serde(default)] living: Living,
+    #[serde(default)] rumors: Rumors,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -113,6 +116,28 @@ impl Default for Campaigns {
             tribute_days: 5,
             tribute_percent: 50,      // of what those who answer to another can spare
             tribute_ticks: 2400,      // on the road
+        }
+    }
+}
+
+// What cities hear about players and rivals. This section may be left out of the file too.
+section!(Rumors {
+    hops: u32, most: usize, forget_days: u64, grow_percent: i64, twist_percent: i64,
+    trust_each: i64, trust_most: i64, calm_trust: i64, warned_percent: i64,
+});
+
+impl Default for Rumors {
+    fn default() -> Self {
+        Rumors {
+            hops: 4,            // from city to city, before nobody passes it on
+            most: 8,            // that a city remembers
+            forget_days: 12,
+            grow_percent: 40,   // each time it is told
+            twist_percent: 10,  // to get it the wrong way round, if they were not there themselves
+            trust_each: 2,      // for each bit of it, up to 20 bits
+            trust_most: 25,     // that hearsay is worth, for or against someone they never met
+            calm_trust: 10,     // with this much they do not hide at first sight
+            warned_percent: 50, // as ready for peace, with a rival their friends warned them about
         }
     }
 }
@@ -369,12 +394,46 @@ impl Default for Diplomacy {
             worn_percent: 30,  // more ready when short of clay or just beaten
             ask_percent: 10,   // of that, the chance a day to send envoys
             wait_days: 6,      // between envoys to the same city
-            truce_days: 12,
+            truce_days: 9,
             renew_days: 4,     // before the end, they may ask again
             memory_days: 15,   // a quarrel is forgotten after this
             wary_days: 40,     // to trust someone who broke a truce
             talk_ticks: 600,   // that envoys stay
             break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
+    }
+}
+
+// Truces that last. This section may be left out of the file too.
+section!(Alliances {
+    renewals: u32, keep_percent: i64, days: u64, reach: i64, min_people: i64, aid_percent: i64, most: i64,
+});
+
+// Clay a weak city offers to avoid a war. This section may be left out of the file.
+section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
+
+impl Default for Tribute {
+    fn default() -> Self {
+        Tribute {
+            fear_percent: 250,  // stronger than this, next to those at home, and they think of paying
+            offer_percent: 3,   // of the times such a city's scouts are seen, with a pride of 100
+            stock_percent: 40,  // of their clay, at most
+            raider_pieces: 12,  // for each of the others' raiders is a full price
+            least_percent: 25,  // of that, or they do not try
+        }
+    }
+}
+
+impl Default for Alliances {
+    fn default() -> Self {
+        Alliances {
+            renewals: 2,     // of a truce, until it becomes an alliance
+            keep_percent: 800, // of the usual chance to send envoys, to renew one that held
+            days: 60,        // that one lasts, and it can be renewed like a truce
+            reach: 1500,     // blocks they will walk to help
+            min_people: 15,  // at home, before a city can spare anyone
+            aid_percent: 20, // of its people go
+            most: 12,        // and never more than this
         }
     }
 }
@@ -421,6 +480,22 @@ impl Default for ToolCfg {
             mud_pieces: 1,        // more from each job, with a pot to fetch water
             make_ticks: 800,
             people_per_maker: 40, // one more may make tools at once for each
+        }
+    }
+}
+
+// Signal fires and tolls at long walls. This section may be left out of the file too.
+section!(Living { warn_ticks: u64, hop_ticks: u64, burn_ticks: u64, ready_ticks: u64, ready_percent: i64, toll_percent: i64 });
+
+impl Default for Living {
+    fn default() -> Self {
+        Living {
+            warn_ticks: 3000,   // before an army arrives
+            hop_ticks: 60,      // from one city to the next
+            burn_ticks: 1200,   // after it was to arrive
+            ready_ticks: 24000, // that a warned city stays on guard
+            ready_percent: 15,  // better at defending while it does
+            toll_percent: 10,   // of the load of a rival's caravan, or 0 for none
         }
     }
 }
@@ -639,6 +714,7 @@ impl Config {
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
+            (self.living.ready_percent >= 0 && (0..100).contains(&self.living.toll_percent), "a toll must leave something of the load"),
             (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
@@ -657,6 +733,7 @@ impl Config {
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
+            ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),

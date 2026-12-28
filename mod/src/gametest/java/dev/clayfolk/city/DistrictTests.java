@@ -63,10 +63,11 @@ public final class DistrictTests {
         test.assertTrue(s.outer != null && s.outer.finished() && s.outer.radius > s.ring().radius + 10, "no second wall");
         for (BlockPos f : s.quarters) {
             test.assertTrue(level.getBlockState(f).is(FolkContent.HEARTH), "no fire at " + f);
-            test.assertTrue(s.outer.radius > s.fromCenter(f.getX(), f.getZ()), "a district outside the wall");
+            test.assertTrue(s.outer.inside(f.getX() + 0.5, f.getZ() + 0.5), "a district outside the wall");
             Route way = roads.avenue(s, f);
             test.assertTrue(way != null && way.end().distanceTo(Vec3.atBottomCenterOf(at)) < 2 && way.steepest() <= 6, "no way home from " + f);
         }
+        for (Site.Building b : s.buildings) test.assertTrue(s.outer.inside(b.doorX(), b.doorZ()), "a house outside the wall at " + b.corner);
         for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()) || !e.getValue().is(Blocks.OAK_PLANKS), "changed the house at " + e.getKey());
         test.assertTrue(WallTests.out(level, s, s.outer.radius + 12, true), "they walled themselves in");
 
