@@ -241,5 +241,6 @@
 	"chronicle.clayfolk.bowed": "%s came to answer to %s.",
 	"chronicle.clayfolk.destroyed": "%s was torn down by soldiers from %s.",
 	"screen.clayfolk.war.ready.1": "They leave in a day. Weapons: %2$s%%",
-	"screen.clayfolk.war.ready.0": "They leave today. Weapons: %2$s%%"
+	"screen.clayfolk.war.ready.0": "They leave today. Weapons: %2$s%%",
+	"message.clayfolk.fire.out": "%s has put out a fire"
 }

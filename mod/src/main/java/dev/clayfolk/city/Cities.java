@@ -99,6 +99,7 @@ public final class Cities {
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
     private final Loans loans = new Loans(this);
+    private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -152,6 +153,7 @@ public final class Cities {
         wonders.forget();
         rack.clear();
         loans.clear();
+        brigade.clear();
         highest.clear();
         born.clear();
         paused = "no world is running";
@@ -345,6 +347,7 @@ public final class Cities {
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
             if (now % 20 == 11) loans.think();
+            if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
             pace.lap("dealing with players");
@@ -728,7 +731,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city));
     }
 
     void tell(JsonObject n) {
@@ -1641,6 +1644,10 @@ public final class Cities {
 
     List<Loans.Loan> loans() {
         return save.loans;
+    }
+
+    Brigade brigade() {
+        return brigade;
     }
 
     Loans lent() {
