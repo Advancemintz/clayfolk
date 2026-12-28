@@ -1,4 +1,5 @@
 //! Things that just happened, for the game to show.
+use crate::city::campaign::{Goal, Reason};
 use crate::city::{letters::Letter, trade::Load};
 use serde::Serialize;
 
@@ -68,7 +69,25 @@ pub enum News {
         city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool, razed: i64,
         attacking_golems: Vec<usize>, defending_golems: Vec<usize>,
         way: crate::city::siege::Way, fooled: bool,
+        /// They gave in before it was over, and `won` is false.
+        yielded: bool,
     },
+    /// Getting ready for war. They leave in this many days.
+    Preparing { city: u32, target: u32, reason: Reason, goal: Goal, days: u64 },
+    /// Gave up on it before it began.
+    CalledOff { city: u32, target: u32 },
+    /// An army with these golems stands outside and waits until then for an answer.
+    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64 },
+    /// It left again without a fight.
+    Withdrew { city: u32, from: u32 },
+    /// Gave in to what the army wanted. `fought` if only after losing people.
+    Yielded { city: u32, to: u32, goal: Goal, fought: bool },
+    /// Answers to another city from now on.
+    Bowed { city: u32, to: u32 },
+    /// Clay arrived from a city that answers to this one.
+    Tribute { city: u32, from: u32, pieces: i64 },
+    /// Torn down for its clay.
+    Destroyed { city: u32, from: u32 },
     /// A great city began on its avatar. `like` is the player it is to look like.
     Shaping { city: u32, like: Option<String> },
     /// A great city began or finished its wonder.

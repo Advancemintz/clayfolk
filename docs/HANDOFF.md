@@ -395,6 +395,14 @@ Built in 0.13.0. The rules are in the core: `city/trade.rs`, `city/letters.rs` a
 - **A letter** is only paper in the mod. The core keeps the list of letters that are out, so none counts twice and none can be made up.
 - **Wonders:** one kind per faction, one per great city, and never at the same time as an avatar.
 
+## 14e. Wars
+
+The rules are in `city/campaign.rs`, the fighting in `city/war.rs`, the numbers in `[campaigns]`. In the mod, `Host.java` is the army outside, `Arms.java` the weapons by the fire, and `Siege.java` the fight, which takes over the soldiers who already stood there.
+
+- **Reasons:** needs clay, a grudge, or riches. **Goals:** a deposit, to rule, to destroy.
+- **Rule** is one field, `overlord`. `liege()` is who a city answers to, and `friends_with` covers everyone under the same ruler.
+- Clay in weapons is part of the ledger and comes back if a war is called off.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.

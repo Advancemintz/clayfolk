@@ -1,4 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
+use crate::city::campaign::{Campaign, Goal, Kit, Reason};
 use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
@@ -25,8 +26,13 @@ pub enum Act {
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
-    /// For trying things out: one city marches on another at once.
-    Raid { from: u32, to: u32, #[serde(default)] way: Option<Way> },
+    /// For trying things out: one city marches on another at once. With a `goal`
+    /// it stops outside first and says what it wants.
+    Raid { from: u32, to: u32, #[serde(default)] way: Option<Way>, #[serde(default)] goal: Option<Goal> },
+    /// For trying things out: one city prepares a war on another for this many days.
+    War { from: u32, to: u32, goal: Goal, days: u64 },
+    /// A player stands by a city that faces an army.
+    Stand { city: u32 },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
     /// For trying things out: one city sends envoys to a rival.
@@ -327,14 +333,30 @@ impl World {
                     }
                 }
             }
-            Act::Raid { from, to, way } => {
+            Act::Raid { from, to, way, goal } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 let now = self.now;
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
                     self.cities[a].wind(now);
-                    let way = way.unwrap_or_else(|| self.cities[a].choose_way(&self.map.cfg, to));
-                    self.cities[a].march_on(&self.map, to, dep, way);
+                    let way = way.unwrap_or_else(|| if goal.is_some() { Way::Gate } else { self.cities[a].choose_way(&self.map.cfg, to) });
+                    let war = Campaign { target: to, dep, reason: Reason::Riches, goal: goal.unwrap_or_default(), since: now, leaves: now, kit: Kit::default(), seen: 0 };
+                    self.cities[a].march_on(&self.map, war, way, goal.is_some());
                     self.deliver();
+                }
+            }
+            Act::War { from, to, goal, days } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                let now = self.now;
+                if a != b && !self.cities[a].friends_with(&self.cities[b]) && let Some(dep) = self.cities[b].any_deposit() {
+                    self.cities[a].wind(now);
+                    self.cities[a].prepare(&self.map.cfg, to, dep, Reason::Riches, goal, days.min(30));
+                    self.deliver();
+                }
+            }
+            Act::Stand { city } => {
+                let until = self.now + cfg.campaigns.demand_ticks / 4;
+                if let Some(c) = self.living(city) {
+                    self.cities[c].back(cfg.campaigns.giant_units, until);
                 }
             }
             Act::Truce { a, b } => {

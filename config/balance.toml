@@ -138,15 +138,15 @@ forgive_trust = -10          # below this they stay hostile or in hiding
 
 [war]
 min_population = 10
-party_percent = 60
+party_percent = 50
 defend_percent = 40
 retreat_percent = 40         # a side breaks at this share of its start
 cooldown_days = 3
-loot_pieces = 16             # per surviving raider
+loot_pieces = 24             # per surviving raider
 razed_percent = 20           # of the buildings, when raiders win
-# Chance a day that a village or bigger picks a fight with a neighbour, times
+# Chance a day that a village or bigger looks for a reason to go to war, times
 # its faction's raid_percent.
-quarrel_percent = 40
+quarrel_percent = 120
 quarrel_reach = 1500         # blocks, or as far as it digs if that is more
 
 # Clay giants. Lists have one number each for the brute, the golem and the avatar.
@@ -263,6 +263,30 @@ hungry_percent = 20
 outnumbered_percent = 10
 grudge_percent = 20
 
+# Wars with a purpose. Lists have one number for each stage.
+[campaigns]
+days = [0, 1, 3, 5, 7]       # to get ready
+patience_days = 4            # they wait longer if the other side looks too strong
+arms_pieces = 4              # for each soldier who goes
+arms_percent = 20            # better fighters, with all of them armed
+courage_percent = 115        # of the other side's strength, or they stay home
+prize_blocks = 40            # that a city must be worth, without a grudge
+grudge_days = 15
+rules = [0, 0, 1, 2, 3]      # cities it can rule, and one more for each district
+show_percent = 150           # stronger than this, they need no tricks
+demand_ticks = 1200          # to think about it
+turn_percent = 80            # weaker than this, the army leaves again
+fear_percent = 120           # stronger than this, some give in
+waver_percent = 75           # of the defenders left, when they think again
+gift_percent = 25            # of the store, from those who give in
+sack_pieces = 128           # that each soldier carries off from a city torn down
+giant_units = 80             # soldiers a player is worth, standing by a city
+tribute_days = 5
+tribute_percent = 50         # of what those who answer to another can spare
+tribute_ticks = 2400         # on the road
+
+# `pride` is how hard it is to make them give in. `goals` is how often they go
+# to war for a deposit, to rule a city and to destroy one.
 [[factions]]
 name = "Brick"
 raid_percent = 50
@@ -270,6 +294,8 @@ attack = 90
 defense = 135
 approaches = ["avoid", "drive_off", "study", "trade", "appease"]
 stubborn = 3
+pride = 130
+goals = [40, 50, 10]
 
 [[factions]]
 name = "Terracotta"
@@ -278,6 +304,8 @@ attack = 95
 defense = 100
 approaches = ["trade", "study", "avoid", "drive_off", "appease"]
 stubborn = 2
+pride = 90
+goals = [50, 45, 5]
 
 [[factions]]
 name = "Mud"
@@ -286,6 +314,8 @@ attack = 115
 defense = 90
 approaches = ["kill", "drive_off", "appease", "avoid", "trade"]
 stubborn = 4
+pride = 120
+goals = [25, 40, 35]
 
 [[factions]]
 name = "Porcelain"
@@ -294,3 +324,5 @@ attack = 80
 defense = 100
 approaches = ["study", "trade", "avoid", "appease"]
 stubborn = 1
+pride = 60
+goals = [55, 45, 0]

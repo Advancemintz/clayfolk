@@ -117,6 +117,7 @@ fn a_bell_brings_more_defenders() {
         let mut w = World::new(cfg, seed, 1);
         w.news = Some(Vec::new());
         (w.cities[0].faction, w.cities[1].faction) = (0, 2);
+        w.run_until(2 * DAY); // time to find clay worth fighting over
         w.act(Act::Expand { city: 0, districts: 3 });
         w.act(Act::Expand { city: 1, districts: 0 });
         if bell {
@@ -126,7 +127,7 @@ fn a_bell_brings_more_defenders() {
         let mut n = None;
         while n.is_none() && w.now < 30 * DAY {
             // As soon as there is an outpost to march on.
-            w.act(Act::Raid { from: 1, to: 0, way: None });
+            w.act(Act::Raid { from: 1, to: 0, way: None, goal: None });
             let people = w.cities[0].population();
             w.run_until(w.now + 1000);
             n = w.news.as_ref().unwrap().iter().find_map(|n| match n {
