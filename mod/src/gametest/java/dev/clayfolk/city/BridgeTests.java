@@ -220,6 +220,74 @@ public final class BridgeTests {
         for (int now = 1; now < 3000 && !b.finished(); now++) Bridges.work(level, s, now);
         test.assertTrue(b.finished(), "only " + b.done + " pieces");
         test.assertTrue(s.unfinished() == null && !Bridges.is(s.current().plan), "it holds up the town");
+
+        // With a good part of it knocked out nobody is sent over it until it is mended.
+        Site.Building home = s.buildings.stream().filter(x -> !Bridges.stroll(s, x).isEmpty()).findFirst().orElseThrow();
+        for (int i = 0; i < b.done / 5; i++) b.gaps.add(i);
+        test.assertTrue(Bridges.stroll(s, home).isEmpty(), "over a broken bridge");
+        b.gaps.clear();
+        test.assertTrue(!Bridges.stroll(s, home).isEmpty(), "never again after it was mended");
+        test.succeed();
+    }
+
+    /** Two homes with room between them. */
+    private static Site pair(GameTestHelper test, int x) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, x, 15600, 48);
+        TreeTests.grow(level, "birch", at.offset(-6, 0, 6));
+        TreeTests.grow(level, "birch", at.offset(6, 0, 6));
+        Site s = WallTests.site(at);
+        test.assertTrue(Builder.nest(level, s, TreeHome.Kind.LADDER) && Builder.nest(level, s, TreeHome.Kind.LADDER), "no homes");
+        return s;
+    }
+
+    /** Nor does a bridge touch what a player built beside it, whatever it is made of. */
+    @GameTest(maxTicks = 100)
+    public void playersBlocksAreNotTouched(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Block[] kinds = {Blocks.GLASS, Blocks.OAK_PLANKS, Blocks.COBBLESTONE, Blocks.OAK_FENCE, MiniContent.MINI_BLOCK};
+        // Where it goes when nothing is in the way. Every place looks the same.
+        Site free = pair(test, 9000);
+        Site.Building b = Bridges.next(level, free);
+        test.assertTrue(b != null, "no bridge");
+        Set<BlockPos> used = new HashSet<>();
+        for (Blueprint.Part p : b.blueprint().parts()) used.add(Builder.cell(b, p).block().subtract(free.center));
+        for (int i = 0; i < kinds.length; i++) {
+            Site s = pair(test, 9200 + i * 200);
+            // Right against both sides of it, but never in its way.
+            Set<BlockPos> built = new HashSet<>();
+            for (BlockPos u : used) {
+                if (Math.abs(u.getX()) > 2) continue;
+                for (int side : new int[] {-1, 1}) {
+                    BlockPos q = u.offset(0, 0, side);
+                    if (!used.contains(q)) built.add(s.center.offset(q));
+                }
+            }
+            test.assertTrue(built.size() >= 6, "only " + built);
+            for (BlockPos p : built) level.setBlock(p, kinds[i].defaultBlockState(), Block.UPDATE_ALL);
+            Site.Building made = Bridges.next(level, s);
+            if (made == null) continue;
+            for (Blueprint.Part p : made.blueprint().parts()) {
+                BlockPos c = Builder.cell(made, p).block();
+                for (BlockPos q : built) test.assertTrue(Math.max(Math.abs(c.getX() - q.getX()), Math.max(Math.abs(c.getY() - q.getY()), Math.abs(c.getZ() - q.getZ()))) > 1, "a bridge touches " + kinds[i] + " at " + q);
+            }
+        }
+        test.succeed();
+    }
+
+    /** A felled tree gets no bridge, and once something in the way is gone they find out by themselves. */
+    @GameTest(maxTicks = 100)
+    public void theyLookAgain(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Site s = pair(test, 10400);
+        BlockPos trunk = s.buildings.getFirst().corner.offset(1, 1, 1);
+        BlockState log = level.getBlockState(trunk);
+        level.setBlock(trunk, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        for (int now = 0; now < 3000; now++) Bridges.work(level, s, now);
+        test.assertTrue(s.buildings.stream().noneMatch(b -> Bridges.is(b.plan)), "a bridge to a felled tree");
+        level.setBlock(trunk, log, Block.UPDATE_ALL);
+        for (int now = 3000; now < 9000; now++) Bridges.work(level, s, now);
+        test.assertTrue(s.buildings.stream().anyMatch(b -> Bridges.is(b.plan) && b.finished()), "they never looked again");
         test.succeed();
     }
 

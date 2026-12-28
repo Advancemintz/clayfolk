@@ -1,5 +1,6 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
@@ -120,6 +121,8 @@ final class Bridges {
     private static final int SHORTEST = 3, PLANKS = 20, LONGEST = 56;
     /** Ticks between looking for the next one, and between pieces. */
     private static final int LOOK = 200, LAY = 3;
+    /** Ticks until they look again where nothing could be joined, as something may have been taken away. */
+    private static final int AGAIN = 6000;
 
     private Bridges() {}
 
@@ -155,7 +158,8 @@ final class Bridges {
             if (Builder.loaded(level, b)) Builder.raise(level, site, b, 1, now % (LAY * 4) == 0, Long.MAX_VALUE);
             return;
         }
-        // Until another home is done there is nothing new to find.
+        // Until another home is done there is hardly ever anything new to find.
+        if (now % AGAIN == 0) site.bridged = 0;
         if (now % (LOOK * LAY) != 0 || site.bridged == homes(site).size()) return;
         if (next(level, site) == null) site.bridged = homes(site).size();
     }
@@ -165,9 +169,28 @@ final class Bridges {
         return site.buildings.stream().filter(b -> TreeHome.is(b.plan) && TreeHome.of(b.plan).kind() != TreeHome.Kind.HOLLOW && b.finished() && b.gaps.isEmpty()).toList();
     }
 
+    /** Whether its tree has not been felled. A lookout stands on the leaves above the trunk. */
+    private static boolean stands(ServerLevel level, Site.Building b) {
+        TreeHome home = TreeHome.of(b.plan);
+        for (int y = 0; y < home.level(); y++) {
+            for (int x = 1; x <= home.wide(); x++) {
+                for (int z = 1; z <= home.wide(); z++) {
+                    BlockState s = level.getBlockState(b.corner.offset(x, y, z));
+                    if (!s.is(home.trunk()) && !(home.kind() == TreeHome.Kind.LOOKOUT && y > 2 && Trees.leaf(s))) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Whether it can be walked over: up, and with hardly a piece knocked out. */
+    private static boolean whole(Site.Building bridge) {
+        return bridge.finished() && bridge.gaps.size() * 10 < bridge.done;
+    }
+
     /** Begins a bridge between the two nearest homes that people cannot walk between yet. Null if there is none. */
     static Site.Building next(ServerLevel level, Site site) {
-        List<Site.Building> homes = homes(site).stream().filter(b -> Builder.loaded(level, b)).toList();
+        List<Site.Building> homes = homes(site).stream().filter(b -> Builder.loaded(level, b) && stands(level, b)).toList();
         record Pair(Gate a, Gate b, double cost) {}
         List<Pair> pairs = new ArrayList<>();
         for (int i = 0; i < homes.size(); i++) {
@@ -231,7 +254,7 @@ final class Bridges {
         return new Gate(b, side, at, end, edge.subtract(in));
     }
 
-    /** Whether nothing but air, plants and leaves that grew is in the way, with room to walk below. */
+    /** Whether nothing but air, plants and leaves that grew is in the way, with room to walk below, and nothing a player built is right beside it. */
     private static boolean room(ServerLevel level, Site site, Site.Building made, Site.Building one, Site.Building two) {
         if (!Builder.loaded(level, made)) return false;
         for (BlockPos p : blocks(made)) {
@@ -241,8 +264,15 @@ final class Bridges {
             if (ground == Ground.NONE || p.getY() <= ground) return false;
             for (Ring r : site.walls()) if (r.covers(p.getX(), p.getZ(), p.getX() + 1, p.getZ() + 1)) return false;
             for (Site.Building b : site.buildings) if (b != one && b != two && !b.finished() && !is(b.plan) && b.covers(p)) return false;
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (!Trees.grown(level.getBlockState(q)) && !ours(level, site, q)) return false;
         }
         return true;
+    }
+
+    /** Whether this city built it. */
+    private static boolean ours(ServerLevel level, Site site, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return Road.is(s) || s.is(MiniContent.MINI_BLOCK) && site.buildings.stream().anyMatch(b -> b.covers(p));
     }
 
     /** What it takes up, with room above it for heads. */
@@ -318,9 +348,9 @@ final class Bridges {
     static List<Vec3> stroll(Site site, Site.Building home) {
         if (!TreeHome.is(home.plan)) return List.of();
         // This is asked for all the time, and hardly ever changes.
-        int now = site.buildings.size() << 10;
-        for (Site.Building b : site.buildings) if (is(b.plan) && b.finished()) now++;
-        if (now != site.strollsFor) site.strolls.clear();
+        List<Object> now = new ArrayList<>(List.of(site.buildings.size()));
+        for (Site.Building b : site.buildings) if (is(b.plan) && whole(b)) now.add(b);
+        if (!now.equals(site.strollsFor)) site.strolls.clear();
         site.strollsFor = now;
         return site.strolls.computeIfAbsent(home, h -> walk(site, h));
     }
@@ -332,7 +362,7 @@ final class Bridges {
         Site.Building at = home;
         for (int i = 0; i < 3; i++) {
             Link next = null;
-            for (Link l : links(site, at)) if (next == null && l.bridge.finished() && !been.contains(l.to.home)) next = l;
+            for (Link l : links(site, at)) if (next == null && whole(l.bridge) && !been.contains(l.to.home)) next = l;
             if (next == null) break;
             out.addAll(way(next.from));
             BlockPos corner = next.bridge.corner;
