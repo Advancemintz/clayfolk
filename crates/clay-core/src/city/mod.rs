@@ -1,6 +1,7 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 pub mod arms;
+pub mod avatar;
 pub mod boxed;
 mod callup;
 pub mod campaign;
@@ -60,6 +61,8 @@ pub enum Kind {
     Claimed { dep: u32, pieces: i64 },
     Contested { dep: u32, owner: u32, faction: usize, #[serde(default)] friend: bool },
     Empty { dep: u32 },
+    /// Clay an avatar took from a place that is nobody's.
+    Scooped { dep: u32, pieces: i64 },
     ShareAsk { from: u32, dep: u32 },
     ShareGive { dep: u32, pieces: i64 },
     // Boxed because they are big and rare, and every event is as big as the
@@ -195,6 +198,8 @@ impl Ord for Event {
 
 pub enum Msg {
     Claim(u32),
+    /// An avatar takes this much from a place, if it is still nobody's.
+    Scoop { dep: u32, pieces: i64 },
     Release { dep: u32, pieces: i64 },
     Transfer { dep: u32, to: u32 },
     Stray { members: i64, stock: i64 },
@@ -533,6 +538,8 @@ pub struct City {
     #[serde(default)]
     mine: mine::Mine,
     #[serde(default)]
+    labour: avatar::Labour,
+    #[serde(default)]
     posts: Posts,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
@@ -553,7 +560,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), labour: avatar::Labour::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -648,6 +655,7 @@ impl City {
                 Kind::Arrive => self.arrive(&map.cfg),
                 Kind::Claimed { dep, pieces } => self.claimed(map, dep, pieces),
                 Kind::Contested { dep, owner, faction, friend } => self.contested(&map.cfg, dep, owner, friend || faction == self.faction),
+                Kind::Scooped { dep, pieces } => self.scooped(dep, pieces),
                 Kind::Empty { dep } => {
                     self.claiming = false;
                     self.move_target = None;
@@ -837,7 +845,7 @@ impl City {
         l.made += self.totals.made;
         for e in &self.queue {
             l.transit += match &e.0.kind {
-                Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
+                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
@@ -875,6 +883,7 @@ impl City {
         self.feed_post(add);
         self.feed_tools(add);
         self.feed_mine(add);
+        self.feed_labour(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);

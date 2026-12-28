@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -61,6 +61,14 @@ pub enum Act {
     Fell { city: u32, golem: u32 },
     /// For trying things out: a finished golem, clay and all.
     Mould { city: u32, kind: usize },
+    /// The avatar is at work where a player could see it, so it is not worked out here as well.
+    Toil { city: u32, ticks: i64 },
+    /// It came home with this many blocks or items.
+    Haul { city: u32, want: Want, count: i64 },
+    /// This many of the blocks it dug while nobody was near are gone from the world now.
+    Dug { city: u32, dig: Dig, blocks: i64 },
+    /// There is none of it nearby that it may take.
+    Nowhere { city: u32, want: Want },
     /// Diamonds handed over.
     Gems { city: u32, count: i64 },
     /// Something other than clay, stone and wood handed over.
@@ -492,6 +500,26 @@ impl World {
             Act::Mould { city, kind } if kind < KINDS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
+                }
+            }
+            Act::Toil { city, ticks } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].toil(ticks);
+                }
+            }
+            Act::Haul { city, want, count } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].hauled(&self.map.cfg, want, count);
+                }
+            }
+            Act::Dug { city, dig, blocks } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].made_good(dig, blocks);
+                }
+            }
+            Act::Nowhere { city, want } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].none_here(&self.map.cfg, want);
                 }
             }
             Act::Gems { city, count } => {
