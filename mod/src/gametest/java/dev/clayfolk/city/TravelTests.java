@@ -110,7 +110,7 @@ public final class TravelTests {
         }
 
         // Nobody is left to look after it.
-        walls.leave(level, built, List.of());
+        walls.leave(level, built, CoreView.EMPTY);
         test.assertTrue(w.left && parts(level, at, 50, MiniBlock.Part.GATE).isEmpty(), "the gates of a dead city");
         Route free = look(new Route.Search(level, north, south.getX(), south.getZ(), pass(built, at, RIVAL)));
         test.assertTrue(free.found && free.shut == null, "still shut in by a dead city");

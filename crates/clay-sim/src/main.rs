@@ -230,6 +230,8 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Answering to another at the end: {:.1} cities per world. The biggest ruler has {} (median)", ruled as f64 / n, median(&mut most));
     let capitals = worlds.iter().map(|w| (0..w.2.cities.len() as u32).filter(|&c| w.2.capital(c)).count()).sum::<usize>() as f64;
     println!("Empires per world: {:.1} at the end. {:.1} cities broke away, and {:.1} rulers were followed by one of their own", capitals / n, sum(|t| t.rebelled), sum(|t| t.inherited));
+    let borders: Vec<_> = worlds.iter().flat_map(|w| (0..w.2.cities.len() as u32).map(|c| w.2.border_wall(c))).filter(|b| b.all > 0).collect();
+    println!("Great Walls per world: {:.2} finished. At the end {} of {} stretches along the borders stand", sum(|t| t.great_walls), borders.iter().map(|b| b.done).sum::<usize>(), borders.iter().map(|b| b.all).sum::<usize>());
     let days = |k: usize| worlds.iter().map(|w| w.3[k]).sum::<u64>() as f64;
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Truces per world {:.0}, of which {:.0} became alliances. Allies sent help {:.1} times, and {:.1} of them fell",

@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.mini.MiniContent;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +40,7 @@ final class Walls {
     private static final int BERTH = 32;
 
     private final Cities cities;
+    private final GreatWall great = new GreatWall();
     /** Rings being worked out, a stretch each tick. */
     private final Map<Site, Plan> plans = new HashMap<>();
     /** Columns of long walls to put up, a few each tick. */
@@ -156,21 +158,18 @@ final class Walls {
         return null;
     }
 
-    /** Opens up the walls of cities that are gone, near players. */
-    void leave(ServerLevel level, List<LongWall> built, List<CoreView.Brief> all) {
+    /** Opens up long walls that nobody looks after any more, near players, and lets them crumble. */
+    void leave(ServerLevel level, List<LongWall> built, CoreView view) {
+        great.weather(level, built, level.getGameTime());
         for (LongWall w : built) {
-            if (w.left) continue;
-            CoreView.Brief b = w.line.get(0) < all.size() ? all.get((int) (long) w.line.get(0)) : null;
-            if (b != null && b.alive() && b.x() == w.line.get(2) && b.z() == w.line.get(3)) continue;
-            boolean here = true;
-            for (LongWall.Stretch s : w.stretches) {
-                for (Wall.Column c : s.columns) {
-                    if (here(level, c)) Wall.unhang(level, Wall.GREAT, c);
-                    else here = false;
-                }
-            }
-            w.left = here;
+            // Far parts of it are opened when somebody comes there.
+            if (!w.left) w.left = GreatWall.abandoned(level, w, view);
+            if (w.left) open(level, w);
         }
+    }
+
+    private static void open(ServerLevel level, LongWall w) {
+        for (LongWall.Stretch s : w.stretches) for (Wall.Column c : s.columns) if (here(level, c) && Wall.isGate(level.getBlockState(c.pos()))) Wall.unhang(level, Wall.GREAT, c);
     }
 
     // ---- Around the city ----
@@ -703,6 +702,7 @@ final class Walls {
     void extend(ServerLevel level, List<LongWall> built, List<CoreView.LongWall> all) {
         if (!todo.isEmpty()) return;
         for (CoreView.LongWall w : all) {
+            if (!GreatWall.wanted(cities.view(), w)) continue;
             Vec3 a = cities.place(w.x0(), w.z0()), b = cities.place(w.x1(), w.z1());
             int legs = Math.max(1, (int) Math.ceil(a.distanceTo(b) / LEG));
             int up = (int) (legs * w.pieces() / Math.max(1, w.most()));
@@ -719,8 +719,8 @@ final class Walls {
     }
 
     private static LongWall find(List<LongWall> built, CoreView.LongWall w) {
-        List<Long> line = List.of((long) w.city(), (long) w.to(), w.x0(), w.z0(), w.x1(), w.z1());
-        for (LongWall l : built) if (l.line.equals(line)) return l;
+        List<Long> line = LongWall.line(w);
+        for (LongWall l : built) if (!l.left && l.line.equals(line)) return l;
         LongWall l = new LongWall(line, List.of(), Map.of());
         built.add(l);
         return l;
@@ -754,7 +754,9 @@ final class Walls {
             BlockState s = y == Ground.NONE ? Blocks.AIR.defaultBlockState() : level.getBlockState(new BlockPos(x, y, z));
             return s.is(MiniContent.MINI_BLOCK) && !Road.is(s) && level.getBlockEntity(new BlockPos(x, y, z)) instanceof MiniBlockEntity m && m.guard() < 0;
         };
+        LongSet built = mine.old ? LongSet.of() : GreatWall.built(level, from, to);
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> {
+            if (built.contains(Wall.key(x, z)) || !mine.old && GreatWall.forbidden(level, x, z)) return -1;
             for (Site s : cities.sites()) {
                 boolean own = s == ends[0] || s == ends[1];
                 if (own && s.edge() != null ? s.edge().outline(s.center).in(x + 0.5, z + 0.5, 4) : (own ? s.fromCenter(x + 0.5, z + 0.5) : s.distanceTo(x + 0.5, z + 0.5)) < BERTH) return -1;
@@ -766,7 +768,9 @@ final class Walls {
         else land.shore = new Shore(level, null);
         for (Site s : ends) if (s != null && s.edge() != null) for (Wall.Column c : s.edge().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));
-        BlockPos a = inside ? null : post(land, mine, i, from), b = arriving ? null : post(land, mine, i + 1, to);
+        // A house in the way is worth a longer way round.
+        int off = built.isEmpty() ? 6 : LEG;
+        BlockPos a = inside ? null : post(land, mine, i, from, off), b = arriving ? null : post(land, mine, i + 1, to, off);
         if (inside && b != null) a = nearest(ends[start[0] ? 0 : 1].edge(), b);
         if (arriving && a != null) b = nearest(ends[end[0] ? 0 : 1].edge(), a);
         List<BlockPos> path = a == null || b == null ? null : land.path(a, b, 3000);
@@ -791,7 +795,7 @@ final class Walls {
                 break;
             }
         }
-        for (int k = 0; k < wall.size(); k++) if (!wall.get(k).gate() && crossed(level, wall.get(k), w.faction())) wall.set(k, wall.get(k).opened());
+        for (int k = 0; k < wall.size(); k++) if (!wall.get(k).gate() && (crossed(level, wall.get(k), w.faction()) || GreatWall.crossed(cities, w.city(), wall.get(k)))) wall.set(k, wall.get(k).opened());
         if (!mine.old) Wall.steps(wall, false);
         Site home = ends[0];
         // The next leg begins with a tower there.
@@ -864,10 +868,10 @@ final class Walls {
         }
     }
 
-    private static BlockPos post(Wall.Surveyor land, LongWall mine, int i, Vec3 at) {
+    private static BlockPos post(Wall.Surveyor land, LongWall mine, int i, Vec3 at, int off) {
         BlockPos p = mine.posts.get(i);
         if (p != null) return p;
-        p = land.near((int) Math.floor(at.x), (int) Math.floor(at.z), 6);
+        p = land.near((int) Math.floor(at.x), (int) Math.floor(at.z), off);
         if (p != null) mine.posts.put(i, p);
         return p;
     }

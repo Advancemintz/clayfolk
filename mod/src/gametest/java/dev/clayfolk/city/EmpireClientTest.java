@@ -39,6 +39,7 @@ public final class EmpireClientTest implements FabricClientGameTest {
             show(game, world, c, "empire-capital");
             until(game, () -> server.computeOnServer(s -> Clayfolk.cities().flag(site.city) != null), "a flag");
             flag(game, world, site, "empire-flag");
+            border(game, world, site, others);
             // Friends hear more.
             server.runOnServer(s -> {
                 JsonObject o = of("deed", site.city);
@@ -91,6 +92,54 @@ public final class EmpireClientTest implements FabricClientGameTest {
             o.addProperty("unrest", unrest);
             Clayfolk.cities().send(o);
         });
+    }
+
+    /** The wall around the empire, with somebody's house in its way. */
+    private static void border(ClientGameTestContext game, TestSingleplayerContext world, Site site, List<Integer> others) {
+        var server = world.getServer();
+        BlockPos house = server.computeOnServer(s -> {
+            CoreView.Brief a = Clayfolk.cities().seen().all().get(site.city), b = Clayfolk.cities().seen().all().get(others.get(0));
+            Vec3 at = Clayfolk.cities().place(a.x(), a.z()).lerp(Clayfolk.cities().place(b.x(), b.z()), 80.0 / Math.hypot(b.x() - a.x(), b.z() - a.z()));
+            BlockPos p = s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(at));
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-3, -2, -3), p.offset(3, 3, 3))) s.overworld().setBlockAndUpdate(q, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+            return p;
+        });
+        server.runCommand("gamemode spectator @a");
+        // Camps that may move on tomorrow are not part of it.
+        server.runOnServer(s -> {
+            for (int city : new int[] {site.city, others.get(0), others.get(1)}) {
+                JsonObject o = of("expand", city);
+                o.addProperty("districts", 0);
+                Clayfolk.cities().send(o);
+            }
+        });
+        // Between any three cities the border is one round, or a line there and back.
+        int[][] pairs = {{site.city, others.get(0)}, {others.get(0), others.get(1)}, {site.city, others.get(1)}};
+        for (int[] pair : pairs) {
+            server.runOnServer(s -> {
+                JsonObject o = of("wall", pair[0]);
+                o.addProperty("tier", 4);
+                o.addProperty("to", pair[1]);
+                Clayfolk.cities().send(o);
+            });
+            if (pair == pairs[1]) continue;
+            until(game, () -> server.computeOnServer(s -> Clayfolk.cities().seen().borders().get(site.city) instanceof CoreView.Border b && (pair == pairs[2] ? b.done() == b.all() : b.done() > 0)), "a stretch of wall");
+            show(game, world, site.center, "empire-wall-" + (pair == pairs[2] ? "whole" : "part"));
+        }
+        server.runCommand("gamemode spectator @a");
+        server.runCommand("tp @a " + (house.getX() - 14) + " " + (house.getY() + 16) + " " + (house.getZ() - 20) + " -35 35");
+        until(game, () -> server.computeOnServer(s -> Clayfolk.cities().longWalls().stream().mapToInt(w -> w.stretches.size()).sum() >= 4), "a long wall");
+        game.waitTicks(200);
+        world.getConnection().waitForChunksRender();
+        game.takeScreenshot("empire-long-wall");
+        // Nobody has looked after it for some days.
+        server.runOnServer(s -> {
+            for (LongWall w : Clayfolk.cities().longWalls()) for (int i = 0; i < 12 * 120; i++) GreatWall.wear(s.overworld(), w, 200, s.overworld().getRandom());
+        });
+        game.waitTicks(40);
+        world.getConnection().waitForChunksRender();
+        game.takeScreenshot("empire-long-wall-left");
+        server.runCommand("gamemode creative @a");
     }
 
     private static void show(ClientGameTestContext game, TestSingleplayerContext world, BlockPos c, String name) {
