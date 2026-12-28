@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, tools::{self, Tool}, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -71,6 +71,8 @@ pub enum Act {
     Gems { city: u32, count: i64 },
     /// Something other than clay, stone and wood handed over.
     Goods { city: u32, good: Good, count: i64 },
+    /// Tools of theirs that someone brought them.
+    Tools { city: u32, tool: Tool, count: i64 },
     /// For trying things out: a city starts on its wonder, or has it at once.
     Wonder { city: u32, whole: bool },
     /// Somebody broke this much clay out of the wonder and it is gone.
@@ -279,7 +281,7 @@ impl World {
                 let dropped = cfg.clay.fallen_pieces;
                 if let Some(c) = self.living(city) {
                     self.cities[c].drop_letter(cfg, soldier, generation);
-                    self.arrived -= self.cities[c].drop_share(soldier, generation);
+                    self.arrived -= self.cities[c].drop_share(soldier, generation) + self.cities[c].drop_tool(soldier, generation);
                 }
                 if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
                     self.cities[c].totals.fallen += body - dropped;
@@ -289,7 +291,7 @@ impl World {
             Act::Grab { city, soldier, generation } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].drop_letter(cfg, soldier, generation);
-                    self.arrived -= self.cities[c].drop_share(soldier, generation);
+                    self.arrived -= self.cities[c].drop_share(soldier, generation) + self.cities[c].drop_tool(soldier, generation);
                 }
                 if let Some(c) = self.living(city) && self.cities[c].take(Some((soldier, generation))) {
                     self.arrived -= body;
@@ -513,6 +515,13 @@ impl World {
             Act::Goods { city, good, count } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].goods.add(good, count);
+                }
+            }
+            Act::Tools { city, tool, count } => {
+                if let Some(c) = self.living(city) {
+                    let count = count.clamp(0, 64);
+                    self.arrived += count * tools::COST;
+                    self.cities[c].add_tools(tool, count);
                 }
             }
             Act::Wonder { city, whole } => {

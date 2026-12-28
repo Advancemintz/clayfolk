@@ -166,6 +166,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp sends a caravan to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to trade with")))
                     .then(Commands.literal("runner").requires(admin).executes(c -> CITIES.runner(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends a runner to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to write to")))
+                    .then(Commands.literal("tools").requires(admin).executes(c -> CITIES.tools(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp has some new tools") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has a letter for you to carry") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
@@ -184,11 +186,11 @@ public final class Clayfolk implements ModInitializer {
     }
 
     private static int raid(CommandSourceStack from, String way) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid, or to do the raiding");
+        return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid or to do the raiding, or no clay pit to fight over yet");
     }
 
     private static int demand(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return CITIES.demand(from.getPlayerOrException(), goal) ? say(from, "An army is on its way, and will say what it wants") : fail(from, "There is no camp nearby, or it has no rivals");
+        return CITIES.demand(from.getPlayerOrException(), goal) ? say(from, "An army is on its way, and will say what it wants") : fail(from, "There is no camp nearby, or it has no rivals, or no clay pit to fight over yet");
     }
 
     private static int war(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
