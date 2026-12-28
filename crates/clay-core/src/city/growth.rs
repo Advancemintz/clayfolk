@@ -121,7 +121,7 @@ impl City {
         self.districts = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
-            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay()
+            + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay() + std::mem::take(&mut self.tools).clay()
             + self.leave_wall() + self.leave_wonder();
         self.golems.clear();
         self.moulding = None;

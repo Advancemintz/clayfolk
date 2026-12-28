@@ -3,9 +3,14 @@ package dev.clayfolk.city;
 import net.minecraft.network.FriendlyByteBuf;
 
 /** One soldier's current order: do this job, from tick {@code since} to {@code until}. */
-public record Soldier(int index, int generation, int job, int target, int load, long since, long until) {
+public record Soldier(int index, int generation, int job, int target, int load, long since, long until, int tool) {
     // The order of Job in clay-core.
     public static final int REST = 1, MARCH = 2, SCOUT = 3, DIG = 4, HAUL = 5, BUILD = 6, RENEW = 7, ENVOY = 8, SHUT = 9, TRADE = 10, ROB = 11, RUN = 12;
+
+    /** Without a tool. */
+    public Soldier(int index, int generation, int job, int target, int load, long since, long until) {
+        this(index, generation, job, target, load, since, until, 0);
+    }
 
     /** Stays the same for as long as this soldier lives. */
     public long key() {
@@ -37,11 +42,12 @@ public record Soldier(int index, int generation, int job, int target, int load, 
         b.writeVarInt(load);
         b.writeVarLong(since);
         b.writeVarLong(until - since);
+        b.writeByte(tool);
     }
 
     public static Soldier read(FriendlyByteBuf b) {
         int index = b.readVarInt(), generation = b.readVarInt(), job = b.readByte(), target = b.readVarInt() - 1, load = b.readVarInt();
         long since = b.readVarLong();
-        return new Soldier(index, generation, job, target, load, since, since + b.readVarLong());
+        return new Soldier(index, generation, job, target, load, since, since + b.readVarLong(), b.readByte());
     }
 }

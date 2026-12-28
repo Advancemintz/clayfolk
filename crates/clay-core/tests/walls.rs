@@ -39,6 +39,7 @@ fn rivals(seed: u64) -> World {
 fn walls_grow_with_the_city_and_reach_for_friends() {
     let mut w = world(500);
     w.map.cfg.trade.reach = 0; // clay only
+    w.map.cfg.tools.per_100_people = [0; 3]; // and all of it for homes and walls
     let mut news = Vec::new();
     for day in 1..=300 {
         w.run_until(day * DAY);

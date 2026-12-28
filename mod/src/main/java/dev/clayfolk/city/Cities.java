@@ -95,6 +95,7 @@ public final class Cities {
     private final Gates gates = new Gates(this);
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
+    private final Rack rack = new Rack();
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -144,6 +145,7 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        rack.clear();
         highest.clear();
         paused = "no world is running";
         Clayfolk.LOG.info("Clayfolk core stopped at tick {}", tick);
@@ -323,6 +325,7 @@ public final class Cities {
                 int chipped = wonders.work(level, s, c, now);
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
                 wonders.show(level, s, c, now);
+                if (now % 20 == 13) rack.show(level, s, c.tools());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -998,6 +1001,17 @@ public final class Cities {
                 deed(giver, s.city, "gift", n * 2);
                 director.pleased(giver, s.city);
             }
+        } else if (Tool.of(stack) != null) {
+            CoreView.City c = view.cities().get(s.city);
+            Tool t = Tool.of(stack);
+            // No more than there are hands for.
+            n = c == null ? 0 : Math.min(n, c.people() - c.tools().whole().get(t.ordinal()));
+            if (n <= 0) return 0;
+            cityAct("tools", s.city, "tool", t.id(), "count", n);
+            if (giver != null) {
+                deed(giver, s.city, "gift", 1);
+                director.pleased(giver, s.city);
+            }
         } else if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
             int pieces = n * (stack.is(Items.CLAY) ? BLOCK : BALL);
             if (giver != null) gift(giver, s.city, pieces);
@@ -1113,6 +1127,7 @@ public final class Cities {
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
+        letFall(it, player.position());
         return true;
     }
 
@@ -1168,7 +1183,14 @@ public final class Cities {
         cityAct("slay", city, "soldier", it.index(), "generation", it.generation());
         SoldierMob.crumble(level, at);
         level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
+        letFall(it, at);
         return true;
+    }
+
+    /** The tool they were using, for whoever wants it. */
+    private void letFall(Soldier it, Vec3 at) {
+        Tool t = Tool.held(it.tool());
+        if (t != null) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(t.item)));
     }
 
     /** Where a pose really is, or null if hidden. */
@@ -1466,6 +1488,19 @@ public final class Cities {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         entrust(siteAt(at).city, p, true);
+        return true;
+    }
+
+    /** Where a city lays out its tools, for tests. */
+    Vec3 rack(int city) {
+        return rack.at(city);
+    }
+
+    /** For trying things out: the nearest camp gets some of every tool. */
+    public boolean tools(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        for (Tool t : Tool.values()) cityAct("tools", siteAt(at).city, "tool", t.id(), "count", 5);
         return true;
     }
 

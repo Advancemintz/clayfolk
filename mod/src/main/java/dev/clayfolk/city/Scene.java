@@ -86,7 +86,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         }
     }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT }
 
     /** Where and how a soldier is. {@code y} is only a hint, and NaN where unknown. */
     public record Pose(double x, double y, double z, Act act, Carry carry) {
@@ -95,6 +95,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         }
     }
 
+    /** The core's number for making a shovel is one less than this. */
+    private static final int MAKING = -4;
     private static final long DAY = 24_000, WORK = 12_000;
     /** Ticks to walk to a door, and over how many those who live in trees come and go at dawn and dusk. */
     private static final int TO_DOOR = 40, STAGGER = 400;
@@ -134,7 +136,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             case Soldier.DIG, Soldier.HAUL -> trip(s, home, t, hx, hz);
             case Soldier.BUILD -> s.target() < 0 ? build(s, home, now, t, cx, cy, cz, hx, hz) : trip(s, home, t, hx, hz);
             case Soldier.SHUT -> shut(s, now, hx, hz);
-            case Soldier.RENEW -> new Pose(cx + hx * 1.5, cy, cz + hz * 1.5, Act.DIG, Carry.TOOL);
+            case Soldier.RENEW -> new Pose(cx + hx * 1.5, cy, cz + hz * 1.5, Act.DIG, Tool.held(s.tool()) == Tool.POT ? Carry.POT : Carry.TOOL);
             default -> rest(s, home, now, cx, cy, cz, hx, hz);
         };
         // Up in a tree they are safe already.
@@ -158,7 +160,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         double lead = home.way.length(), all = lead + r.length();
         Vec3 p = f * all < lead ? home.way.along(f * all / lead) : r.along(r.length() == 0 ? f : (f * all - lead) / r.length());
         boolean there = f >= 1, back = t > 0.5;
-        Carry carry = s.job() == Soldier.HAUL ? (back && s.load() > 0 ? Carry.CLAY : Carry.NONE) : s.job() == Soldier.DIG ? Carry.TOOL : back ? Carry.NONE : Carry.BRICK;
+        Tool tool = Tool.held(s.tool());
+        boolean full = back && s.load() > 0;
+        Carry carry = s.job() == Soldier.HAUL ? tool == Tool.POT ? (full ? Carry.FULL_POT : Carry.POT) : full ? Carry.CLAY : Carry.NONE
+                : s.job() == Soldier.DIG ? tool == Tool.SHOVEL ? Carry.SHOVEL : Carry.NONE : there && tool == Tool.TROWEL ? Carry.TROWEL : back ? Carry.NONE : Carry.BRICK;
         return new Pose(p.x + ox * squeeze, p.y, p.z + oz * squeeze, there && s.job() == Soldier.DIG ? Act.DIG : Act.WALK, carry);
     }
 
@@ -174,6 +179,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     private Pose build(Soldier s, Home home, long now, double t, double cx, double cy, double cz, double hx, double hz) {
+        // Next to the wall's come those for each tool. Shaped by the fire, from a lump of clay.
+        Tool making = Tool.held(MAKING - s.target());
+        if (making != null) return new Pose(cx + hx, cy, cz + hz, Act.BUILD, t < 0.5 ? Carry.CLAY : switch (making) {
+            case SHOVEL -> Carry.SHOVEL;
+            case POT -> Carry.POT;
+            case TROWEL -> Carry.TROWEL;
+        });
         double a = s.roll((int) s.since()) * Mth.TWO_PI;
         // The core's numbers for the wall count down from -2.
         Vec3 to = s.target() < -1 ? wall : work;
@@ -183,7 +195,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         double f = t < 0.25 ? t * 4 : t > 0.75 ? (1 - t) * 4 : 1;
         // The gates of the old wall may be on the way to a newer district.
         Vec3 at = around.way(cx + hx, cz + hz, tx, tz, false).at(f);
-        return new Pose(at.x, Mth.lerp(f, cy, to.y), at.z, f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
+        return new Pose(at.x, Mth.lerp(f, cy, to.y), at.z, f >= 1 ? Act.BUILD : Act.WALK, f >= 1 && Tool.held(s.tool()) == Tool.TROWEL ? Carry.TROWEL : t < 0.7 ? Carry.BRICK : Carry.NONE);
     }
 
     private Pose rest(Soldier s, Home home, long now, double cx, double cy, double cz, double hx, double hz) {

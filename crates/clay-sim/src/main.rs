@@ -209,6 +209,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Raids per world {:.0} ({:.0} won)", sum(|t| t.raids_sent), sum(|t| t.raids_won));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
+    println!("Tools per world {:.0} made, {:.0} pieces of clay worn away", sum(|t| t.tools), sum(|t| t.worn as u32));
     Ok(())
 }
 

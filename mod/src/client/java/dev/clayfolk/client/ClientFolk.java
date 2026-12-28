@@ -212,14 +212,17 @@ public final class ClientFolk {
             case NONE -> null;
             case CLAY -> Items.CLAY_BALL;
             case BRICK -> Items.BRICK;
-            case TOOL -> Items.STONE_SHOVEL;
+            case TOOL -> Items.STICK;
             case TORCH -> Items.TORCH;
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
             case LETTER -> FolkContent.LETTER;
-            case FLAG, LOAD -> null;
+            case SHOVEL -> FolkContent.CLAY_SHOVEL;
+            case TROWEL -> FolkContent.CLAY_TROWEL;
+            case FLAG, LOAD, POT, FULL_POT -> null;
         });
-        if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
+        if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, p.carry() == Scene.Carry.FULL_POT);
+        else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
         return true;
@@ -242,8 +245,15 @@ public final class ClientFolk {
         return best;
     }
 
+    /** A pot on the head. */
+    private static void balance(SoldierMob m, boolean full) {
+        ItemStack pot = new ItemStack(FolkContent.CLAY_POT);
+        if (full) pot.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, dev.clayfolk.mini.MiniContent.id("clay_pot_full"));
+        if (!ItemStack.matches(m.getItemBySlot(EquipmentSlot.HEAD), pot)) m.setItemSlot(EquipmentSlot.HEAD, pot);
+    }
+
     private static void hold(SoldierMob m, EquipmentSlot slot, Item item) {
         ItemStack has = m.getItemBySlot(slot);
-        if (item == null ? !has.isEmpty() : !has.is(item)) m.setItemSlot(slot, item == null ? ItemStack.EMPTY : new ItemStack(item));
+        if (item == null ? !has.isEmpty() : !has.is(item) || !has.getComponentsPatch().isEmpty()) m.setItemSlot(slot, item == null ? ItemStack.EMPTY : new ItemStack(item));
     }
 }

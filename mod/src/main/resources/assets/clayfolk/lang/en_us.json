@@ -196,5 +196,8 @@
 	"chronicle.clayfolk.betrayed": "%s attacked %s, though there was peace.",
 	"chronicle.clayfolk.truce": "%s and %s made peace.",
 	"chronicle.clayfolk.raid.won": "%s was beaten by raiders from %s.",
-	"chronicle.clayfolk.raid.held": "%s held out against raiders from %s."
+	"chronicle.clayfolk.raid.held": "%s held out against raiders from %s.",
+	"item.clayfolk.clay_shovel": "Tiny Shovel",
+	"item.clayfolk.clay_pot": "Tiny Pot",
+	"item.clayfolk.clay_trowel": "Tiny Trowel"
 }
