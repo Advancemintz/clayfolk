@@ -117,6 +117,7 @@ impl City {
         self.mission = None;
         self.close_trade();
         self.post = Post::default();
+        self.gear = gear::Store::default();
         self.stage = 0;
         self.districts = 0;
         self.release_all();

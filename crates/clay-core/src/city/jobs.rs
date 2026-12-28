@@ -30,9 +30,11 @@ impl City {
             return;
         }
         let pot = self.held(i) == Tool::Pot as u8 + 1;
+        let big = self.hauls(i);
         self.wear_tool(cfg, i);
         match job {
             Job::Scout => self.explore(map, load),
+            Job::Dig if big.is_some() => self.dug_with_gear(cfg, t, load),
             Job::Dig => {
                 let h = &mut self.holdings[t];
                 h.dig_reserved -= load;
@@ -56,6 +58,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_built(cfg, t, load),
+            Job::Build if let Some(g) = gear::errand(t) => self.fetched(cfg, g),
             Job::Build if let Some(tool) = tools::made_at(t) => {
                 self.carried -= load;
                 self.end_tool(tool, true);
@@ -119,7 +122,7 @@ impl City {
         self.consider_claim(map);
     }
 
-    fn start(&mut self, cfg: &Config, i: usize, job: Job, target: usize, load: i64, ticks: i64) {
+    pub(super) fn start(&mut self, cfg: &Config, i: usize, job: Job, target: usize, load: i64, ticks: i64) {
         self.set_job(i, job);
         self.soldiers.target[i] = target as u32;
         self.soldiers.load[i] = load;
@@ -170,6 +173,9 @@ impl City {
         let broken = (self.damage - self.build_reserved).min(spare);
         if broken > 0 {
             return self.build_home(cfg, i, broken);
+        }
+        if self.muster(cfg, i, room) {
+            return;
         }
         // New people come before new tools.
         if spare >= cfg.clay.soldier_pieces + tools::COST && let Some(what) = self.tool_wanted(cfg) {
