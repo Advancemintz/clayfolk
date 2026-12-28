@@ -46,6 +46,7 @@ public enum Faction {
             case 'h' -> block("terracotta");
             case 'x' -> block("red_concrete");
             case 'n' -> block("blue_concrete");
+            case 'q' -> block("white_wool");
             default -> block("clay");
         };
     }
