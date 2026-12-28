@@ -349,14 +349,13 @@ impl City {
     }
 
     /// Everyone who is neither away already nor shut in somewhere.
-    pub(super) fn at_hand(&self) -> i64 {
-        self.pop - [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run].iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
+    pub(crate) fn at_hand(&self) -> i64 {
+        self.pop - AWAY.iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
     }
 
     /// Some leave their work and set out together, those at rest first.
     pub(super) fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
-        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run];
-        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !busy.contains(&self.soldiers.job[i])).collect();
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| self.soldiers.job[i] != Job::Dead && !AWAY.contains(&self.soldiers.job[i])).collect();
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(n);
         let left = self.now;

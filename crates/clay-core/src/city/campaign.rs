@@ -145,11 +145,11 @@ impl City {
 
     /// Someone strong stands by this city, and counts as so many soldiers.
     pub(crate) fn back(&mut self, units: i64, until: u64) {
-        let units = units.max(self.backing(until.saturating_sub(1)));
+        let units = units.max(self.backed.filter(|b| b.1 >= until).map_or(0, |b| b.0));
         self.backed = Some((units, until));
     }
     pub(super) fn backing(&self, now: u64) -> i64 {
-        self.backed.filter(|b| b.1 > now).map_or(0, |b| b.0)
+        self.backed.filter(|b| b.1 > now).map_or(0, |b| b.0) + self.helpers(now)
     }
 
     /// Whether they remember a quarrel with that city.

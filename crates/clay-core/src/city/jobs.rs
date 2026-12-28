@@ -77,7 +77,7 @@ impl City {
                 self.totals.made += cfg.clay.renew_pieces;
                 self.consider_birth(cfg);
             }
-            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Dead => {}
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Aid | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }

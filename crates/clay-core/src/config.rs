@@ -17,7 +17,7 @@ section!(Config {
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
-    #[serde(default)] campaigns: Campaigns,
+    #[serde(default)] campaigns: Campaigns, #[serde(default)] alliances: Alliances,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -281,6 +281,25 @@ impl Default for Diplomacy {
             wary_days: 40,     // to trust someone who broke a truce
             talk_ticks: 600,   // that envoys stay
             break_percent: 25, // of raid_percent, for a city with no clay of its own
+        }
+    }
+}
+
+// Truces that last. This section may be left out of the file too.
+section!(Alliances {
+    renewals: u32, keep_percent: i64, days: u64, reach: i64, min_people: i64, aid_percent: i64, most: i64,
+});
+
+impl Default for Alliances {
+    fn default() -> Self {
+        Alliances {
+            renewals: 2,     // of a truce, until it becomes an alliance
+            keep_percent: 800, // of the usual chance to send envoys, to renew one that held
+            days: 60,        // that one lasts, and it can be renewed like a truce
+            reach: 1500,     // blocks they will walk to help
+            min_people: 15,  // at home, before a city can spare anyone
+            aid_percent: 20, // of its people go
+            most: 12,        // and never more than this
         }
     }
 }

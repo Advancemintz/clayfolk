@@ -21,6 +21,11 @@ impl City {
             self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
             return;
         }
+        // Allies share what they have, and never fight over it.
+        if self.allied_with(owner, self.now) {
+            self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
+            return;
+        }
         let truce = self.truce_with(owner, self.now);
         if !truce {
             self.quarrel(owner);
@@ -95,6 +100,9 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         let attack = self.attack(cfg, kit.arms, party);
+        if demand {
+            self.send(Msg::Rally { to: owner, at });
+        }
         self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
     }
 
@@ -230,12 +238,16 @@ impl City {
         let holds = |n: i64, start: i64| n > 0 && n * 100 > start * cfg.war.retreat_percent;
         let (a0, d0) = (them.units(cfg), us.units(cfg));
         let (mut a, mut d) = (a0, d0);
-        let backing = self.backing(self.now);
+        let mut backing = self.backing(self.now);
         let (mut dropped, mut yielded) = (0, None);
         while holds(a, a0) && holds(d, d0) {
             // Each clash fells one soldier, or hurts a golem as much as that.
             // Numbers and skill set the odds.
             let ours = self.rng.below(a * attack + (d + backing) * defense) < a * attack;
+            if ours && self.ally_falls(d + self.helpers(self.now)) {
+                backing -= 1;
+                continue;
+            }
             let (soldier, golem) = (if ours { &mut us } else { &mut them }).suffer(cfg, &mut self.rng);
             if ours && soldier {
                 self.remove_random();
@@ -259,6 +271,7 @@ impl City {
         dropped += fallen * cfg.clay.fallen_pieces;
         self.totals.fallen += fallen * (cfg.clay.soldier_pieces - cfg.clay.fallen_pieces);
         self.golems.append(&mut us.golems);
+        self.tell_allies(from);
         let won = yielded.is_none() && !holds(d, d0);
         let mut razed = 0;
         if won {
