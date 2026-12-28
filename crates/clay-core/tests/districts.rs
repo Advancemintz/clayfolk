@@ -26,21 +26,27 @@ fn great_cities_are_rare_but_there() {
     assert!(great * 100 < camps * 7, "{great} of {camps} grew great");
 }
 
+/// How far it gets hangs on the clay nearby, so this looks at a few places.
 #[test]
 fn a_city_goes_on_growing() {
-    let mut cfg = Config::parse(BALANCE).unwrap();
-    cfg.strays.packs_per_day = 0;
-    cfg.world.starting_camps = 1;
-    let mut w = World::new(cfg, 3, 1);
-    w.act(Act::Expand { city: 0, districts: 3 });
-    assert!(balanced(&w));
-    let (before, wall) = (w.cities[0].population(), w.cities[0].wall().outer);
-    assert!(w.cities[0].districts == 3 && !wall && before > 200);
-    let bytes = w.save().unwrap();
-    let mut w = World::load(Config::parse(BALANCE).unwrap(), &bytes, 1).unwrap();
-    w.run_until(300 * DAY);
-    let c = &w.cities[0];
-    assert!(balanced(&w) && c.districts > 4 && c.population() > before && c.wall().outer, "{} districts, {} people", c.districts, c.population());
+    let mut grew = 0;
+    for seed in 3..9 {
+        let mut cfg = Config::parse(BALANCE).unwrap();
+        cfg.strays.packs_per_day = 0;
+        cfg.world.starting_camps = 1;
+        let mut w = World::new(cfg, seed, 1);
+        w.act(Act::Expand { city: 0, districts: 3 });
+        assert!(balanced(&w));
+        let (before, wall) = (w.cities[0].population(), w.cities[0].wall().outer);
+        assert!(w.cities[0].districts == 3 && !wall && before > 200);
+        let bytes = w.save().unwrap();
+        let mut w = World::load(Config::parse(BALANCE).unwrap(), &bytes, 1).unwrap();
+        w.run_until(300 * DAY);
+        let c = &w.cities[0];
+        assert!(balanced(&w) && c.wall().outer);
+        grew += (c.districts > 4 && c.population() > before) as u32;
+    }
+    assert!(grew >= 4, "only {grew} of 6 went on growing");
 }
 
 /// A district adds about as much to look at however dear it was.
