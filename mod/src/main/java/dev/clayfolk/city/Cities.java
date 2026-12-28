@@ -652,6 +652,10 @@ public final class Cities {
             for (Site o : new Site[] {s, site(with)}) if (o != null && !o.ruin) near(o, 128, Component.translatable("message.clayfolk.betrayed", name(id), name(with)));
             return;
         }
+        if (kind.equals("robbed")) {
+            robbed(n);
+            return;
+        }
         if (s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -666,6 +670,8 @@ public final class Cities {
             case "leaving" -> near(s, 128, Component.translatable("message.clayfolk.leaving", s.name(), name(n.get("to").getAsInt())));
             case "joined" -> near(s, 128, Component.translatable("message.clayfolk.joined", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "envoys" -> near(s, 128, Component.translatable("message.clayfolk.envoys", s.name(), name(n.get("to").getAsInt())));
+            case "caravan" -> near(s, 128, Component.translatable("message.clayfolk.caravan", s.name(), name(n.get("to").getAsInt()), CoreView.cargo(n.getAsJsonObject("give")).text()));
+            case "traded" -> near(s, 128, Component.translatable("message.clayfolk.traded", s.name(), name(n.get("with").getAsInt()), CoreView.cargo(n.getAsJsonObject("got")).text()));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
@@ -950,11 +956,12 @@ public final class Cities {
         }
     }
 
-    private void grab(ServerPlayer player, Soldier it, int city, int faction) {
-        if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return;
+    private boolean grab(ServerPlayer player, Soldier it, int city, int faction) {
+        if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return false;
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
+        return true;
     }
 
     /** Envoys can be hit or picked up far from their own city. True if it was one. */
@@ -965,11 +972,34 @@ public final class Cities {
             if (who < 0) continue;
             Vec3 at = place(t.pose(who, clock), player.getY());
             if (at == null || player.getEyePosition().distanceTo(at) > player.entityInteractionRange() + 3) return true;
-            if (!touch.hit()) grab(player, it, t.city(), t.faction());
-            else if (slay(t.city(), it, at)) deed(player, t.city(), "kill", 1);
+            if (!touch.hit()) {
+                if (grab(player, it, t.city(), t.faction())) spill(t, at);
+            }
+            else if (stop(t, it, at)) blame(player, t, "kill");
             return true;
         }
         return false;
+    }
+
+    /** Kills a traveller, who drops their part of the load. */
+    private boolean stop(Trip t, Soldier it, Vec3 at) {
+        if (!slay(t.city(), it, at)) return false;
+        spill(t, at);
+        return true;
+    }
+
+    private void spill(Trip t, Vec3 at) {
+        // Others may have fallen this very moment, before the core could say so.
+        int before = (int) t.party().stream().filter(struck::contains).count() - 1, people = t.party().size();
+        Cargo left = t.load();
+        for (int i = 0; i < before; i++) left = new Cargo(left.good(), left.count() - left.part(people - i).count());
+        for (ItemStack i : left.part(people - before).items()) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, i));
+    }
+
+    /** Whoever stops robbers is a friend of those they were after. */
+    private void blame(ServerPlayer p, Trip t, String deed) {
+        deed(p, t.city(), deed, 1);
+        if (t.what() == Trip.What.ROBBERS && t.answer() < 0) deed(p, t.about(), "guard", 1);
     }
 
     private static Soldier envoy(int index, int generation) {
@@ -1040,7 +1070,7 @@ public final class Cities {
                     Vec3 at = place(t.pose(i, clock), p.getY());
                     if (at == null || at.distanceToSqr(p.position()) > 0.16 || level.getRandom().nextInt(4) != 0) continue;
                     long key = t.party().get(i);
-                    if (slay(t.city(), envoy((int) (key >> 32), (int) key), at)) deed(p, t.city(), "stomp", 1);
+                    if (stop(t, envoy((int) (key >> 32), (int) key), at)) blame(p, t, "stomp");
                 }
             }
         }
@@ -1059,7 +1089,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB -> 4;
                 default -> 0;
             }]++;
         }
@@ -1203,6 +1233,43 @@ public final class Cities {
     /** For trying things out: the nearest city to {@code p} makes a truce with the nearest rival past a camp, or any rival. */
     public boolean truce(ServerPlayer p) {
         return deal(p, "truce", "a", "b");
+    }
+
+    /** A fight on the road, for whoever is near enough to see it, and news for those at the caravan's home. */
+    private void robbed(JsonObject n) {
+        int city = n.get("city").getAsInt();
+        boolean won = n.get("won").getAsBoolean();
+        Component text = Component.translatable("message.clayfolk." + (won ? "robbed" : "held_off"), name(city), name(n.get("by").getAsInt()));
+        Vec3 spot = place(n.get("x").getAsLong(), n.get("z").getAsLong());
+        Site home = site(city);
+        for (ServerPlayer p : level.players()) {
+            boolean there = Math.hypot(p.getX() - spot.x, p.getZ() - spot.z) < 64;
+            if (there || home != null && !home.ruin && home.distanceTo(p.getX(), p.getZ()) < 128) p.sendOverlayMessage(text);
+            if (!there) continue;
+            double y = Ground.feet(level, spot.x, spot.z, p.getY());
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, spot.x, y + 0.3, spot.z, 12, 0.6, 0.2, 0.6, 0.02);
+            level.playSound(null, spot.x, y, spot.z, net.minecraft.sounds.SoundEvents.DECORATED_POT_SHATTER, net.minecraft.sounds.SoundSource.NEUTRAL, 0.6f, 1.6f);
+        }
+    }
+
+    /** For trying things out: the nearest camp sends a caravan to the nearest other city, friend or not. */
+    public boolean caravan(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        CoreView.Brief me = view.all().get(siteAt(at).city);
+        CoreView.Brief other = view.all().stream().filter(b -> b.alive() && b.id() != me.id())
+                .min(Comparator.comparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(null);
+        if (other == null) return false;
+        JsonObject o = act("trade");
+        o.addProperty("from", me.id());
+        o.addProperty("to", other.id());
+        acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: the nearest camp's rival goes after its caravan, if it has one on the road. */
+    public boolean rob(ServerPlayer p) {
+        return deal(p, "rob", "to", "from");
     }
 
     /** For trying things out: the same, but sends envoys, who may be turned away. */

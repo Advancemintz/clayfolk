@@ -1,0 +1,202 @@
+//! Caravans, and those who rob them.
+use clay_core::city::{status::Plan, trade::Good};
+use clay_core::game::{Act, Ask};
+use clay_core::news::News;
+use clay_core::{BLOCK, Config, World};
+use serde_json::Value;
+
+const BALANCE: &str = include_str!("../../../config/balance.toml");
+const DAY: u64 = 24_000;
+
+fn balanced(w: &World) -> bool {
+    w.ledger().implied_start() == w.starting_clay()
+}
+
+/// Two cities of the same faction or not, with nothing to disturb them.
+fn two(friends: bool, change: impl Fn(&mut Config)) -> World {
+    let mut cfg = Config::parse(BALANCE).unwrap();
+    cfg.world.starting_camps = 2;
+    cfg.world.camp_soldiers = 30;
+    cfg.strays.packs_per_day = 0;
+    cfg.predators.night_percent = [0; 5];
+    cfg.trade.rob_gap = 20;
+    cfg.factions.iter_mut().for_each(|f| f.raid_percent = 0);
+    change(&mut cfg);
+    let mut w = (3..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| (w.cities[0].faction == w.cities[1].faction) == friends).unwrap();
+    w.news = Some(Vec::new());
+    for city in 0..2 {
+        w.act(Act::Give { city, pieces: 60 * BLOCK });
+    }
+    w
+}
+
+fn quiet(cfg: &mut Config) {
+    cfg.trade.reach = 0;
+}
+
+fn trips(w: &mut World) -> Vec<Value> {
+    let spots = w.cities.iter().map(|c| c.pos).collect();
+    let v = serde_json::to_value(w.view(&Ask { cities: vec![], spots, range: 20_000 })).unwrap();
+    v["envoys"].as_array().unwrap().clone()
+}
+
+fn number(v: &Value, at: &str) -> u64 {
+    v[at].as_u64().unwrap()
+}
+
+fn party(v: &Value) -> Vec<(u32, u32)> {
+    serde_json::from_value(v["party"].clone()).unwrap()
+}
+
+#[test]
+fn a_caravan_swaps_clay_for_stone_or_wood() {
+    let mut w = two(true, quiet);
+    w.act(Act::Trade { from: 0, to: 1 });
+    w.run_until(w.now + 100);
+    let t = trips(&mut w);
+    assert!(t.len() == 1 && t[0]["what"] == "caravan" && t[0]["load"]["good"] == "clay" && number(&t[0]["load"], "n") == 192, "{t:?}");
+    assert_eq!(party(&t[0]).len(), 3);
+    let (good, _) = w.cities[1].plenty();
+    let had = w.cities[1].goods(good);
+    let (walk, stay, left) = (number(&t[0], "walk"), number(&t[0], "stay"), number(&t[0], "left"));
+    while w.now < left + walk + stay {
+        assert!(balanced(&w));
+        w.run_until(w.now + 100);
+    }
+    let t = trips(&mut w);
+    assert!(t[0]["agreed"] == true && number(&t[0]["load"], "n") == 1536 && t[0]["load"]["good"] == serde_json::to_value(good).unwrap(), "{t:?}");
+    assert!(had - w.cities[1].goods(good) > 1300, "it was not paid for");
+    let wall = |w: &World| w.cities[0].wall().stone + w.cities[0].wall().wood + w.cities[0].wall().pieces;
+    let before = wall(&w);
+    w.run_until(left + 2 * walk + stay + 100);
+    assert!(w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Traded { city: 0, with: 1, .. })));
+    assert!(trips(&mut w).is_empty() && wall(&w) >= before + 1536 && w.cities[0].totals.trades == 1 && balanced(&w));
+}
+
+#[test]
+fn friends_find_each_other_and_rivals_need_a_truce() {
+    let went = |w: &World| w.cities.iter().map(|c| c.totals.caravans).sum::<u32>();
+    let mut friends = two(true, |_| {});
+    friends.run_until(40 * DAY);
+    let done: u32 = friends.cities.iter().map(|c| c.totals.trades).sum();
+    assert!(done >= 1 && balanced(&friends), "{} caravans, {done} came home with something", went(&friends));
+
+    let mut rivals = two(false, |c| c.diplomacy.ask_percent = 0);
+    rivals.run_until(40 * DAY);
+    assert_eq!(went(&rivals), 0, "traded with a rival");
+    for _ in 0..4 {
+        rivals.act(Act::Truce { a: 0, b: 1 });
+        rivals.run_until(rivals.now + 10 * DAY);
+    }
+    assert!(went(&rivals) >= 1 && balanced(&rivals), "a truce did not help");
+}
+
+/// Sends a caravan and robbers after it, and waits until they have met.
+fn robbery(seed_attack: i64) -> (World, Vec<News>) {
+    let mut w = two(false, |c| {
+        quiet(c);
+        c.diplomacy.ask_percent = 0;
+        c.trade.rob_reach = 5000;
+        c.factions.iter_mut().for_each(|f| (f.attack, f.defense) = (seed_attack, 100));
+    });
+    w.act(Act::Trade { from: 0, to: 1 });
+    w.run_until(w.now + 100);
+    w.act(Act::Rob { from: 1, to: 0 });
+    w.run_until(w.now + 100);
+    let t = trips(&mut w);
+    assert!(t.iter().any(|t| t["what"] == "robbers"), "nobody went: {t:?}");
+    let end = t.iter().map(|t| number(t, "left") + 2 * number(t, "walk") + number(t, "stay") + 200).max().unwrap();
+    let mut news = Vec::new();
+    while w.now < end {
+        w.run_until(w.now + 100);
+        assert!(balanced(&w), "clay went missing at {}", w.now);
+        news.append(w.news.as_mut().unwrap());
+    }
+    (w, news)
+}
+
+#[test]
+fn robbers_take_the_load_home() {
+    let (w, news) = robbery(1_000_000);
+    let Some(News::Robbed { city: 0, by: 1, won: true, load, .. }) = news.iter().find(|n| matches!(n, News::Robbed { .. })) else { panic!("{news:?}") };
+    assert!(load.n > 0 && w.cities[0].totals.robbed == 1 && w.cities[0].totals.trades == 0);
+    let kept = if load.good == Good::Clay { load.n } else { w.cities[1].goods(load.good) };
+    assert!(kept >= load.n && w.cities[1].trade().ambush.is_none());
+}
+
+#[test]
+fn guards_can_win() {
+    let (w, news) = robbery(1);
+    assert!(news.iter().any(|n| matches!(n, News::Robbed { won: false, .. })), "{news:?}");
+    assert!(w.cities[0].totals.robbed == 0 && w.cities[0].totals.trades == 1, "the caravan did not get through");
+}
+
+#[test]
+fn whoever_kills_a_caravan_gets_what_it_carried() {
+    for robbers in [false, true] {
+        let mut w = two(true, quiet);
+        w.act(Act::Trade { from: 0, to: 1 });
+        w.run_until(w.now + 200);
+        let t = trips(&mut w);
+        let (arrived, who) = (w.ledger().arrived, party(&t[0]));
+        for (i, &(soldier, generation)) in who.iter().enumerate() {
+            let left = number(&trips(&mut w)[0]["load"], "n");
+            let part = left.div_ceil((who.len() - i) as u64);
+            let before = w.ledger().arrived;
+            w.act(if robbers { Act::Grab { city: 0, soldier, generation } } else { Act::Slay { city: 0, soldier, generation } });
+            let body = if robbers { 64 } else { 32 };
+            assert_eq!(before - w.ledger().arrived, part as i64 + body);
+        }
+        assert_eq!(arrived - w.ledger().arrived, 192 + 3 * if robbers { 64 } else { 32 });
+        assert!(trips(&mut w).is_empty() && balanced(&w));
+        w.run_until(w.now + 3 * DAY);
+        assert!(w.cities[0].trade().caravan.is_none() && balanced(&w));
+    }
+}
+
+#[test]
+fn caravans_survive_saving_and_old_saves_still_load() {
+    let mut w = two(true, quiet);
+    w.act(Act::Trade { from: 0, to: 1 });
+    w.run_until(w.now + 300);
+    let cfg = w.map.cfg.clone();
+    let mut b = World::load(cfg.clone(), &w.save().unwrap(), 1).unwrap();
+    let end = w.now + 5 * DAY;
+    w.run_until(end);
+    b.run_until(end);
+    assert_eq!(w.fingerprint(), b.fingerprint());
+
+    // Before there was trade.
+    let mut v: Value = serde_json::from_slice(&w.save().unwrap()).unwrap();
+    for c in v["cities"].as_array_mut().unwrap() {
+        c.as_object_mut().unwrap().remove("trade");
+        c["jobs"].as_array_mut().unwrap().truncate(9);
+    }
+    let mut old = World::load(cfg, v.to_string().as_bytes(), 1).unwrap();
+    old.run_until(old.now + 5 * DAY);
+    assert!(balanced(&old));
+}
+
+/// Cities that fall, move, fight and trade all at once, on any number of threads.
+#[test]
+fn clay_balances_in_a_busy_world() {
+    let run = |threads| {
+        let mut cfg = Config::parse(BALANCE).unwrap();
+        cfg.world.starting_camps = 30;
+        cfg.trade.wait_days = 0;
+        cfg.trade.rob_percent = 100;
+        cfg.trade.rob_wait_days = 0;
+        let mut w = World::new(cfg, 7, threads);
+        w.parallel_events = 0;
+        for d in 1..=120 {
+            w.run_until(d * DAY / 2);
+            assert!(balanced(&w), "clay went missing on day {}", d / 2);
+        }
+        let t = |f: fn(&clay_core::city::Totals) -> u32| w.cities.iter().map(|c| f(&c.totals)).sum::<u32>();
+        assert!(t(|t| t.trades) > 20 && t(|t| t.robbed) > 0, "{} trades, {} robbed", t(|t| t.trades), t(|t| t.robbed));
+        assert!(w.cities.iter().any(|c| c.status(&w.map.cfg).plan != Plan::Join));
+        w.fingerprint()
+    };
+    let one = run(1);
+    assert!(one == run(4) && one == run(8));
+}

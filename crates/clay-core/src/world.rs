@@ -1,5 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
-use crate::city::{City, Event, Kind, Msg};
+use crate::city::{City, Event, Kind, Msg, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -323,6 +323,7 @@ impl World {
         self.last_step = self.events - before;
         // Stable sort: earliest first, then city number, then sending order.
         mail.sort_by_key(|m| (m.0, m.1));
+        let mut booked = Vec::new();
         for (at, from, msg) in mail {
             match msg {
                 Msg::Claim(dep) => {
@@ -396,6 +397,18 @@ impl World {
                     if b.collapsed_at.is_none() && a.faction != b.faction {
                         let pos = b.pos;
                         self.post(from, self.now, Kind::Talk { to, pos });
+                    }
+                }
+                Msg::Trade => {
+                    if let Some((to, offer)) = trade::best_deal(&self.cities, &self.map.cfg, from, self.now, &booked) {
+                        booked.push((from, to, offer));
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Deal { to, pos, offer });
+                    }
+                }
+                Msg::Rob => {
+                    if let Some((whose, prey, spot, at)) = trade::best_ambush(&self.cities, &self.map.cfg, from, None, self.now) {
+                        self.post(from, self.now, Kind::Prey { whose, prey, spot, at });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

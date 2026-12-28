@@ -16,7 +16,7 @@ public final class EnvoyTests {
     private static final long WALK = 1000, STAY = 600;
 
     private static Trip trip(int answer, boolean back, Map<Integer, Route> ways) {
-        return new Trip(3, 1, 5000, WALK, STAY, answer, back, new Vec3(10, 0, 20), new Vec3(110, 0, 20), 4, ways, List.of(7L, 8L));
+        return new Trip(Trip.What.ENVOYS, 3, 1, 6, 5000, WALK, STAY, answer, back, new Vec3(10, 0, 20), new Vec3(110, 0, 20), 4, ways, Cargo.NONE, List.of(7L, 8L));
     }
 
     @GameTest

@@ -21,6 +21,9 @@ fn rivals(seed: u64, walled: bool) -> World {
     for f in &mut cfg.factions {
         (f.attack, f.defense, f.raid_percent) = (100, 100, 0);
     }
+    if !walled {
+        cfg.walls.pieces = [0; 5]; // or it might build one before they come
+    }
     let mut w = World::new(cfg, seed, 1);
     w.run_until(3 * DAY);
     if walled {
