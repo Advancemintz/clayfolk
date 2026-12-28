@@ -103,6 +103,7 @@ public final class Cities {
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
+    private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -123,6 +124,7 @@ public final class Cities {
             size = mapSize(config);
             save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
             labour = new AvatarWork(this, this::cityAct, save.digs);
+            hunts = new Hunts(this, save.grudges);
             boolean fresh = save.core.length == 0;
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
@@ -231,6 +233,7 @@ public final class Cities {
         envoys.clear();
         outposts.clear();
         labour.clear();
+        hunts.clear();
         raining = false;
         search = null;
         searcher = null;
@@ -360,6 +363,7 @@ public final class Cities {
             post.tick();
             pace.lap("dealing with players");
             labour.tick(level, now);
+            hunts.tick(level, now);
             pace.lap("avatars at work");
             pace.lap("dealing with players");
             wildlife.tick(level);
@@ -429,7 +433,7 @@ public final class Cities {
         for (CoreView.Brief b : view.all()) {
             Site s = site(b.id());
             double x = s == null ? worldX(b.x()) : s.center.getX(), z = s == null ? worldZ(b.z()) : s.center.getZ();
-            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40))) cities.add(b.id());
+            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < (hunts.watched(b.id()) ? Hunts.REACH + 32 : SENT + 40)))) cities.add(b.id());
         }
         for (ServerPlayer p : players) {
             JsonArray spot = new JsonArray();
@@ -860,6 +864,10 @@ public final class Cities {
             }
             case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
                     Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
+            case "lone" -> {
+                both(id, n.get("to").getAsInt(), Component.translatable("message.clayfolk.lone", s.name(), name(n.get("to").getAsInt())));
+                director.horn(s, 0.6f);
+            }
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
@@ -874,7 +882,7 @@ public final class Cities {
             case "district" -> n.get("great").getAsBoolean() ? "great" : null;
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
-            case "avatar_fell", "betrayed" -> kind;
+            case "avatar_fell", "betrayed", "lone" -> kind;
             case "bowed", "paid" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
@@ -1780,6 +1788,19 @@ public final class Cities {
         return save.loans;
     }
 
+    Hunts hunts() {
+        return hunts;
+    }
+
+    /** Something that is kept with the world is different now. */
+    void changed() {
+        save.setDirty();
+    }
+
+    void horn(net.minecraft.world.phys.Vec3 at, float pitch) {
+        level.playSound(null, BlockPos.containing(at), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(2).value(), SoundSource.HOSTILE, 1.5f, pitch);
+    }
+
     AvatarWork labour() {
         return labour;
     }
@@ -1928,6 +1949,28 @@ public final class Cities {
         if (way != null) o.addProperty("way", way);
         acts.add(o);
         return true;
+    }
+
+    /** For trying things out: the avatar of a rival, or of a city of its own, goes for the nearest camp alone. */
+    public boolean lone(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null || nothingToFightOver(p)) return false;
+        Site s = siteAt(at);
+        CoreView.Brief target = view.all().get(s.city);
+        CoreView.Brief from = view.all().stream().filter(b -> b.alive() && b.id() != s.city)
+                .min((a, b) -> Double.compare(Math.hypot(a.x() - target.x(), a.z() - target.z()), Math.hypot(b.x() - target.x(), b.z() - target.z()))).orElse(null);
+        if (from == null) return false;
+        JsonObject o = act("lone");
+        o.addProperty("from", from.id());
+        o.addProperty("to", s.city);
+        acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: the avatar of the nearest city comes for {@code p} in half a minute, if there is one and they are hated. */
+    public boolean hunt(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), Hunts.REACH);
+        return at != null && hunts.send(siteAt(at).city, p, 600);
     }
 
     /** For trying things out: the nearest city tries this on {@code p} now. */

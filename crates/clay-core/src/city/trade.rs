@@ -613,11 +613,11 @@ impl City {
         self.trade.caravan.as_ref().map_or(0, |c| c.trip.load.clay()) + self.trade.ambush.as_ref().map_or(0, |a| a.trip.load.clay())
     }
 
-    /// For trying things out: a full load of what there is most of here, out of
+    /// For trying things out: a full load of the rare thing they find here, out of
     /// nowhere, and what it costs.
     pub(crate) fn sample(&mut self, cfg: &Config) -> Offer {
         let give = Load { good: Ware::Clay, n: cfg.trade.load_blocks * BLOCK };
-        let want = cfg.trade.worth_of(self.plenty().0, give.n);
+        let want = cfg.trade.worth_of(self.plenty().1, give.n);
         self.keep(want);
         Offer { give, want }
     }

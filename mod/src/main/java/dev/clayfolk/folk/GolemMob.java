@@ -104,6 +104,8 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     public UUID friend;
     /** At work, so it goes where that takes it. */
     public boolean busy;
+    /** Getting through something on the way to its foe, so it does not look for a way round. */
+    public boolean digging;
     private List<? extends LivingEntity> foes = List.of();
     private int until, nextBlow, hurtAt = -1000;
 
@@ -240,8 +242,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
             return;
         }
         setAggressive(true);
-        getLookControl().setLookAt(foe, 30, 30);
-        if (distanceToSqr(foe) < 9 && getNavigation().isDone()) {
+        if (!digging) getLookControl().setLookAt(foe, 30, 30);
+        if (digging) {
+            // Whoever sent it moves it.
+        } else if (distanceToSqr(foe) < 9 && getNavigation().isDone()) {
             // Paths end a block short. The last step is on foot.
             getMoveControl().setWantedPosition(foe.getX(), foe.getY(), foe.getZ(), 1.2);
         } else if (tickCount % 10 == 0) {
