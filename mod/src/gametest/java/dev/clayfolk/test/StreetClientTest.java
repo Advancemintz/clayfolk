@@ -88,8 +88,18 @@ public final class StreetClientTest extends Play {
 
     /** The heap of clay beside a pit, and those who bring it there and take it away. */
     private void pit(Site site) {
-        hour(5000);
-        waitFor(3000, () -> game.computeOnClient(mc -> scene(site).works().heaps().keySet().stream().anyMatch(scene(site).routes()::containsKey)), "clay lay at a pit");
+        // Not every day do they have a pit with more in it than was taken home at once.
+        boolean lies = false;
+        for (int day = 0; day < 8 && !lies; day++) {
+            hour(5000);
+            for (int i = 0; i < 6 && !lies; i++) {
+                game.waitTicks(50);
+                lies = game.computeOnClient(mc -> scene(site).works().heaps().keySet().stream().anyMatch(scene(site).routes()::containsKey));
+            }
+            String had = cities(x -> x.seen().cities().get(site.city).holdings() + ", ways to " + x.scene(site, x.seen().cities().get(site.city)).routes().keySet());
+            Clayfolk.LOG.info("Audit pits: {}, heaps at {}", had, game.computeOnClient(mc -> scene(site).works().heaps()));
+        }
+        check(lies, "no clay lay at any pit in eight days");
         double[] at = game.computeOnClient(mc -> {
             Scene c = scene(site);
             return c.works().heaps().keySet().stream().filter(c.routes()::containsKey).findFirst().map(i -> {
