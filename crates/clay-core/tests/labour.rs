@@ -72,7 +72,11 @@ fn ore_takes_stairs() {
     let keep = w.map.cfg.mines.keep;
     assert!((keep..keep + 8).contains(&w.cities[0].mine().ore[2]), "{:?}", w.cities[0].mine());
     assert!(w.cities[0].labour().stairs == 170 && wants(&mut w)[0] != "gems", "gems without a pick of iron");
+    w.act(Act::Give { city: 0, pieces: 1000 * BLOCK });
     w.act(Act::Sink { city: 0, depth: 10_000 });
+    for want in [Want::Stone, Want::Wood] {
+        w.act(Act::Nowhere { city: 0, want }); // they have begun on a wall
+    }
     assert_eq!(wants(&mut w)[0], "gems");
 }
 
