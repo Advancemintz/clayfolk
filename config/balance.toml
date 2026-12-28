@@ -658,3 +658,23 @@ pact_days = 20          # rebels keep peace with each other
 win_back_percent = 75   # chance that the ruler marches on them
 heir_stage = 2          # of a subject that can take its ruler's place
 new_ruler = 20          # unrest to begin with
+
+# Clay that keeps digging by itself for a while.
+[waking]
+crystals = 30        # from the mine for each one, one a trip. 0 for none at all
+clay_blocks = 1      # in it, which they get back
+stock_blocks = 4     # they must have to lend it any
+days = 4             # until it goes back to sleep
+find_pieces = 32     # that it brings up in a day
+
+# What is made at the altar of a wonder.
+[altars]
+clay_blocks = 4            # in each thing made at one
+rare = 4                   # of the rare thing its wonder was built with
+find_days = 3              # to come across one, on average
+days = 5                   # to make it
+gem_haste = 3              # times as many diamonds turn up as [golems] gem_days says
+ear_percent = 10           # more of the people turn out, if they hear raiders early
+champion_strength = 12     # soldiers that one with champion's clay is worth
+champion_most_percent = 25 # better they fight with it at most, in a small city
+young_percent = 50         # of the time it takes to raise someone, with a memory tablet

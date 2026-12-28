@@ -14,7 +14,9 @@ public enum Fine {
     /** The core counts on from here for flint, copper and iron, after the crews that carry something big. */
     private static final int HELD = 16;
     /** The core's numbers for someone in the mine and for the smith, who makes a pick or, below that, each {@link Tool}. */
-    static final int DOWN = -11, SMITH = -12;
+    static final int DOWN = -11, SMITH = -12, FIRE = -16;
+    /** As the grade of what a miner brings up. */
+    private static final int CRYSTAL = 4;
 
     /** As it comes out of the ground. */
     public final Item ore;
@@ -78,7 +80,7 @@ public enum Fine {
             case TROWEL -> f.item(Tool.TROWEL);
             case POT, FULL_POT -> f.tools.getOrDefault(Tool.POT, Tool.POT.item);
             case PICK -> down ? s.load() < 10 ? Items.STICK : at(s.load() / 10).pick : f.pick;
-            case ORE -> at(down ? s.load() % 10 : s.load()).ore;
+            case ORE -> s.target() == FIRE || down && s.load() % 10 == CRYSTAL ? Items.AMETHYST_SHARD : at(down ? s.load() % 10 : s.load()).ore;
             default -> null;
         };
     }

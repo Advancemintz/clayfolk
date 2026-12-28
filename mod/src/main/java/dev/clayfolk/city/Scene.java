@@ -17,6 +17,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                     Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets, Vec3 mine, Streets streets) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
+    /** In {@code routes}, the way to the mouth of the mine. */
+    static final int MINE = 1 << 21;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
@@ -284,6 +286,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         return new Walk(base, there, fire, lane(fire, goal), aside(s));
     }
 
+    /** The way there is known in full from the first fire. From the others they take the streets. */
+    private Walk toMine(Soldier s, Home home, Vec3 base, Vec3 there) {
+        Route way = routes.get(MINE);
+        if (way == null || way.points().size() < 2 || !home.fire.equals(center)) return walk(s, home, base, there, there);
+        return new Walk(base, there, Vec3.atBottomCenterOf(home.fire), new Lane(streets, way.points(), 0), aside(s));
+    }
+
     private Lane lane(Vec3 from, Vec3 to) {
         Lane l = streets.lane(from, to);
         if (l != null) return l;
@@ -439,7 +448,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     /** To the mouth of the mine, down for most of the time, and home with what they found. */
     private Pose mining(Soldier s, Home home, Vec3 base, long now) {
         if (mine == null) return new Pose(base.x, base.y, base.z, Act.IDLE, Carry.PICK);
-        Walk w = walk(s, home, base, mine, mine);
+        Walk w = toMine(s, home, base, mine);
         double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
         Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.25));
         if (at.there) return new Pose(mine.x, mine.y, mine.z, Act.HIDDEN, Carry.NONE);
@@ -449,14 +458,14 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     /** At the anvil next to it, first with the ore and then with what it turns into. */
     private Pose smithing(Soldier s, Home home, Vec3 base, long now, double t) {
         Tool making = Fine.SMITH - 1 - s.target() < Tool.values().length && s.target() < Fine.SMITH ? Tool.values()[Fine.SMITH - 1 - s.target()] : null;
-        Carry carry = t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
+        Carry carry = s.target() == Fine.FIRE ? t < 0.4 ? Carry.CLAY : Carry.ORE : t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
             case SHOVEL -> Carry.SHOVEL;
             case POT -> Carry.POT;
             case TROWEL -> Carry.TROWEL;
         };
         if (mine == null) return new Pose(base.x, base.y, base.z, Act.BUILD, carry);
         Vec3 by = mine.add(Mine.ANVIL, 0, 0.35);
-        Walk w = walk(s, home, base, by, by);
+        Walk w = toMine(s, home, base, by);
         double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
         Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.3));
         return new Pose(at.at.x, at.at.y, at.at.z, at.or(Act.BUILD), carry, at.there && !at.back ? Lane.yaw(0, -1) : at.face);

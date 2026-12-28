@@ -154,7 +154,7 @@ impl City {
     }
 
     fn may_shape_avatar(&self, cfg: &Config) -> bool {
-        self.lone.to.is_none() && self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
+        self.lone.to.is_none() && self.at_altar(cfg) && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
     }
 
     /// Once a day. A great city that wants an avatar comes across a diamond
@@ -163,7 +163,7 @@ impl City {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
         if self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
-            && self.gems < g.gems && self.rng.below(g.gem_days) == 0
+            && self.gems < g.gems && self.rng.below((g.gem_days / cfg.altars.gem_haste).max(1)) == 0
         {
             self.gems += 1;
         }

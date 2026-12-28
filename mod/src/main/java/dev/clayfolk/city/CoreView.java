@@ -137,8 +137,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
     /** How many of each {@link Tool} they have, how many of those are not in use, and a {@link Lent} or null for each kind of full-size one. */
-    public record Kit(List<Integer> whole, List<Integer> idle, List<Lent> gear, List<Stock> fine, Dug mine) {
-        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0), java.util.Arrays.asList(null, null, null), List.of(), new Dug(0, List.of(0, 0, 0), 0));
+    public record Kit(List<Integer> whole, List<Integer> idle, List<Lent> gear, List<Stock> fine, Dug mine, Lump lump, Altar altar) {
+        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0), java.util.Arrays.asList(null, null, null), List.of(), new Dug(0, List.of(0, 0, 0), 0), new Lump(0, 0), Altar.NONE);
 
         /** Those not in use of one kind, the best first. */
         List<Fine> laidOut(Tool t, int most) {
@@ -150,6 +150,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /** Of flint, copper or iron: how many there are and how many are not in use, by {@link Tool}. */
     public record Stock(List<Integer> whole, List<Integer> idle) {}
+
+    /** Crystals they have, and when the lump of clay that got up goes back to sleep. 0 if there is none. */
+    public record Lump(int crystals, long until) {}
+
+    /** What lies on an altar, or null, since when and until when, and what they have already from the others. */
+    public record Altar(Marvel making, long since, long until, java.util.Set<Marvel> have) {
+        static final Altar NONE = new Altar(null, 0, 0, java.util.Set.of());
+
+        int percent(long now) {
+            return (int) Math.clamp((now - since) * 100 / Math.max(1, until - since), 0, 99);
+        }
+    }
 
     /** Their mine: trips down so far, what lies by it of flint, copper and iron, and what their picks are made of. */
     public record Dug(long depth, List<Integer> ore, int pick) {}
@@ -288,8 +300,17 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine")), new Lump(o.getAsJsonObject("lump").get("crystals").getAsInt(), o.getAsJsonObject("lump").get("until").getAsLong()), altar(o.getAsJsonObject("altar"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
                 o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString()));
+    }
+
+    private static Altar altar(JsonObject o) {
+        java.util.Set<Marvel> have = java.util.EnumSet.noneOf(Marvel.class);
+        List<Integer> things = ints(o.getAsJsonArray("things"));
+        for (Marvel m : Marvel.values()) if (things.get(m.ordinal()) > 0) have.add(m);
+        if (o.get("making").isJsonNull()) return new Altar(null, 0, 0, have);
+        JsonObject m = o.getAsJsonObject("making");
+        return new Altar(Marvel.named(m.get("kind").getAsString()), m.get("since").getAsLong(), m.get("until").getAsLong(), have);
     }
 
     private static List<Lent> gear(JsonArray a) {

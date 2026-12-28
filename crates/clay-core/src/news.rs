@@ -131,6 +131,10 @@ pub enum News {
     Shaping { city: u32, like: Option<String> },
     /// A great city began or finished its wonder.
     Wonder { city: u32, wonder: crate::city::wonder::Marvel, finished: bool },
+    /// Something was made at the altar of this wonder.
+    Crafted { city: u32, thing: crate::city::wonder::Marvel },
+    /// Raiders took these from the altars.
+    Looted { city: u32, by: u32, things: Vec<crate::city::wonder::Marvel> },
     /// An avatar fell, at home or away.
     AvatarFell { city: u32 },
     /// Its avatar went out alone, against that city.
@@ -139,6 +143,9 @@ pub enum News {
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.
     Wall { city: u32, tier: usize },
+    /// A lump of clay got up to look for more of it, or lay down again.
+    Woke { city: u32 },
+    Slept { city: u32 },
     /// Their mine has reached something new.
     Struck { city: u32, ore: crate::city::mine::Ore },
     /// A tool that a player lent them broke at last.

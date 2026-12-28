@@ -93,7 +93,11 @@ public final class Clayfolk implements ModInitializer {
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
             boolean clay = state.is(Blocks.CLAY);
             if (state.is(Blocks.LILY_PAD)) CITIES.dug(p.level(), pos);
-            if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH)) CITIES.broken(p, pos, clay, mat);
+            if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH) || state.is(FolkContent.ALTAR)) CITIES.broken(p, pos, clay, mat);
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer p && !p.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) dev.clayfolk.folk.TabletItem.fallen(p);
+            return true;
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
@@ -129,6 +133,9 @@ public final class Clayfolk implements ModInitializer {
             animals.then(tame);
             var marvel = marvel("wonder", true, "The nearest camp has its wonder").requires(admin)
                     .then(marvel("start", false, "The nearest camp starts on its wonder"));
+            var craft = Commands.literal("craft").requires(admin);
+            for (Marvel m : Marvel.values()) craft.then(Commands.literal(m.id()).executes(c -> CITIES.craft(c.getSource().getPosition().x, c.getSource().getPosition().z, m)
+                    ? say(c.getSource(), "The nearest camp has what is made at that altar") : fail(c.getSource(), "There is no camp within 200 blocks")));
             var walls = Commands.literal("wall").requires(admin);
             for (String w : List.of("fence", "earth", "stone", "great", "long")) {
                 int tier = Math.min(4, List.of("fence", "earth", "stone", "great", "long").indexOf(w) + 1);
@@ -201,6 +208,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has some new tools") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("mine").requires(admin).executes(c -> CITIES.mine(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has dug deeper") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("wake").requires(admin).executes(c -> CITIES.wake(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "A lump of clay gets up in the nearest camp") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("gear").requires(admin).executes(c -> CITIES.gear(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has your shovel, axe and pickaxe") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())
@@ -208,7 +217,7 @@ public final class Clayfolk implements ModInitializer {
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(outposts)
-                    .then(giants).then(animals).then(marvel)
+                    .then(giants).then(animals).then(marvel).then(craft)
                     .then(walls)
                     .then(streets)
                     .then(trees).then(grow)

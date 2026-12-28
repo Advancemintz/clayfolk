@@ -184,8 +184,8 @@ public final class WonderTests {
         for (int i = 0; i < 61; i++, clock[0]++) for (CoreView.Wonder w : all) told.merge(w.kind(), wonders.work(level, s, w, clock[0]), Integer::sum);
         test.assertTrue(told.get(Marvel.LIBRARY) > 0 && told.values().stream().filter(n -> n > 0).count() == 1, "told of " + told);
         // The first line says how many, and those after it which.
-        test.assertTrue(Cities.wonders(city(all)).size() == 5, "" + Cities.wonders(city(all)));
-        test.assertTrue(Cities.wonders(city(List.of())).isEmpty(), "something to say about nothing");
+        test.assertTrue(Cities.wonders(city(all), 0).size() == 5, "" + Cities.wonders(city(all), 0));
+        test.assertTrue(Cities.wonders(city(List.of()), 0).isEmpty(), "something to say about nothing");
         for (Marvel m : Marvel.values()) clear(level, Wonders.of(s, m));
         release(level, at, 80);
         test.succeed();

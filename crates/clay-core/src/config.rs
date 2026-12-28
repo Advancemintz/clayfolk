@@ -15,8 +15,8 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
-    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] waking: WakingCfg,
+    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires,
@@ -613,6 +613,21 @@ impl Default for MineCfg {
     }
 }
 
+// Clay that gets up and looks for more in the mine. This section may be left out of the file too.
+section!(WakingCfg { crystals: i64, clay_blocks: i64, stock_blocks: i64, days: u64, find_pieces: i64 });
+
+impl Default for WakingCfg {
+    fn default() -> Self {
+        WakingCfg {
+            crystals: 30,    // from the mine for each one, one a trip. 0 for none at all
+            clay_blocks: 1,  // in it, which they get back
+            stock_blocks: 4, // they must have to lend it any
+            days: 4,         // until it goes back to sleep
+            find_pieces: 32, // that it brings up in a day
+        }
+    }
+}
+
 impl MineCfg {
     /// Percent of the time that a clay tool takes, by grade.
     pub(crate) fn pace(&self, grade: usize) -> i64 {
@@ -754,6 +769,27 @@ impl Default for Wonders {
     }
 }
 
+section!(Altars {
+    clay_blocks: i64, rare: i64, find_days: i64, days: u64, gem_haste: i64,
+    ear_percent: i64, champion_strength: i64, champion_most_percent: i64, young_percent: u64,
+});
+
+impl Default for Altars {
+    fn default() -> Self {
+        Altars {
+            clay_blocks: 4,            // in each thing made at one
+            rare: 4,                   // of the rare thing its wonder was built with
+            find_days: 3,              // to come across one, on average
+            days: 5,                   // to make it
+            gem_haste: 3,              // times as many diamonds turn up as [golems] gem_days says
+            ear_percent: 10,           // more of the people turn out, if they hear raiders early
+            champion_strength: 12,     // soldiers that one with champion's clay is worth
+            champion_most_percent: 25, // better they fight with it at most, in a small city
+            young_percent: 50,         // of the time it takes to raise someone, with a memory tablet
+        }
+    }
+}
+
 impl Wonders {
     /// Pieces of clay in a whole one.
     pub fn cost(&self) -> i64 {
@@ -797,6 +833,7 @@ impl Config {
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.hearts.find_days > 0 && (0..100).contains(&self.hearts.wet_percent) && self.hearts.strength_percent.iter().all(|n| *n >= 0), "hearts must help, and rain must not kill"),
@@ -807,6 +844,7 @@ impl Config {
             (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            (self.altars.clay_blocks > 0 && self.altars.rare >= 0 && self.altars.find_days > 0 && self.altars.days > 0 && self.altars.gem_haste > 0 && self.altars.young_percent > 0 && self.altars.ear_percent >= 0 && self.altars.champion_strength >= 0, "things made at an altar must cost something and take time"),
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),

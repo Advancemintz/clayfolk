@@ -62,6 +62,9 @@ pub struct CityView<'a> {
     tools: &'a super::tools::Tools,
     gear: &'a super::gear::Store,
     mine: &'a super::mine::Mine,
+    lump: &'a super::waking::Lump,
+    /// What lies on the altars, and what they have from them.
+    altar: &'a super::altar::Altar,
     overlord: Option<u32>,
     /// How it feels about that.
     bond: Option<&'a super::empire::Bond>,
@@ -107,6 +110,8 @@ impl City {
             tools: self.tools(),
             gear: self.gear(),
             mine: self.mine(),
+            lump: self.lump(),
+            altar: self.altar(),
             overlord: self.overlord,
             bond: self.overlord.map(|_| self.bond()),
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),

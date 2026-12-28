@@ -105,11 +105,13 @@ public final class Cities {
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
     private final Mine mines = new Mine();
+    private final Waker wakers = new Waker();
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
     private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
+    private final Altars altars = new Altars(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
     private final Map<Integer, Integer> born = new HashMap<>();
@@ -162,8 +164,10 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        altars.forget();
         rack.clear();
         mines.clear();
+        wakers.clear();
         loans.clear();
         brigade.clear();
         highest.clear();
@@ -347,13 +351,15 @@ public final class Cities {
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 Bridges.work(level, s, now);
-                if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
+                if (now % 20 == 9) Builder.statue(level, s, c, altars.any(s), view.now(), now);
                 for (CoreView.Wonder w : c.wonders()) {
                     int chipped = wonders.work(level, s, w, now);
                     if (chipped > 0) cityAct("chip", s.city, "pieces", chipped, "kind", w.kind().id());
                 }
                 wonders.show(level, s, c, now);
+                if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
@@ -759,8 +765,10 @@ public final class Cities {
         }
         CoreView.March m = c.march();
         Around around = walls.around(level, longWalls(), s);
+        Map<Integer, Route> routes = new HashMap<>(s.routes);
+        if (mines.way(s.city) != null) routes.put(Scene.MINE, mines.way(s.city));
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
-        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, routes,
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), s.map(level.getGameTime()));
     }
 
@@ -791,6 +799,7 @@ public final class Cities {
         if (kind.equals("fell") || kind.equals("moved")) {
             rack.forget(id);
             mines.forget(id);
+            wakers.forget(id);
         }
         remember(kind, n);
         if (kind.equals("shut_in")) {
@@ -839,6 +848,7 @@ public final class Cities {
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
+            case "woke", "slept" -> near(s, 96, Component.translatable("message.clayfolk." + kind, s.name()));
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
@@ -884,6 +894,10 @@ public final class Cities {
                 both(id, n.get("to").getAsInt(), Component.translatable("message.clayfolk.lone", s.name(), name(n.get("to").getAsInt())));
                 director.horn(s, 0.6f);
             }
+            case "crafted" -> near(s, 128, Component.translatable("message.clayfolk.crafted", s.name(), thing(n.get("thing").getAsString())));
+            case "looted" -> {
+                for (var t : n.getAsJsonArray("things")) near(s, 192, Component.translatable("message.clayfolk.looted", name(n.get("by").getAsInt()), s.name(), thing(t.getAsString())));
+            }
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "beacon" -> {
                 int of = n.get("of").getAsInt();
@@ -894,6 +908,34 @@ public final class Cities {
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
+    }
+
+    private static Component thing(String kind) {
+        return FolkContent.thing(Marvel.named(kind)).getDefaultInstance().getHoverName();
+    }
+
+    /** A player at an altar, with this in their hand. */
+    public void altar(ServerPlayer p, dev.clayfolk.folk.AltarEntity a, ItemStack stack) {
+        if (core == null || p.level() != level || p.isSpectator()) return;
+        altars.use(p, a, stack);
+    }
+
+    /** Archers see a player off who is not welcome. */
+    void chase(Site s, ServerPlayer p) {
+        director.chase(s, p);
+    }
+
+    /** For trying things out: the nearest city has this at once. */
+    public boolean craft(double x, double z, Marvel kind) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null || core == null) return false;
+        cityAct("craft", cityAt(at), "kind", kind.id());
+        return true;
+    }
+
+    /** Where an altar of a city is, for tests. */
+    BlockPos altarOf(Site s, Marvel kind) {
+        return altars.of(s, kind);
     }
 
     /** Writes down what will matter later: nothing about mere camps. */
@@ -1502,11 +1544,11 @@ public final class Cities {
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
                 c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
-                wonders(c), war(c, r)));
+                wonders(c, view.now()), war(c, r)));
     }
 
     /** What to say about its wonders: first the news, in a few words, and then each of them. Empty if there is nothing. */
-    static List<Component> wonders(CoreView.City c) {
+    static List<Component> wonders(CoreView.City c, long now) {
         List<Component> all = new ArrayList<>();
         Component busy = null;
         for (CoreView.Wonder w : c.wonders()) {
@@ -1520,6 +1562,9 @@ public final class Cities {
             all.add(Component.translatable("screen.clayfolk.wonder.rare." + t.kind().id(), t.have(), t.need()));
             if (busy == null) busy = all.getLast();
         }
+        CoreView.Altar a = c.tools().altar();
+        for (Marvel m : a.have()) all.add(Component.translatable("screen.clayfolk.altar.has", FolkContent.thing(m).getDefaultInstance().getHoverName()));
+        if (a.making() != null) all.add(Component.translatable("screen.clayfolk.altar.making", FolkContent.thing(a.making()).getDefaultInstance().getHoverName(), a.percent(now)));
         int n = c.wonders().size();
         if (all.isEmpty()) return all;
         all.addFirst(n < 2 ? busy == null ? all.getFirst() : busy
@@ -1927,6 +1972,24 @@ public final class Cities {
         if (at == null) return false;
         cityAct("sink", siteAt(at).city, "depth", 300);
         return true;
+    }
+
+    /** For trying things out: the nearest camp has a lump of clay that gets up. */
+    public boolean wake(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        cityAct("wake", siteAt(at).city);
+        return true;
+    }
+
+    /** Where the lump of a city is, for tests. */
+    Vec3 lump(int city) {
+        return wakers.at(city);
+    }
+
+    /** The way there from the fire, for tests. */
+    Route mineWay(int city) {
+        return mines.way(city);
     }
 
     /** Where the mouth of a city's mine is, for tests. */

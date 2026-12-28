@@ -2,6 +2,7 @@ package dev.clayfolk.folk;
 
 import static dev.clayfolk.mini.MiniContent.id;
 
+import dev.clayfolk.city.Marvel;
 import java.util.Set;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -14,6 +15,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -36,6 +38,23 @@ public final class FolkContent {
             .strength(0.2f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision().pushReaction(PushReaction.IMMOVEABLE));
     public static final BlockEntityType<TradeMatEntity> TRADE_MAT_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
             id("trade_mat"), new BlockEntityType<>(TradeMatEntity::new, Set.of(TRADE_MAT)));
+
+    public static final DataComponentType<Integer> LEARNED = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("learned"),
+            DataComponentType.<Integer>builder().persistent(com.mojang.serialization.Codec.INT).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT).build());
+    /** Stands by a finished wonder. */
+    public static final Block ALTAR = block("altar", AltarBlock::new, BlockBehaviour.Properties.of()
+            .strength(2).sound(BlockSoundSets.STONE).noOcclusion().lightLevel(s -> 7).pushReaction(PushReaction.IMMOVEABLE));
+    public static final BlockEntityType<AltarEntity> ALTAR_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            id("altar"), new BlockEntityType<>(AltarEntity::new, Set.of(ALTAR)));
+    /** What is made there, one for each wonder. */
+    public static final Block EAR = block("listening_ear", EarBlock::new, BlockBehaviour.Properties.of()
+            .strength(0.8f).sound(BlockSoundSets.STONE).noOcclusion().noCollision().pushReaction(PushReaction.IMMOVEABLE));
+    public static final Block LUMP = block("waking_lump", LumpBlock::new, BlockBehaviour.Properties.of()
+            .strength(0.6f).sound(BlockSoundSets.GRAVEL).noOcclusion().lightLevel(s -> 4).pushReaction(PushReaction.IMMOVEABLE));
+    public static final Item LISTENING_EAR = item("listening_ear", p -> new BlockItem(EAR, p), new Item.Properties().useBlockDescriptionPrefix());
+    public static final Item WAKING_LUMP = item("waking_lump", p -> new BlockItem(LUMP, p), new Item.Properties().useBlockDescriptionPrefix());
+    public static final Item CHAMPION_CLAY = item("champion_clay", ChampionClayItem::new, new Item.Properties());
+    public static final Item MEMORY_TABLET = item("memory_tablet", TabletItem::new, new Item.Properties().stacksTo(1));
 
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
@@ -70,7 +89,20 @@ public final class FolkContent {
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id("stain"), StainRecipe.SERIALIZER);
         FabricDefaultAttributeRegistry.register(SOLDIER, SoldierMob.attributes());
         for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> out.accept(COMPANION));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
+            out.accept(COMPANION);
+            for (Marvel m : Marvel.values()) out.accept(thing(m));
+        });
+    }
+
+    /** What the altar of this wonder makes. */
+    public static Item thing(Marvel kind) {
+        return switch (kind) {
+            case BELL -> LISTENING_EAR;
+            case LIGHTHOUSE -> WAKING_LUMP;
+            case COLOSSEUM -> CHAMPION_CLAY;
+            case LIBRARY -> MEMORY_TABLET;
+        };
     }
 
     private static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {

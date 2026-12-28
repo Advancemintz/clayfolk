@@ -34,6 +34,8 @@ public final class ClayfolkClient implements ClientModInitializer {
         draw("tiny_arrow", FolkContent.TINY_ARROW, c -> new ThrownItemRenderer<>(c, 0.35f, false));
         BlockEntityRendererProvider<dev.clayfolk.folk.TradeMatEntity, TradeMatRenderer.State> mat = TradeMatRenderer::new;
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, MiniContent.id("trade_mat"), mat);
+        BlockEntityRendererProvider<dev.clayfolk.folk.AltarEntity, AltarRenderer.State> altar = AltarRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, MiniContent.id("altar"), altar);
         ClientFolk.register();
         PieceOutline.register();
         dev.clayfolk.folk.LetterItem.reader = l -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new LetterScreen(l));
