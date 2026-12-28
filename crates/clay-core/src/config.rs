@@ -584,7 +584,12 @@ impl Default for Posts {
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
     bell_percent: i64, sight_percent: i64, train_percent: i64, peace_percent: i64,
+    #[serde(default = "more_districts")] more_districts: [u32; 3],
 });
+
+fn more_districts() -> [u32; 3] {
+    [5, 8, 11]
+}
 
 impl Default for Wonders {
     fn default() -> Self {
@@ -599,6 +604,7 @@ impl Default for Wonders {
             sight_percent: 150, // of how far others scout, from a lighthouse
             train_percent: 115, // of their skill, with a colosseum
             peace_percent: 30,  // more ready to make peace, with a library
+            more_districts: more_districts(), // that a city needs for its second, third and fourth
         }
     }
 }

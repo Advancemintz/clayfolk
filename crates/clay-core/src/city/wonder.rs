@@ -86,7 +86,7 @@ impl City {
 
     /// How many it has the size for. Every city dreams of its first.
     fn wonders_for(&self, cfg: &Config) -> usize {
-        (self.districts / cfg.districts.great.max(1)).max(1) as usize
+        1 + cfg.wonders.more_districts.iter().filter(|n| self.districts >= **n).count()
     }
 
     /// How much good this one would do here, up to 100, and how easy its material is to come by.
