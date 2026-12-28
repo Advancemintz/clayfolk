@@ -27,7 +27,7 @@ Last updated for version 0.16.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Clay people are made of clay in sixteen colours | **Pass** | Auto, new in 0.15.0: all sixteen side by side, and strays of plain clay. Pictures were looked at |
 | Friends form alliances and send help, and the weak can pay for peace | **Pass** | Simulator and auto, new in 0.15.0: help on its way to a city under attack, and clay changing hands instead of a siege |
 | Caravans supply outposts, and soldiers ride small animals | **Pass** | Auto, new in 0.15.0 |
-| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed |
+| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed. In a city of over 100 homes in trees, looking for the next one takes a few ms |
 | Camps dig tiny mines and make better tools | **Pass** | Auto, new in 0.15.0: a camp made tools by itself and took others from a player. You can lend them real tools, and they put out fires |
 | A crafted colour joins or starts a faction | **Pass** | Auto, new in 0.16.0: stained soldiers set down together, and a town in that colour |
 | People walk on streets, not through houses | **Pass** | Auto, new in 0.16.0: the same people followed for a day on the server and in the game |
