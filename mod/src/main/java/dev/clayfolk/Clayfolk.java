@@ -1,9 +1,11 @@
 package dev.clayfolk;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Critter;
+import dev.clayfolk.city.Marvel;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
@@ -125,11 +127,8 @@ public final class Clayfolk implements ModInitializer {
                         ? say(c.getSource(), "The nearest camp tries to tame a " + k.id()) : fail(c.getSource(), "There is no camp within 200 blocks")));
             }
             animals.then(tame);
-            var marvel = Commands.literal("wonder").requires(admin)
-                    .executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, true)
-                            ? say(c.getSource(), "The nearest camp has its wonder") : fail(c.getSource(), "There is no camp within 200 blocks"))
-                    .then(Commands.literal("start").executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, false)
-                            ? say(c.getSource(), "The nearest camp starts on its wonder") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            var marvel = marvel("wonder", true, "The nearest camp has its wonder").requires(admin)
+                    .then(marvel("start", false, "The nearest camp starts on its wonder"));
             var walls = Commands.literal("wall").requires(admin);
             for (String w : List.of("fence", "earth", "stone", "great", "long")) {
                 int tier = Math.min(4, List.of("fence", "earth", "stone", "great", "long").indexOf(w) + 1);
@@ -273,5 +272,16 @@ public final class Clayfolk implements ModInitializer {
                 CROUCHED.put(p.getUUID(), -last - 1);
             }
         }
+    }
+
+    /** With or without the name of one of them. */
+    private static LiteralArgumentBuilder<CommandSourceStack> marvel(String word, boolean whole, String done) {
+        var out = Commands.literal(word).executes(c -> marvel(c.getSource(), whole, null, done));
+        for (Marvel m : Marvel.values()) out.then(Commands.literal(m.id()).executes(c -> marvel(c.getSource(), whole, m, done)));
+        return out;
+    }
+
+    private static int marvel(CommandSourceStack from, boolean whole, Marvel kind, String done) {
+        return CITIES.marvel(from.getPosition().x, from.getPosition().z, whole, kind) ? say(from, done) : fail(from, "There is no camp within 200 blocks");
     }
 }

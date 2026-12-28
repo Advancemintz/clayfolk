@@ -208,7 +208,7 @@ camp_gap = 90                # where they camp if they cannot move in after all
 [wonders]
 blocks = 160
 days = 20                    # to build one, with clay to spare
-rare = 16                    # of what its faction's wonder needs
+rare = 16                    # of what the rare thing that a wonder needs
 find_days = 2                # for a great city to come across one, on average
 spoil_percent = 15           # knocked down by raiders who win
 works_percent = 50           # of it must stand for it to do its work
@@ -216,6 +216,7 @@ bell_percent = 60            # of the people defend a city with a bell
 sight_percent = 150          # of how far others scout, from a lighthouse
 train_percent = 115          # of their skill, with a colosseum
 peace_percent = 30           # more ready to make peace, with a library
+more_districts = [5, 8, 11]  # that a city needs for its second, third and fourth
 
 # Caravans between cities, and robbers on the road.
 [trade]

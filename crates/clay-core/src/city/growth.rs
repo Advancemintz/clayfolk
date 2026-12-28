@@ -138,7 +138,7 @@ impl City {
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay() + std::mem::take(&mut self.tools).clay()
-            + self.leave_wall() + self.leave_wonder();
+            + self.leave_wall() + self.leave_wonders();
         self.golems.clear();
         self.moulding = None;
         self.damage = 0;
@@ -226,7 +226,7 @@ impl City {
         // A city makes itself safe before it opens another district.
         let unsafe_yet = self.stage == CITY && !(self.wall.tier == CITY && self.wall.finished(&cfg.walls));
         // And a district would take all the clay for the wonder, so that waits too, but not forever.
-        let wonder_first = self.wonder.is_some_and(|w| w.finished.is_none() && self.now < w.since + 2 * cfg.wonders.days as u64 * cfg.world.day_ticks);
+        let wonder_first = self.wonders.iter().any(|w| w.finished.is_none() && self.now < w.since + 2 * cfg.wonders.days as u64 * cfg.world.day_ticks);
         if unsafe_yet || wonder_first || !(homes_full || store_full) {
             return self.damage;
         }
@@ -254,6 +254,7 @@ impl City {
         }
         self.news.push(News::Stage { city: self.id, stage: CITY });
         self.update_stage(cfg);
+        self.choose_wonder(cfg);
         clay + stock + people * cfg.clay.soldier_pieces
     }
 
@@ -342,7 +343,7 @@ impl City {
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
-            + self.leave_wall() + self.leave_wonder() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
+            + self.leave_wall() + self.leave_wonders() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.damage = 0;
         self.marching = true;

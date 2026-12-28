@@ -19,9 +19,13 @@ public final class WonderTests {
     private static final long MOST = 10_240;
 
     private static CoreView.City city(Marvel kind, long clay, boolean finished) {
+        return city(List.of(new CoreView.Wonder(kind, clay, MOST, finished)));
+    }
+
+    private static CoreView.City city(List<CoreView.Wonder> wonders) {
         CoreView.City c = WallTests.city(0, 0);
         return new CoreView.City(c.id(), c.faction(), c.x(), c.z(), 4, 3, true, c.people(), c.stock(), c.buildings(), c.damage(), c.shown(), c.hungry(), c.known(), true, null, false,
-                List.of(), List.of(), List.of(), c.wall(), c.status(), Map.of(), CoreView.Gems.NONE, new CoreView.Wonder(kind, clay, MOST, finished), null);
+                List.of(), List.of(), List.of(), c.wall(), c.status(), Map.of(), CoreView.Gems.NONE, wonders, null);
     }
 
     private static int standing(ServerLevel level, Site.Building b) {
@@ -67,7 +71,7 @@ public final class WonderTests {
         Wonders wonders = new Wonders(Clayfolk.cities());
         long[] clock = {1};
         int told = run(level, wonders, s, city(Marvel.LIBRARY, MOST / 2, false), clock, 4000);
-        Site.Building b = Wonders.of(s);
+        Site.Building b = Wonders.of(s, Marvel.LIBRARY);
         test.assertTrue(b != null, "no room for it");
         int all = b.blueprint().parts().size();
         test.assertTrue(told == 0, "it was damaged while being built: " + told);
@@ -101,7 +105,10 @@ public final class WonderTests {
     /** Returns the clay that was reported missing. */
     private static int run(ServerLevel level, Wonders wonders, Site s, CoreView.City c, long[] clock, int ticks) {
         int told = 0;
-        for (int i = 0; i < ticks; i++) told += wonders.work(level, s, c, clock[0]++);
+        for (int i = 0; i < ticks; i++) {
+            for (CoreView.Wonder w : c.wonders()) told += wonders.work(level, s, w, clock[0]);
+            clock[0]++;
+        }
         return told;
     }
 
@@ -113,7 +120,7 @@ public final class WonderTests {
         Wonders wonders = new Wonders(Clayfolk.cities());
         long[] clock = {1};
         run(level, wonders, s, city(Marvel.LIGHTHOUSE, MOST, false), clock, 8000);
-        Site.Building b = Wonders.of(s);
+        Site.Building b = Wonders.of(s, Marvel.LIGHTHOUSE);
         test.assertTrue(b != null && b.finished(), "it is not finished");
         test.assertTrue(lights(level, b) == 0, "it shines too soon");
         wonders.show(level, s, city(Marvel.LIGHTHOUSE, MOST, true), 102);
@@ -136,16 +143,16 @@ public final class WonderTests {
         Site s = WallTests.site(at);
         Wonders wonders = new Wonders(Clayfolk.cities());
         run(level, wonders, s, city(Marvel.COLOSSEUM, MOST, true), new long[] {1}, 12_000);
-        Site.Building b = Wonders.of(s);
+        Site.Building b = Wonders.of(s, Marvel.COLOSSEUM);
         test.assertTrue(b != null && b.finished(), "it is not finished");
         // Whoever is put into country that was loaded this very tick may not be found there yet.
         test.runAfterDelay(20, () -> {
             var all = new net.minecraft.world.phys.AABB(at).inflate(40);
-            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
+            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true).wonders().getFirst(), 2002, 2000);
             test.assertTrue(level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all).isEmpty(), "they fight with nobody to see it");
             var p = test.makeMockServerPlayerInLevel();
             p.teleportTo(b.corner.getX() + 4, b.corner.getY() + 9, b.corner.getZ() + 4);
-            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true), 2002, 2000);
+            wonders.show(level, s, city(Marvel.COLOSSEUM, MOST, true).wonders().getFirst(), 2002, 2000);
             var both = level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, all);
             test.assertTrue(both.size() == 2 && both.stream().allMatch(dev.clayfolk.folk.SoldierMob::isFighting), both.size() + " in the arena");
             test.succeedWhen(() -> {
@@ -155,6 +162,33 @@ public final class WonderTests {
                 done(test, level, b, at);
             });
         });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void aGreatCityHasRoomForAllFour(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 14600, 7000, 80);
+        Site s = WallTests.site(at);
+        Wonders wonders = new Wonders(Clayfolk.cities());
+        List<CoreView.Wonder> all = new java.util.ArrayList<>();
+        long[] clock = {1};
+        for (Marvel m : Marvel.values()) {
+            all.add(new CoreView.Wonder(m, MOST, MOST, true));
+            run(level, wonders, s, city(all), clock, 12_000);
+        }
+        for (Marvel m : Marvel.values()) test.assertTrue(Wonders.of(s, m) != null && Wonders.of(s, m).finished(), "no " + m + " among " + s.buildings.size());
+        // What happens to one is no trouble for the others.
+        Site.Building library = Wonders.of(s, Marvel.LIBRARY);
+        level.removeBlock(Repair.cell(library, library.done / 2).block(), false);
+        Map<Marvel, Integer> told = new HashMap<>();
+        for (int i = 0; i < 61; i++, clock[0]++) for (CoreView.Wonder w : all) told.merge(w.kind(), wonders.work(level, s, w, clock[0]), Integer::sum);
+        test.assertTrue(told.get(Marvel.LIBRARY) > 0 && told.values().stream().filter(n -> n > 0).count() == 1, "told of " + told);
+        // The first line says how many, and those after it which.
+        test.assertTrue(Cities.wonders(city(all)).size() == 5, "" + Cities.wonders(city(all)));
+        test.assertTrue(Cities.wonders(city(List.of())).isEmpty(), "something to say about nothing");
+        for (Marvel m : Marvel.values()) clear(level, Wonders.of(s, m));
+        release(level, at, 80);
+        test.succeed();
     }
 
     @GameTest
@@ -168,7 +202,7 @@ public final class WonderTests {
         BlockPos at = WallTests.country(test, 14200, 7000, 48);
         Site s = WallTests.site(at);
         run(level, new Wonders(cities), s, city(Marvel.LIBRARY, MOST, true), new long[] {1}, 12_000);
-        Site.Building b = Wonders.of(s);
+        Site.Building b = Wonders.of(s, Marvel.LIBRARY);
         test.assertTrue(b != null && b.finished(), "it is not finished");
         var p = test.makeMockServerPlayerInLevel();
         p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -202,10 +236,18 @@ public final class WonderTests {
     }
 
     private static void done(GameTestHelper test, ServerLevel level, Site.Building b, BlockPos at) {
+        clear(level, b);
+        release(level, at, 48);
+        test.succeed();
+    }
+
+    private static void clear(ServerLevel level, Site.Building b) {
         for (BlockPos p : BlockPos.betweenClosed(b.corner.offset(-1, -3, -1), b.corner.offset(10, 16, 10))) {
             if (level.getBlockState(p).is(MiniContent.MINI_BLOCK)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
-        for (int cx = at.getX() - 48 >> 4; cx <= at.getX() + 48 >> 4; cx++) for (int cz = at.getZ() - 48 >> 4; cz <= at.getZ() + 48 >> 4; cz++) level.setChunkForced(cx, cz, false);
-        test.succeed();
+    }
+
+    private static void release(ServerLevel level, BlockPos at, int far) {
+        for (int cx = at.getX() - far >> 4; cx <= at.getX() + far >> 4; cx++) for (int cz = at.getZ() - far >> 4; cz <= at.getZ() + far >> 4; cz++) level.setChunkForced(cx, cz, false);
     }
 }

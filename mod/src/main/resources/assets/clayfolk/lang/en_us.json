@@ -213,6 +213,8 @@
 	"message.clayfolk.wonder.begun": "%s has begun to build a %s",
 	"message.clayfolk.wonder.done": "%s has finished its %s",
 	"screen.clayfolk.wonder.part": "%s: %s%%",
+"screen.clayfolk.wonders": "%s wonders",
+"screen.clayfolk.wonders.and": "%s wonders, %s",
 	"screen.clayfolk.wonder.rare.bell": "Copper: %s/%s",
 	"screen.clayfolk.wonder.rare.lighthouse": "Glowstone: %s/%s",
 	"screen.clayfolk.wonder.rare.colosseum": "Gold: %s/%s",

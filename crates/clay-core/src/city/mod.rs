@@ -582,8 +582,11 @@ pub struct City {
     /// Things other than clay.
     #[serde(default)]
     pub goods: Goods,
+    #[serde(default, alias = "wonder", deserialize_with = "wonder::one_or_more")]
+    wonders: Vec<Wonder>,
+    /// The one it would like next.
     #[serde(default)]
-    wonder: Option<Wonder>,
+    dream: Option<wonder::Marvel>,
     /// The city this one answers to.
     #[serde(default)]
     pub overlord: Option<u32>,
@@ -663,7 +666,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
-            goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
+            goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -952,7 +955,7 @@ impl City {
         l.stock += self.stock + self.campaign.as_ref().map_or(0, |c| c.kit.clay());
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
-        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
+        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay();
         l.golems += self.golem_clay();
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
@@ -1015,7 +1018,9 @@ impl City {
         self.feed_aid(add);
         self.feed_supplies(add);
         self.goods.list().iter().for_each(|n| add(*n));
-        if let Some(w) = &self.wonder {
+        add(self.dream.map_or(-1, |k| k as i64));
+        for w in &self.wonders {
+            add(w.kind as i64);
             add(w.clay);
             add(w.finished.map_or(-1, |t| t as i64));
         }

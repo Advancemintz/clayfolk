@@ -345,8 +345,10 @@ public final class Cities {
                 if (now % 6 == 0) Builder.paint(level, s);
                 Bridges.work(level, s, now);
                 if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
-                int chipped = wonders.work(level, s, c, now);
-                if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
+                for (CoreView.Wonder w : c.wonders()) {
+                    int chipped = wonders.work(level, s, w, now);
+                    if (chipped > 0) cityAct("chip", s.city, "pieces", chipped, "kind", w.kind().id());
+                }
                 wonders.show(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
@@ -918,8 +920,8 @@ public final class Cities {
     public boolean copy(ServerPlayer p, BlockPos pos, ItemStack stack) {
         if (!stack.is(Items.BOOK)) return false;
         for (Site s : sites()) {
-            Site.Building b = s.ruin ? null : Wonders.of(s);
-            if (b == null || Marvel.of(b.plan) != Marvel.LIBRARY || !b.finished() || !b.covers(pos)) continue;
+            Site.Building b = s.ruin ? null : Wonders.of(s, Marvel.LIBRARY);
+            if (b == null || !b.finished() || !b.covers(pos)) continue;
             stack.consume(1, p);
             ItemStack book = Chronicle.copy(s.name(), save.chronicle);
             if (!p.getInventory().add(book)) net.minecraft.world.level.block.Block.popResource(level, p.blockPosition(), book);
@@ -1041,13 +1043,14 @@ public final class Cities {
         return true;
     }
 
-    /** For trying things out: the nearest city starts on its wonder, or has it at once. */
-    public boolean marvel(double x, double z, boolean whole) {
+    /** For trying things out: the nearest city starts on a wonder, or has it at once. Without a kind they choose. */
+    public boolean marvel(double x, double z, boolean whole, Marvel kind) {
         BlockPos at = nearestCamp(x, z, 200);
         if (at == null || core == null) return false;
         JsonObject o = act("wonder");
         o.addProperty("city", cityAt(at));
         o.addProperty("whole", whole);
+        if (kind != null) o.addProperty("kind", kind.id());
         acts.add(o);
         return true;
     }
@@ -1204,10 +1207,10 @@ public final class Cities {
         return n;
     }
 
-    /** How many more of this a city wants for its wonder. Only big cities dream of one. */
+    /** How many more of this a city wants for its next wonder. Only big cities dream of one. */
     private int rare(Site s, ItemStack stack) {
         CoreView.City c = view.cities().get(s.city);
-        if (c == null || c.stage() < 4 || c.wonder() != null || !stack.is(c.treasure().kind().gift)) return 0;
+        if (c == null || c.treasure() == null || !stack.is(c.treasure().kind().gift)) return 0;
         return Math.max(0, c.treasure().need() - c.treasure().have());
     }
 
@@ -1485,8 +1488,29 @@ public final class Cities {
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
                 c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
-                c.wonder() != null || c.great() || c.treasure().have() > 0 ? c.treasure().kind().id() : "", c.wonder() == null ? -1 : c.wonder().percent(), c.wonder() != null && c.wonder().finished(),
-                c.treasure().have(), c.treasure().need(), war(c, r)));
+                wonders(c), war(c, r)));
+    }
+
+    /** What to say about its wonders: first the news, in a few words, and then each of them. Empty if there is nothing. */
+    static List<Component> wonders(CoreView.City c) {
+        List<Component> all = new ArrayList<>();
+        Component busy = null;
+        for (CoreView.Wonder w : c.wonders()) {
+            Component name = Component.translatable("wonder.clayfolk." + w.kind().id());
+            boolean whole = w.finished() && w.percent() >= 100;
+            all.add(whole ? name : Component.translatable("screen.clayfolk.wonder.part", name, w.percent()));
+            if (!whole) busy = all.getLast();
+        }
+        CoreView.Treasure t = c.treasure();
+        if (t != null && (c.great() || t.have() > 0)) {
+            all.add(Component.translatable("screen.clayfolk.wonder.rare." + t.kind().id(), t.have(), t.need()));
+            if (busy == null) busy = all.getLast();
+        }
+        int n = c.wonders().size();
+        if (all.isEmpty()) return all;
+        all.addFirst(n < 2 ? busy == null ? all.getFirst() : busy
+                : busy == null ? Component.translatable("screen.clayfolk.wonders", n) : Component.translatable("screen.clayfolk.wonders.and", n, busy));
+        return all;
     }
 
     /** What they say about war, and whom they answer to. Only friends hear what they are up to. */

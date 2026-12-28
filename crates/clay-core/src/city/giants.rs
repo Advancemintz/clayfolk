@@ -49,9 +49,9 @@ pub struct CityView<'a> {
     /// and pieces in the inner one
     wall: (usize, i64, i64, i64, i64, i64),
     /// kind, clay in it, clay when whole, whether it was ever finished
-    wonder: Option<(super::wonder::Marvel, i64, i64, bool)>,
-    /// What its wonder needs besides clay: what, how many it has, and how many it takes.
-    treasure: (super::goods::Good, i64, i64),
+    wonders: Vec<(super::wonder::Marvel, i64, i64, bool)>,
+    /// The wonder it would like next, what that needs besides clay, how many it has, and how many it takes.
+    treasure: Option<(super::wonder::Marvel, super::goods::Good, i64, i64)>,
     goods: &'a [i64],
     /// Animals at home, how many there is room for, and one being broken in.
     beasts: &'a [super::animals::Beast],
@@ -93,8 +93,8 @@ impl City {
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),
-            wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
-            treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
+            wonders: self.wonders().iter().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())).collect(),
+            treasure: self.dream().map(|k| (k, k.needs(), self.goods.count(k.needs()), map.cfg.wonders.rare)),
             goods: self.goods.list(),
             beasts: self.beasts(),
             stalls: self.stalls(&map.cfg),
