@@ -48,7 +48,7 @@ public final class TravelTests {
     }
 
     private static Route.Pass pass(List<LongWall> built, BlockPos at, int faction) {
-        return new Route.Pass(f -> f == faction, k -> Walls.longGate(built, k), Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), faction, s -> false));
+        return new Route.Pass(f -> f == faction, k -> false, Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), w -> w.faction == faction, s -> false));
     }
 
     @GameTest(maxTicks = 100)
@@ -71,13 +71,13 @@ public final class TravelTests {
             test.assertTrue(BlockPos.betweenClosedStream(new BlockPos(x, at.getY() - 4, at.getZ() - 12), new BlockPos(x, at.getY() + 4, at.getZ() + 12)).anyMatch(p -> part(level, p) != MiniBlock.Part.NONE), "a hole at " + dx);
         }
 
-        // Their own people use the gates. Others go around the end, or are let past if there is none.
+        // Their own people use the gates. Others go around the end.
         BlockPos north = at.offset(5, 0, -14);
         north = new BlockPos(north.getX(), Ground.top(level, north.getX(), north.getZ()), north.getZ());
         Route own = new Route.Search(level, north, at.getX() + 5, at.getZ() + 14, pass(built, at, OWN)).look(10_000_000_000L);
-        test.assertTrue(own.found && !own.asked && own.length() < 70, "their own people walk " + own.length());
+        test.assertTrue(own.found && own.shut == null && own.length() < 70, "their own people walk " + own.length());
         Route round = look(new Route.Search(level, north, at.getX() + 5, at.getZ() + 14, pass(built, at, RIVAL)));
-        test.assertTrue(round.found && !round.asked && round.length() > own.length() + 25, "rivals walk " + round.length() + ", asking " + round.asked);
+        test.assertTrue(round.found && round.shut == null && round.length() > own.length() + 25, "rivals walk " + round.length());
         test.assertTrue(!own.open(level, pass(built, at, RIVAL)) && own.open(level, pass(built, at, OWN)), "the gates do not matter");
         // Shut in between the wall and trees, which nobody climbs.
         for (int k = -30; k <= 30; k++) {
@@ -88,20 +88,37 @@ public final class TravelTests {
                 if (y != Ground.NONE && part(level, foot) == MiniBlock.Part.NONE) WallTests.fill(level, foot, 1, 3, 1, Blocks.OAK_LOG);
             }
         }
-        Route let = look(new Route.Search(level, north, at.getX() + 5, at.getZ() + 14, pass(built, at, RIVAL)));
-        test.assertTrue(let.found && let.asked && let.open(level, pass(built, at, RIVAL)), "they are stuck, found " + let.found + ", asking " + let.asked);
-        // Gates of cities stay shut, whatever they say.
-        Route none = look(new Route.Search(level, north, at.getX() + 5, at.getZ() + 14, pass(List.of(), at, RIVAL)));
-        test.assertTrue(!none.found, "through a gate that is not on a long wall");
+        // The gates stay shut to rivals, whichever side they live on.
+        BlockPos south = new BlockPos(at.getX() + 5, Ground.top(level, at.getX() + 5, at.getZ() + 14), at.getZ() + 14);
+        for (boolean home : new boolean[] {true, false}) {
+            BlockPos from = home ? north : south, to = home ? south : north;
+            Route shut = look(new Route.Search(level, from, to.getX(), to.getZ(), pass(built, at, RIVAL)));
+            test.assertTrue(shut.shut != null && shut.shut.inside() != null && shut.shut.home() == home && shut.shut.guard() == OWN, "not shut in: " + shut.shut);
+            test.assertTrue(Walls.longWall(built, Wall.key(shut.shut.gate().getX(), shut.shut.gate().getZ())) == w, "nobody's gate");
+            test.assertTrue(shut.shut.cutsOff(to.getX() + 0.5, to.getZ() + 0.5) && !shut.shut.cutsOff(from.getX() + 0.5, from.getZ() + 0.5), "the wrong ones are shut in");
+            test.assertTrue(shut.open(level, pass(built, at, RIVAL)) && shut.shut.back().open(level, pass(built, at, RIVAL)), "they walk through the gate");
+            Vec3 a = shut.end(), b = shut.shut.back().end();
+            test.assertTrue(Math.max(a.distanceTo(Vec3.atBottomCenterOf(shut.shut.gate())), b.distanceTo(Vec3.atBottomCenterOf(shut.shut.gate()))) < 8 && (a.z - at.getZ()) * (b.z - at.getZ()) < 0, "they stop at " + a + " and " + b);
+            Route in = look(Route.Search.wander(level, from, pass(built, at, RIVAL)));
+            test.assertTrue((in.shut != null) == home, "a camp there is" + (home ? " not" : "") + " shut in");
+        }
+        // Envoys are let through all the same, and so are its own people.
+        Route.Pass guests = new Route.Pass(f -> f == RIVAL, k -> Walls.longGate(built, k), Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), x -> true, s -> false));
+        for (Route.Pass p : List.of(guests, pass(built, at, OWN))) {
+            Route let = look(new Route.Search(level, north, south.getX(), south.getZ(), p));
+            test.assertTrue(let.found && let.shut == null && let.open(level, p), "the gate is shut to its guests");
+        }
 
         // Nobody is left to look after it.
         walls.leave(level, built, List.of());
         test.assertTrue(w.left && parts(level, at, 50, MiniBlock.Part.GATE).isEmpty(), "the gates of a dead city");
+        Route free = look(new Route.Search(level, north, south.getX(), south.getZ(), pass(built, at, RIVAL)));
+        test.assertTrue(free.found && free.shut == null, "still shut in by a dead city");
         test.succeed();
     }
 
     private static Route look(Route.Search s) {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 8; i++) {
             Route r = s.look(10_000_000_000L);
             if (r != null) return r;
         }
@@ -146,8 +163,8 @@ public final class TravelTests {
         List<LongWall> built = new ArrayList<>();
         wall(test, walls, built, at.offset(0, 0, -45));
         for (int faction : new int[] {OWN, RIVAL}) {
-            Around around = Walls.around(List.of(home, theirs), built, Vec3.atBottomCenterOf(at), faction, s -> s == home);
-            int far = 0, waiting = 0;
+            Around around = Walls.around(List.of(home, theirs), built, Vec3.atBottomCenterOf(at), w -> w.faction == faction, s -> s == home);
+            int far = 0, waiting = 0, round = 0;
             for (int i = 0; i < 360; i++) {
                 double a = i * Math.PI / 180;
                 Soldier scout = new Soldier(i, 0, Soldier.SCOUT, -1, 110, 0, 2000);
@@ -161,12 +178,20 @@ public final class TravelTests {
                 }
                 // A camp on the move, passing by from one side to the other.
                 Vec3 from = new Vec3(at.getX() + 118 * Math.cos(a), 0, at.getZ() + 118 * Math.sin(a));
-                Scene band = new Scene(-7, faction, 1, at, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(at, Scene.Home.HERE, List.of())), Map.of(), from, 0, 1000, around);
+                Vec3 to = Vec3.atBottomCenterOf(at).multiply(1, 0, 1);
+                boolean stuck = around.way(from.x, from.z, to.x, to.z, false).stopped();
+                Around.Way detour = stuck ? Detour.find(around, from, to) : null;
+                if (stuck) {
+                    round++;
+                    test.assertTrue(detour != null && detour.at(1).distanceTo(to) < 0.01, "no way round for a camp from " + from);
+                }
+                Scene band = new Scene(-7, faction, 1, at, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(at, Scene.Home.HERE, List.of())), Map.of(), from, 0, 1000, around, detour);
                 Soldier walker = new Soldier(i, 0, Soldier.MARCH, -1, 0, 0, 1000);
                 if (theirs.distanceTo(from.x, from.z) > 34) for (int t = 0; t <= 1000; t += 2) clear(test, level, band.pose(walker, t).x(), band.pose(walker, t).z(), "a mover of " + faction);
             }
             test.assertTrue(far > 150, "only " + far + " scouts got anywhere");
             test.assertTrue(faction == OWN || waiting > 0, "nobody stopped at the wall of a rival");
+            test.assertTrue((round > 0) == (faction == RIVAL), round + " camps of " + faction + " went round");
         }
         test.succeed();
     }
@@ -192,7 +217,36 @@ public final class TravelTests {
             for (boolean stops : new boolean[] {false, true}) {
                 Around.Way p = a.way(1.5, 2.5, x, z, stops), q = b.way(1.5, 2.5, x, z, stops);
                 for (double f = 0; f <= 1; f += 0.1) test.assertTrue(p.at(f).equals(q.at(f)), "two ways to " + x + " " + z);
-                test.assertTrue(stops || p.at(1).distanceTo(new Vec3(x, 0, z)) < 0.01, "they end up at " + p.at(1));
+                test.assertTrue(p.stopped() || p.at(1).distanceTo(new Vec3(x, 0, z)) < 0.01, "they end up at " + p.at(1));
+                boolean over = z > 55 && Math.abs(x) < 75;
+                test.assertTrue(!over || p.stopped() && p.at(1).z < 52, "they went through a gate to " + p.at(1));
+            }
+        }
+        test.succeed();
+    }
+
+    /** Camps on the move go round the ends of walls, through their own gates, and nowhere if they are walled in. */
+    @GameTest
+    public void campsGoTheLongWayRound(GameTestHelper test) {
+        Around.Stretch north = new Around.Stretch(-60, -60, 60, -60), east = new Around.Stretch(60, -60, 60, 60),
+                south = new Around.Stretch(60, 60, -60, 60), west = new Around.Stretch(-60, 60, -60, -60);
+        Vec3 in = new Vec3(5, 0, 3), out = new Vec3(-20, 0, -200);
+        List<Vec3> gate = List.of(new Vec3(0, 0, 60));
+        for (int open = 0; open < 3; open++) {
+            boolean own = open == 2;
+            List<Around.Stretch> all = open == 1 ? List.of(north, east, west) : List.of(north, east, south, west);
+            Around a = new Around(List.of(new Around.Round(-70, 0, 6, List.of())), List.of(new Around.Line(all, gate, own)));
+            for (Vec3[] trip : new Vec3[][] {{in, out}, {out, in}}) {
+                Around.Way way = Detour.find(a, trip[0], trip[1]);
+                test.assertTrue((way != null) == (open == 1 || own), "case " + open + ": " + (way == null ? "no way" : way.route().points()));
+                if (way == null) continue;
+                List<Vec3> p = way.route().points();
+                test.assertTrue(p.getFirst().equals(trip[0]) && p.getLast().equals(trip[1]) && !way.stopped(), "it goes from " + p.getFirst() + " to " + p.getLast());
+                for (int i = 1; i < p.size(); i++) for (Around.Stretch s : all) {
+                    double t = Around.crosses(s, p.get(i - 1), p.get(i));
+                    boolean through = own && s == south && t <= 1 && p.get(i - 1).lerp(p.get(i), t).distanceTo(gate.getFirst()) < 1;
+                    test.assertTrue(t > 1 || through, "through the wall from " + p.get(i - 1) + " to " + p.get(i));
+                }
             }
         }
         test.succeed();

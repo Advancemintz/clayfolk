@@ -62,6 +62,14 @@ pub enum Act {
     Expand { city: u32, districts: u32 },
     /// For trying things out: a finished wall, and a long one to another city.
     Wall { city: u32, tier: usize, #[serde(default)] to: Option<u32> },
+    /// A wall of `by` stands between a city and a deposit, with no way round. `home` if it is the city that is
+    /// walled in. `caught` are those on the wrong side, by number and generation.
+    CutOff { city: u32, by: u32, deposit: u32, #[serde(default)] home: bool, #[serde(default)] caught: Vec<(u32, u32)> },
+    /// A camp on the move is walled in by `by`, or if there is a `stop`, gets no further than that.
+    Blocked { city: u32, by: u32, #[serde(default)] stop: Option<Pos> },
+    /// There is a way again, to a deposit or for a camp on the move.
+    /// `away` is how far those waiting have to walk home, if it is not all the way.
+    LetOut { city: u32, #[serde(default)] deposit: Option<u32>, #[serde(default)] away: Option<i64> },
 }
 
 #[derive(Debug, Deserialize)]
@@ -363,6 +371,28 @@ impl World {
                     }
                 }
                 self.arrived += self.cities[c].grant_wall(cfg, tier);
+            }
+            Act::CutOff { city, by, deposit, home, caught } => {
+                if let (Some(c), Some(b)) = (self.living(city), self.living(by)) && !self.cities[c].friends_with(&self.cities[b]) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.cities[c].cut_off(&self.map.cfg, deposit, by, home, &caught);
+                    self.deliver();
+                }
+            }
+            Act::Blocked { city, by, stop } => {
+                let size = self.map.cfg.world.size;
+                let fine = stop.is_none_or(|p| (0..size).contains(&p.0) && (0..size).contains(&p.1));
+                if let (Some(c), Some(b)) = (self.living(city), self.living(by)) && fine && !self.cities[c].friends_with(&self.cities[b]) {
+                    self.cities[c].blocked(by, stop);
+                }
+            }
+            Act::LetOut { city, deposit, away } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.cities[c].let_out(&self.map.cfg, deposit, away);
+                }
             }
             Act::Give { .. } | Act::Mould { .. } | Act::Wall { .. } => {}
         }

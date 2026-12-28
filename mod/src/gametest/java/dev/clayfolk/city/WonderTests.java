@@ -20,7 +20,7 @@ public final class WonderTests {
 
     private static CoreView.City city(Marvel kind, long clay, boolean finished) {
         CoreView.City c = WallTests.city(0, 0);
-        return new CoreView.City(c.id(), c.faction(), c.x(), c.z(), 4, 3, true, c.people(), c.stock(), c.buildings(), c.damage(), c.shown(), c.hungry(), c.known(), true, null,
+        return new CoreView.City(c.id(), c.faction(), c.x(), c.z(), 4, 3, true, c.people(), c.stock(), c.buildings(), c.damage(), c.shown(), c.hungry(), c.known(), true, null, false,
                 List.of(), List.of(), List.of(), c.wall(), c.status(), Map.of(), CoreView.Gems.NONE, new CoreView.Wonder(kind, clay, MOST, finished), null);
     }
 

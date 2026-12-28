@@ -122,7 +122,10 @@ impl City {
         if self.marching || self.mission.is_some() || self.pop < MIN_POP {
             return;
         }
-        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| self.soldiers.job[i] != Job::Dead).collect();
+        let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !matches!(self.soldiers.job[i], Job::Dead | Job::Shut)).collect();
+        if who.len() < PARTY {
+            return;
+        }
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(PARTY);
         let walk = (distance(self.pos, end) * cfg.work.ticks_per_block).max(1) as u64;
@@ -253,6 +256,12 @@ impl City {
         let until = self.now + cfg.diplomacy.wary_days * cfg.world.day_ticks;
         let d = self.dealing(by);
         (d.until, d.wary_until) = (0, until);
+    }
+
+    /// Whether they have come to blows lately.
+    pub(super) fn fought(&self, cfg: &Config, with: u32) -> bool {
+        let memory = cfg.diplomacy.memory_days * cfg.world.day_ticks;
+        self.dealings.iter().any(|d| d.with == with && d.quarrel > 0 && d.quarrel + memory > self.now)
     }
 
     pub(super) fn feed_dealings(&self, add: &mut impl FnMut(i64)) {

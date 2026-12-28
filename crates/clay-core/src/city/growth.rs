@@ -313,7 +313,7 @@ impl City {
     pub(super) fn depart(&mut self, map: &Map, to: Pos, gap: i64) {
         let m = &map.cfg.moving;
         for i in 0..self.soldiers.job.len() {
-            if self.soldiers.job[i] != Job::Dead {
+            if !matches!(self.soldiers.job[i], Job::Dead | Job::Shut) {
                 self.cancel_job(i);
                 self.set_job(i, Job::March);
             }
@@ -342,6 +342,7 @@ impl City {
         self.districts = 0;
         self.wildness = self.rng.below(201);
         self.war_target = None;
+        self.block = None;
     }
 
     pub(super) fn arrive(&mut self, cfg: &Config) {
@@ -353,6 +354,10 @@ impl City {
                 let wait = self.rng.below(200) as u64;
                 self.wake(i, self.now + wait);
             }
+        }
+        if self.collapsed_at.is_none() && self.road_blocked(cfg) {
+            self.bound_for = None;
+            return;
         }
         self.update_stage(cfg);
         // If the friends are gone by now, this is a camp like any other.

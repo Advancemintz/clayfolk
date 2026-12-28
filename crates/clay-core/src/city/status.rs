@@ -45,6 +45,15 @@ pub struct Refugees {
     pub(super) members: i64,
     pub(super) stock: i64,
     pub(super) golems: Vec<Golem>,
+    /// They were boxed in by a wall, and joined those who built it. `Some(true)` for a whole camp.
+    #[serde(default)]
+    gave_up: Option<bool>,
+}
+
+impl Refugees {
+    pub(super) fn giving_up(from: u32, members: i64, camp: bool) -> Self {
+        Refugees { from, members, stock: 0, golems: Vec::new(), gave_up: Some(camp) }
+    }
 }
 
 fn score(have: i64, want: i64) -> i64 {
@@ -93,6 +102,7 @@ impl City {
     /// Free to pack up: everyone is home and nothing is under way.
     fn free_to_go(&self) -> bool {
         self.pop > 0 && self.away == 0 && self.births == 0 && !self.claiming && !self.marching
+            && self.jobs[Job::Shut as usize] == 0
     }
 
     /// Looks for a friend to join. True if it asked, and an answer will come.
@@ -131,7 +141,7 @@ impl City {
         while self.pop > 0 {
             self.remove_random();
         }
-        let guests = Refugees { from: self.id, members, stock: std::mem::take(&mut self.stock), golems: std::mem::take(&mut self.golems) };
+        let guests = Refugees { from: self.id, members, stock: std::mem::take(&mut self.stock), golems: std::mem::take(&mut self.golems), gave_up: None };
         self.totals.merged += 1;
         self.end();
         Some(guests)
@@ -154,7 +164,10 @@ impl City {
         }
         self.totals.sheltered += room as u32;
         self.turn_out(r.members - room, 0);
-        self.news.push(News::Joined { city: self.id, from: r.from, people: room });
+        self.news.push(match r.gave_up {
+            Some(camp) => News::GaveUp { city: self.id, from: r.from, people: room, camp },
+            None => News::Joined { city: self.id, from: r.from, people: room },
+        });
         self.update_stage(cfg);
     }
 }
