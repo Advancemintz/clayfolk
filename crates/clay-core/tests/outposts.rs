@@ -187,6 +187,7 @@ fn rivals_go_for_outposts_by_themselves() {
 fn anyone_can_be_killed_on_the_way() {
     let mut w = two(false, |c| {
         c.posts.crew = [3; 5];
+        c.supply.most = [0; 5];
         c.factions.iter_mut().for_each(|f| (f.attack, f.defense) = (1_000_000, 1));
     });
     w.act(Act::Outpost { city: 0, ware: Ware::Clay });

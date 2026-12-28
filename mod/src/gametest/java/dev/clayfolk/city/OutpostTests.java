@@ -171,7 +171,8 @@ public final class OutpostTests {
         }
         ServerPlayer p = Steps.survivor(test);
         Steps.visit(test, p);
-        int[] city = {-1}, hit = {0};
+        int[] city = {-1};
+        Set<Long> hit = new HashSet<>();
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
             var camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
@@ -195,16 +196,17 @@ public final class OutpostTests {
             test.assertTrue(s != null && s.buildings.size() == 2 && s.unfinished() == null, "not up yet: " + cities.seen().outposts() + cities.describe());
             test.assertTrue(s.streets.size() >= 3, "no streets");
             Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.CAMP && x.city() == city[0]).findFirst().orElse(null);
-            if (hit[0] == 0) {
+            if (hit.isEmpty()) {
                 test.assertTrue(t != null, "nobody lives there");
                 Vec3 at = cities.envoys().entrySet().stream().filter(e -> e.getValue().equals(t)).map(Map.Entry::getKey).findFirst().orElse(null);
                 test.assertTrue(at != null, "nobody is about");
                 p.teleportTo(at.x + 1, at.y, at.z);
-                hit[0] = t.party().size();
+                hit.addAll(t.party());
                 for (long who : t.party()) cities.touch(p, new Packets.Touch(t.city(), (int) (who >> 32), (int) who, true));
             }
-            int left = cities.seen().outposts().stream().filter(o -> o.city() == city[0]).mapToInt(o -> o.crew().size()).sum();
-            test.assertTrue(left < hit[0], "nobody was hit");
+            // Others may come to live there meanwhile, so it is about these.
+            long left = cities.seen().outposts().stream().filter(o -> o.city() == city[0]).flatMap(o -> o.crew().stream()).filter(hit::contains).count();
+            test.assertTrue(left < hit.size(), "nobody was hit");
             Steps.leave(p);
         });
     }
