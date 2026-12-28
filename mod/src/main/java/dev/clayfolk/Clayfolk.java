@@ -1,6 +1,7 @@
 package dev.clayfolk;
 
 import dev.clayfolk.bridge.ClayCore;
+import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
@@ -132,6 +133,12 @@ public final class Clayfolk implements ModInitializer {
             }
             var raids = Commands.literal("raid").requires(admin).executes(c -> raid(c.getSource(), null));
             for (String w : List.of("gate", "wall", "gift", "guests")) raids.then(Commands.literal(w).executes(c -> raid(c.getSource(), w)));
+            var outposts = Commands.literal("outpost").requires(admin).executes(c -> outpost(c.getSource(), Cargo.Good.CLAY))
+                    .then(Commands.literal("raid").executes(c -> CITIES.foray(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "A rival looks for an outpost of the nearest camp") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")));
+            for (Cargo.Good g : List.of(Cargo.Good.CLAY, Cargo.Good.STONE, Cargo.Good.WOOD)) {
+                outposts.then(Commands.literal(g.name().toLowerCase(java.util.Locale.ROOT)).executes(c -> outpost(c.getSource(), g)));
+            }
             dispatcher.register(Commands.literal("clayfolk").executes(c -> say(c.getSource(), CITIES.describe()))
                     .then(Commands.literal("goto").requires(admin).executes(c -> visit(c.getSource().getPlayerOrException(), c.getSource())))
                     .then(Commands.literal("skip").requires(admin).then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
@@ -147,6 +154,7 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp sends a caravan to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to trade with")))
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(outposts)
                     .then(giants).then(marvel)
                     .then(walls)
                     .then(streets)
@@ -161,6 +169,11 @@ public final class Clayfolk implements ModInitializer {
 
     private static int raid(CommandSourceStack from, String way) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         return CITIES.raid(from.getPlayerOrException(), way) ? say(from, "A war party is on its way") : fail(from, "There is nobody nearby to raid, or to do the raiding");
+    }
+
+    private static int outpost(CommandSourceStack from, Cargo.Good ware) {
+        return CITIES.outpost(from.getPosition().x, from.getPosition().z, ware)
+                ? say(from, "The nearest camp sets up an outpost for " + ware.name().toLowerCase(java.util.Locale.ROOT) + ", if it can") : fail(from, "There is no camp nearby");
     }
 
     private static int say(CommandSourceStack to, String text) {

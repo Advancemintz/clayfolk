@@ -47,7 +47,7 @@ public final class DistrictTests {
                 long b = System.nanoTime();
                 walls.work(level, s, c, clock[0]);
                 long d = System.nanoTime();
-                roads.work(level, s, c, clock[0]++);
+                roads.work(level, s, c.stage(), clock[0]++);
                 long e = System.nanoTime();
                 cost[0] = Math.max(cost[0], b - a);
                 cost[1] = Math.max(cost[1], d - b);

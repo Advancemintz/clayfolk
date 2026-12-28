@@ -47,8 +47,8 @@ final class Roads {
 
     // ---- In the settlement ----
 
-    void work(ServerLevel level, Site s, CoreView.City c, long now) {
-        int tier = Math.max(tier(c.stage()), s.paved), behind = 0;
+    void work(ServerLevel level, Site s, int stage, long now) {
+        int tier = Math.max(tier(stage), s.paved), behind = 0;
         Road next = null;
         for (Road r : s.streets) {
             r.improve(s.distanceTo(r.from.getX(), r.from.getZ()) < Builder.RADIUS + 4 ? tier : Math.min(tier, Road.GRAVEL));
@@ -204,15 +204,22 @@ final class Roads {
         return null;
     }
 
+    /** The trail from an outpost to its city. Nobody has a number below 0. */
+    private static Line home(CoreView.Outpost o, List<CoreView.Brief> all) {
+        return new Line(new CoreView.Brief(-1, o.faction(), o.x(), o.z(), 0, 0, true), all.get(o.city()), Road.TRAIL);
+    }
+
     /** Plans or lays one more bit of whatever road a player could see. */
-    void extend(ServerLevel level, List<Highway> built, List<CoreView.Brief> all, List<CoreView.Truce> truces) {
+    void extend(ServerLevel level, List<Highway> built, List<CoreView.Brief> all, List<CoreView.Truce> truces, List<CoreView.Outpost> outposts) {
         if (!all.equals(known) || !truces.equals(agreed)) {
             known = all;
             agreed = truces;
             lines.clear();
             lines.addAll(pairs(all, truces, built));
         }
-        for (Line l : lines) {
+        List<Line> now = new ArrayList<>(lines);
+        for (CoreView.Outpost o : outposts) if (o.open()) now.add(home(o, all));
+        for (Line l : now) {
             Vec3 a = cities.place(l.a.x(), l.a.z()), b = cities.place(l.b.x(), l.b.z());
             int legs = Math.max(1, (int) Math.ceil(a.distanceTo(b) / LEG));
             Highway mine = null;
@@ -254,7 +261,7 @@ final class Roads {
 
     /** Works out one leg. False if it has to wait for the settlement at that end. */
     private boolean leg(ServerLevel level, Line l, Highway mine, int i, int legs, Vec3 a, Vec3 b) {
-        Site[] ends = {cities.site(l.a.id()), cities.site(l.b.id())};
+        BlockPos[] ends = {cities.fire(l.a.id(), l.a.x(), l.a.z()), cities.fire(l.b.id(), l.b.x(), l.b.z())};
         if (i == 0 && ends[0] == null && cities.waiting(l.a.id(), l.a.x(), l.a.z())) return false;
         if (i == legs - 1 && ends[1] == null && cities.waiting(l.b.id(), l.b.x(), l.b.z())) return false;
         Map<Long, Double> dear = new HashMap<>();
@@ -264,7 +271,7 @@ final class Roads {
         }
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z));
         land.narrow = true;
-        for (Site s : ends) if (s != null) land.joins.add(Wall.key(s.center.getX(), s.center.getZ()));
+        for (BlockPos p : ends) if (p != null) land.joins.add(Wall.key(p.getX(), p.getZ()));
         BlockPos from = post(land, mine, i, legs, a, b, ends), to = post(land, mine, i + 1, legs, a, b, ends);
         List<BlockPos> path = from == null || to == null ? null : land.path(from, to, 3000);
         // A cliff, or something in the way: travellers find their own way from here.
@@ -273,9 +280,9 @@ final class Roads {
         return true;
     }
 
-    private static BlockPos post(Wall.Surveyor land, Highway mine, int i, int legs, Vec3 a, Vec3 b, Site[] ends) {
-        Site end = i == 0 ? ends[0] : i == legs ? ends[1] : null;
-        if (end != null) return end.center;
+    private static BlockPos post(Wall.Surveyor land, Highway mine, int i, int legs, Vec3 a, Vec3 b, BlockPos[] ends) {
+        BlockPos end = i == 0 ? ends[0] : i == legs ? ends[1] : null;
+        if (end != null) return end;
         BlockPos p = mine.posts.get(i);
         if (p != null) return p;
         Vec3 at = a.lerp(b, (double) i / legs), way = b.subtract(a).normalize();
