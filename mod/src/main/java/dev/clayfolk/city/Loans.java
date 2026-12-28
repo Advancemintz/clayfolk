@@ -163,7 +163,8 @@ final class Loans {
             giver.sendOverlayMessage(Component.translatable("message.clayfolk.gear.worn", Faction.of(cities.view().all().get(city).faction()).cityName(city), l.stack.getHoverName()));
             return true;
         }
-        ItemStack stack = worn(l, n.get("left").getAsInt());
+        wear(l, n.get("left").getAsLong());
+        ItemStack stack = l.stack.copy();
         if (kind.equals("gear_back") && giver != null) {
             giver.sendOverlayMessage(Component.translatable("message.clayfolk.gear.back", stack.getHoverName()));
             if (!giver.getInventory().add(stack)) drop(stack, giver.position());
@@ -186,11 +187,14 @@ final class Loans {
         cities.level().addFreshEntity(e);
     }
 
-    /** As it is after all that work. */
-    private static ItemStack worn(Loan l, long left) {
-        ItemStack out = l.stack.copy();
-        if (out.isDamageableItem()) out.setDamageValue((int) Math.clamp(out.getMaxDamage() - left, 0, out.getMaxDamage() - 1));
-        return out;
+    /** Keeps the item in step with its work, so that it is as worn if the city is gone tomorrow. */
+    void wear(Loan l, long left) {
+        ItemStack it = l.stack;
+        if (!it.isDamageableItem()) return;
+        int damage = (int) Math.clamp(it.getMaxDamage() - left, 0, it.getMaxDamage() - 1);
+        if (damage == it.getDamageValue()) return;
+        it.setDamageValue(damage);
+        cities.dirty();
     }
 
     private void remove(Loan l) {
@@ -212,6 +216,7 @@ final class Loans {
             Site s = cities.site(l.city);
             CoreView.Lent lent = c == null ? null : c.tools().gear().get(l.kind.ordinal());
             boolean over = b != null && !b.alive() || c != null && c.alive() && lent == null && now - l.since > HEARD;
+            if (lent != null) wear(l, lent.left());
             BlockPos home = cities.whereabouts(l.city);
             if (over) {
                 // The city is gone, or lost track of it. It waits where the fire was until somebody comes by.

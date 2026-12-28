@@ -114,6 +114,9 @@ public final class LoanTests {
             // Whether anyone goes out soon is up to luck, so the core's word for it is made up here.
             if (step[0] == 3) {
                 Vec3 at = Vec3.atCenterOf(camp).add(0, 1, 0);
+                var kept = cities.lent().of(s.city).getFirst();
+                cities.lent().wear(kept, 20);
+                test.assertTrue(kept.stack().getMaxDamage() - kept.stack().getDamageValue() == 20, "a city that dies now would hand it back mended");
                 cities.lent().struck(s.city, 12, at);
                 var n = new com.google.gson.JsonObject();
                 n.addProperty("city", s.city);
