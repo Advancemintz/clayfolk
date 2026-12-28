@@ -117,7 +117,9 @@ impl World {
         let cfg = &self.map.cfg;
         let c = &cfg.empires;
         let mut rebels: Vec<u32> = self.vassals(top).filter(|v| v.id == from || v.bond.unrest >= c.join_unrest && v.standing()).map(|v| v.id).collect();
-        let ours: i64 = rebels.iter().map(|&r| self.cities[r as usize].might_home(cfg)).sum();
+        // They count on the giants who told them to.
+        let giants = self.behind(&rebels);
+        let ours = rebels.iter().map(|&r| self.cities[r as usize].might_home(cfg)).sum::<i64>() + giants.len() as i64 * cfg.campaigns.giant_units;
         if ours * 100 < self.cities[top as usize].might_away(cfg) * c.dare_percent {
             return;
         }
@@ -137,6 +139,7 @@ impl World {
             lord.wind(now);
             lord.quarrel(r);
         }
+        self.thank(&rebels, top, &giants);
         let (me, lord) = (&self.cities[from as usize], &self.cities[top as usize]);
         // Nobody marches on their own colours.
         if let Some(dep) = me.way_there().filter(|_| !me.friends_with(lord)) {
@@ -215,6 +218,7 @@ impl World {
         let now = self.now;
         let c = &mut self.cities[who as usize];
         c.overlord = Some(top);
+        c.sides.clear();
         c.bond = Bond::new(now, unrest);
     }
 }

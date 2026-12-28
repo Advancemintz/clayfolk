@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 
 /** Rulers and those who answer to them, as players hear and read about it. The core decides who breaks away. */
 final class Empires {
@@ -27,7 +28,9 @@ final class Empires {
         if (liege != c.id()) {
             out.add(Component.translatable("screen.clayfolk.liege", cities.name(liege)));
             if (friend && c.bond() != null && c.bond().unrest() >= UNEASY) {
-                out.add(Component.translatable("screen.clayfolk.unrest." + (c.bond().unrest() >= FED_UP ? "most" : c.bond().cause())));
+                // What a friend can do about it.
+                Component more = Component.translatable("screen.clayfolk.side", cities.name(liege));
+                out.add(Component.translatable("screen.clayfolk.unrest." + (c.bond().unrest() >= FED_UP ? "most" : c.bond().cause())).withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(more))));
             }
             return out;
         }
@@ -59,6 +62,7 @@ final class Empires {
                 cities.both(city, of, Component.translatable("message.clayfolk.heir", cities.name(city), cities.name(of), n.get("cities").getAsInt()));
             }
             case "freed" -> cities.both(city, city, Component.translatable("message.clayfolk.freed", cities.name(city), n.get("cities").getAsInt()));
+            case "blamed" -> Sides.blamed(cities, n);
             default -> {
                 return false;
             }

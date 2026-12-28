@@ -44,6 +44,8 @@ pub enum Act {
     Stand { city: u32 },
     /// For trying things out: a city answers to another from now on, and this is how unhappy it is about that, from 0 to 100.
     Swear { city: u32, to: u32, #[serde(default)] unrest: i64 },
+    /// A player tells a city to break away from the one it answers to, or to stay with it.
+    Side { city: u32, player: String, free: bool },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
     /// For trying things out: the same, but they become allies.
@@ -458,6 +460,11 @@ impl World {
             Act::Swear { city, to, unrest } => {
                 if self.living(city).is_some() && self.living(to).is_some() {
                     self.swear(city, to, unrest);
+                }
+            }
+            Act::Side { city, player, free } => {
+                if self.living(city).is_some() {
+                    self.take_side(city, &player, free);
                 }
             }
             Act::Truce { a, b } | Act::Ally { a, b } => {

@@ -28,6 +28,7 @@ pub mod supply;
 pub mod tools;
 pub mod trade;
 pub mod truce;
+mod sides;
 pub mod waking;
 pub mod walls;
 pub mod tribute;
@@ -621,6 +622,9 @@ pub struct City {
     pub overlord: Option<u32>,
     #[serde(default)]
     bond: empire::Bond,
+    /// Players who spoke for or against the city it answers to.
+    #[serde(default)]
+    sides: Vec<sides::Side>,
     /// When it last lost a fight away from home.
     #[serde(default)]
     routed_at: Option<u64>,
@@ -704,7 +708,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
-            goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
+            goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -1069,6 +1073,7 @@ impl City {
         }
         add(self.overlord.map_or(-1, i64::from));
         self.feed_bond(add);
+        self.feed_sides(add);
         for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.districts as i64, self.gems, self.avatar_after as i64, self.wise_until as i64] {
             add(v);
         }

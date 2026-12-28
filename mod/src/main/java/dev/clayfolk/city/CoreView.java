@@ -51,7 +51,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record Campaign(int target, String reason, String goal, long since, long leaves, int armed, int[] mix, int fusers, String engine) {}
 
     /** How it feels about the city it answers to. {@code unrest} goes from 0 to 100, and {@code cause} is strain, hunger, defeat, avatar or neglect. */
-    public record Bond(int unrest, String cause) {}
+    /** {@code told} are the players it has just listened to about that. */
+    public record Bond(int unrest, String cause, java.util.Set<String> told) {
+        public Bond(int unrest, String cause) {
+            this(unrest, cause, java.util.Set.of());
+        }
+    }
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
     public record Demand(int from, String goal, long until, int party, int might, int home) {}
@@ -301,7 +306,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine")), new Lump(o.getAsJsonObject("lump").get("crystals").getAsInt(), o.getAsJsonObject("lump").get("until").getAsLong()), altar(o.getAsJsonObject("altar"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
-                o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString()));
+                o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString(),
+                        o.getAsJsonArray("told_by").asList().stream().map(com.google.gson.JsonElement::getAsString).collect(java.util.stream.Collectors.toSet())));
     }
 
     private static Altar altar(JsonObject o) {
