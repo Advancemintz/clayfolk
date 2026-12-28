@@ -121,7 +121,7 @@ impl City {
         self.send(Msg::Free);
         self.collapsed_at = Some(self.now);
         self.bound_for = None;
-        self.mission = None;
+        self.totals.ruins += self.mission.take().map_or(0, |m| m.gift);
         self.close_trade();
         self.post = Post::default();
         self.quit_posts();

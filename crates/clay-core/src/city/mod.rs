@@ -16,6 +16,7 @@ pub mod status;
 pub mod trade;
 pub mod truce;
 pub mod walls;
+pub mod tribute;
 mod war;
 pub mod wonder;
 
@@ -77,11 +78,12 @@ pub enum Kind {
     Refuge { to: u32, pos: Pos },
     Refugees(Box<Refugees>),
     /// A rival wants to talk peace.
-    Envoy { from: u32, walk: u64 },
-    /// A rival's answer to our envoys. `until` is 0 for no.
-    Truce { with: u32, until: u64, #[serde(default)] ally: bool },
+    /// `gift` is clay they brought, which is taken only if there is to be peace.
+    Envoy { from: u32, walk: u64, #[serde(default)] gift: i64 },
+    /// A rival's answer to our envoys. `until` is 0 for no, and `back` is clay they did not take.
+    Truce { with: u32, until: u64, #[serde(default)] ally: bool, #[serde(default)] back: i64 },
     /// A rival is still there to talk to, at this place.
-    Talk { to: u32, pos: Pos },
+    Talk { to: u32, pos: Pos, #[serde(default)] gift: i64 },
     /// The envoys who left then have arrived, there or back.
     Mission { left: u64 },
     Betrayed { by: u32 },
@@ -121,6 +123,8 @@ pub enum Kind {
     Helpers { from: u32, people: i64, until: u64 },
     /// How it went for those who helped.
     Fought { beside: u32, by: Option<u32>, fallen: i64 },
+    /// Scouts of a stronger city have been seen.
+    Threat(tribute::Threat),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -398,6 +402,11 @@ pub struct Totals {
     pub aid: u32,
     #[serde(default)]
     pub aid_fallen: u32,
+    /// Times it sent clay for peace, and times it took some.
+    #[serde(default)]
+    pub offers: u32,
+    #[serde(default)]
+    pub bought_off: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -671,9 +680,9 @@ impl City {
                 Kind::Rival { owner, dep, reason, room } => self.scheme(&map.cfg, owner, dep, reason, room),
                 Kind::Scouted(r) => self.scouted(r),
                 Kind::Tribute { from, pieces } => self.receive_tribute(from, pieces),
-                Kind::Envoy { from, walk } => self.envoy(&map.cfg, from, walk),
-                Kind::Truce { with, until, ally } => self.answered(with, until, ally),
-                Kind::Talk { to, pos } => self.set_out(&map.cfg, to, pos),
+                Kind::Envoy { from, walk, gift } => self.envoy(&map.cfg, from, walk, gift),
+                Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
+                Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
                 Kind::Mission { left } => self.mission_due(left),
                 Kind::Lapsed { with, until, ally } => self.lapsed(with, until, ally),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
@@ -697,6 +706,7 @@ impl City {
                 Kind::Aid { left } => self.aid_due(left),
                 Kind::Helpers { from, people, until } => self.helped(from, people, until),
                 Kind::Fought { beside, by, fallen } => self.fought_beside(&map.cfg, beside, by, fallen),
+                Kind::Threat(t) => self.threatened(&map.cfg, t),
             }
         }
     }
@@ -822,7 +832,7 @@ impl City {
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
         l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
-        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
+        l.transit += self.mission.as_ref().map_or(0, |m| m.gift) + self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
         l.made += self.totals.made;
@@ -833,7 +843,7 @@ impl City {
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
-                k => trade::in_transit(k) + outpost::in_transit(k),
+                k => trade::in_transit(k) + outpost::in_transit(k) + tribute::in_transit(k),
             };
         }
     }

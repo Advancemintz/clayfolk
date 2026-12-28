@@ -18,7 +18,7 @@ section!(Config {
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns,
-    #[serde(default)] posts: Posts, #[serde(default)] alliances: Alliances,
+    #[serde(default)] posts: Posts, #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -323,6 +323,21 @@ impl Default for Diplomacy {
 section!(Alliances {
     renewals: u32, keep_percent: i64, days: u64, reach: i64, min_people: i64, aid_percent: i64, most: i64,
 });
+
+// Clay a weak city offers to avoid a war. This section may be left out of the file.
+section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
+
+impl Default for Tribute {
+    fn default() -> Self {
+        Tribute {
+            fear_percent: 250,  // stronger than this, next to those at home, and they think of paying
+            offer_percent: 3,   // of the times such a city's scouts are seen, with a pride of 100
+            stock_percent: 40,  // of their clay, at most
+            raider_pieces: 12,  // for each of the others' raiders is a full price
+            least_percent: 25,  // of that, or they do not try
+        }
+    }
+}
 
 impl Default for Alliances {
     fn default() -> Self {

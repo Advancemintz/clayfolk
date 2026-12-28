@@ -160,6 +160,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "An ally sends soldiers to the nearest camp") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("envoys").requires(admin).executes(c -> CITIES.envoys(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends envoys to a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("offer").requires(admin).executes(c -> CITIES.offer(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp offers a rival clay for peace") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("caravan").requires(admin).executes(c -> CITIES.caravan(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends a caravan to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to trade with")))
                     .then(Commands.literal("runner").requires(admin).executes(c -> CITIES.runner(c.getSource().getPlayerOrException())

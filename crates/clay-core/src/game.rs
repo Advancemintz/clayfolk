@@ -41,6 +41,8 @@ pub enum Act {
     Aid { from: u32, to: u32 },
     /// For trying things out: one city sends envoys to a rival.
     Envoys { from: u32, to: u32 },
+    /// For trying things out: the same, with as much clay as peace costs, out of nowhere.
+    Offer { from: u32, to: u32 },
     /// For trying things out: one city sends a caravan to another, even without a truce.
     Trade { from: u32, to: u32 },
     /// For trying things out: one city lies in wait for another's caravan, if there is one.
@@ -204,7 +206,7 @@ impl World {
                 let t = c.trade();
                 let m = c.mission().map(|m| Trip {
                     city: c.id, faction: c.faction, to: m.to, from: c.pos, end: m.end, left: m.left, walk: m.walk, stay: m.stay,
-                    what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load::NONE, letter: None, party: m.party.clone(),
+                    what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load { n: m.gift, ..Load::NONE }, letter: None, party: m.party.clone(),
                 });
                 let run = c.post().runner.as_ref().map(|r| Trip { letter: (!r.told).then_some(r.letter), ..w(&r.trip, "runner", r.told.then_some(true)) });
                 let raid = c.posts().foray.as_ref().map(|x| w(&x.trip, "robbers", x.won));
@@ -395,7 +397,16 @@ impl World {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 if !self.cities[a].friends_with(&self.cities[b]) {
                     let pos = self.cities[b].pos;
-                    self.post(from, self.now, Kind::Talk { to, pos });
+                    self.post(from, self.now, Kind::Talk { to, pos, gift: 0 });
+                }
+            }
+            Act::Offer { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if !self.cities[a].friends_with(&self.cities[b]) {
+                    let (pos, gift) = (self.cities[b].pos, self.cities[b].fee(cfg));
+                    self.arrived += gift;
+                    self.cities[a].fund(gift);
+                    self.post(from, self.now, Kind::Talk { to, pos, gift });
                 }
             }
             Act::Trade { from, to } => {

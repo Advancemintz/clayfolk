@@ -241,7 +241,7 @@ impl City {
             Topic::Rival { .. } => {}
             Topic::Peace => {
                 let sure = if opened { cfg.letters.opened_percent } else { 100 };
-                if self.takes_peace(cfg, l.from, sure) {
+                if self.takes_peace(cfg, l.from, sure, 0) {
                     let until = self.now + (cfg.diplomacy.truce_days + cfg.letters.carry_days) * cfg.world.day_ticks;
                     self.agree(l.from, until);
                     if let Some(p) = player {
