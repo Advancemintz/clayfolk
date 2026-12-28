@@ -45,7 +45,6 @@ public final class LetterClientTest extends Play {
             // To those it is for, and into their fire.
             deliver(l.to().city(), l.to().x(), l.to().z());
             waitFor(200, () -> relationWith(l.to().city()) > 0, "they were glad of it");
-            int glad = relationWith(l.to().city());
 
             // The next one is read on the way.
             run("clayfolk skip 3");
@@ -62,7 +61,8 @@ public final class LetterClientTest extends Play {
             game.setScreen(() -> null);
             game.waitTicks(5);
             check(held().opened() && held().id() == second.id(), "the seal still holds");
-            check(second.to().city() == l.to().city(), "the second letter is for someone else");
+            // Which need not be to the same city.
+            int glad = relationWith(second.to().city());
             deliver(second.to().city(), second.to().x(), second.to().z());
             waitFor(200, () -> relationWith(second.to().city()) < glad, "they saw that it had been opened");
 

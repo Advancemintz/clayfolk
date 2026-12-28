@@ -35,7 +35,7 @@ fn rivals(seed: u64, walled: bool) -> World {
 
 /// Sends a raid and waits for it: the way in, whether it fooled anyone, and who won.
 fn raid(w: &mut World, way: Option<Way>) -> Option<(Way, bool, bool)> {
-    w.act(Act::Raid { from: 0, to: 1, way });
+    w.act(Act::Raid { from: 0, to: 1, way, goal: None });
     for _ in 0..30 {
         w.run_until(w.now + DAY / 10);
         assert_eq!(w.ledger().implied_start(), w.starting_clay());
@@ -58,7 +58,7 @@ fn percent(n: usize, of: usize) -> usize {
 fn tricks_beat_a_wall_when_they_work() {
     for way in [Way::Gift, Way::Guests] {
         let (mut fooled, mut seen) = (Vec::new(), Vec::new());
-        for seed in 0..100 {
+        for seed in 0..300 {
             let mut w = rivals(seed, true);
             let whole = w.cities[1].wall().pieces;
             let Some((_, f, won)) = raid(&mut w, Some(way)) else { continue };
@@ -103,7 +103,7 @@ fn a_false_friend_strikes_without_warning() {
         }
         w.act(Act::Truce { a: 0, b: 1 });
         w.news = Some(Vec::new());
-        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Guests) });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Guests), goal: None });
         w.run_until(w.now + 1);
         let told = |w: &World| w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Betrayed { city: 0, with: 1 }));
         if !w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Raid { .. })) {
@@ -154,7 +154,7 @@ fn there_is_nothing_to_trick_without_a_wall() {
 #[test]
 fn raids_survive_saving() {
     let mut a = rivals(3, true);
-    a.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gift) });
+    a.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gift), goal: None });
     let mut b = World::load(a.map.cfg.clone(), &a.save().unwrap(), 1).unwrap();
     a.run_until(20 * DAY);
     b.run_until(20 * DAY);

@@ -75,7 +75,7 @@ public final class TradeTests {
             p.setHealth(p.getMaxHealth());
             var camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
             if (!asked[0] && camp != null) {
-                cities.join(cities.cityAt(camp), 8); // too small to spare anyone
+                cities.join(cities.cityAt(camp), 12); // nobody leaves with a load from fewer than 15
                 asked[0] = cities.caravan(p);
             }
             if (from[0] < 0) return;

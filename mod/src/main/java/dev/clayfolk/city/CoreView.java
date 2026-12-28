@@ -25,11 +25,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure, Kit tools) {
-        /** A city without tools. */
-        City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-             boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, Kit.NONE);
+                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
+                       Campaign campaign, Demand demand, Kit tools) {
+        public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
+                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -41,6 +41,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /** How a city is doing, each from 0 to 100, and what it has decided to do: grow, hold, gather, recover or join. */
     public record Status(int health, int people, int food, int supply, int homes, int safety, String plan) {}
+
+    /** A war being prepared. {@code goal} is deposit, rule or destroy, and {@code armed} is how much of the arms is made, in percent. */
+    public record Campaign(int target, String reason, String goal, long since, long leaves, int armed) {}
+
+    /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
+    public record Demand(int from, String goal, long until, int party, int might, int home) {}
 
     public record March(long fromX, long fromZ, long start, long end) {}
 
@@ -201,10 +207,20 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         JsonArray rare = o.getAsJsonArray("treasure");
         Treasure treasure = null;
         for (Marvel m : Marvel.values()) if (m.good.equals(rare.get(0).getAsString())) treasure = new Treasure(m, i(rare, 1), i(rare, 2));
+        Campaign campaign = null;
+        if (!o.get("campaign").isJsonNull()) {
+            JsonArray a = o.getAsJsonArray("campaign");
+            campaign = new Campaign(i(a, 0), a.get(1).getAsString(), a.get(2).getAsString(), l(a, 3), l(a, 4), i(a, 5));
+        }
+        Demand demand = null;
+        if (!o.get("demand").isJsonNull()) {
+            JsonArray a = o.getAsJsonArray("demand");
+            demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5));
+        }
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear"))));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear"))));
     }
 
     private static List<Lent> gear(JsonArray a) {

@@ -72,6 +72,19 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - Walls help defenders against soldiers but not against giants. Raiders who break in leave a hole, which gets mended. So does any whole block you knock out.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
+**Cities go to war for a reason:** clay they need, a rich weaker neighbour, or a grudge. They want one of three things: a clay pit, to rule the other city, or to destroy it and carry off its clay.
+
+1. **Getting ready** takes 1 to 7 days. They make weapons, which pile up by the fire, and scouts watch the other side. If it looks too strong or they go hungry, they call it off.
+2. **The demand.** The army waits outside with flags and drums while someone says what it wants. The other city has about a minute of play to decide, by how strong each side is and how proud its faction is.
+3. **The outcome.** The army may leave again, the city may give in without a blow, or it fights. Some give in halfway through a fight.
+
+![An army waiting outside a town](docs/images/army.png)
+
+- A city that comes under another's rule keeps its people, homes and look. It pays clay now and then, and its gates open for its ruler's people. A strong city can rule several.
+- Camps that are out of clay do not wait or ask. They just raid.
+- **You count as strength.** Stand with a city that trusts you while an army waits, and the army steps back and may leave.
+- A city that trusts you tells you its war plans at the fire.
+
 If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders try one of four ways in, a little over half the time the gate:
 
 | Way | What happens |
@@ -189,6 +202,8 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk goto` | Takes you to the nearest camp |
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse) or `guests` to choose how they get in |
+| `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
+| `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute, golem or avatar>` | Has the nearest camp raise a clay giant |
 | `/clayfolk wonder` | Gives the nearest camp its finished wonder. Add `start` to have it begin instead |

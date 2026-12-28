@@ -49,7 +49,7 @@ fn a_quarrel_ends_in_a_truce() {
     w.run_until(w.now + 10 * DAY);
     assert!(w.truces().is_empty(), "nothing to make peace about");
     w.map.cfg.diplomacy.ask_percent = 100; // no waiting for a lucky day
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     let end = w.now + 40 * DAY;
     while w.truces().is_empty() && w.now < end {
         w.run_until(w.now + 1000);
@@ -93,7 +93,7 @@ fn whoever_breaks_one_is_not_believed_again() {
     let mut w = rivals(0);
     w.map.cfg.diplomacy.ask_percent = 100;
     w.act(Act::Truce { a: 0, b: 1 });
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     assert!(w.truces().is_empty() && w.cities[0].totals.truces_broken == 1);
     let wary = w.map.cfg.diplomacy.wary_days;
     w.run_until(w.now + DAY * (wary - 1));
@@ -108,7 +108,7 @@ fn whoever_breaks_one_is_not_believed_again() {
 fn raiders_on_their_way_turn_back() {
     let mut w = rivals(0);
     let people = w.cities[0].population();
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     w.act(Act::Truce { a: 0, b: 1 });
     w.run_until(w.now + 2 * DAY);
     assert_eq!((raids(&w), w.truces().len()), (0, 1));
@@ -197,7 +197,7 @@ fn a_truce_nobody_heard_of_does_not_last() {
     w.run_until(left + 2 * walk + 1000);
     assert!(!w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now), "one side still believes in it");
     // So raiders do not turn round at the gate.
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     w.run_until(w.now + 2 * DAY);
     assert!(raids(&w) == 1 && balanced(&w));
 }
@@ -259,7 +259,7 @@ fn missions_survive_saving() {
 #[test]
 fn worlds_have_both_war_and_peace() {
     let (mut made, mut broken, mut sent) = (0, 0, 0);
-    for seed in 500..506 {
+    for seed in 500..512 {
         let mut w = World::new(Config::parse(BALANCE).unwrap(), seed, 4);
         w.news = Some(Vec::new());
         for day in 1..=200 {
@@ -320,9 +320,10 @@ fn a_truce_only_one_side_knows_of_stops_nobody() {
     let mut old: serde_json::Value = serde_json::from_slice(&w.save().unwrap()).unwrap();
     old["cities"][0]["mission"] = serde_json::Value::Null;
     let mut w = World::load(w.map.cfg.clone(), &serde_json::to_vec(&old).unwrap(), 1).unwrap();
+    w.map.cfg.diplomacy.ask_percent = 0; // no new peace right after the raid
     w.run_until(left + 2 * walk + 1000);
     assert!(w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now));
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     w.run_until(w.now + 2 * DAY);
     assert!(raids(&w) == 1 && !w.cities[1].truce_with(0, w.now) && balanced(&w));
 }

@@ -120,7 +120,7 @@ fn a_lost_raid_is_felt() {
     w.run_until(3 * DAY);
     let before = w.cities[1].status(&w.map.cfg);
     assert_eq!(before.safety, 100);
-    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
     while w.cities[1].totals.raids_suffered == 0 {
         w.run_until(w.now + 100);
         assert!(w.now < 10 * DAY, "the raid never came");
@@ -155,7 +155,9 @@ fn plans_are_made_everywhere() {
                 if let News::Joined { city, from, .. } = n {
                     joined += 1;
                     let (a, b) = (&w.cities[from as usize], &w.cities[city as usize]);
-                    assert!(a.faction == b.faction && a.collapsed_at.is_some() && a.population() == 0);
+                    // Cities of one ruler are friends too, whatever their faction.
+                    let friends = a.faction == b.faction || a.totals.bowed + b.totals.bowed > 0;
+                    assert!(friends && a.collapsed_at.is_some() && a.population() == 0, "{} joined {}", a.id, b.id);
                 }
             }
         }
