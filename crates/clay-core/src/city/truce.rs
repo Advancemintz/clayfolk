@@ -25,6 +25,9 @@ pub struct Dealing {
     ask_after: u64,
     /// They broke a truce, and are not believed before this.
     wary_until: u64,
+    /// When the present truce was agreed.
+    #[serde(default)]
+    since: u64,
 }
 
 /// Envoys on their way to a rival, talking there, or on their way home.
@@ -68,7 +71,7 @@ impl City {
 
     fn dealing(&mut self, with: u32) -> &mut Dealing {
         let i = self.dealings.iter().position(|d| d.with == with).unwrap_or_else(|| {
-            self.dealings.push(Dealing { with, quarrel: 0, until: 0, ask_after: 0, wary_until: 0 });
+            self.dealings.push(Dealing { with, quarrel: 0, until: 0, ask_after: 0, wary_until: 0, since: 0 });
             self.dealings.len() - 1
         });
         &mut self.dealings[i]
@@ -178,9 +181,24 @@ impl City {
         self.dealing(with).until = until;
         self.war_target = self.war_target.filter(|t| t.0 != with);
         if !renewed {
+            self.dealing(with).since = self.now;
             self.totals.truces += 1;
             self.news.push(News::Truce { city: self.id, with });
         }
+    }
+
+    /// Whether raiders who set out at `sent` have to go home, as peace was made
+    /// while they were on the road. If they came after that, their city never
+    /// heard of it, and there is no truce after all.
+    pub(super) fn turns_back(&mut self, from: u32, sent: u64) -> bool {
+        if !self.truce_with(from, self.now) {
+            return false;
+        }
+        let d = self.dealing(from);
+        if sent > d.since {
+            d.until = 0;
+        }
+        sent <= d.since
     }
 
     /// Marching on someone puts an end to any truce with them.
@@ -206,7 +224,7 @@ impl City {
             }
         }
         for d in &self.dealings {
-            for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until] {
+            for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until, d.since] {
                 add(v as i64);
             }
         }

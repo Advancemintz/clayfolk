@@ -278,3 +278,17 @@ fn truces_survive_saving_and_old_saves_still_load() {
     old.run_until(old.now + 5 * DAY);
     assert!(balanced(&old));
 }
+
+/// Raiders whose city never heard of a truce do not turn back.
+#[test]
+fn a_truce_only_one_side_knows_of_stops_nobody() {
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now));
+    w.act(Act::Raid { from: 0, to: 1 });
+    w.run_until(w.now + 2 * DAY);
+    assert!(raids(&w) == 1 && !w.cities[1].truce_with(0, w.now) && balanced(&w));
+}

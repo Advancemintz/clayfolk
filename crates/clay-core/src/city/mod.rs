@@ -71,6 +71,9 @@ pub struct Raid {
     attack: i64,
     #[serde(default)]
     golems: Vec<Golem>,
+    /// When they set out.
+    #[serde(default)]
+    sent: u64,
 }
 
 #[derive(Serialize, Deserialize)]
