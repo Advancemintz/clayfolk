@@ -67,8 +67,8 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - A new city starts on its great wall within a couple of days, even if the old wall is not finished. The first third does not wait for a full store of clay. Cobblestone you give makes it go faster.
 - Walls have four gates, two blocks wide, and go around anything you built. They never replace your blocks.
 - Stone and wood you give at the fire go into the wall first. It gets finished sooner and saves them clay.
-- Soldiers of other factions cannot step or jump over a wall or fence, however low it looks. They have to break it. Giants can still step over the lower ones.
-- City gates are real doors. They open for the city's own people and shut behind them. They open for envoys, and for you too unless the city wants you gone. Long walls between cities keep open gaps for travellers.
+- Soldiers of other factions cannot step or jump over a wall or fence, however low it looks. They have to break it. Giants do not step over one either, not even at home: they use the gates.
+- City gates are real doors. They open for the city's own people and shut behind them. They open for envoys, and for you too unless the city wants you gone. Long walls between cities have the same gates, every 50 blocks or so and wherever a road or a path of their own people goes through. Gaps in long walls from before this version become gates when you come near.
 - Walls help defenders against soldiers but not against giants. Raiders who break in leave a hole, which gets mended. So does any whole block you knock out.
 - A city with a finished wall builds long ones to other cities of its faction, up to 3. They appear as you travel along them.
 
@@ -130,7 +130,7 @@ They wear paths into the ground, from the fire to every door and out to their cl
 Rivals fight over clay, but they can also make peace:
 
 - A city sometimes sends envoys to a rival it has fought, or that wants the same clay. You can see them walking there and back, two together, with a white flag over the first one's head. They follow the road if there is one.
-- Nothing is agreed until one of them is home. If you kill both on the way, their city gets no truce and holds it against you. You can also pick them up.
+- Nothing is agreed until one of them is home. If you kill both on the way, there is no truce, and their city holds it against you. You can also pick them up.
 - Envoys who are turned away put the flag down and walk home.
 - Porcelain is the readiest to talk and Mud the least. Any city is readier when it is short of clay or was just beaten.
 - During a truce neither side raids the other, and a road can join them. It lasts 12 days unless they renew it.
@@ -316,9 +316,9 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
-- Most soldiers you see are only pictures of the simulation and walk where it says. Those of a city use its gates or a gate made where their path was. Travellers from other cities are not stopped by a wall in their way. Only real soldiers are: raiders, scouts, strays, and anyone fighting.
+- Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. If rivals have clay to fetch behind a long wall, or move there, and there is no way round, its nearest gate lets them past.
 - Truces are the only diplomacy so far. Players cannot carry messages, and envoys who meet an enemy on the way do not fight.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors, only their own city gates.
-- If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is.
+- If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is, apart from any walls. They may pass through a tree then.
