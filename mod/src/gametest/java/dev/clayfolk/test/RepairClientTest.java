@@ -34,7 +34,7 @@ public final class RepairClientTest extends Play {
             settle();
             give();
             say("settled");
-            Site.Building b = site.buildings.stream().filter(x -> x.plan.equals("hut")).findFirst().orElseThrow();
+            Site.Building b = site.buildings.stream().filter(x -> x.kind().equals("hut")).findFirst().orElseThrow();
             Map<BlockPos, PieceGrid> before = hut(b);
             int up = cities(x -> site.piecesUp());
             world.getServer().runOnServer(s -> before.keySet().forEach(p -> s.overworld().removeBlock(p, false)));
