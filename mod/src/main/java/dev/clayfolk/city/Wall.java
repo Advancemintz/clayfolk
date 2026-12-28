@@ -46,6 +46,12 @@ public final class Wall {
     /** Which neighbours a column is joined to. */
     private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, GATE = 32;
     static final int TOWER = 16;
+    /** From here on, how much higher than usual its top is at each of its joined sides, four bits for each. */
+    private static final int LIFT = 8;
+    /** The most quarters a wall is built up to meet the next piece of it, and how much more to make a slope gentle. */
+    private static final int MOST = 12, EASE = 2;
+    /** A drop of this many blocks is a cliff, with a tower at the top and at the foot. */
+    private static final int CLIFF = 4;
     private static final int N = PieceGrid.SIZE, FLAGS = Block.UPDATE_ALL;
     /** Blocks that must be open above the ground, enough for a tower. */
     private static final int ROOM = 3;
@@ -70,7 +76,7 @@ public final class Wall {
 
         /** The same spot as part of a gate. */
         Column opened() {
-            return new Column(pos, form & ~TOWER | GATE);
+            return new Column(pos, form & (NORTH | EAST | SOUTH | WEST) | GATE);
         }
     }
 
@@ -100,10 +106,60 @@ public final class Wall {
         };
     }
 
+    /** How high the top is at one of its sides, in quarters above the usual. */
+    private static int lift(Column c, int side) {
+        int joined = c.form & (NORTH | EAST | SOUTH | WEST);
+        return c.form >> (Integer.lowestOneBit(joined) == side ? LIFT : LIFT + 4) & 15;
+    }
+
+    /** The same for one cell. It goes up or down evenly from side to side. */
+    static int lift(int tier, Column c, int x, int z) {
+        if (c.form >> LIFT == 0) return 0;
+        int a = c.form >> LIFT & 15, b = c.form >> LIFT + 4 & 15, joined = c.form & (NORTH | EAST | SOUTH | WEST);
+        if (c.tower() && tier >= STONE) return Math.max(a, b);
+        if (Integer.bitCount(joined) != 2) return a;
+        int first = Integer.lowestOneBit(joined), da = off(first, x, z), db = off(joined - first, x, z), cells = da + db + 1;
+        // Rounded up at a half whichever way it goes, so a step is where the lower side ends.
+        return ((2 * cells * a + (b - a) * (2 * da + 1)) + cells) / (2 * cells);
+    }
+
+    /** Cells from a side. */
+    private static int off(int side, int x, int z) {
+        return switch (side) {
+            case NORTH -> z;
+            case WEST -> x;
+            case SOUTH -> N - 1 - z;
+            default -> N - 1 - x;
+        };
+    }
+
+    /** The stair in this cell of the walkway, if the way goes up there. */
+    private static Shape stair(Column c, int x, int z) {
+        int joined = c.form & (NORTH | EAST | SOUTH | WEST);
+        if (c.tower() || joined != (NORTH | SOUTH) && joined != (EAST | WEST)) return Shape.CUBE;
+        int first = Integer.lowestOneBit(joined), a = lift(c, first), b = lift(c, joined - first);
+        if (a == b) return Shape.CUBE;
+        int low = a < b ? first : joined - first, here = lift(GREAT, c, x, z);
+        int before = off(low, x, z) == 0 ? Math.min(a, b) : switch (low) {
+            case NORTH -> lift(GREAT, c, x, z - 1);
+            case WEST -> lift(GREAT, c, x - 1, z);
+            case SOUTH -> lift(GREAT, c, x, z + 1);
+            default -> lift(GREAT, c, x + 1, z);
+        };
+        if (here <= before) return Shape.CUBE;
+        return switch (low) {
+            case NORTH -> Shape.STAIR_SOUTH;
+            case WEST -> Shape.STAIR_EAST;
+            case SOUTH -> Shape.STAIR_NORTH;
+            default -> Shape.STAIR_WEST;
+        };
+    }
+
     /** What is in one cell of a column: a letter as in a building plan, or 0. */
-    private static char cell(int tier, Column c, int x, int y, int z) {
+    static char cell(int tier, Column c, int x, int y, int z) {
         boolean tower = c.tower() && tier >= STONE;
-        int top = height(tier, tower) - 1;
+        int up = lift(tier, c, x, z), top = height(tier, tower) - 1 + up;
+        if (y > top) return 0;
         boolean odd = (x + z & 1) == 1;
         if (tower) {
             boolean edge = x == 0 || z == 0 || x == N - 1 || z == N - 1;
@@ -116,16 +172,19 @@ public final class Wall {
                 || inZ && (x < lo && has(c, WEST) || x > hi && has(c, EAST));
         if (!in) return 0;
         return switch (tier) {
-            case FENCE -> odd ? y == 1 ? 's' : 0 : 'p';
-            case EARTH -> y < 2 ? 'e' : 'l';
+            case FENCE -> odd ? y == top ? 's' : 0 : 'p';
+            case EARTH -> y < top ? 'e' : 'l';
             case STONE -> y == top && odd ? 0 : y == top ? 'w' : 'b';
             default -> {
                 if (y == 0 || y == top - 1) yield 'b';
                 if (y < top) yield 'w';
-                boolean edge = x == 0 && !has(c, WEST) || x == N - 1 && !has(c, EAST) || z == 0 && !has(c, NORTH) || z == N - 1 && !has(c, SOUTH);
-                yield edge && !odd ? 'w' : 0;
+                yield edge(c, x, z) && !odd ? 'w' : 0;
             }
         };
+    }
+
+    private static boolean edge(Column c, int x, int z) {
+        return x == 0 && !has(c, WEST) || x == N - 1 && !has(c, EAST) || z == 0 && !has(c, NORTH) || z == N - 1 && !has(c, SOUTH);
     }
 
     private static boolean has(Column c, int side) {
@@ -138,10 +197,10 @@ public final class Wall {
         for (int y = 0; y < N; y++) {
             for (int z = 0; z < N; z++) {
                 for (int x = 0; x < N; x++) {
-                    if (y + up * N >= height(tier, c.tower())) continue;
                     char k = cell(tier, c, x, y + up * N, z);
                     if (k == 0) continue;
                     Shape shape = k == 'p' ? Shape.POST : k == 's' ? Shape.SLAB : Shape.CUBE;
+                    if (tier == GREAT && c.form >> LIFT != 0 && !edge(c, x, z) && y + up * N == height(tier, false) - 2 + lift(tier, c, x, z)) shape = stair(c, x, z);
                     out[PieceGrid.index(x, y, z)] = new Piece(material.apply(k), shape);
                 }
             }
@@ -151,11 +210,116 @@ public final class Wall {
 
     /** The height of the top of a column. */
     static double top(int tier, Column c) {
-        return c.pos.getY() + height(tier, c.tower()) / (double) N;
+        return c.pos.getY() + (height(tier, c.tower()) + lift(tier, c, N / 2, N / 2)) / (double) N;
+    }
+
+    /** Quarters up to its highest piece. */
+    private static int all(int tier, Column c) {
+        int h = height(tier, c.tower());
+        if (c.form >> LIFT == 0) return h;
+        for (h += MOST + EASE; h > 1; h--) {
+            for (int i = 0; i < N * N; i++) if (cell(tier, c, i % N, h - 1, i / N) != 0) return h;
+        }
+        return h;
     }
 
     private static int blocks(int tier, Column c) {
-        return (height(tier, c.tower()) + N - 1) / N;
+        return (all(tier, c) + N - 1) / N;
+    }
+
+    // ---- Going up and down ----
+
+    /**
+     * Makes the top follow the ground: a wall is built up on the low side of a
+     * step until it meets the high side, in steps of a quarter. Where the drop
+     * is too big for that, the wall starts again below, with a tower at the
+     * foot, and one at the top as well if it is a cliff.
+     */
+    static void steps(List<Column> wall, boolean round) {
+        int n = wall.size();
+        boolean[] joined = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if (i == n - 1 && (!round || n < 3)) continue;
+            Column a = wall.get(i), b = wall.get((i + 1) % n);
+            int drop = Math.abs(a.pos.getY() - b.pos.getY());
+            boolean beside = Math.abs(a.pos.getX() - b.pos.getX()) + Math.abs(a.pos.getZ() - b.pos.getZ()) == 1;
+            if (!beside || a.gate() || b.gate()) continue;
+            joined[i] = drop < CLIFF;
+            if (drop >= CLIFF) foot(wall, i, true);
+        }
+        int[][] steep = slope(wall, joined, N);
+        // A long steep slope would need a wall as high as a house: it goes down in several drops there.
+        while (true) {
+            int worst = -1, most = MOST;
+            for (int i = 0; i < n; i++) {
+                int up = Math.max(steep[0][i], steep[1][i]) - wall.get(i).pos.getY() * N;
+                if (up <= most) continue;
+                most = up;
+                worst = i;
+            }
+            if (worst < 0) break;
+            // The biggest step that it is built up for, on the side where it is higher.
+            int way = steep[1][worst] > steep[0][worst] ? 1 : -1, at = -1, drop = 1;
+            for (int k = 0, i = worst; k < n; k++, i = Math.floorMod(i + way, n)) {
+                int edge = way > 0 ? i : Math.floorMod(i - 1, n), next = Math.floorMod(i + way, n);
+                if (!joined[edge]) break;
+                int up = wall.get(next).pos.getY() - wall.get(i).pos.getY();
+                if (up > drop) {
+                    drop = up;
+                    at = edge;
+                }
+                if (steep[way > 0 ? 1 : 0][next] <= wall.get(next).pos.getY() * N) break;
+            }
+            if (at < 0) break;
+            joined[at] = false;
+            foot(wall, at, false);
+            steep = slope(wall, joined, N);
+        }
+        int[][] gentle = slope(wall, joined, N / 2);
+        for (int i = 0; i < n; i++) {
+            Column c = wall.get(i);
+            if (c.gate()) continue;
+            int first = Integer.lowestOneBit(c.form & (NORTH | EAST | SOUTH | WEST)), y = c.pos.getY() * N;
+            int a = Math.min(gentle[0][i], steep[0][i] + EASE) - y, b = Math.min(gentle[1][i], steep[1][i] + EASE) - y;
+            boolean turned = first != side(c, wall.get(Math.floorMod(i - 1, n)));
+            // At an end there is only one side.
+            if (Integer.bitCount(c.form & (NORTH | EAST | SOUTH | WEST)) == 1) a = b = turned ? b : a;
+            wall.set(i, c.with(Math.clamp(turned ? b : a, 0, 15) << LIFT | Math.clamp(turned ? a : b, 0, 15) << LIFT + 4));
+        }
+    }
+
+    /** The side of a column another one is on, or 0. */
+    private static int side(Column c, Column o) {
+        int dx = o.pos.getX() - c.pos.getX(), dz = o.pos.getZ() - c.pos.getZ();
+        return Math.abs(dx) + Math.abs(dz) != 1 ? 0 : dx > 0 ? EAST : dx < 0 ? WEST : dz > 0 ? SOUTH : NORTH;
+    }
+
+    private static void foot(List<Column> wall, int edge, boolean both) {
+        int next = (edge + 1) % wall.size();
+        boolean down = wall.get(edge).pos.getY() > wall.get(next).pos.getY();
+        if (both || down) tower(wall, next);
+        if (both || !down) tower(wall, edge);
+    }
+
+    /** The lowest tops, before and after each column, that go up or down no more than {@code most} in one. */
+    private static int[][] slope(List<Column> wall, boolean[] joined, int most) {
+        int n = wall.size();
+        int[] a = new int[n], b = new int[n];
+        for (int i = 0; i < n; i++) a[i] = b[i] = wall.get(i).pos.getY() * N;
+        for (boolean more = true; more; ) {
+            more = false;
+            for (int k = 0; k < 2 * n; k++) {
+                int i = k < n ? k : 2 * n - 1 - k, j = (i + 1) % n;
+                int was = a[i] + b[i];
+                a[i] = Math.max(a[i], b[i] - most);
+                b[i] = Math.max(b[i], a[i] - most);
+                more |= a[i] + b[i] != was;
+                if (!joined[i] || a[j] == b[i]) continue;
+                a[j] = b[i] = Math.max(a[j], b[i]);
+                more = true;
+            }
+        }
+        return new int[][] {a, b};
     }
 
     // ---- Building ----
@@ -331,7 +495,7 @@ public final class Wall {
 
     /** Weather and neglect: much of the top goes, and little of the foot. */
     static void crumble(ServerLevel level, int tier, Column c, RandomSource random) {
-        int h = height(tier, c.tower());
+        int h = all(tier, c);
         take(level, tier, c, y -> 10 + 60 * y / h, random);
         // Nobody keeps anyone out any more.
         for (int up = 0; up < blocks(tier, c); up++) {

@@ -852,7 +852,7 @@ public final class Cities {
                 if (!n.get("fought").getAsBoolean()) director.answered(id, true);
             }
             case "bowed" -> near(s, 160, Component.translatable("message.clayfolk.bowed", s.name(), name(n.get("to").getAsInt())));
-            case "offer" -> near(s, 128, Component.translatable("message.clayfolk.offer", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("to").getAsInt())));
+            case "offer" -> near(s, 128, Component.translatable("message.clayfolk.buys_peace", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("to").getAsInt())));
             case "paid" -> near(s, 128, Component.translatable("message.clayfolk.paid", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "tribute" -> near(s, 64, Component.translatable("message.clayfolk.tribute", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "destroyed" -> near(s, 192, Component.translatable("message.clayfolk.destroyed", name(n.get("from").getAsInt()), s.name()));

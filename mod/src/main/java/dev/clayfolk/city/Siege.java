@@ -156,7 +156,9 @@ final class Siege {
                     return ring.up(j) && !c.gate() && !c.tower() && dev.clayfolk.mini.MiniBlock.part(level.getBlockState(c.pos())) == dev.clayfolk.mini.MiniBlock.Part.WALL;
                 });
                 Vec3 at = middle(ring, two), out = ring.out(two, s.center);
-                if (plain && open(level, at, out, 2) && open(level, at, out, 5) && open(level, at, out, -3)) return two;
+                // Those who get through have to be inside.
+                Vec3 in = at.add(out.scale(-1.6)), foot = at.add(out.scale(1.1));
+                if (plain && ring.inside(in.x, in.z) && !ring.inside(foot.x, foot.z) && open(level, at, out, 2) && open(level, at, out, 5) && open(level, at, out, -3)) return two;
             }
         }
         return null;
@@ -433,9 +435,16 @@ final class Siege {
         director.tellRaid(site, news);
     }
 
+    private boolean close(Vec3 at) {
+        return ring.columns.stream().anyMatch(c -> Vec3.atBottomCenterOf(c.pos()).subtract(at).horizontalDistance() < 1.3);
+    }
+
     /** The foot of the wall outside, its top, and the ground inside, for someone this far to the side. */
     private Vec3[] over(double side) {
-        Vec3 foot = spot(1.1, side), in = spot(-1.6, side), top = gate.add(-out.z * side, 0, out.x * side);
+        Vec3 foot = spot(1.1, side), in = spot(-1.6, side);
+        // Where the wall has a step, that can be right behind the next piece of it.
+        for (double deep = 2.1; deep < 3.5 && close(in); deep += 0.5) in = spot(-deep, side);
+        Vec3 top = gate.add(-out.z * side, 0, out.x * side);
         return new Vec3[] {foot, new Vec3(top.x, spot(0.9, 0).y + high() + 0.1, top.z), in};
     }
 
