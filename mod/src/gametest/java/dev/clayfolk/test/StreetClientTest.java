@@ -61,7 +61,6 @@ public final class StreetClientTest extends Play {
                     case 1 -> watch(Scene.Act.SWEEP, Scene.Act.LIFT);
                     case 2 -> {
                         stall(site);
-                        pit(site);
                         watch(Scene.Act.DIG, Scene.Act.LAY, Scene.Act.TALK, Scene.Act.GUARD);
                     }
                     case 3 -> watch(Scene.Act.SIT);
@@ -72,6 +71,7 @@ public final class StreetClientTest extends Play {
             game.waitTicks(3);
             drawn();
             rain(site);
+            pit(site);
             crowd(c);
         }
         Clayfolk.LOG.info("Street client test passed");
@@ -88,15 +88,16 @@ public final class StreetClientTest extends Play {
 
     /** The heap of clay beside a pit, and those who bring it there and take it away. */
     private void pit(Site site) {
+        hour(5000);
+        waitFor(3000, () -> game.computeOnClient(mc -> scene(site).works().heaps().keySet().stream().anyMatch(scene(site).routes()::containsKey)), "clay lay at a pit");
         double[] at = game.computeOnClient(mc -> {
             Scene c = scene(site);
             return c.works().heaps().keySet().stream().filter(c.routes()::containsKey).findFirst().map(i -> {
                 var r = c.routes().get(i);
                 var h = dev.clayfolk.city.Works.heap(r);
-                return new double[] {h.x, h.y, h.z, r.points().getLast().x, r.points().getLast().z, i};
+                return new double[] {h.x, h.y, h.z, r.end().x, r.end().z, i};
             }).orElse(null);
         });
-        check(at != null, "no clay lies at any pit");
         double dx = at[0] - at[3], dz = at[2] - at[4], off = Math.hypot(dx, dz);
         tp(at[0] + dx / off * 1.8, at[1] - 0.7, at[2] + dz / off * 1.8, (float) Math.toDegrees(Math.atan2(dx, -dz)), 25);
         world.getConnection().waitForChunksRender();
