@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
@@ -365,6 +365,24 @@ impl Default for ToolCfg {
     }
 }
 
+// Full-size tools that players give them, each carried by a crew. This section may be left out of the file too.
+section!(GearCfg {
+    dig_blocks: i64, dig_percent: i64, carry_blocks: i64, find_blocks: i64, distance: i64, work_ticks: i64,
+});
+
+impl Default for GearCfg {
+    fn default() -> Self {
+        GearCfg {
+            dig_blocks: 8,    // of clay on each trip, and what that takes off the shovel
+            dig_percent: 50,  // of the time it would take them by hand
+            carry_blocks: 2,  // that come home on the blade
+            find_blocks: 4,   // of wood with an axe, or stone with a pickaxe
+            distance: 40,     // to where they find it
+            work_ticks: 1000, // and how long they are at it
+        }
+    }
+}
+
 // Caravans and robbers. This section may be left out of the file too.
 section!(TradeCfg {
     min_people: i64, party: usize, reach: i64, wait_days: u64, stay_ticks: u64, load_blocks: i64, least_pieces: i64,
@@ -526,6 +544,7 @@ impl Config {
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
+            (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
