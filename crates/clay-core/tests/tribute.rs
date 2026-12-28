@@ -121,7 +121,7 @@ fn clay_is_never_lost_on_the_way() {
     let m = w.cities[1].mission().unwrap().clone();
     let ask = Ask { cities: vec![], spots: vec![w.cities[1].pos], range: 5000 };
     let v: Value = serde_json::to_value(w.view(&ask)).unwrap();
-    let trip = v["envoys"].as_array().unwrap().iter().find(|t| t["what"] == "envoys").unwrap();
+    let trip = v["envoys"].as_array().unwrap().iter().find(|t| t["what"] == "envoys" && t["city"] == 1).unwrap();
     assert_eq!(trip["load"]["n"].as_i64(), Some(m.gift));
     let mut got = 0;
     for (left, &(index, generation)) in m.party.iter().enumerate().map(|(i, p)| (m.party.len() - i, p)) {
