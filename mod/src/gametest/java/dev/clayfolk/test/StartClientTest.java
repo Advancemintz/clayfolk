@@ -105,6 +105,7 @@ public final class StartClientTest extends Play {
             game.waitTicks(4);
             press(1);
             game.waitTicks(4);
+            Clayfolk.LOG.info("Set down {}, hand has {}", i + 1, server(p -> p.getInventory().getItem(0).getCount()));
         }
         int down = server(p -> p.level().getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(24), m -> m.role == SoldierMob.Role.STRAY).size());
         game.takeScreenshot("made-" + seed);

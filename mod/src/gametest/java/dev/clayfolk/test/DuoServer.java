@@ -228,13 +228,17 @@ public final class DuoServer implements ModInitializer {
             int had = pieces(p);
             run("item replace entity Ana weapon.mainhand with clayfolk:chisel");
             run("tp " + who + " " + (p.getX() + 0.5) + " " + (p.getY() + 1.6) + " " + (p.getZ() + 0.5));
-            Thread.sleep(150);
+            until(10, () -> ask(who, "near", p, 0).equals(List.of("true")), who + " got to the pieces");
+            // A hit is refused until the server has heard back that they arrived.
+            Thread.sleep(300);
             ask(who, "aim", p, 0);
             Thread.sleep(150);
             ask(who, "break", p, 0);
-            Thread.sleep(400);
-            int left = pieces(p);
-            check(p == whole ? left == 0 : left == had - 1, who + " left " + left + " of " + had + " pieces");
+            // Builders may put it back, so look all the time and not just at the end.
+            int want = p == whole ? 0 : had - 1, left = had;
+            for (long limit = System.nanoTime() + 3_000_000_000L; left != want && System.nanoTime() < limit; Thread.sleep(10)) left = pieces(p);
+            var there = on(() -> server.overworld().getBlockState(p));
+            check(left == want, who + " left " + left + " of " + had + " pieces of " + there + " at " + p);
         }
         stand("Ana", site.center, 9, 9);
         stand("Ben", site.center, -9, -9);

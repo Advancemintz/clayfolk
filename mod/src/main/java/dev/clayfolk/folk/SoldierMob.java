@@ -73,6 +73,10 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private boolean goingHome;
     private LivingEntity foe;
     private int leaveAt = -1;
+    /** How near a companion has come on its way back, and when. After this long without getting nearer it is stuck. */
+    private double closest = Double.MAX_VALUE;
+    private int closerAt;
+    private static final int STUCK = 160;
     private int nextBlow;
     private String name = "Pip";
 
@@ -397,13 +401,22 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             battle(level);
             return;
         }
-        foe = null;
+        if (foe != null) {
+            foe = null;
+            closest = Double.MAX_VALUE;
+        }
         Player to = owner == null ? null : level.getPlayerByUUID(owner);
         if (to == null) return;
         double d = distanceTo(to);
         getLookControl().setLookAt(to);
-        if (d > 28 && to.onGround()) {
+        if (d < closest - 1) {
+            closest = d;
+            closerAt = tickCount;
+        }
+        // Too far, or stuck: behind a wall, or down a hole.
+        if ((d > 28 || !waiting && d > 1.6 && tickCount - closerAt > STUCK) && to.onGround()) {
             snapTo(to.getX(), to.getY(), to.getZ());
+            closest = Double.MAX_VALUE;
         } else if (d > (waiting ? 2.5 : 1)) {
             if (tickCount % 10 == 0) getNavigation().moveTo(to, 1.45);
         } else {
