@@ -69,14 +69,14 @@ final class Envoys {
         List<Trip> out = new ArrayList<>();
         Map<List<Long>, Way> used = new HashMap<>();
         for (CoreView.Envoys e : all) {
-            // Robbers do not go to a city. Nobody has a number below 0.
-            int to = e.what() == Trip.What.ROBBERS ? -1 : e.to();
+            // Robbers and those who live at an outpost do not go to a city. Nobody has a number below 0.
+            int to = e.what() == Trip.What.ROBBERS || e.what() == Trip.What.CREW ? -1 : e.to();
             boolean back = e.city() > to;
             List<Long> line = back ? List.of((long) to, (long) e.city(), e.x1(), e.z1(), e.x0(), e.z0())
                     : List.of((long) e.city(), (long) to, e.x0(), e.z0(), e.x1(), e.z1());
             Way w = ways.computeIfAbsent(line, k -> new Way(cities.place(k.get(2), k.get(3)), cities.place(k.get(4), k.get(5)), (int) (long) k.get(0), (int) (long) k.get(1)));
             used.put(line, w);
-            BlockPos start = fire(w.first), finish = fire(w.second);
+            BlockPos start = cities.fire(w.first, line.get(2), line.get(3)), finish = cities.fire(w.second, line.get(4), line.get(5));
             // What was found before led to where the fire was thought to be.
             if (!Objects.equals(start, w.start)) forget(w, 0);
             if (!Objects.equals(finish, w.finish)) forget(w, w.legs - 1);
@@ -89,11 +89,6 @@ final class Envoys {
         }
         ways.keySet().retainAll(used.keySet());
         trips = out;
-    }
-
-    private BlockPos fire(int city) {
-        Site s = cities.site(city);
-        return s == null ? null : s.center;
     }
 
     private void forget(Way w, int leg) {
@@ -166,7 +161,7 @@ final class Envoys {
     }
 
     /** What a player should be shown. */
-    List<Trip> near(ServerPlayer p, double range, long now) {
+    static List<Trip> near(List<Trip> trips, ServerPlayer p, double range, long now) {
         return trips.stream().filter(t -> {
             Scene.Pose at = t.pose(0, now);
             return at != null && Math.hypot(at.x() - p.getX(), at.z() - p.getZ()) < range;

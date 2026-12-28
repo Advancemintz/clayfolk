@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Envoys, a caravan, robbers or a runner on their way somewhere, there, or on their way home. Like a
+ * Envoys, a caravan, robbers, a runner or people from an outpost on their way somewhere, there, or on their way home. Like a
  * {@link Scene}, it lets the server and every client work out where they are.
  *
  * @param a where the way begins, which is their own city unless {@code back}
@@ -19,7 +19,18 @@ import net.minecraft.world.phys.Vec3;
  */
 public record Trip(What what, int city, int faction, int about, long left, long walk, long stay, int answer, boolean back, Vec3 a, Vec3 b, int legs, Map<Integer, Route> ways, Cargo load, List<Long> party) {
     /** The order matters for sending them. */
-    public enum What { ENVOYS, CARAVAN, ROBBERS, RUNNER }
+    public enum What {
+        ENVOYS, CARAVAN, ROBBERS, RUNNER,
+        /** On the way between a city and its outpost. */
+        CREW,
+        /** At home at an outpost, which is no trip at all: from the fire at {@code a} to work at {@code b}. */
+        CAMP
+    }
+
+    /** The {@link #ways} of a camp. */
+    static final int TO_WORK = 0, TO_BED = 1;
+    static final long WORK = 12_000;
+    private static final long DAY = 24_000, TO_BED_TICKS = 40;
 
     /** They stop this far from the middle of the fire, and walk this far apart. */
     private static final double SHORT = 2, APART = 0.9;
@@ -37,6 +48,7 @@ public record Trip(What what, int city, int faction, int about, long left, long 
 
     /** Null once they are home. */
     public Scene.Pose pose(int who, long now) {
+        if (what == What.CAMP) return camp(who, now);
         double f = along(who, now);
         if (f < 0) return null;
         boolean talking = now >= left + walk && now < left + walk + stay;
@@ -54,8 +66,44 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         }
         double side = talking ? who - (party.size() - 1) / 2.0 : 0;
         Vec3 way = b.subtract(a).multiply(1, 0, 1).normalize();
-        Scene.Carry has = carry(who);
+        Scene.Carry has = what == What.CREW && load.empty() && now < left + walk ? Scene.Carry.TOOL : carry(who);
         return new Scene.Pose(p.x - way.z * side, r == null ? Double.NaN : p.y, p.z + way.x * side, talking ? Scene.Act.IDLE : Scene.Act.WALK, has);
+    }
+
+    /** By day they dig, and now and then bring some to the fire. At night one keeps watch and the rest sleep. */
+    private Scene.Pose camp(int who, long now) {
+        long key = party.get(who), time = Math.floorMod(now, DAY);
+        Soldier s = new Soldier((int) (key >> 32), (int) key, Soldier.POST, -1, 0, 0, 0);
+        double angle = s.roll(1) * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle);
+        Route work = ways.get(TO_WORK), bed = ways.get(TO_BED);
+        double by = 1.2, there = 0.5 + s.roll(5) * 1.4;
+        // They stop at dusk one after another, and so they start.
+        long late = Math.floorMod(s.hash(14), 200), walk = Math.max(20, (long) (work.length() * 10)), rest = 60;
+        long day = time - late, since = day < 0 ? DAY : day - WORK;
+        if (since >= 0) {
+            if (who == 0) return near(work.along(0), x, z, by, Scene.Act.IDLE, Scene.Carry.TORCH);
+            double f = since / (double) TO_BED_TICKS;
+            // Without a roof they sleep out of sight by the fire.
+            if (bed == null || f >= 1) return near(work.along(0), x, z, by, Scene.Act.HIDDEN, Scene.Carry.NONE);
+            return near(bed.along(f), x, z, by * (1 - f), Scene.Act.WALK, Scene.Carry.NONE);
+        }
+        // Each turn begins and ends at the fire, and so does the day.
+        long turn = WORK / Math.max(1, WORK / (600 + Math.floorMod(s.hash(15), 300) + 2 * walk)), dig = Math.max(1, turn - rest - 2 * walk), t = day % turn;
+        if (t < rest) return near(work.along(0), x, z, by, Scene.Act.IDLE, Scene.Carry.NONE);
+        if (t < rest + walk) return go(work, (t - rest) / (double) walk, x, z, by, there, Scene.Carry.TOOL);
+        if (t < rest + walk + dig) return near(work.along(1), x, z, there, Scene.Act.DIG, Scene.Carry.TOOL);
+        return go(work, Math.max(0, 1 - (t - rest - walk - dig) / (double) walk), x, z, by, there, Scene.Carry.LOAD);
+    }
+
+    /** Somewhere between the fire and work, each a little to their own side. */
+    private static Scene.Pose go(Route work, double f, double x, double z, double by, double there, Scene.Carry carry) {
+        // They keep to the path in the middle.
+        double off = f < 0.5 ? Math.max(0.3, by * (1 - 4 * f)) : Math.max(0.3, there * (4 * f - 3));
+        return near(work.along(f), x, z, off, Scene.Act.WALK, carry);
+    }
+
+    private static Scene.Pose near(Vec3 p, double x, double z, double off, Scene.Act act, Scene.Carry carry) {
+        return new Scene.Pose(p.x + x * off, p.y, p.z + z * off, act, carry);
     }
 
     private Scene.Carry carry(int who) {
@@ -63,9 +111,10 @@ public record Trip(What what, int city, int faction, int about, long left, long 
             // The first has the flag. Turned away, they put it down.
             case ENVOYS -> answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
             case RUNNER -> answer < 0 ? Scene.Carry.LETTER : Scene.Carry.NONE;
-            case CARAVAN -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;
+            case CARAVAN, CREW -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;
             // Someone keeps a hand free on the way home, too.
             case ROBBERS -> load.empty() || who == 0 ? Scene.Carry.SWORD : Scene.Carry.LOAD;
+            case CAMP -> Scene.Carry.NONE;
         };
     }
 
@@ -124,6 +173,7 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         for (int n = Math.min(b.readVarInt(), 512); n > 0; n--) ways.put(b.readVarInt(), Route.read(b));
         List<Long> party = new ArrayList<>();
         for (int n = Math.min(b.readVarInt(), 16); n > 0; n--) party.add(b.readLong());
+        if (what == What.CAMP) ways.putIfAbsent(TO_WORK, new Route(List.of(from, to), true, true));
         return new Trip(what, city, faction, about, left, walk, stay, answer, back, from, to, legs, ways, load, party);
     }
 }

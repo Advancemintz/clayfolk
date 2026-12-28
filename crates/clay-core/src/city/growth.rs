@@ -52,6 +52,7 @@ impl City {
         self.trade_day(cfg);
         self.post_day(cfg);
         self.stable_day(cfg);
+        self.posts_day(map);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.
@@ -124,6 +125,7 @@ impl City {
         self.close_trade();
         self.post = Post::default();
         self.open_stable();
+        self.quit_posts();
         self.stage = 0;
         self.districts = 0;
         self.release_all();
@@ -216,7 +218,8 @@ impl City {
         let store_full = self.stock * 4 >= self.storage(cfg) * 3;
         // A city makes itself safe before it opens another district.
         let unsafe_yet = self.stage == CITY && !(self.wall.tier == CITY && self.wall.finished(&cfg.walls));
-        if unsafe_yet || !(homes_full || store_full) {
+        // And one great project at a time: a district would take all the clay for the wonder.
+        if unsafe_yet || self.raising_wonder() || !(homes_full || store_full) {
             return self.damage;
         }
         let next = if self.stage == CITY { self.district_buildings(cfg, self.districts + 1) } else { cfg.buildings_needed(self.stage + 1) };
@@ -326,6 +329,7 @@ impl City {
         }
         self.call_off();
         self.call_off_war();
+        self.quit_posts();
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept

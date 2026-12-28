@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, siege::Way, trade::{self, Load, Walk, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -49,6 +49,10 @@ pub enum Act {
     Deliver { city: u32, from: u32, id: u32, player: String, #[serde(default)] opened: bool },
     /// For trying things out: one city sends a runner to another.
     Write { from: u32, to: u32 },
+    /// For trying things out: a finished outpost with people in it.
+    Outpost { city: u32, ware: Ware },
+    /// For trying things out: one city goes for the nearest outpost of another.
+    Foray { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
     Engage { city: u32, golem: u32, ticks: u64 },
     /// A golem was hurt in the world and has this much health left.
@@ -119,7 +123,32 @@ pub struct View<'a> {
     /// Pairs of rivals who have a truce, and when it runs out.
     truces: Vec<(u32, u32, u64)>,
     envoys: Vec<Trip>,
+    outposts: Vec<PostView>,
     news: Vec<News>,
+}
+
+/// An outpost near one of the spots, or with one near the way to it.
+#[derive(Serialize)]
+struct PostView {
+    city: u32,
+    faction: usize,
+    id: u32,
+    ware: Ware,
+    /// The deposit, or -1.
+    deposit: i64,
+    x: i64,
+    z: i64,
+    /// Where the city is.
+    home: Pos,
+    /// Clay in the huts, and in finished ones.
+    clay: i64,
+    most: i64,
+    /// Whether anybody has moved in.
+    open: bool,
+    /// Pieces waiting to be brought home.
+    waiting: i64,
+    /// Those who are there: number, generation
+    crew: Vec<(u32, u32)>,
 }
 
 /// Envoys, a caravan, robbers or a runner near one of the spots.
@@ -184,13 +213,24 @@ impl World {
                     what: "envoys", agreed: m.answer.map(|t| t > 0), load: Load::NONE, letter: None, party: m.party.clone(),
                 });
                 let run = c.post().runner.as_ref().map(|r| Trip { letter: (!r.told).then_some(r.letter), ..w(&r.trip, "runner", r.told.then_some(true)) });
-                [m, run, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))]
-            }).flatten()
+                let raid = c.posts().foray.as_ref().map(|x| w(&x.trip, "robbers", x.won));
+                let crew = c.walkers(&self.map.cfg).into_iter().map(|x| Trip {
+                    city: c.id, faction: c.faction, to: c.id, from: c.pos, end: x.post, left: x.left, walk: x.walk, stay: 0,
+                    what: "crew", agreed: None, load: x.load, letter: None, party: x.party,
+                });
+                [m, run, raid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+            })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
                 .map(|mut t| {
                     t.party.retain(|p| self.cities[t.city as usize].has(p.0, p.1));
                     t
                 }).filter(|t| !t.party.is_empty()).collect(),
+            outposts: self.cities.iter().flat_map(|c| c.posts().list.iter().map(move |p| (c, p)))
+                .filter(|(c, p)| !p.closed && ask.spots.iter().any(|s| passes(*s, c.pos, p.pos, ask.range)))
+                .map(|(c, p)| PostView {
+                    city: c.id, faction: c.faction, id: p.id, ware: p.ware, deposit: p.dep.map_or(-1, i64::from), x: p.pos.0, z: p.pos.1, home: c.pos,
+                    clay: p.clay, most: self.map.cfg.outposts.pieces, open: p.open(), waiting: c.waiting(p), crew: c.crew_there(p.id),
+                }).collect(),
             news,
         }
     }
@@ -401,6 +441,23 @@ impl World {
                 if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
                     let (pos, topic) = (self.cities[b].pos, letters::anything(self, from, to));
                     self.post(from, self.now, Kind::Write { to, pos, topic });
+                }
+            }
+            Act::Outpost { city, ware } => {
+                let Some(c) = self.living(city) else { return };
+                let now = self.now;
+                self.cities[c].wind(now);
+                let reach = self.map.cfg.moving.max_distance;
+                if ware == Ware::Clay && !self.cities[c].wants_post() && !self.hand_over(c, reach) {
+                    return;
+                }
+                self.arrived += self.cities[c].grant_post(&self.map, ware);
+            }
+            Act::Foray { from, to } => {
+                if self.living(from).is_some() && self.living(to).is_some()
+                    && let Some((whose, post, pos)) = outpost::best_prey(&self.cities, cfg, from, Some(to), self.now)
+                {
+                    self.post(from, self.now, Kind::Prowl { whose, post, pos });
                 }
             }
             Act::Engage { city, golem, ticks } => {

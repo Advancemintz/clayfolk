@@ -66,6 +66,7 @@ CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClien
 CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest   # a great city; leave the seed out for flat ground
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
 CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
+CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 
@@ -90,6 +91,10 @@ Not done yet. Tick them off as you go.
 | 6 | Start the game on Windows, and on a Mac | `/clayfolk` lists camps and does not say they are paused |
 | 7 | Join a dedicated server with a friend, build and break near a village | You both see the same houses |
 | 8 | Fly over a large village on an ordinary graphics card | It stays smooth |
+
+## Trying outposts
+
+`/clayfolk outpost` gives the nearest camp a finished outpost at the nearest clay, with people in it, and says where. `/clayfolk outpost stone` and `/clayfolk outpost wood` do the same for a small quarry or a few trees. `/clayfolk outpost raid` sends the nearest rival after one. Stand by the outpost to see them arrive, which can take a few minutes from far away.
 
 ## Tests that start by themselves
 

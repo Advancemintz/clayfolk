@@ -31,7 +31,7 @@ fn a_city_goes_on_growing() {
     let mut cfg = Config::parse(BALANCE).unwrap();
     cfg.strays.packs_per_day = 0;
     cfg.world.starting_camps = 1;
-    let mut w = World::new(cfg, 3, 1);
+    let mut w = World::new(cfg, 4, 1);
     w.act(Act::Expand { city: 0, districts: 3 });
     assert!(balanced(&w));
     let (before, wall) = (w.cities[0].population(), w.cities[0].wall().outer);

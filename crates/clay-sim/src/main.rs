@@ -230,6 +230,8 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let kept = |k| all().flat_map(|c| c.beasts()).filter(|b| b.kind == k).count() as f64 / n;
     println!("Animals per world: {:.0} tamed. At home at the end: {}", sum(|t| t.tamed),
         clay_core::city::animals::ALL.map(|k| format!("{:.1} {k:?}", kept(k))).join(", ").to_lowercase());
+    let posts = |clay: bool| all().filter(|c| c.collapsed_at.is_none()).flat_map(|c| &c.posts().list).filter(|p| p.open() && p.dep.is_some() == clay).count() as f64 / n;
+    println!("Outposts standing per world: {:.1} for clay and {:.1} for stone or wood. {:.0} were plundered", posts(true), posts(false), sum(|t| t.posts_lost));
     Ok(())
 }
 

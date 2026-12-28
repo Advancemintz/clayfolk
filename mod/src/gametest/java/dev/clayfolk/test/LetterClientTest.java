@@ -149,6 +149,12 @@ public final class LetterClientTest extends Play {
         tp(home.getX() + 6, home.getY() + 1, home.getZ() + 6, 135, 20);
         game.waitTicks(40);
         run("gamemode spectator @a");
+        // One may have set out by itself, and be far away by now.
+        cities(c -> {
+            c.trips().stream().filter(t -> t.what() == Trip.What.RUNNER).findFirst().ifPresent(t -> c.skipTo(t.left() + 2 * t.walk() + t.stay() + 100));
+            return true;
+        });
+        game.waitTicks(20);
         run("execute as @p at @s run clayfolk runner");
         waitFor(300, () -> game.computeOnClient(mc -> !ClientFolk.travellers(Trip.What.RUNNER).isEmpty()), "a runner is to be seen");
         game.waitTicks(60);
