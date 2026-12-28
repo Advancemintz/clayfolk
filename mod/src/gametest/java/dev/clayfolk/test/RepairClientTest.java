@@ -86,8 +86,13 @@ public final class RepairClientTest extends Play {
         view("repair-3-raided");
         int after = cities(x -> site.piecesUp());
         give();
-        run("clayfolk skip 1");
-        waitFor(1500, () -> cities(x -> site.piecesUp()) > after, "something was mended");
+        // They keep a reserve, and rob or trade meanwhile, so this can take some days.
+        for (int day = 1; day <= 5 && cities(x -> site.piecesUp()) <= after; day++) {
+            run("clayfolk skip 1");
+            game.waitTicks(200);
+            say("raided, day " + day);
+        }
+        waitFor(100, () -> cities(x -> site.piecesUp()) > after, "something was mended");
         game.waitTicks(200);
         say("mending");
         view("repair-4-mended");
