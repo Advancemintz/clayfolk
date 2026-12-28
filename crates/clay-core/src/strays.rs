@@ -135,7 +135,7 @@ impl World {
         } else if members >= s.founders && self.rng.percent(s.found_percent) && self.can_settle(pos) {
             let b = &mut bands[i];
             let (n, stock) = (std::mem::take(&mut b.members), std::mem::take(&mut b.stock));
-            self.found_camp(pos, n, stock);
+            self.found_camp(pos, n, stock, None);
             self.strays.totals.camps += 1;
             self.strays.totals.founders += n;
         }
@@ -198,9 +198,18 @@ impl World {
         clay && self.map.is_land(pos) && living().count() < w.max_camps && living().all(|c| distance(c.pos, pos) >= w.camp_spacing)
     }
 
-    pub(crate) fn found_camp(&mut self, pos: Pos, soldiers: i64, stock: i64) -> u32 {
+    /// Which faction a new camp here belongs to. Some take after the nearest city.
+    fn colour(&mut self, pos: Pos) -> usize {
+        let near = self.cities.iter().filter(|c| c.collapsed_at.is_none()).min_by_key(|c| (distance(c.pos, pos), c.id)).map(|c| c.faction);
+        match near {
+            Some(f) if self.rng.percent(self.map.cfg.strays.kin_percent) => f,
+            _ => self.rng.below(self.map.cfg.factions.len() as i64) as usize,
+        }
+    }
+
+    pub(crate) fn found_camp(&mut self, pos: Pos, soldiers: i64, stock: i64, faction: Option<usize>) -> u32 {
         let id = self.cities.len() as u32;
-        let faction = self.rng.below(self.map.cfg.factions.len() as i64) as usize;
+        let faction = faction.filter(|f| *f < self.map.cfg.factions.len()).unwrap_or_else(|| self.colour(pos));
         let rng = Rng::new(self.seed, id as u64);
         self.cities.push(City::new(&self.map, id, faction, pos, self.now, soldiers, stock, rng));
         self.note(News::Founded { city: id });
@@ -225,7 +234,7 @@ impl World {
         let pos = near(self, (mid, mid), 70, 110);
         let clay = near(self, pos, 32, 48);
         let dep = self.add_deposit(clay, 90 * crate::BLOCK);
-        let camp = self.found_camp(pos, w.camp_soldiers, w.starter_pieces);
+        let camp = self.found_camp(pos, w.camp_soldiers, w.starter_pieces, None);
         self.cities[camp as usize].learn(dep);
     }
 
@@ -262,7 +271,7 @@ impl World {
                 let mut clay = false;
                 self.map.deposits_near(pos, w.camp_clay_max, |_| clay = true);
                 if clay && self.cities.iter().all(|c| distance(c.pos, pos) >= spacing) {
-                    self.found_camp(pos, w.camp_soldiers, w.starter_pieces);
+                    self.found_camp(pos, w.camp_soldiers, w.starter_pieces, None);
                     placed = true;
                     break;
                 }

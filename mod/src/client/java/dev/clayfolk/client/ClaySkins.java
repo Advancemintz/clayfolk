@@ -21,8 +21,6 @@ import net.minecraft.world.entity.player.PlayerSkin;
 /** Makes players' skins over in clay. */
 public final class ClaySkins {
     private static final int SIZE = 64;
-    /** The clay of each faction, as in their soldiers. */
-    private static final int[] CLAY = {0xB9614A, 0xD58A5B, 0x8A6B50, 0xEEF1F4};
     /** Pictures of skins that came from the internet. The game itself keeps them only on the graphics card. */
     private static final Map<Identifier, int[]> DOWNLOADED = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerSkin> SEEN = new HashMap<>();
@@ -59,7 +57,7 @@ public final class ClaySkins {
         int[] from = skin == null ? null : read(skin);
         boolean own = from == null;
         if (own) {
-            from = read(MiniContent.id("textures/entity/golem/" + Faction.values()[faction].name().toLowerCase(Locale.ROOT) + "_" + cracks + ".png"));
+            from = read(MiniContent.id("textures/entity/golem/" + Faction.values()[faction].style().name().toLowerCase(Locale.ROOT) + "_" + cracks + ".png"));
             if (from == null) from = new int[SIZE * SIZE];
             // Drawn for a simpler shape, with one arm and one leg for both sides.
             copy(from, 40, 16, 32, 48);
@@ -67,8 +65,8 @@ public final class ClaySkins {
         }
         Identifier id = MiniContent.id("avatar/" + MADE.size());
         try (NativeImage image = new NativeImage(SIZE, SIZE, true)) {
-            for (int i = 0; i < from.length; i++) image.setPixel(i % SIZE, i / SIZE, own ? from[i] : clay(from[i], CLAY[faction], i));
-            if (!own) crack(image, cracks, CLAY[faction]);
+            for (int i = 0; i < from.length; i++) image.setPixel(i % SIZE, i / SIZE, own ? from[i] : clay(from[i], Faction.of(faction).color, i));
+            if (!own) crack(image, cracks, Faction.of(faction).color);
             var texture = TextureResources.from2dImage(id::toString, image);
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         }

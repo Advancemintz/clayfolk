@@ -21,9 +21,9 @@ pub enum Marvel {
 }
 
 impl Marvel {
-    /// In the order of the factions.
+    /// Each style of faction has its own.
     pub fn of(faction: usize) -> Self {
-        [Marvel::Bell, Marvel::Lighthouse, Marvel::Colosseum, Marvel::Library][faction % 4]
+        [Marvel::Bell, Marvel::Lighthouse, Marvel::Colosseum, Marvel::Library][crate::config::style(faction)]
     }
     pub fn needs(self) -> Good {
         match self {
