@@ -55,7 +55,7 @@ final class Director {
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
-    /** What each faction has to spare and what it is short of. */
+    /** What each style of faction has to spare and what it is short of. */
     private static final Swap[][] SWAPS = {
             {new Swap(Items.BRICK, 6, Items.CLAY_BALL, 4), new Swap(Items.IRON_NUGGET, 6, Items.COAL, 1), new Swap(Items.EMERALD, 1, Items.CLAY_BALL, 12)},
             {new Swap(Items.TERRACOTTA, 2, Items.CLAY_BALL, 4), new Swap(Items.EMERALD, 1, Items.SUGAR, 2), new Swap(Items.GOLD_NUGGET, 5, Items.POPPY, 1), new Swap(Items.AMETHYST_SHARD, 2, Items.CLAY_BALL, 6)},
@@ -348,7 +348,7 @@ final class Director {
         long due = presents.computeIfAbsent(s.city, k -> now + 1200);
         if (now < due || trust < 60 || m.distanceTo(friend) > 5) return;
         presents.put(s.city, now + 24_000);
-        Swap[] all = SWAPS[s.folk().ordinal()];
+        Swap[] all = SWAPS[s.folk().style().ordinal()];
         Swap swap = all[level.getRandom().nextInt(all.length)];
         ItemEntity gift = new ItemEntity(level, m.getX(), m.getY(1), m.getZ(), new ItemStack(swap.give(), swap.giveCount()));
         gift.setDeltaMovement(friend.position().subtract(m.position()).multiply(0.1, 0, 0.1).add(0, 0.2, 0));
@@ -545,7 +545,7 @@ final class Director {
 
     private void lay(Mission m, SoldierMob envoy, ServerLevel level) {
         RandomSource random = level.getRandom();
-        Swap[] all = SWAPS[m.site.folk().ordinal()];
+        Swap[] all = SWAPS[m.site.folk().style().ordinal()];
         Swap swap = all[random.nextInt(all.length)];
         BlockPos at = envoy.blockPosition();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {

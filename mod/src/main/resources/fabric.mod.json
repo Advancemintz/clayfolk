@@ -11,7 +11,7 @@
 		"main": ["dev.clayfolk.Clayfolk"],
 		"client": ["dev.clayfolk.client.ClayfolkClient"]
 	},
-	"mixins": [{"config": "clayfolk.client.mixins.json", "environment": "client"}],
+	"mixins": ["clayfolk.mixins.json", {"config": "clayfolk.client.mixins.json", "environment": "client"}],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.4",

@@ -126,6 +126,7 @@ bold_ratio = 2               # attack only cities up to this many times their si
 attack = 70
 founders = 4                 # needed to start a camp
 found_percent = 50
+kin_percent = 33             # new camps in the colour of the city nearest to them
 
 [giants]                     # how cities treat players
 alarm_ticks = 400            # everyone hides this long at a first meeting
@@ -327,8 +328,10 @@ tribute_ticks = 2400         # on the road
 
 # `pride` is how hard it is to make them give in. `goals` is how often they go
 # to war for a deposit, to rule a city and to destroy one.
+# One for each of Minecraft's dyes. Never change their order: saves know them by number, and every
+# fourth one builds and fights in the same style (bricks, terracotta, mud, porcelain).
 [[factions]]
-name = "Brick"
+name = "Red"
 raid_percent = 50
 attack = 90
 defense = 135
@@ -338,7 +341,7 @@ pride = 130
 goals = [40, 50, 10]
 
 [[factions]]
-name = "Terracotta"
+name = "Orange"
 raid_percent = 50
 attack = 95
 defense = 100
@@ -348,7 +351,7 @@ pride = 90
 goals = [50, 45, 5]
 
 [[factions]]
-name = "Mud"
+name = "Brown"
 raid_percent = 100
 attack = 115
 defense = 90
@@ -358,7 +361,7 @@ pride = 120
 goals = [25, 40, 35]
 
 [[factions]]
-name = "Porcelain"
+name = "White"
 raid_percent = 20
 attack = 80
 defense = 100
@@ -366,6 +369,126 @@ approaches = ["study", "trade", "avoid", "appease"]
 stubborn = 1
 pride = 60
 goals = [55, 45, 0]
+
+[[factions]]
+name = "Black"
+raid_percent = 90
+attack = 110
+defense = 110
+approaches = ["drive_off", "kill", "avoid", "trade"]
+stubborn = 3
+pride = 130
+goals = [20, 50, 30]
+
+[[factions]]
+name = "Yellow"
+raid_percent = 30
+attack = 85
+defense = 100
+approaches = ["trade", "study", "appease", "avoid"]
+stubborn = 2
+pride = 80
+goals = [55, 45, 0]
+
+[[factions]]
+name = "Green"
+raid_percent = 80
+attack = 110
+defense = 95
+approaches = ["drive_off", "avoid", "study", "trade"]
+stubborn = 3
+pride = 110
+goals = [40, 40, 20]
+
+[[factions]]
+name = "Light gray"
+raid_percent = 10
+attack = 75
+defense = 130
+approaches = ["avoid", "study", "trade"]
+stubborn = 2
+pride = 90
+goals = [60, 40, 0]
+
+[[factions]]
+name = "Purple"
+raid_percent = 70
+attack = 100
+defense = 115
+approaches = ["study", "drive_off", "trade", "kill"]
+stubborn = 4
+pride = 150
+goals = [15, 75, 10]
+
+[[factions]]
+name = "Pink"
+raid_percent = 20
+attack = 80
+defense = 95
+approaches = ["appease", "trade", "study"]
+stubborn = 1
+pride = 50
+goals = [60, 40, 0]
+
+[[factions]]
+name = "Gray"
+raid_percent = 85
+attack = 110
+defense = 110
+approaches = ["kill", "drive_off", "avoid", "study"]
+stubborn = 3
+pride = 140
+goals = [30, 45, 25]
+
+[[factions]]
+name = "Light blue"
+raid_percent = 30
+attack = 85
+defense = 100
+approaches = ["study", "trade", "avoid"]
+stubborn = 2
+pride = 80
+goals = [50, 50, 0]
+
+[[factions]]
+name = "Blue"
+raid_percent = 40
+attack = 90
+defense = 130
+approaches = ["avoid", "trade", "study", "drive_off"]
+stubborn = 3
+pride = 110
+goals = [45, 50, 5]
+
+[[factions]]
+name = "Magenta"
+raid_percent = 70
+attack = 95
+defense = 90
+approaches = ["study", "kill", "trade", "appease"]
+stubborn = 2
+pride = 100
+goals = [50, 30, 20]
+
+[[factions]]
+name = "Lime"
+raid_percent = 100
+attack = 115
+defense = 80
+approaches = ["kill", "trade", "drive_off", "appease"]
+stubborn = 1
+pride = 100
+goals = [40, 25, 35]
+
+[[factions]]
+name = "Cyan"
+raid_percent = 35
+attack = 85
+defense = 105
+approaches = ["trade", "avoid", "study", "appease"]
+stubborn = 1
+pride = 70
+goals = [50, 50, 0]
 
 # Tools of fired clay. Each list is shovels, pots and trowels.
 [tools]

@@ -148,7 +148,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     private void equip() {
         ItemStack hand = switch (role) {
-            case WARRIOR -> new ItemStack(getFaction() == Faction.MUD.ordinal() ? Items.STICK : Items.STONE_SWORD);
+            case WARRIOR -> new ItemStack(getFaction() >= 0 && Faction.of(getFaction()).style() == Faction.Style.MUD ? Items.STICK : Items.STONE_SWORD);
             case ARCHER -> new ItemStack(Items.BOW);
             case GUARD -> new ItemStack(Items.WOODEN_SPEAR);
             case SHIELD -> new ItemStack(Items.WOODEN_SWORD);

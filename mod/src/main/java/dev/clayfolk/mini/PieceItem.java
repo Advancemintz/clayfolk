@@ -53,6 +53,7 @@ public final class PieceItem extends Item {
             return InteractionResult.FAIL;
         }
         BlockSoundSet sound = piece.material().defaultBlockState().getSounds(level);
+        if (level instanceof net.minecraft.server.level.ServerLevel s) dev.clayfolk.city.Placed.add(s, cell.block());
         sound.placeSound().ifPresent(s ->
                 level.playSound(player, cell.block(), s, SoundSource.BLOCKS, sound.volume() / 2, sound.pitch() * 1.4f));
         stack.consume(1, player);

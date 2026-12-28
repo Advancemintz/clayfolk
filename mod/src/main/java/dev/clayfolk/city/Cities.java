@@ -1169,6 +1169,13 @@ public final class Cities {
         director.traded(player, mat.city());
     }
 
+    /** A player broke a block that may have been part of a street. */
+    public void dug(ServerLevel in, BlockPos pos) {
+        if (core == null || in != level) return;
+        for (Site s : sites()) for (Road r : s.streets) r.dug(pos);
+        save.setDirty();
+    }
+
     /** A block was broken, whole or in part. */
     public void broken(ServerPlayer player, BlockPos pos, boolean clay, TradeMatEntity mat) {
         if (core == null || player.level() != level) return;
@@ -1188,6 +1195,7 @@ public final class Cities {
             }
             return;
         }
+        dug(level, pos);
         Outposts.Camp post = Outposts.broken(save.outposts, pos);
         if (post != null) {
             deed(player, post.site.city, "break", 1);
@@ -1545,6 +1553,11 @@ public final class Cities {
 
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */
     public boolean found(double x, double z, int count, boolean made) {
+        return found(x, z, count, made, null);
+    }
+
+    /** With {@code faction} they belong to that one, and otherwise the core picks. */
+    public boolean found(double x, double z, int count, boolean made, Faction faction) {
         int apart = made ? 90 : 250;
         if (core == null) return false;
         for (CoreView.Brief b : view.all()) if (b.alive() && Math.hypot(worldX(b.x()) - x, worldZ(b.z()) - z) < apart) return false;
@@ -1553,6 +1566,7 @@ public final class Cities {
         o.addProperty("z", (long) z - save.origin.getZ() + size / 2);
         o.addProperty("count", count);
         o.addProperty("made", made);
+        if (faction != null) o.addProperty("faction", faction.ordinal());
         acts.add(o);
         return true;
     }

@@ -57,7 +57,7 @@ fn a_camp_made_by_a_player_has_a_fair_start() {
     for seed in 0..n {
         let mut w = world(seed, false);
         let id = w.cities.len();
-        w.act(Act::Found { x: 5150, z: 5150, count: 4, made: true });
+        w.act(Act::Found { x: 5150, z: 5150, count: 4, made: true, faction: None });
         w.run_until(12 * DAY);
         let c = &w.cities[id];
         grew += (c.collapsed_at.is_none() && c.stage >= 1) as u64;
