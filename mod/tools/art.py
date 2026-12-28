@@ -142,4 +142,39 @@ adv('altar','wonder','minecraft:amethyst_shard','Not Made by You','Hold somethin
 adv('stomp','person','minecraft:iron_boots','Watch Your Feet','You felt that, and so did they','stomp',hidden=True)
 # Those that this version has.
 dw('tags/item/from_altars.json',{'values':[{'id':'clayfolk:'+x,'required':False} for x in('listening_ear','waking_lump','champion_clay','memory_tablet')]})
+# The notebook: what a player would write about what they saw. No rules, and no numbers they could not know.
+L['item.clayfolk.notebook']='Field Notebook'
+for k,v in {
+'title':'Field Notes','about':'on the small people, as far as I have seen them','nothing':'Nothing yet.\n\nBut I have heard of smoke where nobody lives. I should go and look.',
+'met':'Found on day %s, near %s, %s',
+'stage.0':'A fire, and very little around it.','stage.1':'Huts around a fire. They mean to stay.','stage.2':'A village by now. I lose count of them.','stage.3':'A town. It takes a while to walk around it.',
+'stage.4':'A whole city, no higher than my chest.','stage.5':'The greatest I know of. Somebody planned this.','stage.gone':'Cold ash, and walls falling in. Nobody lives here now.',
+'mood.unknown':'I do not think they have noticed me.','mood.avoid':'They hide when I come close.','mood.study':'They are watching me. One of them drew something.','mood.trade':'They look at my pockets a lot.',
+'mood.drive_off':'They want me gone.','mood.kill':'They mean to bring me down. I should not sleep near here.','mood.appease':'They leave me little presents. I think they are afraid.','mood.friend':'They come running when they see me. Nicely.','mood.gone':'',
+'chapter.people':'The small people','chapter.giants':'The bigger ones','chapter.animals':'Their animals','chapter.walls':'Walls','chapter.wonders':'Wonders','chapter.me':'What I did','chapter.wonder':'What I wonder',
+'smoke':'Smoke, from a fire no bigger than my hand.','person':'They are made of clay. They walk, and they carry things.','role.scout':'Some go out alone and look at everything.','role.guard':'Some walk around at the edge and look outwards.',
+'role.archer':'Some have bows. The arrows sting.','role.shield':'Some hide behind a shield as big as they are.','role.pike':'Some carry very long sticks, the pointed end first.','role.warrior':'Some have swords, and like to show them.',
+'role.fuser':'One carried something that hissed. I kept away.','role.envoy':'Some come to talk, or whatever it is they do.','city':'They have cities. Real ones, with streets.','tree':'Some live up in the trees.','army':'They stood in rows, with drums, and waited.',
+'brute':'One comes up to my waist. The others work around it.','golem':'One is far taller than I am. Its steps shake the grass.','avatar':'One is exactly as tall as I am. It looked back at me.','like':'It has my face. They made it have my face.','hunted':'It came after me. It did not get tired.',
+'rider':'They ride! They hold on with both hands.','animal.chicken':'A chicken that follows them home.','animal.rabbit':'A rabbit that waits to be told.','animal.cat':'A cat of theirs. It does as it likes.','animal.fox':'A fox that did not eat anybody.','animal.frog':'A frog, and it lets them sit on it.',
+'animal.spider':'A spider. They are braver than I am.','animal.bee':'A bee. So they can fly, a little.','animal.axolotl':'An axolotl, for the water.','animal.silverfish':'A silverfish, on their side for once.',
+'wall.1':'A fence of sticks. I can step over it.','wall.2':'A wall of earth and logs.','wall.3':'A wall of stone. It must have taken them ages.','wall.4':'A wall too high for me to jump.','wall.long':'A wall across open land, with no city behind it.','gate':'They opened a gate for me.',
+'wonder.bell':'A tower with a great bell.','wonder.lighthouse':'A lighthouse. I could find my way home by it.','wonder.colosseum':'An arena, with seats all around.','wonder.library':'A hall full of books. Tiny books.','history':'I have a copy of their history. It is mostly about each other.',
+'wave':'I crouched, and one of them waved back.','gift':'I gave them something at their fire.','trade':'I took what was on the mat and left what they wanted.','friend':'I think I have friends down there.','letter':'I carried a letter for them.','nosy':'I read a letter that was not for me. They noticed.',
+'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','stomp':'I did not look where I stepped. I am sorry.',
+'why.person':'Who made that smoke?','why.wave':'Would they be less afraid if I crouched?','why.gift':'If I held something out to their fire, would they take it?','why.trade':'Is there anything of mine that they want?','why.tree':'Why do some of them look up at the trees?',
+'why.golem':'What is all that clay for?','why.gate':'Would they ever let me in?','why.rider':'Do they walk everywhere?','why.colour':'What if I made a few myself, all in one colour?','why.avatar':'They keep looking at how tall I am. Why?','why.letter':'How does one city know about the next?',
+'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
+dw('recipe/notebook.json',{'type':'minecraft:crafting_shapeless','category':'misc','ingredients':['minecraft:book','minecraft:clay_ball'],'result':{'id':'clayfolk:notebook'}})
+dw('advancement/recipes/misc/notebook.json',{'parent':'minecraft:recipes/root','criteria':{'has_clay':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':'minecraft:clay_ball'}]}},
+ 'has_the_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipes':'clayfolk:notebook'}}},'requirements':[['has_the_recipe','has_clay']],'rewards':{'recipes':['clayfolk:notebook']}})
+w('models/item/notebook.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/notebook'}}); w('items/notebook.json',{'model':mod('notebook')})
+# a grey book with a thumb print of clay on it, and a loose page
+BOOK=['................','...oooooooooo...','..occcccccccoo..','..occcccccccop..','..occcmmmcccop..','..occmhhmmccop..','..occmhmmmccop..','..occmmmmmccop..','..occcmmmcccop..','..occcccccccop..','..ocbbcccccbop..','..occcccccccop..','..oppppppppppo..','..oeeeeeeeeeoo..','...oooooooooo...','................']
+INK={'o':hx(0x3b332c),'c':hx(0x7a5b3e),'b':hx(0x5f4630),'m':hx(0x9aa1b0),'h':hx(0xc2c8d4),'p':hx(0xefe6d0),'e':hx(0xcfc3a6)}
+i=Image.new('RGBA',(16,16))
+for y,row in enumerate(BOOK):
+    for x,ch in enumerate(row):
+        if ch!='.': i.putpixel((x,y),INK[ch]+(255,))
+i.save(R+'textures/item/notebook.png')
 w('lang/en_us.json',L)

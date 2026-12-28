@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 /** What players find out, and the advancements for it. */
 public final class FoundTests {
     /** Every name that {@code Found.mark} is given somewhere. */
-    private static final Set<String> NAMES = Set.of("smoke", "person", "wave", "gift", "trade", "gate", "friend", "letter", "nosy", "stand", "colour", "tree", "rider", "brute", "golem", "avatar", "like", "hunted",
+    static final Set<String> NAMES = Set.of("smoke", "person", "wave", "gift", "trade", "gate", "friend", "letter", "nosy", "stand", "colour", "tree", "rider", "brute", "golem", "avatar", "like", "hunted",
             "army", "city", "wonder.bell", "wonder.lighthouse", "wonder.colosseum", "wonder.library", "history", "stomp");
 
     private static List<AdvancementHolder> all(GameTestHelper test) {

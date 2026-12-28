@@ -50,6 +50,7 @@ public final class Found extends SimpleCriterionTrigger<Found.Instance> {
         Set<String> all = new HashSet<>(p.getAttachedOrElse(SEEN, Set.of()));
         all.add(what);
         p.setAttached(SEEN, Set.copyOf(all));
+        NotebookItem.scribble(p);
         tell(p, what);
     }
 

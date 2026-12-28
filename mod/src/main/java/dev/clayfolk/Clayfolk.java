@@ -4,6 +4,7 @@ import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Critter;
+import dev.clayfolk.city.Notes;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.Found;
@@ -73,6 +74,7 @@ public final class Clayfolk implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> Found.joined(net.player));
         Packets.register();
         Placed.register();
+        Notes.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

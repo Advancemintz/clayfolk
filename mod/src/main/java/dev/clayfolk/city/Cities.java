@@ -900,7 +900,7 @@ public final class Cities {
         if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
         List<String> names = new ArrayList<>(List.of(name(id)));
         for (String other : new String[] {"with", "from", "to"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
-        Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
+        Chronicle.add(save.chronicle, new Chronicle.Entry(day(), what, names));
         save.setDirty();
     }
 
@@ -918,6 +918,15 @@ public final class Cities {
             return true;
         }
         return false;
+    }
+
+    long day() {
+        return view.now() / DAY + 1;
+    }
+
+    /** What this player has written down about the clay people. */
+    public net.minecraft.world.item.component.WrittenBookContent notes(ServerPlayer p) {
+        return Notes.write(p);
     }
 
     /** Someone who fights for show, on this spot. */

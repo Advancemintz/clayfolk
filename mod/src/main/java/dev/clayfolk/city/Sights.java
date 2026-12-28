@@ -7,15 +7,16 @@ import java.util.Locale;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Once a second: what of the clay people each player has in view, for {@link Found}. */
 final class Sights {
-    private static final double PERSON = 14, GIANT = 40, RIDER = 24, SMOKE = 96, TOWN = 48, WONDER = 40, TREE = 24;
+    private static final double PERSON = 14, GIANT = 40, RIDER = 24, SMOKE = 96, TOWN = 48, WONDER = 40, TREE = 24, WALL = 16;
     /** Trust of a good friend, as for a present. */
-    private static final int FRIEND = 60;
+    static final int FRIEND = 60;
     private static final int CITY = 4;
 
     private final Cities cities;
@@ -33,10 +34,21 @@ final class Sights {
             for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(RIDER), Entity::isAlive)) {
                 if (!sees(p, m.getEyePosition(), m.getVehicle() == null ? PERSON : RIDER, true)) continue;
                 Found.mark(p, "person");
+                if (m.role != SoldierMob.Role.STRAY && m.role != SoldierMob.Role.COMPANION) Found.mark(p, "role." + m.role.name().toLowerCase(Locale.ROOT));
                 if (m.getVehicle() != null && !(m.getVehicle() instanceof GolemMob)) Found.mark(p, "rider");
+            }
+            for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(PERSON), Critter::kept)) {
+                Critter k = Critter.of(m);
+                if (k != null && sees(p, m.getEyePosition(), PERSON, true)) Found.mark(p, "animal." + k.id());
+            }
+            if (!Found.has(p, "wall.long")) {
+                for (LongWall w : cities.longWalls()) {
+                    if (!w.done.isEmpty() && w.posts.values().stream().anyMatch(at -> sees(p, Vec3.atCenterOf(at), TOWN, false))) Found.mark(p, "wall.long");
+                }
             }
             for (Site s : cities.sites()) {
                 double far = s.distanceTo(p.getX(), p.getZ());
+                if (far < TOWN && sees(p, Vec3.atCenterOf(s.center), TOWN, false)) Notes.saw(p, s, s.ruin ? null : cities.view().cities().get(s.city), cities.day());
                 if (!s.ruin && far < SMOKE) look(p, s, cities.view().cities().get(s.city), far);
             }
         }
@@ -57,6 +69,15 @@ final class Sights {
         }
         CoreView.Relation r = c.relations().get(p.getStringUUID());
         if (r != null && r.trust() >= FRIEND) Found.mark(p, "friend");
+        for (Ring w : s.walls()) {
+            String name = "wall." + w.tier;
+            if (Found.has(p, name)) continue;
+            for (int i = w.from; i < w.done; i++) {
+                if (!sees(p, Vec3.atCenterOf(w.columns.get(i).pos()), WALL, false)) continue;
+                Found.mark(p, name);
+                break;
+            }
+        }
         for (Site.Building b : s.buildings) {
             if (!b.finished()) continue;
             Vec3 mid = Vec3.atLowerCornerOf(b.corner).add(b.blueprint().blocksX(b.turns) / 2.0, 2, b.blueprint().blocksZ(b.turns) / 2.0);
