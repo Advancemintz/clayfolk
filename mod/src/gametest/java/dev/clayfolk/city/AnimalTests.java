@@ -107,6 +107,37 @@ public final class AnimalTests {
         });
     }
 
+    /** The one with the bait cannot get all the way there, and still gets on. */
+    @GameTest(maxTicks = 1200)
+    public void aStepInTheWayIsNoTrouble(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 9_600, 11_000, 32);
+        Site s = WallTests.site(at);
+        Stables st = new Stables(Clayfolk.cities(), new Director(Clayfolk.cities()));
+        ServerPlayer p = watcher(test, at);
+        long now = Clayfolk.cities().view().now();
+        CoreView.City c = city(new CoreView.Taming(Critter.RABBIT, now - 5000, now + 4000, 0));
+        Vec3 spot = Vec3.atBottomCenterOf(at).add(6, 0, 0);
+        boolean[] over = {false};
+        test.onEachTick(() -> {
+            if (over[0]) return;
+            Mob wild = st.wild(s.city);
+            SoldierMob who = st.tamer(s.city);
+            if (who != null && who.isPassenger()) {
+                over[0] = true;
+                st.clear();
+                Steps.leave(p);
+                test.succeed();
+                return;
+            }
+            if (wild != null && who != null) {
+                wild.snapTo(spot);
+                who.snapTo(spot.add(2.5, 0, 0));
+            }
+            if (level.getGameTime() % 20 == 0) st.show(level, s, c);
+        });
+    }
+
     /** A guard's mount goes away with the guard, whatever it is, and a wild one nobody made for this stays. */
     @GameTest(maxTicks = 100)
     public void aBorrowedMountLeavesWithItsRider(GameTestHelper test) {

@@ -44,7 +44,7 @@ final class Stables {
     private static final double PEN = 2.5;
     /** One gets on for the first time after this share of the taming, then again this often, and stays on this long. */
     private static final double TRUST = 0.4;
-    private static final int RIDE_EVERY = 300, RIDE = 60;
+    private static final int RIDE_EVERY = 300, RIDE = 60, STUCK = 160;
 
     private static final class Stable {
         final Map<Integer, Mob> out = new HashMap<>();
@@ -207,11 +207,14 @@ final class Stables {
         w.getLookControl().setLookAt(who);
         double d = w.distanceTo(who);
         if (trust > TRUST && now >= st.nextRide) {
-            if (d < 1.8) {
+            // If something small is in the way, the animal comes too, and a longer jump will do.
+            boolean stuck = now > st.nextRide + STUCK;
+            if (d < (stuck ? 3.5 : 1.8)) {
                 who.setBubble(ItemStack.EMPTY);
                 if (who.startRiding(w)) st.off = now + RIDE;
             } else {
                 who.post = w.position();
+                if (stuck) w.getNavigation().moveTo(who, 0.9);
             }
             return;
         }
