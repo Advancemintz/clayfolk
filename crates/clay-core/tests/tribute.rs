@@ -83,6 +83,11 @@ fn a_weak_city_buys_peace_before_the_army_leaves() {
 fn only_the_weak_offer_and_only_if_it_can_help() {
     for (more, days, price) in [(0, 6, 12), (250, 0, 12), (250, 6, 4000)] {
         let mut w = rivals(2, more, |c| c.tribute.raider_pieces = price);
+        if more == 0 {
+            // One of them may have grown faster until now.
+            let count = w.cities[0].population() - w.cities[1].population();
+            w.act(Act::Join { city: 1, count: count.max(0) as _ });
+        }
         w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days });
         until(&mut w, 5, |_| false);
         assert!(!offered(&w), "{more} more people, {days} days, {price} pieces");
