@@ -184,7 +184,7 @@ final class Stables {
         if (st.tamer == null || st.tamer.isRemoved() || !st.tamer.isAlive()) {
             // Whoever falls is replaced, but not at once.
             if (st.tamer != null && now < st.nextRide) return;
-            st.tamer = director.fighter(Vec3.atBottomCenterOf(s.center).add(1, 0, 0), s.faction, 0, 4, s.city, (int) Math.clamp(t.until() - cities.view().now(), 0, 20_000) + 1200);
+            st.tamer = director.fighter(Vec3.atBottomCenterOf(s.center).add(1, 0, 0), s.faction, SoldierMob.Role.WARRIOR, 4, s.city, (int) Math.clamp(t.until() - cities.view().now(), 0, 20_000) + 1200);
             if (st.tamer == null) return;
             st.tamer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(t.kind().bait));
             st.nextRide = now + 200;
@@ -348,7 +348,7 @@ final class Stables {
     /** A player at the fire with an animal on a lead gives it to them. False if there is none. */
     boolean give(ServerPlayer p, Site s) {
         ServerLevel level = cities.level();
-        List<Mob> led = level.getEntitiesOfClass(Mob.class, new AABB(s.center).inflate(12), m -> m.getLeashHolder() == p && Critter.of(m) != null && !Critter.kept(m) && !m.isBaby()
+        List<Mob> led = level.getEntitiesOfClass(Mob.class, new AABB(s.center).inflate(12), m -> m.getLeashHolder() == p && Critter.of(m) != null && !Critter.kept(m) && !m.isBaby() && !m.hasCustomName()
                 && (!(m instanceof TamableAnimal a) || a.getOwnerReference() == null || a.getOwnerReference().getUUID().equals(p.getUUID())));
         CoreView.City c = cities.view().cities().get(s.city);
         if (led.isEmpty() || c == null) return false;

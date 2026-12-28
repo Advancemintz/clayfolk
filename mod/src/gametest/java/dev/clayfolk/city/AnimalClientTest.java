@@ -58,7 +58,7 @@ public final class AnimalClientTest implements FabricClientGameTest {
             until(200, () -> stables().tamer(site.city) != null, "someone with bait");
             game.waitTicks(100);
             Vec3 a = server.computeOnServer(s -> stables().wild(site.city).position());
-            view(a.add(2.2, 1.6, 2.2), a, "taming-bait", 10);
+            view(a.add(1.2, 4, 1.2), a, "taming-bait", 10);
             server.runOnServer(s -> cities().skipTo(cities().clock() + 4500));
             until(600, () -> stables().tamer(site.city) != null && stables().tamer(site.city).isPassenger(), "someone who gets on");
             Vec3 b = server.computeOnServer(s -> stables().wild(site.city).position());

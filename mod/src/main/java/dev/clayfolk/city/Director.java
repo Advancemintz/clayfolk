@@ -102,9 +102,9 @@ final class Director {
     private final Map<Integer, Long> raided = new HashMap<>();
     private final Map<GolemMob, Long> golemShows = new HashMap<>();
     private final List<Siege> sieges = new ArrayList<>();
-    /** Armies waiting outside, by the city they came for, and the giants they brought. */
+    /** Armies waiting outside, by the city they came for, and the news of their coming. */
     private final Map<Integer, Host> hosts = new HashMap<>();
-    private final Map<Integer, JsonArray> brought = new HashMap<>();
+    private final Map<Integer, JsonObject> brought = new HashMap<>();
     private final Arms arms = new Arms();
     private final Stables stables;
     /** What the raiders ride who are about to fight in a city. */
@@ -661,7 +661,7 @@ final class Director {
 
     /** An army has come and says what it wants. */
     void demand(Site s, JsonObject n) {
-        brought.put(s.city, n.getAsJsonArray("golems"));
+        brought.put(s.city, n);
         horn(s, 0.8f);
     }
 
@@ -675,7 +675,7 @@ final class Director {
         if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < 96) || !cities.loaded(s.center, 48)) return;
         CoreView.Brief b = d.from() < cities.view().all().size() ? cities.view().all().get(d.from()) : null;
         if (b == null) return;
-        Host h = Host.raise(cities, this, s, d, b.faction(), cities.place(b.x(), b.z()), brought.getOrDefault(s.city, new JsonArray()));
+        Host h = Host.raise(cities, this, s, d, b.faction(), cities.place(b.x(), b.z()), brought.getOrDefault(s.city, new JsonObject()));
         if (h == null) return;
         hosts.put(s.city, h);
         // Everybody else gets indoors.
@@ -747,10 +747,11 @@ final class Director {
             host.army().stream().filter(LivingEntity::isAlive).forEach(m -> theirs.add(ready(m, won ? 8 : 3, 600)));
             host.guards().stream().filter(LivingEntity::isAlive).forEach(m -> ours.add(ready(m, won ? 3 : 8, 600)));
         }
-        for (int i = theirs.size(); i < a; i++) extra(theirs, s, from, way, 10, i, won ? 8 : 3, -2);
-        for (int i = ours.size(); i < d; i++) extra(ours, s, s.faction, way, 5, i, won ? 3 : 8, s.city);
+        for (int i = theirs.size(); i < a; i++) extra(theirs, s, from, Troops.role(Troops.side(n, 0), i), way, 10, i, won ? 8 : 3, -2);
+        for (int i = ours.size(); i < d; i++) extra(ours, s, s.faction, Troops.role(Troops.side(n, 1), i), way, 5, i, won ? 3 : 8, s.city);
         for (int i = 0; i < Math.min(theirs.size(), mounts.size()); i++) Stables.ride(level, theirs.get(i), mounts.get(i));
         for (SoldierMob m : ours) if (!stables.mount(s, m)) break;
+        if (host == null && n.has("fusers")) for (int i = 0; i < Math.min(3, n.get("fusers").getAsInt()); i++) extra(theirs, s, from, Role.FUSER, way, 9, i + 1, 3, -2);
         for (int i = 0; i < theirs.size() && !ours.isEmpty(); i++) theirs.get(i).fight(ours.get(i % ours.size()));
         for (int i = 0; i < ours.size() && !theirs.isEmpty(); i++) ours.get(i).fight(theirs.get(i % theirs.size()));
 
@@ -789,16 +790,16 @@ final class Director {
         return m;
     }
 
-    private void extra(List<SoldierMob> side, Site s, int faction, double way, double reach, int i, int health, int city) {
+    private void extra(List<SoldierMob> side, Site s, int faction, Role role, double way, double reach, int i, int health, int city) {
         double w = way + (i - 2.5) * 0.12;
         Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(w) * reach, 0, Math.sin(w) * reach);
-        SoldierMob m = fighter(at, faction, i, health, city, 600);
+        SoldierMob m = fighter(at, faction, role, health, city, 600);
         if (m != null) side.add(m);
     }
 
     /** Someone who only acts out a battle, for this many ticks at most unless it goes on. */
-    SoldierMob fighter(Vec3 at, int faction, int i, int health, int city, int ticks) {
-        SoldierMob m = SoldierMob.send(cities.level(), at, i % 3 == 2 ? Role.ARCHER : Role.WARRIOR, faction, city, false);
+    SoldierMob fighter(Vec3 at, int faction, Role role, int health, int city, int ticks) {
+        SoldierMob m = SoldierMob.send(cities.level(), at, role, faction, city, false);
         return m == null ? null : ready(m, health, ticks);
     }
 

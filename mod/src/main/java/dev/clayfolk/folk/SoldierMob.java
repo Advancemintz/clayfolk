@@ -48,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
  * companions.
  */
 public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker {
-    public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD }
+    public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD, SHIELD, PIKE, FUSER }
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
@@ -143,7 +143,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Takes up arms, or lays them down. */
     public void arm(boolean armed) {
         if (armed) equip();
-        else setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        else for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) setItemSlot(slot, ItemStack.EMPTY);
     }
 
     private void equip() {
@@ -151,11 +151,19 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             case WARRIOR -> new ItemStack(getFaction() == Faction.MUD.ordinal() ? Items.STICK : Items.STONE_SWORD);
             case ARCHER -> new ItemStack(Items.BOW);
             case GUARD -> new ItemStack(Items.WOODEN_SPEAR);
+            case SHIELD -> new ItemStack(Items.WOODEN_SWORD);
+            case PIKE -> new ItemStack(Items.STONE_SPEAR);
+            case FUSER -> new ItemStack(Items.TNT);
             case SCOUT -> new ItemStack(Items.SPYGLASS);
             case COMPANION -> new ItemStack(Items.STICK);
             default -> ItemStack.EMPTY;
         };
         setItemSlot(EquipmentSlot.MAINHAND, hand);
+        if (role == Role.SHIELD) {
+            setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            setDropChance(EquipmentSlot.OFFHAND, 0);
+        }
+        if (role == Role.FUSER) setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CREEPER_HEAD));
         setDropChance(EquipmentSlot.MAINHAND, 0);
         setDropChance(EquipmentSlot.HEAD, 0);
     }
@@ -267,7 +275,13 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
-        if (tickCount % 20 == 0) {
+        if (role == Role.FUSER) {
+            // A wet fuse does not burn, and nobody made of clay and gunpowder goes near a cat.
+            if (isInWaterOrRain() || tickCount % 10 == 0 && !level.getEntitiesOfClass(net.minecraft.world.entity.animal.feline.Cat.class, getBoundingBox().inflate(3)).isEmpty()) {
+                fizzle(level);
+                return;
+            }
+        } else if (tickCount % 20 == 0) {
             boolean wet = level.isRainingAt(blockPosition().above());
             if (wet != getItemBySlot(EquipmentSlot.HEAD).is(FolkContent.LEAF_HAT)) {
                 setItemSlot(EquipmentSlot.HEAD, wet ? new ItemStack(FolkContent.LEAF_HAT) : ItemStack.EMPTY);
@@ -341,6 +355,29 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         walk(new Vec3(home.getX() + Math.cos(a) * 9, home.getY(), home.getZ() + Math.sin(a) * 9), 1);
     }
 
+    /** Runs up and blows itself to pieces. Hurts people and giants who are not its own, and never a block. */
+    public void blow(ServerLevel level) {
+        level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.3, getZ(), 2, 0.2, 0.1, 0.2, 0);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 0.3, getZ(), 12, 0.3, 0.2, 0.3, 0.02);
+        level.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 0.6f, 1.7f);
+        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(1.6))) {
+            boolean soldier = near instanceof SoldierMob m && m.getFaction() != getFaction() && m.role != Role.FUSER, giant = near instanceof GolemMob g && g.city != city;
+            if (!soldier && !giant && !(near instanceof Player)) continue;
+            near.hurtServer(level, damageSources().explosion(this, this), giant ? 4 : near instanceof Player ? 2 : 1);
+            near.knockback(0.5, getX() - near.getX(), getZ() - near.getZ(), damageSources().explosion(this, this), 1);
+        }
+        crumble(level, position());
+        discard();
+    }
+
+    /** It came to nothing. */
+    public void fizzle(ServerLevel level) {
+        level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.5, getZ(), 8, 0.1, 0.1, 0.1, 0.01);
+        level.playSound(null, blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.NEUTRAL, 0.3f, 1.8f);
+        crumble(level, position());
+        discard();
+    }
+
     private void battle(ServerLevel level) {
         setAggressive(true);
         getLookControl().setLookAt(foe, 30, 30);
@@ -363,7 +400,12 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         } else if (tickCount % 5 == 0) {
             getNavigation().moveTo(foe, 1.35);
         }
-        if (d < 0.7 + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
+        if (role == Role.FUSER) {
+            if (d < 1 + foe.getBbWidth() / 2) blow(level);
+            return;
+        }
+        // A pike reaches further.
+        if (d < (role == Role.PIKE ? 1.1 : 0.7) + foe.getBbWidth() / 2 && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
             nextBlow = tickCount + 20;
             swingForAttack(InteractionHand.MAIN_HAND);
             doHurtTarget(level, foe);
@@ -517,6 +559,10 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (source.getEntity() instanceof SoldierMob other && other.role != Role.STRAY && other.city == city && city >= 0) return false;
         if (source.getEntity() instanceof GolemMob g && g.city == city && city >= 0) return false;
         if (role == Role.COMPANION && source.getEntity() instanceof Player p && p.getUUID().equals(owner)) return false;
+        if (role == Role.SHIELD && source.getEntity() != null && (source.getDirectEntity() instanceof TinyArrow || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) && random.nextInt(4) > 0) {
+            level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
+            return false;
+        }
         boolean hurt = super.hurtServer(level, source, damage);
         if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
         if (hurt && role == Role.STRAY && source.getEntity() instanceof SoldierMob m) foe = m;

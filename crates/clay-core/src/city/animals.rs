@@ -59,6 +59,8 @@ pub struct Stable {
     after: u64,
     /// What lives nearby. Empty until the game has said.
     local: Option<Vec<Animal>>,
+    /// Its own luck, so that animals change nothing else by accident.
+    luck: Option<Rng>,
 }
 
 fn add(list: &[Beast], of: &[i64; KINDS]) -> i64 {
@@ -103,6 +105,11 @@ impl City {
         }
     }
 
+    fn luck(&mut self) -> &mut Rng {
+        let from = &self.rng;
+        self.stable.luck.get_or_insert_with(|| Rng::new(from.clone().draw(), 6))
+    }
+
     pub(super) fn stable_day(&mut self, cfg: &Config) {
         self.fodder(cfg);
         let a = &cfg.animals;
@@ -125,7 +132,7 @@ impl City {
         if all == 0 {
             return;
         }
-        let mut pick = self.rng.below(all);
+        let mut pick = self.luck().below(all);
         for k in ALL {
             pick -= odds[k as usize];
             if pick < 0 {
@@ -171,14 +178,14 @@ impl City {
             return;
         }
         let favorite = t.kind.favorite(self.faction);
-        if self.rng.percent(a.chance[t.kind as usize] + if favorite { a.favorite_percent } else { 0 }) {
+        if self.luck().percent(a.chance[t.kind as usize] + if favorite { a.favorite_percent } else { 0 }) {
             self.lead_in(t.kind);
             self.totals.tamed += 1;
             self.stable.after = self.now + a.wait_days * cfg.world.day_ticks;
             self.news.push(News::Tamed { city: self.id, animal: t.kind, gift: false });
             return;
         }
-        let hurt = !favorite && self.pop > cfg.war.min_population && self.rng.percent(a.hurt_percent);
+        let hurt = !favorite && self.pop > cfg.war.min_population && self.luck().percent(a.hurt_percent);
         if hurt {
             self.remove_random();
             self.stock += cfg.clay.fallen_pieces;
@@ -297,7 +304,7 @@ impl City {
 
     /// Nobody is left to look after them.
     pub(super) fn open_stable(&mut self) {
-        self.stable = Stable { local: self.stable.local.take(), next: self.stable.next, ..Stable::default() };
+        self.stable = Stable { local: self.stable.local.take(), next: self.stable.next, luck: self.stable.luck.take(), ..Stable::default() };
     }
 
     pub(super) fn feed_stable(&self, add: &mut impl FnMut(i64)) {

@@ -193,11 +193,17 @@ public final class GateTests {
     // ---- Raids ----
 
     private void raid(GameTestHelper test, int x, String way, boolean won, boolean fooled) {
+        raid(test, x, way, won, fooled, "{}");
+    }
+
+    /** {@code more} is what the news says about engines and fusers. */
+    private void raid(GameTestHelper test, int x, String way, boolean won, boolean fooled, String more) {
         Cities cities = Clayfolk.cities();
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, x, 9600, 48);
         Site s = walled(test, at, Wall.STONE);
         JsonObject n = JsonParser.parseString("{\"attackers\":6,\"defenders\":6,\"attacking_golems\":[],\"defending_golems\":[]}").getAsJsonObject();
+        JsonParser.parseString(more).getAsJsonObject().asMap().forEach(n::add);
         n.addProperty("won", won);
         n.addProperty("fooled", fooled);
         n.addProperty("way", way);
@@ -224,10 +230,10 @@ public final class GateTests {
             int losers = won ? s.faction : RIVAL;
             test.assertTrue(level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.getFaction() == losers).isEmpty(), "the wrong side won, or nobody did");
             test.assertTrue(seen[0] == won, won ? "they never got in" : "they got in though they lost");
-            test.assertTrue((down > 0) == (won && !fooled), down + " columns down");
-            test.assertTrue((gates > 0) == (won && !fooled && !way.equals("wall")), gates + " gate columns down");
-            test.assertTrue(seen[1] == way.equals("gift"), "horse: " + seen[1]);
-            test.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty(), "the horse is still there");
+            test.assertTrue((down > 0) == (won && !fooled && !way.equals("ladder")), down + " columns down");
+            test.assertTrue((gates > 0) == (won && way.equals("gate")), gates + " gate columns down");
+            test.assertTrue(seen[1] == (way.equals("gift") || n.has("engine")), "horse or engine: " + seen[1]);
+            test.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty(), "the horse or an engine is still there");
             test.assertTrue(!s.siege, "nobody may mend the wall");
             level.getEntitiesOfClass(SoldierMob.class, all).forEach(SoldierMob::discard);
             dev.clayfolk.test.Steps.leave(p);
@@ -263,5 +269,57 @@ public final class GateTests {
     @GameTest(maxTicks = 1400)
     public void falseFriendsAreLetIn(GameTestHelper test) {
         raid(test, 11_000, "guests", true, true);
+    }
+
+    private static final String ARMS = "\"arms\":[[25,25,25,25],[30,20,40,10]]";
+
+    @GameTest(maxTicks = 1400)
+    public void raidersClimbIn(GameTestHelper test) {
+        raid(test, 11_400, "ladder", true, false, "{\"engine\":\"ladder\"," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aLadderIsPushedOff(GameTestHelper test) {
+        raid(test, 11_800, "ladder", false, false, "{\"engine\":\"ladder\"," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aCatapultMakesAHole(GameTestHelper test) {
+        raid(test, 12_200, "catapult", true, false, "{\"engine\":\"catapult\"," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void aCatapultIsShotToPieces(GameTestHelper test) {
+        raid(test, 12_600, "catapult", false, false, "{\"engine\":\"catapult\",\"wrecked\":true," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void fusersMakeAHole(GameTestHelper test) {
+        raid(test, 13_000, "fuse", true, false, "{\"fusers\":6,\"through\":4," + ARMS + "}");
+    }
+
+    @GameTest(maxTicks = 1400)
+    public void fusersAreNotEnough(GameTestHelper test) {
+        raid(test, 13_400, "fuse", false, false, "{\"fusers\":6,\"through\":2," + ARMS + "}");
+    }
+
+    /** They hurt each other and giants, but no block, and fizzle in water. */
+    @GameTest(maxTicks = 100)
+    public void fusersHarmNoBlocks(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 13_800, 9600, 16);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 0, 2))) if (!p.equals(at)) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
+        WallTests.ready(test, at, 8, () -> {
+            Vec3 mid = Vec3.atBottomCenterOf(at);
+            SoldierMob friend = SoldierMob.send(level, mid, SoldierMob.Role.SCOUT, RIVAL, -2, false), foe = SoldierMob.send(level, mid, SoldierMob.Role.SCOUT, 1, -3, false);
+            SoldierMob.send(level, mid, SoldierMob.Role.FUSER, RIVAL, -2, false).blow(level);
+            test.assertTrue(friend.getHealth() == 4 && foe.getHealth() < 4, "it hurt " + friend.getHealth() + " and " + foe.getHealth());
+            test.assertTrue(BlockPos.betweenClosedStream(at.offset(-2, 0, -2), at.offset(2, 0, 2)).filter(p -> level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.GLASS)).count() == 24, "it broke glass");
+            friend.discard();
+            foe.discard();
+            level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+            SoldierMob wet = SoldierMob.send(level, mid, SoldierMob.Role.FUSER, RIVAL, -2, false);
+            test.succeedWhen(() -> test.assertTrue(wet.isRemoved(), "a wet fuse still burns"));
+        });
     }
 }

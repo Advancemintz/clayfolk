@@ -3,8 +3,8 @@
 //! and gives up if the war stops making sense. A great enough army does not
 //! have to fight: it stops outside and demands surrender.
 //!
-//! The fighting itself is in `war.rs`. What an army carries is its `Kit`, and
-//! anything else made for a war belongs there too.
+//! The fighting itself is in `war.rs`. What an army carries is in `arms.rs`.
+use super::arms::{Foe, Kit, edge};
 use super::*;
 
 /// Why a city goes to war.
@@ -34,30 +34,6 @@ pub enum Goal {
 }
 const GOALS: [Goal; 3] = [Goal::Deposit, Goal::Rule, Goal::Destroy];
 
-/// What an army takes along. `clay` must count all of it that is
-/// made of clay.
-#[derive(Clone, Default, Debug, Serialize, Deserialize)]
-pub struct Kit {
-    /// Pieces in arms and armour.
-    #[serde(default)]
-    pub arms: i64,
-    /// Animals are the one thing in here that is not made of clay.
-    #[serde(default)]
-    pub mounts: Vec<super::animals::Beast>,
-}
-
-impl Kit {
-    pub fn clay(&self) -> i64 {
-        self.arms
-    }
-    /// Leaves behind what the fallen carried. Returns the clay in it.
-    pub(super) fn thin(&mut self, left: i64, of: i64) -> i64 {
-        let before = self.clay();
-        self.arms = self.arms * left.clamp(0, of) / of.max(1);
-        before - self.clay()
-    }
-}
-
 /// A war being prepared.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Campaign {
@@ -71,6 +47,9 @@ pub struct Campaign {
     pub kit: Kit,
     /// What the scouts last made of the other side's strength.
     pub seen: i64,
+    /// And of how it fights.
+    #[serde(default)]
+    pub foe: Option<Foe>,
 }
 
 /// An army outside, waiting for an answer.
@@ -89,6 +68,8 @@ pub struct Demand {
 pub struct Report {
     pub of: u32,
     pub might: i64,
+    #[serde(default)]
+    pub foe: Foe,
     /// Clay to fight over. Empty once there is no longer any war to be had.
     pub dep: Option<u32>,
 }
@@ -105,7 +86,12 @@ impl City {
         self.away > 0 || self.campaign.is_some() || self.demand.is_some()
     }
 
-    fn party(&self, cfg: &Config) -> i64 {
+    /// Whether nobody is out on a raid.
+    pub(crate) fn at_home(&self) -> bool {
+        self.away == 0
+    }
+
+    pub(super) fn party(&self, cfg: &Config) -> i64 {
         self.pop * cfg.war.party_percent / 100
     }
     /// Pieces of clay for everyone's arms.
@@ -135,7 +121,7 @@ impl City {
     }
     fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
-        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them) / 100 * self.cavalry(cfg) / 100
+        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100
     }
     pub(super) fn defenders(&self, cfg: &Config) -> i64 {
         (self.pop * self.rallied(cfg) + 99) / 100
@@ -185,7 +171,7 @@ impl City {
     pub(crate) fn prepare(&mut self, cfg: &Config, target: u32, dep: u32, reason: Reason, goal: Goal, days: u64) {
         self.stand_down();
         let leaves = self.now + days * cfg.world.day_ticks;
-        self.campaign = Some(Campaign { target, dep, reason, goal, since: self.now, leaves, kit: Kit::default(), seen: 0 });
+        self.campaign = Some(Campaign { target, dep, reason, goal, since: self.now, leaves, kit: Kit::default(), seen: 0, foe: None });
         self.totals.campaigns += 1;
         if days > 0 {
             self.send(Msg::Scout { to: target });
@@ -196,7 +182,7 @@ impl City {
     /// Puts everything back in the store.
     pub(super) fn stand_down(&mut self) -> Option<Campaign> {
         let c = self.campaign.take()?;
-        self.stock += c.kit.clay();
+        self.unpack(&c.kit);
         Some(c)
     }
 
@@ -211,7 +197,7 @@ impl City {
     pub(super) fn scouted(&mut self, r: Report) {
         let Some(c) = self.campaign.as_mut().filter(|c| c.target == r.of) else { return };
         match r.dep {
-            Some(dep) => (c.dep, c.seen) = (dep, r.might),
+            Some(dep) => (c.dep, c.seen, c.foe) = (dep, r.might, Some(r.foe)),
             None => self.call_off_war(),
         }
     }
@@ -241,6 +227,7 @@ impl City {
             let add = ((wanted - war.kit.arms + left - 1) / left).min(spare).max(0);
             war.kit.arms += add;
             self.stock -= add;
+            self.equip(cfg, spare - add);
         }
         if self.now >= leaves && !busy {
             if self.might_away(cfg) * 100 >= seen * c.courage_percent {
@@ -259,9 +246,11 @@ impl City {
         // Those who clearly have the upper hand show it. Others rely on tricks.
         let mighty = war.goal != Goal::Destroy && war.seen > 0
             && self.might_away(cfg) * 100 >= war.seen * cfg.campaigns.show_percent;
-        let way = match self.choose_way(cfg, war.target) {
-            Way::Gift | Way::Guests if mighty => Way::Gate,
-            way => way,
+        let way = match (self.choose_way(cfg, war.target), self.armed_way(cfg, &war)) {
+            (Way::Guests, _) if !mighty && self.truce_with(war.target, self.now) => Way::Guests,
+            (_, Some(way)) => way,
+            (Way::Gift | Way::Guests, _) if mighty => Way::Gate,
+            (way, _) => way,
         };
         // Whoever comes openly after days of preparation is seen coming.
         let demand = war.leaves > war.since && !matches!(way, Way::Gift | Way::Guests);
@@ -275,7 +264,11 @@ impl City {
         let force = Force { soldiers: raid.party, golems: raid.golems };
         let (from, goal, party, might) = (raid.from, raid.goal, raid.party, force.units(cfg) * raid.attack / 100);
         self.demand = Some(Demand { from, goal, until, party, might });
-        self.news.push(News::Demand { city: self.id, from, goal, party, golems: force.golems.iter().map(|g| g.kind).collect(), until });
+        let kit = &raid.kit;
+        self.news.push(News::Demand {
+            city: self.id, from, goal, party, golems: force.golems.iter().map(|g| g.kind).collect(), until,
+            arms: kit.mix, garrison: self.garrison(cfg), fusers: kit.fusers, engine: kit.engine,
+        });
         self.at(until, Kind::Answer(Box::new(Raid { golems: force.golems, ..raid })));
     }
 
@@ -298,7 +291,7 @@ impl City {
             return self.defend(map, raid);
         }
         let force = Force { soldiers: raid.party, golems: raid.golems };
-        let might = force.units(cfg) * raid.attack / 100;
+        let might = force.units(cfg) * raid.attack * edge(cfg, &raid.kit.mix, &self.garrison(cfg)) / 10_000;
         let press = might * 100 / self.might_against(cfg, &force).max(1);
         let raid = Raid { golems: force.golems, ..raid };
         if press < cfg.campaigns.turn_percent {
@@ -408,7 +401,7 @@ impl City {
 
     pub(super) fn feed_campaign(&self, add: &mut impl FnMut(i64)) {
         if let Some(c) = &self.campaign {
-            for v in [c.target as i64, c.dep as i64, c.reason as i64, c.goal as i64, c.leaves as i64, c.kit.clay(), c.seen] {
+            for v in [c.target as i64, c.dep as i64, c.reason as i64, c.goal as i64, c.leaves as i64, c.kit.clay(), c.kit.fusers, c.seen] {
                 add(v);
             }
         }

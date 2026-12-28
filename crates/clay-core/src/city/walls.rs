@@ -181,9 +181,9 @@ impl City {
     }
 
     /// Defenders' skill behind the wall. It holds back soldiers, but golems
-    /// step over it.
-    pub(super) fn walled(&self, cfg: &Config, skill: i64, them: &Force) -> i64 {
-        skill + skill * self.wall.guard(&cfg.walls) * them.soldiers / (100 * them.units(cfg).max(1))
+    /// step over it. `left` is how much of it still stands in the way, in percent.
+    pub(super) fn walled(&self, cfg: &Config, skill: i64, them: &Force, left: i64) -> i64 {
+        skill + skill * self.wall.guard(&cfg.walls) * left / 100 * them.soldiers / (100 * them.units(cfg).max(1))
     }
 
     /// Attackers who win leave a hole.

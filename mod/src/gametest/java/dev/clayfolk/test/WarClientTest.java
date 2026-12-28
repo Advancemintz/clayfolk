@@ -138,15 +138,15 @@ public final class WarClientTest extends Play {
         return level.getEntitiesOfClass(SoldierMob.class, new AABB(home).inflate(70, 40, 70), which).size();
     }
 
-    /** Arrows, dropped things, fighters and chickens around the camp. Clay from the fallen is meant to be there, and so are weapons for a war of their own. */
+    /** Arrows, dropped things, fighters and chickens around the camp. Clay from the fallen is meant to be there. */
     private int litter(String when) {
-        boolean arming = city().campaign() != null;
         return server(p -> {
             int n = 0;
             Map<String, Integer> kinds = new HashMap<>();
             for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p && !(e instanceof Mob m && Clayfolk.cities().stabled(m)))) {
                 if (e instanceof ItemEntity i && i.getItem().is(net.minecraft.world.item.Items.CLAY_BALL)) continue;
-                if (e instanceof net.minecraft.world.entity.Display.ItemDisplay && arming) continue;
+                // The city's own pile of weapons grows while it gets ready for a war.
+                if (e instanceof net.minecraft.world.entity.Display.ItemDisplay) continue;
                 kinds.merge(e.getType().toShortString(), 1, Integer::sum);
                 n++;
             }

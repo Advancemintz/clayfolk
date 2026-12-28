@@ -1,8 +1,10 @@
 package dev.clayfolk.city;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.folk.SoldierMob.Role;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -39,6 +41,7 @@ final class Host {
     private final Vec3 gate, out;
     private final List<SoldierMob> army = new ArrayList<>(), guards = new ArrayList<>();
     private GolemMob big;
+    private Rig engine;
     private boolean wary;
     private long leaving, backed;
 
@@ -51,7 +54,7 @@ final class Host {
     }
 
     /** Null if there is nowhere for them to stand. */
-    static Host raise(Cities cities, Director director, Site s, CoreView.Demand d, int faction, Vec3 came, JsonArray golems) {
+    static Host raise(Cities cities, Director director, Site s, CoreView.Demand d, int faction, Vec3 came, JsonObject news) {
         ServerLevel level = cities.level();
         Vec3 hearth = Vec3.atBottomCenterOf(s.center), to = Siege.toward(level, s, came), gate = null;
         for (Ring ring : s.walls().reversed()) {
@@ -70,8 +73,11 @@ final class Host {
         if (gate == null) return null;
         Host h = new Host(cities, s, d.from(), gate, to);
         int ticks = (int) Math.clamp(d.until() - cities.view().now(), 0, 24_000) + 1800;
+        int[] mix = Troops.mix(news, "arms");
+        // They stand at the back.
+        int fusers = news.has("fusers") ? Math.min(2, news.get("fusers").getAsInt()) : 0;
         for (int i = 0, n = (int) Math.clamp(2 + d.party() / 4, 3, MOST); i < n; i++) {
-            SoldierMob m = director.fighter(h.post(i).add(to.scale(8)), faction, i, 8, Siege.RAIDERS, ticks);
+            SoldierMob m = director.fighter(h.post(i).add(to.scale(8)), faction, i > n - 1 - fusers ? Role.FUSER : Troops.role(mix, i), 8, Siege.RAIDERS, ticks);
             if (m == null) continue;
             m.holds = true;
             m.post = h.post(i);
@@ -85,9 +91,11 @@ final class Host {
             h.army.add(m);
         }
         if (h.army.isEmpty()) return null;
-        h.big = director.giant(h.spot(STAND + 5, 0), faction, golems, true, Siege.RAIDERS);
+        h.big = director.giant(h.spot(STAND + 5, 0), faction, news.has("golems") ? news.getAsJsonArray("golems") : new JsonArray(), true, Siege.RAIDERS);
+        String engine = CoreView.text(news.get("engine"));
+        if (engine != null) h.engine = engine.equals("ladder") ? Rig.ladder(level, h.spot(STAND + 0.5, -3), new Vec3(-to.z, 0, to.x), 1.8) : Rig.catapult(level, h.spot(STAND + 1, 3.2), to.reverse());
         for (int i = 0; i < GUARDS; i++) {
-            SoldierMob m = director.fighter(h.spot(-3.5 - i / 3, Siege.row(i)), s.faction, i, 8, s.city, ticks);
+            SoldierMob m = director.fighter(h.spot(-3.5 - i / 3, Siege.row(i)), s.faction, Troops.role(Troops.mix(news, "garrison"), i), 8, s.city, ticks);
             if (m == null) continue;
             m.holds = true;
             m.post = h.spot(-2.5 - i / 3 * 0.8, Siege.row(i));
@@ -122,6 +130,12 @@ final class Host {
 
     List<SoldierMob> guards() {
         return guards;
+    }
+
+    /** Whatever they brought is taken along, or left to a {@link Siege} that has its own. */
+    void park() {
+        if (engine != null) engine.gone();
+        engine = null;
     }
 
     GolemMob big() {
@@ -161,6 +175,10 @@ final class Host {
                 if (big.isAlive()) vanish(level, big);
                 big = null;
             }
+            if (engine != null) {
+                engine.move(Siege.onGround(level, engine.at.add(out.scale(0.06)), engine.at.y));
+                if (now - leaving > LEAVE || army.isEmpty()) park();
+            }
             return !army.isEmpty() || big != null;
         }
         if (now % 60 < 25 && now % 60 % 12 == 0) {
@@ -195,6 +213,7 @@ final class Host {
     }
 
     void end() {
+        park();
         army.forEach(SoldierMob::discard);
         guards.forEach(SoldierMob::discard);
         if (big != null) big.discard();

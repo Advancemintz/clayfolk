@@ -91,7 +91,7 @@ fn a_favorite_takes_fewer_tries_and_hurts_nobody() {
     // (tamed, given up, hurt) out of many tries, for cats.
     let tries = |brick: bool| {
         let (mut tamed, mut threw, mut hurt) = (0, 0, 0);
-        for seed in 1..=40 {
+        for seed in 1..=300 {
             let mut w = rivals(seed, |c| { nobody_tames(c); c.animals.tries = 1; });
             for city in 0..2 {
                 if (w.cities[city as usize].faction == 0) == brick {
@@ -109,6 +109,7 @@ fn a_favorite_takes_fewer_tries_and_hurts_nobody() {
         (tamed * 100 / (tamed + threw), hurt)
     };
     let (theirs, others) = (tries(true), tries(false));
+    println!("favorites {theirs:?}, others {others:?}");
     assert!(theirs.0 > others.0 + 10, "{theirs:?} {others:?}");
     assert_eq!(theirs.1, 0);
     assert!(others.1 > 0, "{others:?}");
