@@ -117,7 +117,7 @@ impl City {
     }
     /// How strong it is at home against soldiers.
     pub(crate) fn might_home(&self, cfg: &Config) -> i64 {
-        self.might_against(cfg, &Force { soldiers: 1, golems: Vec::new() })
+        self.might_against(cfg, &Force { soldiers: 1, ..Default::default() })
     }
     pub(crate) fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
@@ -261,7 +261,7 @@ impl City {
     /// time for someone to do something about it.
     pub(super) fn face(&mut self, cfg: &Config, raid: Raid) {
         let until = self.now + cfg.campaigns.demand_ticks;
-        let force = Force { soldiers: raid.party, golems: raid.golems };
+        let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let (from, goal, party, might) = (raid.from, raid.goal, raid.party, force.units(cfg) * raid.attack / 100);
         self.demand = Some(Demand { from, goal, until, party, might });
         let kit = &raid.kit;
@@ -290,7 +290,7 @@ impl City {
         if !self.standing() {
             return self.defend(map, raid);
         }
-        let force = Force { soldiers: raid.party, golems: raid.golems };
+        let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let might = force.units(cfg) * raid.attack * edge(cfg, &raid.kit.mix, &self.garrison(cfg)) / 10_000;
         let press = might * 100 / self.might_against(cfg, &force).max(1);
         let raid = Raid { golems: force.golems, ..raid };
@@ -305,7 +305,7 @@ impl City {
         if raid.goal != Goal::Destroy && self.rng.percent(chance) {
             self.news.push(News::Yielded { city: self.id, to: raid.from, goal: raid.goal, fought: false });
             let Raid { from, party, dep, golems, goal, kit, .. } = raid;
-            let force = Force { soldiers: party, golems };
+            let force = Force { soldiers: party, golems, ..Default::default() };
             return self.submit(map, from, force, dep, goal, kit, 0);
         }
         self.clash(map, raid, true);
@@ -326,7 +326,7 @@ impl City {
         self.stock -= gift;
         let kept = goal == Goal::Rule;
         let pieces = if kept { self.bow(to); 0 } else { self.hand_over(dep, to) };
-        let back = RaidBack { survivors: party.soldiers, golems: party.golems, loot: gift + dropped, dep, pieces, won: true, kept, kit, ..Default::default() };
+        let back = RaidBack { survivors: party.soldiers, golems: party.golems, hearts: party.hearts, loot: gift + dropped, dep, pieces, won: true, kept, kit, ..Default::default() };
         self.send_back(map, to, back);
         self.update_stage(cfg);
     }

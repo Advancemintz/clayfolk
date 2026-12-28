@@ -229,6 +229,7 @@ final class Director {
                     if (m != null) out.put(g.id(), m);
                 } else if (m != null && !m.isRemoved() && !m.justHurt()) {
                     m.setHealth(g.health()); // mended, or hurt in a raid
+                    m.setHeart(g.heart());
                 }
             }
         }
@@ -285,6 +286,7 @@ final class Director {
 
     private GolemMob named(GolemMob m, Site s, CoreView.Golem g) {
         m.golem = g.id();
+        m.setHeart(g.heart());
         m.remains = g.remains() / 64;
         CoreView.City c = cities.view().cities().get(s.city);
         if (m.kind() == GolemMob.Kind.AVATAR && c != null) {

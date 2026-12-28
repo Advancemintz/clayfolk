@@ -628,3 +628,10 @@ trust_each = 2      # for each bit of it, up to 20 bits
 trust_most = 25     # that hearsay is worth, for or against someone they never met
 calm_trust = 10     # with this much they do not hide at first sight
 warned_percent = 50 # as ready for peace, with a rival their friends warned them about
+
+# What beats in a golem: fire, echo and sea, in this order.
+[hearts]
+find_days = 40                    # for a city whose golem has none to come across one, on average
+most = 3                          # kept in store
+strength_percent = [20, 20, 5]    # more than its size says
+wet_percent = 30                  # weaker in the rain, unless its heart keeps it dry

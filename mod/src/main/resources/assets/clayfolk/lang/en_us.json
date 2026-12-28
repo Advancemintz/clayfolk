@@ -316,5 +316,6 @@
 	"ore.clayfolk.copper": "copper",
 	"ore.clayfolk.iron": "iron",
 	"tooltip.clayfolk.plain": "Craft it with a dye to stain its clay",
-	"tooltip.clayfolk.stained": "%s clay, with no city yet"
+	"tooltip.clayfolk.stained": "%s clay, with no city yet",
+	"message.clayfolk.heart": "%s keeps it for the heart of a golem"
 }

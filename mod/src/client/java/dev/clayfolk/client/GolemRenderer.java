@@ -2,17 +2,25 @@ package dev.clayfolk.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Heart;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 
 /** Draws the clay giants: a soldier's shape grown heavy, with cracks that spread as it is hurt. */
 final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.State, GolemRenderer.Model> {
     static final class State extends HumanoidRenderState {
         int faction, cracks;
+        Heart heart;
     }
 
     /** Small head, broad chest and long, thick arms. */
@@ -37,10 +45,24 @@ final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.St
         }
     }
 
+    /** Its heart, which can be seen in the dark. */
+    private static final class Glow extends RenderLayer<State, Model> {
+        Glow(RenderLayerParent<State, Model> parent) {
+            super(parent);
+        }
+
+        @Override
+        public void submit(PoseStack pose, SubmitNodeCollector out, int light, State state, float yaw, float pitch) {
+            if (state.heart == null || state.isInvisible) return;
+            out.order(1).submitModel(getParentModel(), state, pose, RenderTypes.entityTranslucentEmissive(ClaySkins.heart(state.heart)), LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        }
+    }
+
     private final float scale;
 
     GolemRenderer(EntityRendererProvider.Context context, GolemMob.Kind kind) {
         super(context, new Model(context.bakeLayer(SoldierRenderer.LAYER)), kind == GolemMob.Kind.BRUTE ? 0.35f : 0.9f);
+        addLayer(new Glow(this));
         scale = kind == GolemMob.Kind.BRUTE ? 0.55f : 1.6f;
     }
 
@@ -59,6 +81,7 @@ final class GolemRenderer extends HumanoidMobRenderer<GolemMob, GolemRenderer.St
         super.extractRenderState(mob, state, partial);
         state.faction = mob.getFaction();
         state.cracks = mob.cracks();
+        state.heart = mob.heart();
     }
 
     @Override

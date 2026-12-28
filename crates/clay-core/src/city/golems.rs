@@ -27,11 +27,13 @@ pub struct Golem {
     /// Busy with a player until this tick, so not free to go raiding.
     #[serde(default)]
     pub engaged: u64,
+    #[serde(default)]
+    pub heart: Option<Heart>,
 }
 
 impl Golem {
     fn new(cfg: &Config, id: u32, kind: usize) -> Self {
-        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0 }
+        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0, heart: None }
     }
     /// Clay left lying where it falls. The rest is lost.
     pub fn remains(&self) -> i64 {
@@ -54,9 +56,12 @@ pub struct Moulding {
 }
 
 /// One side of a battle.
+#[derive(Default)]
 pub(crate) struct Force {
     pub soldiers: i64,
     pub golems: Vec<Golem>,
+    /// Lying on the field, out of fallen golems.
+    pub hearts: Vec<Heart>,
 }
 
 impl Force {
@@ -82,7 +87,9 @@ impl Force {
             if at < units {
                 let (max, strength) = (cfg.golems.health[g.kind], cfg.golems.strength[g.kind]);
                 g.health -= (max + strength - 1) / strength;
-                return (false, (g.health <= 0).then(|| self.golems.remove(i)));
+                let dead = (g.health <= 0).then(|| self.golems.remove(i));
+                self.hearts.extend(dead.and_then(|g| g.heart));
+                return (false, dead);
             }
             at -= units;
         }

@@ -213,7 +213,7 @@ fn the_game_can_see_them() {
     w.act(Act::Mould { city: 0, kind: BRUTE });
     w.run_until(w.now + DAY);
     let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
-    assert_eq!(v["cities"][0]["golems"], serde_json::json!([[0, 0, 40, 40, 4 * BLOCK]]));
+    assert_eq!(v["cities"][0]["golems"], serde_json::json!([[0, 0, 40, 40, 4 * BLOCK, null]]));
     let news = v["news"].as_array().unwrap();
     assert!(news.contains(&serde_json::json!({"kind": "golem", "city": 0, "golem": 0})), "{news:?}");
 }
@@ -222,7 +222,7 @@ fn the_game_can_see_them() {
 #[test]
 fn the_balance_file_matches_the_defaults() {
     let mut old: toml::Table = toml::from_str(BALANCE).unwrap();
-    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors", "lone", "avatar"] {
+    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors", "lone", "avatar", "hearts"] {
         assert!(old.remove(section).is_some(), "no [{section}]");
     }
     let old = Config::parse(&toml::to_string(&old).unwrap()).unwrap();

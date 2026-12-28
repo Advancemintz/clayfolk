@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Heart;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,10 +70,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /**
      * What there is for an avatar: diamonds in store and how many it takes, whom it looks like ("" for nobody), and
-     * when shaping began and ends (0 if they are not at it).
+     * when shaping began and ends (0 if they are not at it). Also how many hearts wait for a golem.
      */
-    public record Gems(int have, int need, String like, long since, long until) {
-        public static final Gems NONE = new Gems(0, 8, "", 0, 0);
+    public record Gems(int have, int need, String like, long since, long until, int hearts) {
+        public static final Gems NONE = new Gems(0, 8, "", 0, 0, 0);
 
         public boolean shaping() {
             return until > 0;
@@ -95,7 +96,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     public record Treasure(Marvel kind, int have, int need) {}
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
-    public record Golem(int id, int kind, int health, int most, int remains) {}
+    public record Golem(int id, int kind, int health, int most, int remains, Heart heart) {}
 
     /**
      * {@code tier} is 0 for none. {@code most} is the pieces in a whole one, then come donations waiting. A great city has
@@ -236,7 +237,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Golem> golems = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("golems")) {
             JsonArray a = e.getAsJsonArray();
-            golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4)));
+            golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4), a.get(5).isJsonNull() ? null : Heart.of(a.get(5).getAsString())));
         }
         JsonArray w = o.getAsJsonArray("wall");
         JsonObject d = o.getAsJsonObject("status");
@@ -252,7 +253,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         JsonArray making = o.get("moulding").isJsonNull() ? null : o.getAsJsonArray("moulding");
         boolean avatar = making != null && i(making, 0) == GolemMob.Kind.AVATAR.ordinal();
         JsonElement like = o.get("likeness");
-        Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0);
+        Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0, o.getAsJsonArray("hearts").size());
         List<Wonder> wonders = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("wonders")) {
             JsonArray a = e.getAsJsonArray();

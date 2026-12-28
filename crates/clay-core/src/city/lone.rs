@@ -103,7 +103,7 @@ impl World {
     pub(crate) fn mark(&self, from: u32) -> Option<Mark> {
         let (a, cfg) = (&self.cities[from as usize], &self.map.cfg);
         let might = a.alone(cfg);
-        let them = Force { soldiers: 0, golems: a.avatar().copied().into_iter().collect() };
+        let them = Force { soldiers: 0, golems: a.avatar().copied().into_iter().collect(), ..Default::default() };
         self.cities.iter()
             .filter(|c| c.id != from && c.collapsed_at.is_none() && distance(a.pos, c.pos) <= cfg.lone.reach)
             .filter(|c| !a.friends_with(c) && !a.truce_with(c.id, self.now))
