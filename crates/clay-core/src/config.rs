@@ -355,7 +355,7 @@ impl Default for Diplomacy {
             worn_percent: 30,  // more ready when short of clay or just beaten
             ask_percent: 10,   // of that, the chance a day to send envoys
             wait_days: 6,      // between envoys to the same city
-            truce_days: 12,
+            truce_days: 9,
             renew_days: 4,     // before the end, they may ask again
             memory_days: 15,   // a quarrel is forgotten after this
             wary_days: 40,     // to trust someone who broke a truce

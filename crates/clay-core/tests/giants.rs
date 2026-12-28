@@ -104,8 +104,8 @@ fn camps_often_take_after_their_neighbors() {
             seen[c.faction] = true;
         }
     }
-    // A third of them, and one in sixteen of the rest by chance.
-    assert!((28..48).contains(&(kin * 100 / all)), "{kin} of {all}");
+    // A quarter of them, and one in sixteen of the rest by chance.
+    assert!((20..40).contains(&(kin * 100 / all)), "{kin} of {all}");
     assert_eq!(seen, [true; 16]);
 }
 

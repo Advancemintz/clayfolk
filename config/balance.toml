@@ -52,7 +52,7 @@ worn_percent = 30            # more ready when short of clay or just beaten
 ask_percent = 10             # of that, the chance a day to send envoys
 wait_days = 6                # between envoys to the same city
 talk_ticks = 600             # how long envoys stay
-truce_days = 12
+truce_days = 9
 renew_days = 4               # before the end, they may ask again
 memory_days = 15             # a quarrel is forgotten after this
 wary_days = 40               # to trust someone who broke a truce
@@ -126,7 +126,7 @@ bold_ratio = 2               # attack only cities up to this many times their si
 attack = 70
 founders = 4                 # needed to start a camp
 found_percent = 50
-kin_percent = 33             # new camps in the colour of the city nearest to them
+kin_percent = 25             # new camps in the colour of the city nearest to them
 
 [giants]                     # how cities treat players
 alarm_ticks = 400            # everyone hides this long at a first meeting
