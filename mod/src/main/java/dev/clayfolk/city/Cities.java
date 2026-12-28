@@ -1129,6 +1129,13 @@ public final class Cities {
         director.traded(player, mat.city());
     }
 
+    /** A player broke a block that may have been part of a street. */
+    public void dug(ServerLevel in, BlockPos pos) {
+        if (core == null || in != level) return;
+        for (Site s : sites()) for (Road r : s.streets) r.dug(pos);
+        save.setDirty();
+    }
+
     /** A block was broken, whole or in part. */
     public void broken(ServerPlayer player, BlockPos pos, boolean clay, TradeMatEntity mat) {
         if (core == null || player.level() != level) return;
@@ -1148,6 +1155,7 @@ public final class Cities {
             }
             return;
         }
+        dug(level, pos);
         Outposts.Camp post = Outposts.broken(save.outposts, pos);
         if (post != null) {
             deed(player, post.site.city, "break", 1);

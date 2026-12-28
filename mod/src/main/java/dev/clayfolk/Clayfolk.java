@@ -82,6 +82,7 @@ public final class Clayfolk implements ModInitializer {
             if (!(player instanceof ServerPlayer p)) return;
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
             boolean clay = state.is(Blocks.CLAY);
+            if (state.is(Blocks.LILY_PAD)) CITIES.dug(p.level(), pos);
             if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH)) CITIES.broken(p, pos, clay, mat);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

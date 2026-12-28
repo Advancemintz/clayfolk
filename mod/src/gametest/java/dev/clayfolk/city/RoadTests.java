@@ -84,6 +84,79 @@ public final class RoadTests {
         return s;
     }
 
+    private static void hole(ServerLevel level, BlockPos p) {
+        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+    }
+
+    private static Site reopened(Site s, boolean old) {
+        var saved = Site.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, s).getOrThrow();
+        if (old) for (var r : saved.getAsJsonObject().getAsJsonArray("streets")) test(r.getAsJsonObject().remove("dug") != null, "nothing kept count");
+        return Site.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, saved).getOrThrow();
+    }
+
+    private static void test(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+    }
+
+    /** Holes in streets are filled, unless a player dug them, and nothing else is touched. */
+    @GameTest(maxTicks = 100)
+    public void holesInStreetsAreFilled(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        for (int stage : new int[] {1, 2, 4}) {
+            BlockPos at = WallTests.country(test, 8000 + stage * 200, 6600, 40);
+            Site s = village(level, at);
+            Roads roads = new Roads(Clayfolk.cities());
+            lay(test, roads, s, 1);
+            if (stage > 1) lay(test, roads, s, stage);
+            Map<BlockPos, BlockState> whole = WallTests.snapshot(level, at, 30);
+            Map<BlockPos, PieceGrid> looks = new java.util.HashMap<>();
+            for (BlockPos p : roads(level, at, 30)) looks.put(p, ((MiniBlockEntity) level.getBlockEntity(p)).grid());
+            List<BlockPos> all = new ArrayList<>(looks.keySet());
+            all.sort(Comparator.comparingLong(BlockPos::asLong));
+            List<BlockPos> holes = new ArrayList<>(), dug = new ArrayList<>();
+            for (int i = 0; i < all.size(); i++) if (i % 5 == 0) (i % 10 == 0 ? holes : dug).add(all.get(i));
+            test.assertTrue(holes.size() > 4 && dug.size() > 4, "only " + holes.size() + " holes");
+            BlockPos built = holes.removeLast();
+            holes.forEach(p -> hole(level, p));
+            level.setBlock(built, Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+            for (BlockPos p : dug) {
+                hole(level, p);
+                s.streets.forEach(r -> r.dug(p));
+            }
+            // Also after the world has been closed.
+            Site again = reopened(s, false);
+            int turns = holes.size() * s.streets.size() * Roads.MEND + 200;
+            double slowest = 0;
+            for (int i = 0; i < turns; i++) {
+                long t = System.nanoTime();
+                roads.work(level, again, stage, clock++);
+                slowest = Math.max(slowest, (System.nanoTime() - t) / 1e6);
+            }
+            Clayfolk.LOG.info("Streets of stage {}: {} holes filled, slowest turn {} ms", stage, holes.size(), slowest);
+            for (BlockPos p : holes) {
+                test.assertTrue(road(level, p), "still a hole at " + p);
+                test.assertTrue(((MiniBlockEntity) level.getBlockEntity(p)).grid().count() * 2 >= looks.get(p).count(), "hardly mended at " + p);
+            }
+            for (BlockPos p : dug) test.assertTrue(level.getBlockState(p).isAir(), "laid again where a player dug it up at " + p);
+            test.assertTrue(level.getBlockState(built).is(Blocks.OAK_PLANKS), "a player's block is gone");
+            for (var e : whole.entrySet()) {
+                BlockPos p = e.getKey();
+                if (!p.equals(built) && !holes.contains(p) && !dug.contains(p)) test.assertTrue(level.getBlockState(p).equals(e.getValue()), e + " became " + level.getBlockState(p));
+            }
+
+            // In a world from before, any hole may be a player's. Later ones are not.
+            BlockPos before = holes.getFirst(), after = holes.getLast();
+            hole(level, before);
+            Site old = reopened(again, true);
+            for (int i = 0; i < turns; i++) roads.work(level, old, stage, clock++);
+            test.assertTrue(level.getBlockState(before).isAir(), "filled an old hole");
+            hole(level, after);
+            for (int i = 0; i < turns; i++) roads.work(level, old, stage, clock++);
+            test.assertTrue(level.getBlockState(before).isAir() && road(level, after), "does not tell old holes from new ones");
+        }
+        test.succeed();
+    }
+
     @GameTest(maxTicks = 100)
     public void streetsLeadToEveryDoor(GameTestHelper test) {
         ServerLevel level = test.getLevel();
@@ -120,6 +193,7 @@ public final class RoadTests {
         laid.removeIf(p -> ((MiniBlockEntity) level.getBlockEntity(p)).grid().count() < 8);
         BlockPos dug = laid.getFirst(), cut = laid.getLast();
         level.removeBlock(dug, false);
+        s.streets.forEach(r -> r.dug(dug)); // as the game tells them when a player breaks it
         MiniBlockEntity m = (MiniBlockEntity) level.getBlockEntity(cut);
         for (int i = 0; i < 16; i++) {
             if (m.grid().get(i % 4, 0, i / 4) == null) continue;
