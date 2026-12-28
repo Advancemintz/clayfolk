@@ -51,6 +51,8 @@ public final class SupplyClientTest implements FabricClientGameTest {
                 server.runOnServer(s -> Clayfolk.cities().skipTo(Clayfolk.cities().clock() + 6000));
                 game.waitTicks(20);
             }
+            server.runCommand("time set 1000"); // the next morning
+            game.waitTicks(20);
             for (int i = 0; server.computeOnServer(s -> next(city)) == null; i++) {
                 if (i > 60) throw new AssertionError("no caravan: " + describe(server));
                 if (i % 10 == 0) server.runCommand("execute as @p at @s run clayfolk outpost supply");
@@ -59,10 +61,9 @@ public final class SupplyClientTest implements FabricClientGameTest {
             }
             Trip t = server.computeOnServer(s -> next(city));
             if (t.about() != city || t.party().size() < 2) throw new AssertionError("a strange caravan " + t);
-            server.runCommand("time set 2000");
             watch(game, world, t, "supply-out", 0);
             watch(game, world, t, "supply-there", t.walk() + t.stay() / 2);
-            Trip home = watch(game, world, t, "supply-home", t.walk() + t.stay() + (long) (t.walk() * 0.4));
+            Trip home = watch(game, world, t, "supply-home", t.walk() + t.stay() + (long) (t.walk() * 0.1));
             if (home.load().good() != Cargo.Good.CLAY || home.load().count() == 0) throw new AssertionError("they bring home " + home.load());
             long hauled = home.load().count();
             server.runOnServer(s -> Clayfolk.cities().skipTo(t.left() + 2 * t.walk() + t.stay() + 100));
@@ -106,6 +107,7 @@ public final class SupplyClientTest implements FabricClientGameTest {
         }
         game.waitTicks(100); // for the way to be found
         Trip then = server.computeOnServer(s -> now(t));
+        if (then == null) throw new AssertionError(name + ": lost sight of " + t + " " + describe(server));
         Scene.Pose p = server.computeOnServer(s -> now(t).pose(0, Clayfolk.cities().clock() + 60));
         BlockPos at = server.computeOnServer(s -> s.overworld().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(p.x(), 0, p.z())));
         Vec3 way = t.b().subtract(t.a()).normalize();
