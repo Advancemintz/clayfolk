@@ -19,6 +19,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 
 /** Plays the real game: builds, chisels, saves, reloads and takes pictures. */
 public final class MiniClientTest implements FabricClientGameTest {
@@ -91,12 +92,20 @@ public final class MiniClientTest implements FabricClientGameTest {
         world.getServer().runCommand("gamemode survival @a");
         world.getServer().runCommand("tp @a " + (stand.getX() + 0.5) + " " + stand.getY() + " " + (stand.getZ() + 0.5) + " 0 2");
         game.waitTicks(20);
+        game.getInput().pressKey(o -> o.keyHotbarSlots[5]);
+        game.waitTicks(3);
+        check(outline(game).equals(grid(game, target).shape().bounds()), "with a block in hand the outline shows " + outline(game));
+        game.takeScreenshot("outline-all");
         game.getInput().pressKey(o -> o.keyHotbarSlots[0]);
-        game.waitTicks(2);
+        game.waitTicks(3);
+        AABB one = outline(game);
+        check(Math.abs(one.getXsize() - 0.25) + Math.abs(one.getYsize() - 0.25) + Math.abs(one.getZsize() - 0.25) < 1e-6, "with the chisel the outline shows " + one);
+        game.takeScreenshot("outline-one");
         game.getInput().pressKey(o -> o.keyAttack);
         game.waitTicks(10);
         int left = grid(world, target).count();
         check(left == 47, "one swing of the chisel should leave 47 pieces, not " + left);
+        check(grid(world, target).get((int) (one.minX * 4), (int) (one.minY * 4), (int) (one.minZ * 4)) == null, "it took another piece than the outline showed");
         check(grid(game, target).count() == 47, "the client did not see the chisel");
         game.getInput().holdKeyFor(o -> o.keyAttack, 10);
         game.waitTicks(10);
@@ -113,6 +122,15 @@ public final class MiniClientTest implements FabricClientGameTest {
         game.getInput().lookAt(70, 12);
         game.waitTicks(5);
         game.takeScreenshot("materials");
+    }
+
+    /** What is really about to be drawn around the block aimed at, inside that block. */
+    private static AABB outline(ClientGameTestContext game) {
+        return game.computeOnClient(mc -> {
+            var state = mc.gameRenderer.gameRenderState().levelRenderState.blockOutlineRenderState;
+            if (state == null) throw new AssertionError("no outline");
+            return state.shape().bounds();
+        });
     }
 
     /** A row of tinted, see-through and layered materials in every shape. */

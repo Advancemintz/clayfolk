@@ -10,9 +10,13 @@ import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -43,8 +47,13 @@ public final class Road {
             Codec.LONG_STREAM.fieldOf("way").forGetter(r -> r.way.stream().mapToLong(BlockPos::asLong)),
             Codec.INT.fieldOf("tier").forGetter(r -> r.tier),
             Codec.INT.fieldOf("old").forGetter(r -> r.old),
-            Codec.INT.fieldOf("done").forGetter(r -> r.done)).apply(i, (from, way, tier, old, done) ->
-                    new Road(from, way.mapToObj(BlockPos::of).toList(), tier, old, done)));
+            Codec.INT.fieldOf("done").forGetter(r -> r.done),
+            Codec.LONG.listOf().optionalFieldOf("dug").forGetter(r -> r.asked ? Optional.of(List.copyOf(r.dug)) : Optional.empty())).apply(i, (from, way, tier, old, done, dug) -> {
+                Road r = new Road(from, way.mapToObj(BlockPos::of).toList(), tier, old, done);
+                dug.ifPresent(r.dug::addAll);
+                r.asked = dug.isPresent();
+                return r;
+            }));
 
     /** What it was made for, such as a door. */
     final BlockPos from;
@@ -53,6 +62,10 @@ public final class Road {
     public int tier;
     /** What it was before, and how many blocks have been changed since: -1 once all have, so that nobody has to count again. */
     private int old, done;
+    /** Where a player dug it up, so they do not want it there. */
+    private final Set<Long> dug = new HashSet<>();
+    /** False for one from before anybody kept count of that. Any hole in it may be a player's. */
+    private boolean asked = true;
     private List<Spot> spots;
     private double[][] line;
 
@@ -95,7 +108,7 @@ public final class Road {
     /** Lays the next block. False if it has to wait: a player is standing there, or it is not loaded. */
     boolean lay(ServerLevel level, Faction folk, boolean noisy) {
         Spot s = spots().get(done);
-        if (!lay(level, folk, s, noisy)) return false;
+        if (!lay(level, folk, s, noisy, false)) return false;
         if (++done >= spots().size()) {
             done = -1;
             spots = null;
@@ -104,7 +117,55 @@ public final class Road {
         return true;
     }
 
-    private boolean lay(ServerLevel level, Faction folk, Spot s, boolean noisy) {
+    /** A player broke a block here. */
+    void dug(BlockPos p) {
+        if (by(p)) dug.add(Wall.key(p.getX(), p.getZ()));
+    }
+
+    /** Fills one hole that no player made, and says where. {@code taken} is where other things stand. */
+    BlockPos mend(ServerLevel level, Faction folk, Predicate<BlockPos> taken) {
+        if (!finished() || way.isEmpty()) return null;
+        if (!asked && !spots().stream().allMatch(s -> Ground.loaded(level, s.x, s.z))) return null;
+        BlockPos filled = null;
+        for (Spot s : spots()) {
+            if (dug.contains(Wall.key(s.x, s.z)) || !Ground.loaded(level, s.x, s.z)) continue;
+            int y = Ground.way(level, s.x, s.z);
+            if (y == Ground.NONE) continue;
+            BlockPos p = new BlockPos(s.x, y, s.z);
+            if (!level.getBlockState(p).canBeReplaced() || taken.test(p)) continue;
+            if (!asked) {
+                dug.add(Wall.key(s.x, s.z));
+                continue;
+            }
+            lay(level, folk, s, true, true);
+            BlockState now = level.getBlockState(p);
+            if (!is(now) && !now.is(Blocks.LILY_PAD)) continue; // nothing was meant to be there, or someone stands in it
+            filled = p;
+            break;
+        }
+        asked = true;
+        rest();
+        return filled;
+    }
+
+    /** Where another one filled a hole, this one shows too if it goes there. */
+    void join(ServerLevel level, Faction folk, BlockPos p) {
+        if (!finished() || !by(p)) return;
+        for (Spot s : spots()) if (s.x == p.getX() && s.z == p.getZ()) lay(level, folk, s, false, true);
+        rest();
+    }
+
+    /** Forgets long lists that are not needed for a while. */
+    private void rest() {
+        spots = null;
+        line = null;
+    }
+
+    private boolean by(BlockPos p) {
+        return way.stream().anyMatch(w -> Math.abs(w.getX() - p.getX()) < 4 && Math.abs(w.getZ() - p.getZ()) < 4 && Math.abs(w.getY() - p.getY()) < 4);
+    }
+
+    private boolean lay(ServerLevel level, Faction folk, Spot s, boolean noisy, boolean again) {
         // Steps look at the blocks on each side.
         for (int[] d : SIDES) if (!Ground.loaded(level, s.x + d[0], s.z + d[1])) return false;
         int y = Ground.way(level, s.x, s.z);
@@ -118,14 +179,14 @@ public final class Road {
             if (pad && there.isAir()) level.setBlock(p, Blocks.LILY_PAD.defaultBlockState(), Block.UPDATE_ALL);
             return true;
         }
-        if (wet && old == TRAIL && pad) {
+        if (wet && old == TRAIL && pad && !again) {
             // The pads they put down make way for a bridge. If one is gone, somebody took it.
             if (!there.is(Blocks.LILY_PAD) && !road) return true;
             if (!road) there = Blocks.AIR.defaultBlockState();
         }
         if (!road && (!there.isAir() && !there.canBeReplaced() || !there.getFluidState().isEmpty())) return true;
         // Somebody took this bit away, so they do not want it.
-        if (!road && old > (wet ? TRAIL : 0) && !PieceGrid.of(pieces(level, folk, old, s, y)).isEmpty()) return true;
+        if (!road && !again && old > (wet ? TRAIL : 0) && !PieceGrid.of(pieces(level, folk, old, s, y)).isEmpty()) return true;
         Piece[] next = pieces(level, folk, tier, s, y);
         if (road && level.getBlockEntity(p) instanceof MiniBlockEntity m) {
             // Where two meet, the better one shows.

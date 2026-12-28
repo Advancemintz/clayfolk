@@ -67,6 +67,8 @@ pub struct Kit {
     pub mix: Mix,
     pub fusers: i64,
     pub engine: Option<Engine>,
+    /// Animals are the one thing in here that is not made of clay.
+    pub mounts: Vec<super::animals::Beast>,
 }
 
 impl Kit {
