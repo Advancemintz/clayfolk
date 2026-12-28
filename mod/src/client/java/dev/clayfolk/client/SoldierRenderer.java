@@ -1,15 +1,14 @@
 package dev.clayfolk.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.clayfolk.city.Faction;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.mini.MiniContent;
-import java.util.Locale;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
@@ -26,25 +25,25 @@ import net.minecraft.world.item.Items;
 final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRenderer.State, SoldierRenderer.Model> {
     static final ModelLayerLocation LAYER = new ModelLayerLocation(MiniContent.id("soldier"), "main");
     private static final float SCALE = 0.25f;
-    private static final Identifier STRAY = texture("stray");
-    private static final Identifier[] TEXTURES = java.util.Arrays.stream(Faction.values()).map(f -> texture(f.name().toLowerCase(Locale.ROOT))).toArray(Identifier[]::new);
 
     static final class State extends HumanoidRenderState {
-        int faction;
+        int faction, look;
         final ItemStackRenderState bubble = new ItemStackRenderState();
     }
 
-    /** The usual shape with a bigger head and shorter limbs. */
+    /** The shape of a player, and nothing over the clay. */
     static final class Model extends HumanoidModel<State> {
         Model(ModelPart root) {
-            super(root);
+            super(bare(root));
         }
+    }
 
-        @Override
-        public void setupAnim(State state) {
-            super.setupAnim(state);
-            head.xScale = head.yScale = head.zScale = 1.3f;
+    /** Hides what players have as a second layer, which takes as long to draw as the first. */
+    static ModelPart bare(ModelPart root) {
+        for (String[] p : new String[][] {{"head", "hat"}, {"body", "jacket"}, {"left_arm", "left_sleeve"}, {"right_arm", "right_sleeve"}, {"left_leg", "left_pants"}, {"right_leg", "right_pants"}}) {
+            root.getChild(p[0]).getChild(p[1]).visible = false;
         }
+        return root;
     }
 
     SoldierRenderer(EntityRendererProvider.Context context) {
@@ -52,11 +51,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
     }
 
     static LayerDefinition layer() {
-        return LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0), 64, 64);
-    }
-
-    private static Identifier texture(String name) {
-        return MiniContent.id("textures/entity/soldier/" + name + ".png");
+        return LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64);
     }
 
     @Override
@@ -66,13 +61,15 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
 
     @Override
     public Identifier getTextureLocation(State state) {
-        return state.faction < 0 ? STRAY : TEXTURES[state.faction % TEXTURES.length];
+        return ClaySkins.person(state.faction, state.look);
     }
 
     @Override
     public void extractRenderState(SoldierMob mob, State state, float partial) {
         super.extractRenderState(mob, state, partial);
         state.faction = mob.getFaction();
+        // Someone with a name always looks the same, also in your hand.
+        state.look = mob.getCustomName() == null ? mob.getId() : mob.getCustomName().getString().hashCode();
         itemModelResolver.updateForNonLiving(state.bubble, mob.getBubble(), ItemDisplayContext.GUI, mob);
     }
 

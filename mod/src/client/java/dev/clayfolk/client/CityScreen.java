@@ -1,6 +1,7 @@
 package dev.clayfolk.client;
 
 import dev.clayfolk.city.Faction;
+import dev.clayfolk.city.Stain;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.net.Packets;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -33,7 +34,7 @@ final class CityScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g) {
         super.extractBackground(g);
-        int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2, color = 0xFF000000 | Faction.of(card.faction()).color;
+        int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2, color = 0xFF000000 | Stain.color(card.faction());
         g.fill(x - 3, y - 3, x + WIDTH + 3, y + HEIGHT + 3, 0xFF2A211D);
         g.fill(x - 2, y - 2, x + WIDTH + 2, y + HEIGHT + 2, color);
         g.fill(x, y, x + WIDTH, y + HEIGHT, 0xFFE9DCC6);
@@ -44,7 +45,7 @@ final class CityScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
         int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2;
-        boolean pale = Faction.of(card.faction()) == Faction.PORCELAIN;
+        boolean pale = Stain.pale(card.faction());
         g.text(font, title, x + 8, y + 8, pale ? INK : 0xFFFFFFFF, !pale);
         Component kind = Component.translatable("screen.clayfolk.kind", Faction.of(card.faction()).title, Component.translatable("stage.clayfolk." + card.stage()));
         g.text(font, kind, x + WIDTH - 8 - font.width(kind), y + 8, pale ? INK : 0xFFFFFFFF, !pale);

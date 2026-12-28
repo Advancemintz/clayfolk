@@ -71,7 +71,9 @@ public final class GolemTests {
         test.runAfterDelay(50, () -> {
             test.assertTrue(m.isRemoved(), "still there");
             // It does not break up into smaller ones. Only clay is left.
-            test.assertTrue(around(test, LivingEntity.class).isEmpty(), "something came out of it: " + around(test, LivingEntity.class));
+            // Those who were there before it died, 35 ticks ago, are only passing by from another test.
+            List<LivingEntity> out = around(test, LivingEntity.class).stream().filter(e -> e.tickCount <= 40).toList();
+            test.assertTrue(out.isEmpty(), "something came out of it: " + out);
             int clay = around(test, ItemEntity.class).stream().filter(i -> i.getItem().is(Items.CLAY)).mapToInt(i -> i.getItem().getCount()).sum();
             test.assertTrue(clay == 20, "left " + clay + " blocks of clay");
             test.succeed();

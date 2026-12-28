@@ -10,112 +10,15 @@ B={'head':(0,0,8,8,8),'hat':(32,0,8,8,8),'body':(16,16,8,12,4),'arm':(40,16,4,12
 def faces(n):
     u,v,w,h,d=B[n]
     return {'top':(u+d,v,w,d),'bottom':(u+d+w,v,w,d),'right':(u,v+d,d,h),'front':(u+d,v+d,w,h),'left':(u+d+w,v+d,d,h),'back':(u+2*d+w,v+d,w,h)}
-LOOK={ # clay, cloth, trim
- 'brick':(0xB9614A,0x7E3527,0xD9CDBF),'terracotta':(0xD58A5B,0xE0B050,0x3E8E8A),
- 'mud':(0x8A6B50,0x55663A,0x3D2E22),'porcelain':(0xEEF1F4,0x3E66A8,0xD8B24A),'stray':(0xA4ACBA,0xA4ACBA,0x8C94A3)}
-for name,(clay,cloth,trim) in LOOK.items():
-    rnd=random.Random(name); clay,cloth,trim=map(hx,(clay,cloth,trim))
-    im=Image.new('RGBA',(64,64)); px=im.load()
-    def paint(part,face,fn):
-        x0,y0,w,h=faces(part)[face]
-        for y in range(h):
-            for x in range(w):
-                c=fn(x,y,w,h)
-                if c: px[x0+x,y0+y]=c+(255,)
-    def skin(x,y,w,h): return sh(clay,rnd.uniform(.93,1.05)*(1.04-.12*y/h))
-    for p in ('head','body','arm','leg'):
-        for f in faces(p): paint(p,f,skin)
-    # face: two big dark eyes with a glint, and a small mouth
-    x0,y0,_,_=faces('head')['front']
-    dark=(38,30,34) if name!='porcelain' else (30,48,92)
-    for ex in(1,5):
-        for dx in(0,1):
-            for dy in(3,4): px[x0+ex+dx,y0+dy]=dark+(255,)
-        px[x0+ex+(0 if ex==1 else 1),y0+3]=(250,250,250,255)
-    px[x0+3,y0+6]=px[x0+4,y0+6]=sh(clay,.62)+(255,)
-    if name=='stray':
-        for _ in range(26):  # thumb marks
-            f=rnd.choice(['front','back','left','right']); p=rnd.choice(['body','arm','leg'])
-            a,b,w,h=faces(p)[f]; px[a+rnd.randrange(w),b+rnd.randrange(h)]=sh(clay,.8)+(255,)
-    else:
-        def tunic(x,y,w,h):
-            if y==7: return sh(trim,1)
-            if y<10:
-                if name=='brick': return sh(cloth,.75) if y%3==2 or (x+(y//3)*2)%4==3 else sh(cloth,rnd.uniform(1.0,1.2))
-                if name=='terracotta': return trim if y in(2,4) and (x+y//2)%2 else sh(cloth,rnd.uniform(.94,1.05))
-                if name=='mud': return sh(cloth,rnd.uniform(.7,1.15)) if y<8 or rnd.random()<.6 else None
-                if name=='porcelain': return cloth if (abs(x%4-1.5)+abs(y%4-1.5))<1.6 else sh(clay,1.03)
-        for f in('front','back','left','right'): paint('body',f,tunic)
-        paint('body','top',lambda x,y,w,h:cloth)
-        for f in('front','back','left','right'):
-            paint('arm',f,lambda x,y,w,h:sh(cloth,1.05) if y<3 else trim if y==3 else None)
-            paint('leg',f,lambda x,y,w,h:sh(cloth,.7) if y>9 else None)
-        paint('leg','bottom',lambda x,y,w,h:sh(cloth,.6))
-        # headgear on the hat layer
-        if name=='brick':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,.8) if y==2 else sh(cloth,1.15) if y<2 else None)
-            paint('hat','top',lambda x,y,w,h:sh(cloth,1.25 if (x+y)%4 else .85))
-        if name=='terracotta':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:(trim if x%2 else cloth) if y==1 else None)
-            paint('hat','back',lambda x,y,w,h:cloth if y in(2,3,4,5) and x in(3,4) else (trim if x%2 else cloth) if y==1 else None)
-        if name=='mud':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.3)) if y<rnd.choice([1,2,3]) else None)
-            paint('hat','top',lambda x,y,w,h:sh(cloth,rnd.uniform(.8,1.4)))
-        if name=='porcelain':
-            for f in('front','back','left','right'): paint('hat',f,lambda x,y,w,h:trim if y==2 else cloth if y==1 and x%2 else None)
-    im.save(R+f'textures/entity/soldier/{name}.png'); im.save(R+f'textures/item/soldier_{name}.png')
-# clay giants: rougher clay, painted bands, and cracks that spread in three steps
-os.makedirs(R+'textures/entity/golem',exist_ok=True)
-for name,(clay,cloth,trim) in LOOK.items():
-    if name=='stray': continue
-    rnd=random.Random(name+' golem'); clay,cloth,trim=map(hx,(clay,cloth,trim))
-    im=Image.new('RGBA',(64,64)); px=im.load()
-    for p in ('head','body','arm','leg'):
-        for f,(x0,y0,w,h) in faces(p).items():
-            for y in range(h):
-                for x in range(w):
-                    c=sh(clay,rnd.uniform(.82,1.04)*(1.02-.16*y/h))
-                    if f not in('top','bottom'):
-                        if p=='body' and y in(4,7): c=sh(trim,rnd.uniform(.9,1.05))
-                        if p=='body' and y in(5,6): c=trim if (x+y)%3==0 else sh(cloth,rnd.uniform(.9,1.05))
-                        if p=='arm' and y in(3,8): c=sh(cloth,rnd.uniform(.9,1.05))
-                        if p=='arm' and y>9 or p=='leg' and y>9: c=sh(clay,rnd.uniform(.6,.75))
-                    px[x0+x,y0+y]=c+(255,)
-    x0,y0,_,_=faces('head')['front']
-    for x in range(1,7): px[x0+x,y0+2]=sh(clay,.6)+(255,) # heavy brow
-    for ex in(1,2,5,6): px[x0+ex,y0+3]=(255,214,110,255); px[x0+ex,y0+4]=(226,140,52,255)
-    for x in(2,3,4,5): px[x0+x,y0+6]=sh(clay,.5)+(255,)
-    for level in range(3):
-        if level:
-            for p,n in(('head',2),('body',4),('arm',3),('leg',2)):
-                for f in('front','back','left','right'):
-                    a,b,w,h=faces(p)[f]
-                    for _ in range(n*level//2+(rnd.random()<.5)):
-                        x,y=rnd.randrange(w),rnd.randrange(h)
-                        for _ in range(3+3*level):
-                            px[a+x,b+y]=sh(clay,.34)+(255,)
-                            if rnd.random()<.65: y=min(h-1,y+1)
-                            else: x=max(0,min(w-1,x+rnd.choice((-1,1))))
-        im.save(R+f'textures/entity/golem/{name}_{level}.png')
-# the figure held in the hand, using the same skins. 1 skin pixel = 0.4 of a model unit
-U=0.4
-def el(part,x,y,z,grow=0,scale=1):
-    _,_,w,h,d=B[part]; s=U*scale
-    fr=[8+x*U-grow, y*U-grow, 8+z*U-grow]; to=[fr[0]+w*s+2*grow, fr[1]+h*s+2*grow, fr[2]+d*s+2*grow]
-    m={'up':'top','down':'bottom','west':'right','south':'front','east':'left','north':'back'}; f={}
-    for mc,k in m.items():
-        a,b,fw,fh=faces(part)[k]; f[mc]={'uv':[a/4,b/4,(a+fw)/4,(b+fh)/4],'texture':'#skin'}
-    return {'from':[round(v,3) for v in fr],'to':[round(v,3) for v in to],'faces':f}
-els=[el('leg',-4,0,-2),el('leg',0,0,-2),el('body',-4,12,-2),el('arm',-8,12,-2),el('arm',4,12,-2),el('head',-5.2,24,-5.2,0,1.3),el('hat',-5.2,24,-5.2,.2,1.3)]
+# the figure held in the hand is drawn by the game itself (PersonItem.java), with skins it makes from the clay texture
 disp={'gui':{'rotation':[20,-30,0],'translation':[0,-1,0],'scale':[1.05]*3},'ground':{'translation':[0,2,0],'scale':[.55]*3},
  'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1]*3},'head':{'translation':[0,14,0],'scale':[1]*3},
  'thirdperson_righthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},'thirdperson_lefthand':{'rotation':[70,0,0],'translation':[0,2,1],'scale':[.55]*3},
  'firstperson_righthand':{'rotation':[0,150,0],'translation':[0,3,0],'scale':[.62]*3},'firstperson_lefthand':{'rotation':[0,-150,0],'translation':[0,3,0],'scale':[.62]*3}}
 def w(p,o): open(R+p,'w').write(json.dumps(o,indent='\t')+'\n')
-w('models/item/companion.json',{'gui_light':'front','textures':{'particle':'#skin'},'elements':els,'display':disp})
-for n in LOOK: w(f'models/item/companion_{n}.json',{'parent':'clayfolk:item/companion','textures':{'skin':f'clayfolk:item/soldier_{n}'}})
+w('models/item/companion.json',{'gui_light':'front','textures':{'particle':'minecraft:block/clay'},'display':disp})
 mod=lambda m:{'type':'minecraft:model','model':'clayfolk:item/'+m}
-w('items/companion.json',{'model':{'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,'cases':[{'when':n,'model':mod('companion_'+n)} for n in LOOK if n!='stray'],'fallback':mod('companion_stray')}})
+w('items/companion.json',{'model':{'type':'minecraft:special','base':'clayfolk:item/companion','model':{'type':'clayfolk:person'}}})
 w('items/leaf_hat.json',{'model':mod('leaf_hat')})
 def box(a,b,t,**k):
     return {'from':a,'to':b,'faces':{f:{'texture':'#'+t,'uv':[0,0,8,8] if t in('leaf','stem') else [4,4,12,12]} for f in('up','down','north','south','east','west')},**k}

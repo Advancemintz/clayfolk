@@ -130,4 +130,20 @@ public final class FolkTests {
         m.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(), 100);
         test.succeedWhen(() -> test.assertTrue(c.isRemoved() && !m.isAlive(), "the chicken stayed"));
     }
+
+    /** Old worlds keep their four factions, and every dye has one. */
+    @GameTest
+    public void everyFactionHasItsDye(GameTestHelper test) {
+        var dyes = dev.clayfolk.city.Stain.DYES;
+        test.assertTrue(java.util.Set.copyOf(dyes).size() == net.minecraft.world.item.DyeColor.VALUES.size(), "not every dye once: " + dyes);
+        test.assertTrue(dyes.subList(0, 4).equals(java.util.List.of(net.minecraft.world.item.DyeColor.RED, net.minecraft.world.item.DyeColor.ORANGE,
+                net.minecraft.world.item.DyeColor.BROWN, net.minecraft.world.item.DyeColor.WHITE)), "the first four changed: " + dyes);
+        for (int a = -1; a < dyes.size(); a++) for (int b = a + 1; b < dyes.size(); b++) {
+            int x = dev.clayfolk.city.Stain.color(a), y = dev.clayfolk.city.Stain.color(b), far = 0;
+            for (int shift = 0; shift < 24; shift += 8) far += Math.abs((x >> shift & 255) - (y >> shift & 255));
+            test.assertTrue(far > 40, a + " and " + b + " look alike");
+        }
+        test.assertTrue(dev.clayfolk.city.Stain.dye(-1) == null && dev.clayfolk.city.Stain.pale(3) && !dev.clayfolk.city.Stain.pale(0), "strays or white are wrong");
+        test.succeed();
+    }
 }

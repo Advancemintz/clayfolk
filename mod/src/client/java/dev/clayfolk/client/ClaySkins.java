@@ -2,12 +2,11 @@ package dev.clayfolk.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.clayfolk.Clayfolk;
-import dev.clayfolk.city.Faction;
+import dev.clayfolk.city.Stain;
 import dev.clayfolk.mini.MiniContent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,17 +17,137 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.PlayerSkin;
 
-/** Makes players' skins over in clay. */
+/**
+ * Makes the skins of all clay people from Minecraft's own clay texture, or that of a resource pack, and the
+ * dye of their faction. Avatars like a player get that player's skin made over in the same clay.
+ */
 public final class ClaySkins {
     private static final int SIZE = 64;
-    /** The clay of each faction, as in their soldiers. */
-    private static final int[] CLAY = {0xB9614A, 0xD58A5B, 0x8A6B50, 0xEEF1F4};
+    /** How many different ones there are of each colour. No two hands press clay the same way. */
+    public static final int LOOKS = 4;
+    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/block/clay.png");
+    private static final int CLAY = 16;
+    /** Where the parts of a body are on a skin: x, y, width, height, depth. */
+    private static final int[] HEAD = {0, 0, 8, 8, 8};
+    private static final int[][] LIMBS = {{16, 16, 8, 12, 4}, {40, 16, 4, 12, 4}, {32, 48, 4, 12, 4}, {0, 16, 4, 12, 4}, {16, 48, 4, 12, 4}};
     /** Pictures of skins that came from the internet. The game itself keeps them only on the graphics card. */
     private static final Map<Identifier, int[]> DOWNLOADED = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerSkin> SEEN = new HashMap<>();
     private static final Map<String, Identifier> MADE = new HashMap<>();
 
+    /** How light each spot of the clay texture is, 1 on average. Null until it is needed. */
+    private static float[] grain;
+    private static int made;
+
     private ClaySkins() {}
+
+    /** Another resource pack may have other clay. */
+    static void reload() {
+        grain = null;
+        MADE.values().forEach(Minecraft.getInstance().getTextureManager()::release);
+        MADE.clear();
+    }
+
+    /** The texture for someone small. */
+    static Identifier person(int faction, int look) {
+        int f = Math.max(-1, faction), l = Math.floorMod(look, LOOKS);
+        return MADE.computeIfAbsent("person_" + f + "_" + l, k -> upload(body(f, l, false), f, 0));
+    }
+
+    static Identifier giant(int faction, int cracks) {
+        return MADE.computeIfAbsent("giant_" + faction + "_" + cracks, k -> upload(body(faction, 0, true), faction, cracks));
+    }
+
+    /** A whole skin of clay, with a face pressed into it and the thumb marks of whoever made it. */
+    public static int[] body(int faction, int look, boolean giant) {
+        int color = Stain.color(faction);
+        float[] light = new float[SIZE * SIZE];
+        RandomSource random = RandomSource.create(look * 31L + (giant ? 7 : 1));
+        shape(light, HEAD);
+        for (int[] limb : LIMBS) shape(light, limb);
+        for (int[] limb : LIMBS) for (int side = 0; side < 4; side++) for (int n = 0; n < (giant ? 3 : 2); n++) if (random.nextInt(5) < 3) thumb(light, limb, side, random, giant);
+        // Not on the face, which is side 1.
+        for (int side : new int[] {0, 2, 3}) thumb(light, HEAD, side, random, giant);
+        face(light, random, giant);
+        int[] out = new int[SIZE * SIZE];
+        for (int i = 0; i < out.length; i++) if (light[i] > 0) out[i] = 0xFF000000 | shade(color >> 16 & 255, light[i]) << 16 | shade(color >> 8 & 255, light[i]) << 8 | shade(color & 255, light[i]);
+        return out;
+    }
+
+    private static int shade(int c, double light) {
+        return (int) Math.clamp(c * light, 0, 255);
+    }
+
+    /** Covers a part in clay, a little darker towards the bottom. */
+    private static void shape(float[] light, int[] part) {
+        int u = part[0], v = part[1], w = part[2], h = part[3], d = part[4];
+        for (int x = 0; x < 2 * w; x++) for (int y = 0; y < d; y++) light[(v + y) * SIZE + u + d + x] = grain(u + x, v + y) * (x < w ? 1.04f : 0.85f);
+        for (int x = 0; x < 2 * (w + d); x++) {
+            // Rounded off at the corners, so that arms and legs stand out.
+            int in = x % (w + d) < d ? x % (w + d) : x % (w + d) - d, wide = x % (w + d) < d ? d : w;
+            float edge = in == 0 || in == wide - 1 ? 0.88f : 1.02f;
+            for (int y = 0; y < h; y++) light[(v + d + y) * SIZE + u + x] = grain(u + x, v + d + y) * edge * (1.03f - 0.11f * y / h);
+        }
+    }
+
+    /** One dent: dark where its upper edge throws a shadow, and light on the lower one. Sides go right, front, left, back. */
+    private static void thumb(float[] light, int[] part, int side, RandomSource random, boolean deep) {
+        int w = part[2], h = part[3], d = part[4], wide = side % 2 == 0 ? d : w;
+        int left = part[0] + new int[] {0, d, d + w, 2 * d + w}[side], top = part[1] + d;
+        int x = random.nextInt(wide - 1), y = 1 + random.nextInt(h - 4);
+        for (int dx = 0; dx < 2; dx++) {
+            light[(top + y) * SIZE + left + x + dx] *= deep ? 0.76f : 0.83f;
+            light[(top + y + 1) * SIZE + left + x + dx] *= deep ? 0.86f : 0.91f;
+            light[(top + y + 2) * SIZE + left + x + dx] *= 1.09f;
+        }
+    }
+
+    /** Two dents for eyes and one for a mouth. */
+    private static void face(float[] light, RandomSource random, boolean giant) {
+        int x = HEAD[0] + HEAD[4], y = HEAD[1] + HEAD[4], mouth = 2 + random.nextInt(3);
+        for (int eye : new int[] {1, 5}) for (int dx = 0; dx < 2; dx++) {
+            light[(y + 3) * SIZE + x + eye + dx] = 0.24f;
+            light[(y + 4) * SIZE + x + eye + dx] = 0.38f;
+            light[(y + 5) * SIZE + x + eye + dx] *= 1.13f;
+        }
+        for (int dx = 0; dx < (giant ? 4 : 2); dx++) light[(y + 6) * SIZE + x + (giant ? 2 : mouth) + dx] = 0.5f;
+        // A heavy brow.
+        if (giant) for (int dx = 1; dx < 7; dx++) light[(y + 2) * SIZE + x + dx] *= 0.7f;
+    }
+
+    private static float grain(int x, int y) {
+        if (grain == null) grain = readGrain();
+        return grain[Math.floorMod(y, CLAY) * CLAY + Math.floorMod(x, CLAY)];
+    }
+
+    private static float[] readGrain() {
+        float[] out = new float[CLAY * CLAY];
+        java.util.Arrays.fill(out, 1);
+        var resource = Minecraft.getInstance().getResourceManager().getResource(TEXTURE);
+        if (resource.isEmpty()) return out;
+        try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+            // Packs may have finer textures, and moving ones with the pictures below each other.
+            int size = Math.min(image.getWidth(), image.getHeight());
+            float sum = 0;
+            for (int i = 0; i < out.length; i++) {
+                int x0 = i % CLAY * size / CLAY, y0 = i / CLAY * size / CLAY, step = Math.max(1, size / CLAY);
+                float light = 0;
+                for (int x = 0; x < step; x++) for (int y = 0; y < step; y++) light += light(image.getPixel(x0 + x, y0 + y));
+                sum += out[i] = light / (step * step);
+            }
+            // Seen from further away than a block, so the pattern is made a little stronger.
+            float mean = Math.max(0.01f, sum / out.length);
+            for (int i = 0; i < out.length; i++) out[i] = Math.clamp(1 + (out[i] / mean - 1) * 1.5f, 0.6f, 1.4f);
+        } catch (IOException e) {
+            Clayfolk.LOG.warn("Could not read the clay texture", e);
+            java.util.Arrays.fill(out, 1);
+        }
+        return out;
+    }
+
+    private static float light(int pixel) {
+        return (0.3f * (pixel >> 16 & 255) + 0.59f * (pixel >> 8 & 255) + 0.11f * (pixel & 255)) / 255;
+    }
 
     /** Called for every skin the game downloads. */
     public static void downloaded(Identifier texture, NativeImage image) {
@@ -49,41 +168,33 @@ public final class ClaySkins {
         return SEEN.getOrDefault(player, otherwise);
     }
 
-    /** The texture for an avatar like this skin, or like one of its makers if that is null. */
+    /** The texture for an avatar like this skin, or like nobody if that is null. */
     static Identifier get(Identifier skin, int faction, int cracks) {
-        int f = Math.floorMod(faction, Faction.values().length);
-        return MADE.computeIfAbsent(f + "_" + cracks + "_" + skin, k -> make(skin, f, cracks));
+        return MADE.computeIfAbsent("avatar_" + faction + "_" + cracks + "_" + skin, k -> make(skin, faction, cracks));
     }
 
     private static Identifier make(Identifier skin, int faction, int cracks) {
         int[] from = skin == null ? null : read(skin);
-        boolean own = from == null;
-        if (own) {
-            from = read(MiniContent.id("textures/entity/golem/" + Faction.values()[faction].name().toLowerCase(Locale.ROOT) + "_" + cracks + ".png"));
-            if (from == null) from = new int[SIZE * SIZE];
-            // Drawn for a simpler shape, with one arm and one leg for both sides.
-            copy(from, 40, 16, 32, 48);
-            copy(from, 0, 16, 16, 48);
-        }
-        Identifier id = MiniContent.id("avatar/" + MADE.size());
+        if (from == null) return upload(body(faction, 0, false), faction, cracks);
+        for (int i = 0; i < from.length; i++) from[i] = clay(from[i], Stain.color(faction), grain(i % SIZE, i / SIZE));
+        return upload(from, faction, cracks);
+    }
+
+    private static Identifier upload(int[] pixels, int faction, int cracks) {
+        Identifier id = MiniContent.id("clay/" + made++);
         try (NativeImage image = new NativeImage(SIZE, SIZE, true)) {
-            for (int i = 0; i < from.length; i++) image.setPixel(i % SIZE, i / SIZE, own ? from[i] : clay(from[i], CLAY[faction], i));
-            if (!own) crack(image, cracks, CLAY[faction]);
+            for (int i = 0; i < pixels.length; i++) image.setPixel(i % SIZE, i / SIZE, pixels[i]);
+            crack(image, cracks, Stain.color(faction));
             var texture = TextureResources.from2dImage(id::toString, image);
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         }
         return id;
     }
 
-    private static void copy(int[] p, int fromX, int fromY, int toX, int toY) {
-        for (int y = 0; y < 16; y++) System.arraycopy(p, (fromY + y) * SIZE + fromX, p, (toY + y) * SIZE + toX, 16);
-    }
-
     /** The light and dark of the skin, and a hint of its colour, in clay. */
-    private static int clay(int pixel, int clay, int seed) {
+    private static int clay(int pixel, int clay, float grain) {
         int r = pixel >> 16 & 255, g = pixel >> 8 & 255, b = pixel & 255;
-        double light = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
-        double shade = (0.42 + 0.75 * Math.sqrt(light)) * (0.95 + (seed * 0x9E3779B1 >>> 24) / 2550.0);
+        double shade = (0.42 + 0.75 * Math.sqrt(light(pixel))) * grain;
         return pixel & 0xFF000000 | mix(clay >> 16 & 255, shade, r) << 16 | mix(clay >> 8 & 255, shade, g) << 8 | mix(clay & 255, shade, b);
     }
 
