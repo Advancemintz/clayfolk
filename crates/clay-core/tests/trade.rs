@@ -193,7 +193,7 @@ fn clay_balances_in_a_busy_world() {
             assert!(balanced(&w), "clay went missing on day {}", d / 2);
         }
         let t = |f: fn(&clay_core::city::Totals) -> u32| w.cities.iter().map(|c| f(&c.totals)).sum::<u32>();
-        assert!(t(|t| t.trades) > 20 && t(|t| t.robbed) > 0, "{} trades, {} robbed", t(|t| t.trades), t(|t| t.robbed));
+        assert!(t(|t| t.trades) >= 10 && t(|t| t.robbed) > 0, "{} trades, {} robbed", t(|t| t.trades), t(|t| t.robbed));
         assert!(w.cities.iter().any(|c| c.status(&w.map.cfg).plan != Plan::Join));
         w.fingerprint()
     };

@@ -156,7 +156,7 @@ impl TradeCfg {
 }
 
 /// Whether two cities would let each other's caravans in.
-fn partners(a: &City, b: &City, now: u64) -> bool {
+pub(super) fn partners(a: &City, b: &City, now: u64) -> bool {
     a.id != b.id && b.collapsed_at.is_none() && !b.marching && b.pop > 0
         && (a.faction == b.faction || a.truce_with(b.id, now) && b.truce_with(a.id, now))
 }
@@ -310,8 +310,8 @@ impl City {
     }
 
     /// Some leave their work and set out together, those at rest first.
-    fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
-        let busy = [Job::Dead, Job::Envoy, Job::Trade, Job::Rob];
+    pub(super) fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
+        let busy = [Job::Dead, Job::Envoy, Job::Trade, Job::Rob, Job::Run];
         let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !busy.contains(&self.soldiers.job[i])).collect();
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(n);
@@ -326,13 +326,13 @@ impl City {
 
     /// They are busy until then. After the events of the walk itself, so that
     /// they still belong to it when it ends.
-    fn walk_home(&mut self, w: &Walk) {
+    pub(super) fn walk_home(&mut self, w: &Walk) {
         for &(i, _) in &w.party {
             self.wake(i as usize, w.home_at());
         }
     }
 
-    fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
+    pub(super) fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
         w.party.iter().copied().filter(|&(i, g)| self.has(i, g) && self.soldiers.job[i as usize] == job).collect()
     }
 

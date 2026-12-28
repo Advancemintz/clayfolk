@@ -47,6 +47,7 @@ impl City {
         }
         self.consider_truce(cfg);
         self.trade_day(cfg);
+        self.post_day(cfg);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.
@@ -114,6 +115,7 @@ impl City {
         self.bound_for = None;
         self.mission = None;
         self.close_trade();
+        self.post = Post::default();
         self.stage = 0;
         self.districts = 0;
         self.release_all();
@@ -316,6 +318,7 @@ impl City {
         }
         self.call_off();
         self.recall();
+        self.call_runner();
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept

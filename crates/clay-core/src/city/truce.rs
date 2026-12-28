@@ -83,6 +83,43 @@ impl City {
         self.dealing(with).quarrel = now;
     }
 
+    /// The rival they last fell out with, if they are not at peace now.
+    pub(super) fn last_quarrel(&self) -> Option<u32> {
+        self.dealings.iter().filter(|t| t.quarrel > 0 && t.until <= self.now).max_by_key(|t| (t.quarrel, t.with)).map(|t| t.with)
+    }
+
+    pub(super) fn has_dealings(&self, with: u32) -> bool {
+        self.dealings.iter().any(|t| t.with == with)
+    }
+
+    /// Whoever they would like a truce with, as long as no envoys are on their way.
+    pub(super) fn wants_peace(&self, cfg: &Config) -> Option<u32> {
+        let soon = self.now + cfg.diplomacy.renew_days * cfg.world.day_ticks;
+        self.dealings.iter().filter(|t| t.wary_until <= self.now && t.until <= soon && self.mission.is_none())
+            .max_by_key(|t| (t.quarrel, t.with)).map(|t| t.with)
+    }
+
+    /// A friend has fallen out with them. That is worth remembering for a while.
+    pub(super) fn hear_of(&mut self, with: u32) {
+        if !self.has_dealings(with) {
+            self.quarrel(with);
+        }
+    }
+
+    /// The answer to that truce was lost, unless there has been a newer one.
+    pub(super) fn forget_truce(&mut self, with: u32, until: u64) {
+        if self.truces(self.now).any(|d| d.with == with && d.until == until) {
+            self.lapsed(with, 0);
+        }
+    }
+
+    /// Whether they agree to stop fighting. `sure` is how far they believe it, in percent.
+    pub(super) fn takes_peace(&mut self, cfg: &Config, from: u32, sure: i64) -> bool {
+        // Nobody talks while their own raiders are out.
+        let believed = self.dealing(from).wary_until <= self.now;
+        self.away == 0 && believed && self.rng.percent(self.willing(cfg) * sure / 100)
+    }
+
     /// How ready they are to talk, in percent.
     fn willing(&self, cfg: &Config) -> i64 {
         let worn = matches!(self.plan, Plan::Recover | Plan::Gather | Plan::Join);
@@ -191,9 +228,8 @@ impl City {
         if self.collapsed_at.is_some() || self.pop == 0 {
             return;
         }
-        let (now, believed) = (self.now, self.dealing(from).wary_until <= self.now);
-        // Nobody talks while their own raiders are out.
-        if self.away == 0 && believed && self.rng.percent(self.willing(cfg)) {
+        let now = self.now;
+        if self.takes_peace(cfg, from, 100) {
             let until = now + walk + cfg.diplomacy.truce_days * cfg.world.day_ticks;
             self.agree(from, until);
             self.send_at(now, from, Kind::Truce { with: self.id, until });
