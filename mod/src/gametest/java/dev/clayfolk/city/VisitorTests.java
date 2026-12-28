@@ -137,6 +137,43 @@ public final class VisitorTests {
         });
     }
 
+    @GameTest(maxTicks = 200)
+    public void anotherWorldMakesYouBig(GameTestHelper test) {
+        ServerPlayer p = Steps.survivor(test);
+        ServerLevel nether = test.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        drink(p, 2000);
+        test.runAfterDelay(5, () -> {
+            test.assertTrue(Shrinking.small(p), "not small");
+            p.teleportTo(nether, 0.5, 200, 0.5, java.util.Set.of(), 0, 0, true);
+        });
+        test.runAfterDelay(60, () -> {
+            test.assertTrue(p.level() == nether && !p.hasEffect(Shrinking.EFFECT) && !Shrinking.small(p) && near(p.getScale(), 1), "in " + p.level().dimension() + ", scale " + p.getScale());
+            Steps.leave(p);
+            test.succeed();
+        });
+    }
+
+    /** Being small is no way to hide from an avatar. */
+    @GameTest(maxTicks = 600)
+    public void anAvatarStillFindsThem(GameTestHelper test) {
+        ServerPlayer p = Steps.survivor(test);
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        for (BlockPos b : BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(7, 1, 7))) test.setBlock(b, Blocks.STONE);
+        Vec3 at = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 2, 1))), there = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(6, 2, 6)));
+        p.teleportTo(at.x, at.y, at.z);
+        drink(p, 5000);
+        dev.clayfolk.folk.GolemMob[] m = {null};
+        test.runAfterDelay(5, () -> {
+            m[0] = dev.clayfolk.folk.GolemMob.send(test.getLevel(), there, dev.clayfolk.folk.GolemMob.Kind.AVATAR, 1, -7, 100, 100);
+            m[0].fight(List.of(p), 500);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(m[0] != null && Shrinking.small(p) && p.getHealth() < p.getMaxHealth(), "not hit yet, " + (m[0] == null ? "" : m[0].distanceTo(p) + " away"));
+            m[0].discard();
+            Steps.leave(p);
+        });
+    }
+
     /** From outside the door to the middle of the floor, as small as a soldier. */
     @GameTest
     public void theirDoorsAreWideEnough(GameTestHelper test) {
