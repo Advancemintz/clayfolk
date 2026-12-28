@@ -16,6 +16,7 @@ mod jobs;
 pub mod letters;
 pub mod mine;
 pub mod outpost;
+pub mod rumors;
 pub mod siege;
 pub mod status;
 pub mod supply;
@@ -149,6 +150,8 @@ pub enum Kind {
     Fought { beside: u32, by: Option<u32>, fallen: i64 },
     /// Scouts of a stronger city have been seen.
     Threat(tribute::Threat),
+    /// Someone from that city tells them what they have heard.
+    Rumor { by: u32, rumor: Box<rumors::Rumor> },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -464,6 +467,9 @@ pub struct Totals {
     pub offers: u32,
     #[serde(default)]
     pub bought_off: u32,
+    /// Heard from others, and new.
+    #[serde(default)]
+    pub rumors: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -594,6 +600,8 @@ pub struct City {
     #[serde(default)]
     trade: Trading,
     #[serde(default)]
+    rumors: rumors::Rumors,
+    #[serde(default)]
     post: Post,
     #[serde(default)]
     stable: Stable,
@@ -631,7 +639,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -770,6 +778,7 @@ impl City {
                 Kind::Robbed(r) => self.robbed(&map.cfg, *r),
                 Kind::Write { to, pos, topic } => self.run_out(&map.cfg, to, pos, topic),
                 Kind::Runner { left } => self.runner_due(left),
+                Kind::Rumor { by, rumor } => self.hear(&map.cfg, by, *rumor),
                 Kind::Letter(l) => self.read(&map.cfg, l, None, false),
                 Kind::Broken => self.broken(&map.cfg),
                 Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
@@ -964,6 +973,7 @@ impl City {
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.feed_rumors(add);
         self.feed_stable(add);
         self.feed_tools(add);
         self.feed_watch(add);

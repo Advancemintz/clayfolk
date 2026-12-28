@@ -56,6 +56,10 @@ pub enum News {
     Runner { city: u32, to: u32 },
     /// A player is to carry this letter for the city.
     Entrusted { city: u32, player: String, letter: Letter },
+    /// Heard from `by` what a player is like. `level` is how tall the story is, from 1 to 3.
+    Rumor { city: u32, by: u32, player: String, tale: crate::city::rumors::Tale, level: i64 },
+    /// Met a player for the first time, and had heard of them.
+    Known { city: u32, player: String, tale: crate::city::rumors::Tale, level: i64 },
     /// This city has read a letter. `player` brought it, or a runner if empty.
     Letter { city: u32, player: Option<String>, opened: bool, letter: Letter },
     /// A player brought a letter that nobody waits for any more.

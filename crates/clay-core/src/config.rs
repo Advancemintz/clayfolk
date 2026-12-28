@@ -21,6 +21,7 @@ section!(Config {
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
     #[serde(default)] living: Living,
+    #[serde(default)] rumors: Rumors,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -115,6 +116,28 @@ impl Default for Campaigns {
             tribute_days: 5,
             tribute_percent: 50,      // of what those who answer to another can spare
             tribute_ticks: 2400,      // on the road
+        }
+    }
+}
+
+// What cities hear about players and rivals. This section may be left out of the file too.
+section!(Rumors {
+    hops: u32, most: usize, forget_days: u64, grow_percent: i64, twist_percent: i64,
+    trust_each: i64, trust_most: i64, calm_trust: i64, warned_percent: i64,
+});
+
+impl Default for Rumors {
+    fn default() -> Self {
+        Rumors {
+            hops: 4,            // from city to city, before nobody passes it on
+            most: 8,            // that a city remembers
+            forget_days: 12,
+            grow_percent: 40,   // each time it is told
+            twist_percent: 10,  // to get it the wrong way round, if they were not there themselves
+            trust_each: 2,      // for each bit of it, up to 20 bits
+            trust_most: 25,     // that hearsay is worth, for or against someone they never met
+            calm_trust: 10,     // with this much they do not hide at first sight
+            warned_percent: 50, // as ready for peace, with a rival their friends warned them about
         }
     }
 }
@@ -694,6 +717,7 @@ impl Config {
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
+            ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),

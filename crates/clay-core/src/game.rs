@@ -301,7 +301,7 @@ impl World {
                             && distance(o.pos, pos) <= map.cfg.giants.news_range
                             && o.relations.iter().any(|r| r.player == player);
                         if told {
-                            o.judge(&map.cfg, now, &player, if deed == Deed::Kill { Deed::Punch } else { Deed::Gift }, 1);
+                            o.make_of(&map.cfg, now, &player, if deed == Deed::Kill { Deed::Punch } else { Deed::Gift }, 1);
                         }
                     }
                 }

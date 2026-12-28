@@ -239,6 +239,7 @@ impl City {
         let load = std::mem::replace(&mut t.trip.load, Load::NONE);
         if load.n > 0 {
             self.send_at(self.now, t.trip.to, Kind::Aided { from: self.id, load });
+            self.gossip(t.trip.to);
         }
         if t.stay > 0 {
             let people = t.trip.party.len() as i64;

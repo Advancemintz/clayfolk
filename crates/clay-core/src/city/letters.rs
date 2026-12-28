@@ -96,7 +96,7 @@ fn about(world: &crate::World, a: &City, b: &City) -> Option<Topic> {
     }
     let with = a.last_quarrel()?;
     let rival = &world.cities[with as usize];
-    (rival.collapsed_at.is_none() && !rival.friends_with(b) && !b.has_dealings(with)).then_some(Topic::Rival { with })
+    (rival.collapsed_at.is_none() && !rival.friends_with(b) && !b.has_dealings(with) && !b.warned_of(with)).then_some(Topic::Rival { with })
 }
 
 /// For trying things out: something to write to them, whether or not it is news.
@@ -168,6 +168,7 @@ impl City {
             return;
         }
         self.send_at(self.now, r.letter.to, Kind::Letter(r.letter));
+        self.gossip(r.letter.to);
         r.told = true;
         self.post.runner = Some(r);
     }
@@ -237,7 +238,7 @@ impl City {
                     self.learn(dep);
                 }
             }
-            Topic::Rival { with } if with != self.id => self.hear_of(with),
+            Topic::Rival { with } if with != self.id => self.warn(cfg, l.from, with),
             Topic::Rival { .. } => {}
             Topic::Peace => {
                 let sure = if opened { cfg.letters.opened_percent } else { 100 };

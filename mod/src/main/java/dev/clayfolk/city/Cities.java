@@ -793,6 +793,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
+        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s)) return;
         if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -920,7 +921,7 @@ public final class Cities {
     }
 
     /** What a city is called, whether or not it has a place in the world. */
-    private String name(int city) {
+    String name(int city) {
         return Faction.of(view.all().get(city).faction()).cityName(city);
     }
 
