@@ -71,7 +71,7 @@ impl City {
 
     pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        let Campaign { target: owner, dep, goal, kit, .. } = war;
+        let Campaign { target: owner, dep, goal, mut kit, .. } = war;
         if self.away > 0 {
             self.stock += kit.clay();
             return; // one raid at a time
@@ -94,7 +94,8 @@ impl City {
         self.totals.raids_sent += 1;
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
-        let attack = self.attack(cfg, kit.arms, party);
+        kit.mounts = self.saddle(cfg, party);
+        let attack = self.attack(cfg, kit.arms, party) * animals::mounted(cfg, kit.mounts.iter(), party) / 100;
         self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit })));
     }
 
@@ -135,9 +136,15 @@ impl City {
         self.quarrel(from);
         let fooled = self.fooled(cfg, way, friends);
         let start = party.soldiers;
+        let climbed = if fooled { 100 } else { animals::over_the_wall(cfg, &kit.mounts, start, self.wall.guard(&cfg.walls)) };
+        let (attack, people) = (attack * climbed / 100, self.pop);
+        if !kit.mounts.is_empty() {
+            self.news.push(News::Riding { city: self.id, animals: kit.mounts.iter().map(|b| b.kind).collect() });
+        }
         let terms = (offered && goal != Goal::Destroy).then_some(goal);
         let (party, mut dropped, end) = self.battle(cfg, Some(from), party, attack, way, fooled, terms);
         dropped += kit.thin(party.soldiers, start);
+        let sly = self.after_fight(cfg, from, &mut kit.mounts, (party.soldiers, start), (self.pop, people), end == End::Lost);
         let mut back = RaidBack { survivors: party.soldiers, dep, won: end == End::Lost, kept: goal == Goal::Rule, kit, ..Default::default() };
         match end {
             End::Yielded => return self.submit(map, from, party, dep, goal, back.kit, dropped),
@@ -151,7 +158,7 @@ impl City {
                 if goal == Goal::Destroy {
                     back.more = self.hand_over_rest(from);
                 }
-                back.loot = dropped + if goal == Goal::Destroy {
+                back.loot = dropped + sly + if goal == Goal::Destroy {
                     self.sack(cfg, &party, from)
                 } else {
                     let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
@@ -192,6 +199,7 @@ impl City {
         }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
+        self.unsaddle(&map.cfg, raid.kit.mounts.clone());
         self.stock += raid.loot + raid.kit.clay();
         if raid.won {
             self.totals.raids_won += 1;
@@ -215,7 +223,7 @@ impl City {
     /// With `terms`, it can still give in to what the attackers want.
     #[allow(clippy::too_many_arguments)]
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64, way: Way, fooled: bool, mut terms: Option<Goal>) -> (Force, i64, End) {
-        let skill = self.trained(cfg, cfg.factions[self.faction].defense);
+        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * self.cavalry(cfg) / 100;
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them) };
         // On the march nobody is ready to fight, big or small.
         let mut us = Force { soldiers: 0, golems: Vec::new() };

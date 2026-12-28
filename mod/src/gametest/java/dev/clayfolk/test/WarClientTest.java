@@ -1,6 +1,7 @@
 package dev.clayfolk.test;
 
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.city.CoreView;
 import dev.clayfolk.city.Site;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.HashMap;
@@ -10,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -137,13 +138,15 @@ public final class WarClientTest extends Play {
         return level.getEntitiesOfClass(SoldierMob.class, new AABB(home).inflate(70, 40, 70), which).size();
     }
 
-    /** Arrows, dropped things, fighters and chickens around the camp. Clay from the fallen is meant to be there. */
+    /** Arrows, dropped things, fighters and chickens around the camp. Clay from the fallen is meant to be there, and so are weapons for a war of their own. */
     private int litter(String when) {
+        boolean arming = city().campaign() != null;
         return server(p -> {
             int n = 0;
             Map<String, Integer> kinds = new HashMap<>();
-            for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p)) {
+            for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p && !(e instanceof Mob m && Clayfolk.cities().stabled(m)))) {
                 if (e instanceof ItemEntity i && i.getItem().is(net.minecraft.world.item.Items.CLAY_BALL)) continue;
+                if (e instanceof net.minecraft.world.entity.Display.ItemDisplay && arming) continue;
                 kinds.merge(e.getType().toShortString(), 1, Integer::sum);
                 n++;
             }
@@ -156,7 +159,8 @@ public final class WarClientTest extends Play {
         run("gamemode creative @a");
         tp(home.getX() + 0.5, home.getY(), home.getZ() + 14.5, 180, 10);
         waitFor(1300, () -> server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER)) == 0, "it was quiet");
-        int before = everyone();
+        countBirths();
+        int before = everyone(), bornBefore = born;
         attempt("kill");
         game.waitTicks(60);
         int out = server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER));
@@ -171,9 +175,23 @@ public final class WarClientTest extends Play {
         game.waitTicks(60);
         waitFor(1500, () -> server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.WARRIOR || m.role == SoldierMob.Role.ARCHER)) == 0, "the fighters went home");
         game.waitTicks(40);
-        int after = everyone();
-        Clayfolk.LOG.info("Audit unload: {} people before, {} with {} out fighting, {} after leaving and coming back", before, during, out, after);
-        check(Math.abs(after - before) <= 2, before + " people became " + after);
+        int after = everyone(), children = born - bornBefore;
+        Clayfolk.LOG.info("Audit unload: {} people before, {} with {} out fighting, {} after leaving and coming back, {} of them born meanwhile", before, during, out, after, children);
+        check(Math.abs(after - children - before) <= 2, before + " people became " + after + ", and only " + children + " were born");
+    }
+
+    private volatile int born;
+    private CoreView counted;
+
+    /** Counts those the city makes from now on. A growing one makes several in the time a fight takes. */
+    private void countBirths() {
+        int id = city().id();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            CoreView now = Clayfolk.cities().seen();
+            if (now == counted) return;
+            counted = now;
+            for (var n : now.news()) if (n.get("kind").getAsString().equals("born") && n.get("city").getAsInt() == id) born++;
+        });
     }
 
     /** In the simulation and in the world together. */
@@ -191,13 +209,13 @@ public final class WarClientTest extends Play {
         check(city().stage() >= 2, "the city never became a village again: " + city().people() + " people");
         run("time set 2000"); // back to morning, for them too
         run("tp @a " + (home.getX() + 0.5) + " " + (home.getY() + 12) + " " + (home.getZ() + 14.5) + " 180 30");
-        waitFor(600, () -> guards() == 1 && chickens() == 1, "a guard rode out");
+        waitFor(600, () -> guards() == 1 && mounts() == 1, "a guard rode out");
         for (int i = 0; i < 4; i++) {
             tp(home.getX() + 900, 40, home.getZ() + 900, 0, 0);
             game.waitTicks(100);
             tp(home.getX() + 0.5, home.getY() + 12, home.getZ() + 14.5, 180, 30);
             game.waitTicks(200);
-            Clayfolk.LOG.info("Audit visit {}: {} guards, {} chickens, their clock {}, day time {}, {}", i, guards(), chickens(), cities(c -> Math.floorMod(c.clock(), 24_000L)),
+            Clayfolk.LOG.info("Audit visit {}: {} guards, {} mounts, their clock {}, day time {}, {}", i, guards(), mounts(), cities(c -> Math.floorMod(c.clock(), 24_000L)),
                     server(p -> p.level().getDefaultClockTime() % 24_000), cities(c -> c.places().stream().map(s -> s.name() + " " + StartClientTest.seen(s)).toList()).toString().replaceAll("soldiers=.*?]", ""));
         }
         oneGuard("after four visits");
@@ -209,16 +227,17 @@ public final class WarClientTest extends Play {
     }
 
     private void oneGuard(String when) {
-        check(guards() + chickens() > 0 || when.contains("fell") || city().stage() < 2, "nobody was on patrol " + when);
-        waitFor(1500, () -> guards() <= 1 && chickens() <= 1, "one guard at most " + when + ": " + guards() + " guards and " + chickens() + " chickens");
-        Clayfolk.LOG.info("Audit patrol {}: {} guards, {} chickens", when, guards(), chickens());
+        check(guards() + mounts() > 0 || when.contains("fell") || city().stage() < 2, "nobody was on patrol " + when);
+        waitFor(1500, () -> guards() <= 1 && mounts() <= 1, "one guard at most " + when + ": " + guards() + " guards and " + mounts() + " mounts");
+        Clayfolk.LOG.info("Audit patrol {}: {} guards, {} mounts", when, guards(), mounts());
     }
 
     private int guards() {
         return server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.GUARD));
     }
 
-    private int chickens() {
-        return server(p -> p.level().getEntitiesOfClass(Chicken.class, new AABB(home).inflate(70, 40, 70)).size());
+    /** What guards ride on. Those at rest in a stable are meant to be there. */
+    private int mounts() {
+        return server(p -> p.level().getEntitiesOfClass(Mob.class, new AABB(home).inflate(70, 40, 70), m -> dev.clayfolk.city.Critter.mount(m) && (m.getFirstPassenger() instanceof SoldierMob r && r.role == SoldierMob.Role.GUARD || !Clayfolk.cities().stabled(m))).size());
     }
 }

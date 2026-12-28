@@ -225,6 +225,9 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
+    let kept = |k| all().flat_map(|c| c.beasts()).filter(|b| b.kind == k).count() as f64 / n;
+    println!("Animals per world: {:.0} tamed. At home at the end: {}", sum(|t| t.tamed),
+        clay_core::city::animals::ALL.map(|k| format!("{:.1} {k:?}", kept(k))).join(", ").to_lowercase());
     Ok(())
 }
 

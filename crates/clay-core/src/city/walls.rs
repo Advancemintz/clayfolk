@@ -63,7 +63,7 @@ impl Wall {
         self.tier == CITY && self.pieces * 100 < w.pieces[CITY] * w.start_percent
     }
     /// How much harder it makes the city to take, in percent.
-    fn guard(&self, w: &Walls) -> i64 {
+    pub(super) fn guard(&self, w: &Walls) -> i64 {
         let (inner, all) = (w.pieces[self.tier], self.ring(w));
         if self.tier == 0 {
             return 0;

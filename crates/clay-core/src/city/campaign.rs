@@ -34,13 +34,16 @@ pub enum Goal {
 }
 const GOALS: [Goal; 3] = [Goal::Deposit, Goal::Rule, Goal::Destroy];
 
-/// What an army takes along. Everything in it is made of clay, and `clay`
-/// must count all of it.
+/// What an army takes along. `clay` must count all of it that is
+/// made of clay.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Kit {
     /// Pieces in arms and armour.
     #[serde(default)]
     pub arms: i64,
+    /// Animals are the one thing in here that is not made of clay.
+    #[serde(default)]
+    pub mounts: Vec<super::animals::Beast>,
 }
 
 impl Kit {
@@ -124,7 +127,7 @@ impl City {
     pub(crate) fn might_away(&self, cfg: &Config) -> i64 {
         let party = self.party(cfg);
         let golems: i64 = self.golems.iter().filter(|g| self.fit_to_march(cfg, g)).map(|g| g.units(cfg)).sum();
-        (party + golems) * self.attack(cfg, party * cfg.campaigns.arms_pieces, party) / 100
+        (party + golems) * self.attack(cfg, party * cfg.campaigns.arms_pieces, party) / 100 * super::animals::mounted(cfg, self.beasts().iter(), party) / 100
     }
     /// How strong it is at home against soldiers.
     pub(crate) fn might_home(&self, cfg: &Config) -> i64 {
@@ -132,7 +135,7 @@ impl City {
     }
     fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
-        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them) / 100
+        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them) / 100 * self.cavalry(cfg) / 100
     }
     pub(super) fn defenders(&self, cfg: &Config) -> i64 {
         (self.pop * self.rallied(cfg) + 99) / 100
