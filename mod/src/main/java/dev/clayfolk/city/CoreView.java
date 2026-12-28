@@ -98,10 +98,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
-    /** How many of each {@link Tool} they have, and how many of those are not in use. */
-    public record Kit(List<Integer> whole, List<Integer> idle) {
-        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0));
+    /** How many of each {@link Tool} they have, how many of those are not in use, and a {@link Lent} or null for each kind of full-size one. */
+    public record Kit(List<Integer> whole, List<Integer> idle, List<Lent> gear) {
+        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0), java.util.Arrays.asList(null, null, null));
     }
+
+    /** A full-size tool from a player: blocks it can still dig, and how many are carrying it. */
+    public record Lent(long left, int crew) {}
 
     public record Relation(String approach, String theory, int trust, long metAt, long alarmUntil) {
         public boolean is(String a) {
@@ -201,7 +204,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle"))));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear"))));
+    }
+
+    private static List<Lent> gear(JsonArray a) {
+        List<Lent> out = new ArrayList<>();
+        for (JsonElement e : a) out.add(e.isJsonNull() ? null : new Lent(e.getAsJsonObject().get("left").getAsLong(), e.getAsJsonObject().get("crew").getAsInt()));
+        return out;
     }
 
     private static List<Integer> ints(JsonArray a) {

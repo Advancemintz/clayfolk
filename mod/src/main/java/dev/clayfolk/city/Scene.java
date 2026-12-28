@@ -14,14 +14,43 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour) {
+                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
                  Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null);
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null, List.of());
+    }
+
+    Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
+          Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour) {
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, List.of());
+    }
+
+    /** A full-size tool: its kind, the item, and where they go with it. Null if that is anywhere. */
+    public record Big(int kind, int item, Vec3 goal) {}
+
+    /** Someone who helps to carry one, by {@link Soldier#tool}. Four walk in a line, and place 0 is at the blade. */
+    public record Crew(int kind, int place) {
+        /** Between two of them. */
+        static final double GAP = 0.27;
+
+        public static Crew of(int tool) {
+            int n = tool - Tool.values().length - 1;
+            return n < 0 ? null : new Crew(n / 4 % 3, n % 4);
+        }
+
+        /** Blocks ahead of the middle. */
+        double ahead() {
+            return (1.5 - place) * GAP;
+        }
+    }
+
+    public Big big(int kind) {
+        for (Big b : bigs) if (b.kind == kind) return b;
+        return null;
     }
 
     /** Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but one has a view. */
@@ -123,7 +152,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         double angle = s.roll(1) * Mth.TWO_PI, reach = 1.2 + s.roll(2) * 1.8;
         double hx = Math.cos(angle) * reach, hz = Math.sin(angle) * reach;
 
-        Pose p = switch (s.job()) {
+        Crew crew = Crew.of(s.tool());
+        Pose p = crew != null ? together(s, crew, t, cx, cy, cz) : switch (s.job()) {
             case Soldier.MARCH -> march(s, now, hx, hz);
             case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
@@ -142,6 +172,32 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         // Up in a tree they are safe already.
         if (p.act == Act.HIDDEN || p.act.aloft()) return p;
         return now >= hiddenFrom && now < hiddenUntil && p.near(cx, cz, 24) && s.job() != Soldier.MARCH ? hide(s, home, p, now, hiddenFrom) : p;
+    }
+
+    /** Out with a full-size tool and home again, all four at the same pace. */
+    private Pose together(Soldier s, Crew crew, double t, double cx, double cy, double cz) {
+        long all = Math.max(1, s.until() - s.since());
+        boolean dig = s.job() == Soldier.DIG;
+        // As in balance.toml: half of 25 ticks a piece, or 1000 for wood and stone.
+        double stay = Math.min(0.8, (dig ? s.load() * 12.5 : 1000) / all), walk = (1 - stay) / 2;
+        double f = t < walk ? t / walk : t > 1 - walk ? (1 - t) / walk : 1;
+        Route r;
+        double y = Double.NaN;
+        if (dig) {
+            r = routes.get(s.target());
+            if (r == null) return new Pose(cx + crew.ahead(), cy, cz, Act.IDLE, Carry.NONE);
+        } else {
+            Big b = big(crew.kind);
+            // The same for all four, as they set out together.
+            double a = (Long.hashCode(s.since() * 0x9E3779B97F4A7C15L) & 0xFFFF) / 65536.0 * Mth.TWO_PI;
+            Vec3 to = b != null && b.goal != null ? b.goal : new Vec3(cx + Math.cos(a) * s.load(), 0, cz + Math.sin(a) * s.load());
+            r = around.way(cx, cz, to.x, to.z, true).route();
+        }
+        double d = f * r.length() + crew.ahead();
+        Vec3 p = r.along(r.length() == 0 ? 0 : d / r.length());
+        if (dig) y = p.y;
+        else if (d < 8) y = cy;
+        return new Pose(p.x, y, p.z, f >= 1 ? Act.DIG : Act.WALK, Carry.NONE);
     }
 
     private Pose trip(Soldier s, Home home, double t, double hx, double hz) {
@@ -323,6 +379,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             b.writeDouble(detour.straight());
             b.writeBoolean(detour.stopped());
         }
+        b.writeVarInt(bigs.size());
+        for (Big g : bigs) {
+            b.writeByte(g.kind);
+            b.writeVarInt(g.item);
+            b.writeBoolean(g.goal != null);
+            if (g.goal != null) vec(b, g.goal);
+        }
     }
 
     public static Scene read(FriendlyByteBuf b) {
@@ -350,7 +413,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean march = b.readBoolean();
         return new Scene(city, faction, stage, center, from, until, raining, work, wall, homes, routes,
                 march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0, Around.read(b),
-                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null);
+                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null, bigs(b));
+    }
+
+    private static List<Big> bigs(FriendlyByteBuf b) {
+        List<Big> out = new ArrayList<>();
+        for (int n = Math.min(b.readVarInt(), 8); n > 0; n--) out.add(new Big(b.readByte(), b.readVarInt(), b.readBoolean() ? vec(b) : null));
+        return out;
     }
 
     private static void vec(FriendlyByteBuf b, Vec3 v) {
