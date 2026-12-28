@@ -50,7 +50,7 @@ public final class ToolClientTest implements FabricClientGameTest {
     }
 
     /** Waits until someone is about to do this for a while, and goes to look. */
-    private static void follow(ClientGameTestContext game, TestSingleplayerContext world, int city, String name, EquipmentSlot slot, Item item, Predicate<Scene.Pose> what) {
+    static void follow(ClientGameTestContext game, TestSingleplayerContext world, int city, String name, EquipmentSlot slot, Item item, Predicate<Scene.Pose> what) {
         var server = world.getServer();
         for (int i = 0; i < 400; i++) {
             Vec3 at = server.computeOnServer(s -> {

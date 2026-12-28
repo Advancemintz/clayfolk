@@ -158,10 +158,15 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp sends envoys to a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("caravan").requires(admin).executes(c -> CITIES.caravan(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends a caravan to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to trade with")))
+                    .then(Commands.literal("supply").requires(admin).executes(c -> CITIES.supply(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                                    ? say(c.getSource(), "The nearest camp sends a caravan to one of its outposts, if it has any") : fail(c.getSource(), "There is no camp nearby"))
+                            .then(Commands.literal("clay").executes(c -> aid(c.getSource(), false))).then(Commands.literal("people").executes(c -> aid(c.getSource(), true))))
                     .then(Commands.literal("runner").requires(admin).executes(c -> CITIES.runner(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp sends a runner to its neighbors") : fail(c.getSource(), "There is no camp nearby, or it has nobody to write to")))
                     .then(Commands.literal("tools").requires(admin).executes(c -> CITIES.tools(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has some new tools") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("mine").requires(admin).executes(c -> CITIES.mine(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp has dug deeper") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("gear").requires(admin).executes(c -> CITIES.gear(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has your shovel, axe and pickaxe") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())
@@ -191,6 +196,10 @@ public final class Clayfolk implements ModInitializer {
 
     private static int war(CommandSourceStack from, String goal) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         return CITIES.war(from.getPlayerOrException(), goal, 3) ? say(from, "The nearest camp gets ready for war") : fail(from, "There is no camp nearby, or it has no rivals");
+    }
+
+    private static int aid(CommandSourceStack from, boolean people) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        return CITIES.aid(from.getPlayerOrException(), people) ? say(from, "The nearest camp sends " + (people ? "people" : "clay") + " to help its neighbor") : fail(from, "There is no camp nearby, or it has no neighbors");
     }
 
     private static int outpost(CommandSourceStack from, Cargo.Good ware) {

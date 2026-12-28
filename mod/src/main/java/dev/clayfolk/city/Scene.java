@@ -14,29 +14,39 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, Streets streets) {
+                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets, Vec3 mine, Streets streets) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
                  Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null, List.of());
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, null, List.of(), null);
     }
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
                  Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, Streets.none());
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, null, null, Streets.none());
     }
 
     /** The same with a map of the city, which clients are told apart from the rest. */
     public Scene on(Streets map) {
-        return new Scene(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, map);
+        return new Scene(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, buckets, mine, map);
     }
 
     Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
           Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour) {
-        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, List.of());
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, List.of(), null);
+    }
+
+    Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
+          Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets) {
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, buckets, null);
+    }
+
+    Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
+          Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets, Vec3 mine) {
+        this(city, faction, stage, center, hiddenFrom, hiddenUntil, raining, work, wall, homes, routes, marchFrom, marchStart, marchEnd, around, detour, bigs, buckets, mine, Streets.none());
     }
 
     /** A full-size tool: its kind, the item, and where they go with it. Null if that is anywhere. */
@@ -49,7 +59,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
         public static Crew of(int tool) {
             int n = tool - Tool.values().length - 1;
-            return n < 0 ? null : new Crew(n / 4 % 3, n % 4);
+            return n < 0 || n >= 12 ? null : new Crew(n / 4, n % 4);
         }
 
         /** Blocks ahead of the middle. */
@@ -125,7 +135,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         }
     }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT, PICK, ORE }
 
     /**
      * Where and how a soldier is. {@code y} is only a hint, and NaN where unknown.
@@ -143,6 +153,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** The core's number for making a shovel is one less than this. */
     private static final int MAKING = -4;
+    /** How long digging takes with clay, flint, copper and iron, as in the core's settings for mines. */
+    private static final double[] PACE = {1, 0.95, 0.88, 0.78};
     private static final long DAY = 24_000, WORK = 12_000;
     /** Ticks they linger where there is no door, and over how many they come and go at dawn and dusk. */
     private static final int TO_DOOR = 40, STAGGER = 400;
@@ -166,6 +178,11 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     public Pose pose(Soldier s, long now) {
+        Pose p = usual(s, now);
+        return buckets == null || now >= hiddenFrom && now < hiddenUntil ? p : buckets.pose(s, p, now);
+    }
+
+    private Pose usual(Soldier s, long now) {
         Home home = home(s);
         Pose p = now(s, home, now);
         if (now < hiddenFrom || now >= hiddenUntil || s.job() == Soldier.MARCH || p.act == Act.HIDDEN || p.act.aloft()) return p;
@@ -191,7 +208,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         Crew crew = Crew.of(s.tool());
         return crew != null ? together(s, crew, t, cx, cy, cz) : switch (s.job()) {
             case Soldier.MARCH -> march(s, now);
-            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.POST, Soldier.FORAY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
+            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.POST, Soldier.FORAY, Soldier.SUPPLY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> scout(s, home, base, t);
             case Soldier.DIG, Soldier.HAUL -> trip(s, home, base, now);
             case Soldier.BUILD -> s.target() < 0 ? build(s, home, base, now, t) : trip(s, home, base, now);
@@ -325,7 +342,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         Walk w = new Walk(base, spot, Vec3.atBottomCenterOf(home.fire), lane, aside(s));
         // Diggers spend real time at the pit. 25 ticks a piece, as in balance.toml, and less with a shovel.
         double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
-        double stay = s.job() == Soldier.DIG ? Math.min(0.8, s.load() * (Tool.held(s.tool()) == Tool.SHOVEL ? 17.5 : 25) / all) : 0.02;
+        double stay = s.job() == Soldier.DIG ? Math.min(0.8, s.load() * (Tool.held(s.tool()) == Tool.SHOVEL ? 17.5 * PACE[Fine.held(s.tool()).ordinal()] : 25) / all) : 0.02;
         // Those who walk faster have a little longer there.
         Step at = step(w, passed, all, all * (1 - stay) / 2 * (0.9 + 0.1 * s.roll(17)));
         Tool tool = Tool.held(s.tool());
@@ -350,6 +367,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     }
 
     private Pose build(Soldier s, Home home, Vec3 base, long now, double t) {
+        if (s.target() == Fine.DOWN) return mining(s, home, base, now);
+        if (s.target() <= Fine.SMITH) return smithing(s, home, base, now, t);
         // Next to the wall's come those for each tool. Shaped by the fire, from a lump of clay.
         Tool making = Tool.held(MAKING - s.target());
         if (making != null) return new Pose(base.x, base.y, base.z, Act.BUILD, t < 0.5 ? Carry.CLAY : switch (making) {
@@ -367,6 +386,32 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.4));
         return new Pose(at.at.x, at.at.y, at.at.z, at.or(Act.BUILD), at.there && Tool.held(s.tool()) == Tool.TROWEL ? Carry.TROWEL : !at.back && t < 0.7 ? Carry.BRICK : Carry.NONE,
                 at.there && !at.back ? Lane.yaw(to.x - spot.x, to.z - spot.z) : at.face);
+    }
+
+    /** To the mouth of the mine, down for most of the time, and home with what they found. */
+    private Pose mining(Soldier s, Home home, Vec3 base, long now) {
+        if (mine == null) return new Pose(base.x, base.y, base.z, Act.IDLE, Carry.PICK);
+        Walk w = walk(s, home, base, mine, mine);
+        double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
+        Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.25));
+        if (at.there) return new Pose(mine.x, mine.y, mine.z, Act.HIDDEN, Carry.NONE);
+        return new Pose(at.at.x, at.at.y, at.at.z, at.or(Act.IDLE), at.back ? Carry.ORE : Carry.PICK, at.face);
+    }
+
+    /** At the anvil next to it, first with the ore and then with what it turns into. */
+    private Pose smithing(Soldier s, Home home, Vec3 base, long now, double t) {
+        Tool making = Fine.SMITH - 1 - s.target() < Tool.values().length && s.target() < Fine.SMITH ? Tool.values()[Fine.SMITH - 1 - s.target()] : null;
+        Carry carry = t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
+            case SHOVEL -> Carry.SHOVEL;
+            case POT -> Carry.POT;
+            case TROWEL -> Carry.TROWEL;
+        };
+        if (mine == null) return new Pose(base.x, base.y, base.z, Act.BUILD, carry);
+        Vec3 by = mine.add(Mine.ANVIL, 0, 0.35);
+        Walk w = walk(s, home, base, by, by);
+        double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
+        Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.3));
+        return new Pose(at.at.x, at.at.y, at.at.z, at.or(Act.BUILD), carry, at.there && !at.back ? Lane.yaw(0, -1) : at.face);
     }
 
     // ---- Nothing to do ----
@@ -541,6 +586,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             b.writeBoolean(g.goal != null);
             if (g.goal != null) vec(b, g.goal);
         }
+        b.writeBoolean(buckets != null);
+        if (buckets != null) buckets.write(b);
+        b.writeBoolean(mine != null);
+        if (mine != null) vec(b, mine);
     }
 
     public static Scene read(FriendlyByteBuf b) {
@@ -568,7 +617,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean march = b.readBoolean();
         return new Scene(city, faction, stage, center, from, until, raining, work, wall, homes, routes,
                 march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0, Around.read(b),
-                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null, bigs(b));
+                b.readBoolean() ? new Around.Way(Route.read(b), b.readDouble(), b.readBoolean()) : null, bigs(b), b.readBoolean() ? BucketLine.read(b) : null, b.readBoolean() ? vec(b) : null);
     }
 
     private static List<Big> bigs(FriendlyByteBuf b) {

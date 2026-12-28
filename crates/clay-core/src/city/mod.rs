@@ -2,6 +2,7 @@
 //! affects others only through messages.
 pub mod arms;
 pub mod boxed;
+mod callup;
 pub mod campaign;
 mod giants;
 pub mod gear;
@@ -10,9 +11,11 @@ pub mod golems;
 mod growth;
 mod jobs;
 pub mod letters;
+pub mod mine;
 pub mod outpost;
 pub mod siege;
 pub mod status;
+pub mod supply;
 pub mod tools;
 pub mod trade;
 pub mod truce;
@@ -29,8 +32,9 @@ use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
+use supply::{Need, Supplies};
 use tools::Tools;
-use trade::{Market, Offer, Robbed, Robbers, Traded, Trading};
+use trade::{Load, Market, Offer, Robbed, Robbers, Traded, Trading, Walk, Ware};
 use truce::{Dealing, Mission};
 use walls::Wall;
 use wonder::Wonder;
@@ -114,6 +118,12 @@ pub enum Kind {
     Foray { left: u64 },
     Raiders(Box<Raiders>),
     Plunder(Box<Plunder>),
+    /// A friend who needs something.
+    Help { to: u32, pos: Pos, need: Need },
+    /// The supply caravan that left then has arrived, there or back.
+    Train { left: u64 },
+    /// Brought by friends.
+    Aided { from: u32, load: Load },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -222,6 +232,8 @@ pub enum Msg {
     Write,
     /// Looking for an outpost to plunder.
     Foray,
+    /// Looking for a friend in need.
+    Aid,
     Send { to: u32, kind: Kind },
 }
 
@@ -245,11 +257,13 @@ pub enum Job {
     Post,
     /// Off to plunder one.
     Foray,
+    /// With supplies for an outpost or a friend.
+    Supply,
 }
 /// Those far from home, whom nobody there can count on.
-const AWAY: [Job; 7] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray];
+const AWAY: [Job; 8] = [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run, Job::Post, Job::Foray, Job::Supply];
 /// How many jobs there are.
-const JOBS: usize = Job::Foray as usize + 1;
+const JOBS: usize = Job::Supply as usize + 1;
 
 /// Soldiers in packed arrays. `target` is a holding number and `load` is
 /// pieces reserved, or distance for scouts.
@@ -374,6 +388,12 @@ pub struct Totals {
     /// Caravans of this city that lost their load to robbers.
     #[serde(default)]
     pub robbed: u32,
+    /// Supply caravans sent out.
+    #[serde(default)]
+    pub supplies: u32,
+    /// Of friends, that brought this city something.
+    #[serde(default)]
+    pub aided: u32,
     /// Runners sent out with one.
     #[serde(default)]
     pub letters: u32,
@@ -383,6 +403,9 @@ pub struct Totals {
     /// Made here.
     #[serde(default)]
     pub tools: u32,
+    /// Those of flint, copper and iron.
+    #[serde(default)]
+    pub fine: u32,
     /// Pieces of clay in the ones that broke.
     #[serde(default)]
     pub worn: i64,
@@ -526,7 +549,11 @@ pub struct City {
     #[serde(default)]
     gear: gear::Store,
     #[serde(default)]
+    mine: mine::Mine,
+    #[serde(default)]
     posts: Posts,
+    #[serde(default)]
+    supplies: Supplies,
     /// What this city thinks of each giant it has met.
     pub relations: Vec<Relation>,
     #[serde(skip)]
@@ -546,7 +573,8 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), tools: Tools::default(), gear: gear::Store::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), posts: Posts::default(),
+            supplies: Supplies::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -622,7 +650,7 @@ impl City {
             self.handled += 1;
             match e.kind {
                 Kind::Soldier { i, generation } => {
-                    if self.soldiers.generation[i as usize] == generation {
+                    if self.soldiers.generation[i as usize] == generation && !self.stays(i as usize) {
                         self.finish_job(map, i as usize);
                     }
                 }
@@ -687,6 +715,9 @@ impl City {
                 Kind::Foray { left } => self.foray_due(&map.cfg, left),
                 Kind::Raiders(r) => self.beset(&map.cfg, *r),
                 Kind::Plunder(p) => self.plundered(&map.cfg, *p),
+                Kind::Help { to, pos, need } => self.help(&map.cfg, to, pos, need),
+                Kind::Train { left } => self.train_due(&map.cfg, left),
+                Kind::Aided { from, load } => self.aided(from, load),
             }
         }
     }
@@ -735,6 +766,7 @@ impl City {
             Job::Haul => self.holdings[t].haul_reserved -= load,
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_dropped(t, load),
             Job::Build if gear::errand(t).is_some() => {}
+            Job::Build if let Some(w) = mine::work_at(t) => self.mine_dropped(w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
                 self.carried -= load;
                 self.stock += load;
@@ -748,6 +780,7 @@ impl City {
                     None => self.build_reserved -= load,
                 }
             }
+            Job::Rest => self.soldiers.target[i] = u32::MAX, // whoever was called is no longer
             _ => {}
         }
         self.put_back(i);
@@ -822,7 +855,8 @@ impl City {
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
-        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay());
+        l.transit += self.on_the_road() + self.posts.foray.as_ref().map_or(0, |f| f.trip.load.clay())
+            + self.supplies_clay() + self.posts.list.iter().map(|p| p.larder).sum::<i64>();
         l.used_upkeep += self.totals.upkeep;
         l.used_fallen += self.totals.fallen;
         l.made += self.totals.made;
@@ -833,7 +867,7 @@ impl City {
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
-                k => trade::in_transit(k) + outpost::in_transit(k),
+                k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k),
             };
         }
     }
@@ -865,11 +899,13 @@ impl City {
         self.feed_trade(add);
         self.feed_post(add);
         self.feed_tools(add);
+        self.feed_mine(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);
         }
         self.feed_posts(add);
+        self.feed_supplies(add);
         self.goods.list().iter().for_each(|n| add(*n));
         if let Some(w) = &self.wonder {
             add(w.clay);

@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -51,6 +51,10 @@ pub enum Act {
     Write { from: u32, to: u32 },
     /// For trying things out: a finished outpost with people in it.
     Outpost { city: u32, ware: Ware },
+    /// For trying things out: a supply caravan to one of its outposts.
+    Supply { city: u32 },
+    /// For trying things out: help for another city, needed or not.
+    Aid { from: u32, to: u32, need: Need },
     /// For trying things out: one city goes for the nearest outpost of another.
     Foray { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
@@ -68,8 +72,17 @@ pub enum Act {
     /// A player gives them a tool that is good for so many more blocks, or wants it back.
     Lend { city: u32, gear: Gear, left: i64 },
     TakeBack { city: u32, gear: Gear, player: String },
+    /// People leave their work at home for a moment, until there are this many.
+    Call { city: u32, count: usize, ticks: u64 },
     /// Tools of theirs that someone brought them.
-    Tools { city: u32, tool: Tool, count: i64 },
+    Tools {
+        city: u32, tool: Tool, count: i64,
+        /// 0 for clay, and 1 to 3 for flint, copper and iron.
+        #[serde(default)]
+        grade: usize,
+    },
+    /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
+    Sink { city: u32, depth: i64 },
     /// For trying things out: a city starts on its wonder, or has it at once.
     Wonder { city: u32, whole: bool },
     /// Somebody broke this much clay out of the wonder and it is gone.
@@ -214,6 +227,7 @@ impl World {
                     what: "crew", agreed: None, load: x.load, letter: None, party: x.party,
                 });
                 [m, run, raid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+                    .chain(c.supplies().trains.iter().map(move |t| w(&t.trip, "supply", t.done.then_some(true))))
             })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
                 .map(|mut t| {
@@ -358,6 +372,13 @@ impl World {
                     self.deliver();
                 }
             }
+            Act::Call { city, count, ticks } => {
+                let until = self.now + ticks;
+                if let Some(c) = self.living(city) {
+                    self.cities[c].wind(until - ticks);
+                    self.cities[c].call_up(count, until);
+                }
+            }
             Act::Stand { city } => {
                 let until = self.now + cfg.campaigns.demand_ticks / 4;
                 if let Some(c) = self.living(city) {
@@ -440,6 +461,17 @@ impl World {
                     self.post(from, self.now, Kind::Write { to, pos, topic });
                 }
             }
+            Act::Supply { city } => {
+                let Some(c) = self.living(city) else { return };
+                self.cities[c].wind(self.now);
+                self.cities[c].send_train(&self.map.cfg, true);
+            }
+            Act::Aid { from, to, need } => {
+                if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
+                    let pos = self.cities[b].pos;
+                    self.post(from, self.now, Kind::Help { to, pos, need });
+                }
+            }
             Act::Outpost { city, ware } => {
                 let Some(c) = self.living(city) else { return };
                 let now = self.now;
@@ -499,11 +531,20 @@ impl World {
                     self.deliver(); // they are standing there waiting
                 }
             }
-            Act::Tools { city, tool, count } => {
+            Act::Sink { city, depth } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].grant_mine(&self.map.cfg, depth);
+                }
+            }
+            Act::Tools { city, tool, count, grade } => {
                 if let Some(c) = self.living(city) {
                     let count = count.clamp(0, 64);
-                    self.arrived += count * tools::COST;
-                    self.cities[c].add_tools(tool, count);
+                    if (1..=mine::ORES).contains(&grade) {
+                        self.cities[c].add_fine(tool, grade, count);
+                    } else {
+                        self.arrived += count * tools::COST;
+                        self.cities[c].add_tools(tool, count);
+                    }
                 }
             }
             Act::Wonder { city, whole } => {

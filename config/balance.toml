@@ -386,3 +386,38 @@ carry_blocks = 2   # extra clay that comes home on the blade
 find_blocks = 4    # wood or stone from one trip
 distance = 40      # how far those trips are
 work_ticks = 1000  # how long they stay there
+
+# Their own mines, and what a smith makes from it. Each list of three is flint, copper and iron.
+[mines]
+people_per_miner = 100          # one may be down there for each, and always one. 0 for no mines
+trip_ticks = 4000
+pick_percent = 10               # of that saved by each better kind of pick
+find = 1                        # brought up each time
+layers = [0, 200, 600]          # trips until they are at flint, copper and iron
+keep = 24                       # of what they are at, before they stop
+pick_ore = 16
+tool_ore = 8
+make_ticks = 2000
+dig_percent = [95, 88, 78]      # of the time it takes with clay tools
+haul_percent = [100, 105, 112]  # of what fits in a clay pot
+last_percent = [125, 200, 300]  # of the jobs a clay one lasts
+
+# Caravans that supply their own outposts, and help friends.
+[supply]
+most = [0, 1, 1, 2, 3]   # out at once to outposts, by stage
+every_days = 2           # to the same one
+kept_loads = 4           # of a caravan that others leave for the next ones
+min_people = 8
+party_most = 5
+carry_pieces = 32        # of clay each. Stone and wood are lighter
+least_pieces = 64        # waiting there before it is worth the walk
+stay_ticks = 300
+food_pieces = 32
+tool_pieces = 64         # of wood or stone
+tool_days = 8            # that they last
+tool_percent = 130       # of what is dug without them
+guards = 2               # who stay at an outpost while raiders are about
+alarm_days = 15          # after they last won
+aid_reach = 1500
+aid_people = 5
+aid_wait_days = 10

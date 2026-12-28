@@ -54,6 +54,10 @@ pub enum News {
     Outpost { city: u32, ware: crate::city::trade::Ware, x: i64, z: i64 },
     /// Raiders attacked an outpost of this city. `won` if they plundered it.
     Plundered { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
+    /// Sent a caravan to a friend who needs it, or people to stay there.
+    Aid { city: u32, to: u32, load: Load, people: i64 },
+    /// Friends brought this.
+    Aided { city: u32, from: u32, load: Load },
     /// Turned a rival's envoys away.
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay
@@ -97,6 +101,8 @@ pub enum News {
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.
     Wall { city: u32, tier: usize },
+    /// Their mine has reached something new.
+    Struck { city: u32, ore: crate::city::mine::Ore },
     /// A tool that a player lent them broke at last.
     GearWorn { city: u32, gear: crate::city::gear::Gear },
     /// A player took it from the last of its crew.
