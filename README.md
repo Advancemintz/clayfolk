@@ -342,7 +342,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
-- Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. If rivals have clay to fetch behind a long wall, or move there, and there is no way round, its nearest gate lets them past.
+- Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. Its gates stay shut to them. People who are boxed in with no way home wait half a day for somebody to open the wall, and then join the city that built it or die.
 - Truces are the only diplomacy so far. Players cannot carry messages, and envoys who meet an enemy on the way do not fight.
 - The chicken is the only mount. Taming, boats and siege weapons come later.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.

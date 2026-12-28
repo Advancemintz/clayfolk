@@ -224,3 +224,49 @@ fn a_city_buys_what_its_wonder_needs() {
     }
     assert!(w.cities[1].goods.count(needs) < 60 && (had > 8 || w.cities[0].wonder().is_some()), "it has {had}");
 }
+
+/// Those who wait behind a rival's wall do not go trading. And if a walled in
+/// village gives up while its caravan is out, none of the clay is lost track of.
+#[test]
+fn a_walled_in_village_loses_its_caravan() {
+    let mut w = two(false, |cfg| {
+        quiet(cfg);
+        cfg.factions.iter_mut().for_each(|f| f.stubborn = 0);
+    });
+    w.act(Act::Expand { city: 1, districts: 2 });
+    let see = |w: &mut World| serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap()["cities"][0].clone();
+    let doing = |c: &Value, job: u64| -> Vec<(u32, u32)> {
+        c["soldiers"].as_array().unwrap().iter().filter(|s| s[2] == job).map(|s| (s[0].as_u64().unwrap() as u32, s[1].as_u64().unwrap() as u32)).collect()
+    };
+    while doing(&see(&mut w), 4).is_empty() {
+        assert!(w.now < 5 * DAY, "nobody dug for clay");
+        w.run_until(w.now + 100);
+    }
+    let c = see(&mut w);
+    let caught = doing(&c, 4);
+    // From every pit they have, or open later.
+    let wall_in = |w: &mut World, caught: &[(u32, u32)]| {
+        for h in see(w)["holdings"].as_array().unwrap() {
+            w.act(Act::CutOff { city: 0, by: 1, deposit: h[1].as_u64().unwrap() as u32, home: true, caught: caught.to_vec() });
+        }
+    };
+    wall_in(&mut w, &caught);
+    let shut = doing(&see(&mut w), 9);
+    assert!(!shut.is_empty());
+    for _ in 0..110 {
+        w.run_until(w.now + 100);
+        wall_in(&mut w, &[]);
+    }
+    w.act(Act::Trade { from: 0, to: 1 });
+    w.run_until(w.now + 100);
+    let t = trips(&mut w);
+    assert!(t.len() == 1 && party(&t[0]).iter().all(|p| !shut.contains(p)), "{t:?}");
+    for _ in 0..40 {
+        w.run_until(w.now + 100);
+        wall_in(&mut w, &[]);
+        assert!(balanced(&w));
+    }
+    assert!(w.cities[0].collapsed_at.is_some() && trips(&mut w).is_empty(), "stage {}, {} people", w.cities[0].stage, w.cities[0].population());
+    w.run_until(w.now + 3 * DAY);
+    assert!(balanced(&w));
+}

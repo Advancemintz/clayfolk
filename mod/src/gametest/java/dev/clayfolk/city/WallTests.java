@@ -46,7 +46,7 @@ public final class WallTests {
     }
 
     static CoreView.City city(int tier, int percent) {
-        return new CoreView.City(-7, 1, 0, 0, tier, 0, false, 30, 0, 0, 0, 0, 0, 0, true, null, List.of(), List.of(), List.of(),
+        return new CoreView.City(-7, 1, 0, 0, tier, 0, false, 30, 0, 0, 0, 0, 0, 0, true, null, false, List.of(), List.of(), List.of(),
                 new CoreView.Wall(tier, percent, 100, 0, 0, 100), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, null, null);
     }
 

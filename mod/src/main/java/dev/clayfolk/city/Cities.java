@@ -85,13 +85,14 @@ public final class Cities {
     /** The path being looked for, and who it is for. */
     private Route.Search search;
     private Site searcher;
-    private int searchedHolding;
+    private int searchedHolding, searchedDeposit;
     private Builder.Survey survey;
     private Pit.Opening opening;
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
+    private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
@@ -207,6 +208,7 @@ public final class Cities {
         director.clear();
         wildlife.clear();
         walls.clear();
+        boxed.clear();
         roads.clear();
         envoys.clear();
         raining = false;
@@ -251,6 +253,20 @@ public final class Cities {
 
     private int worldX(long x) {
         return (int) (x - size / 2 + save.origin.getX());
+    }
+
+    /** The living city of a faction that is nearest to here, or -1. */
+    int nearest(int faction, BlockPos at) {
+        return view.all().stream().filter(b -> b.alive() && b.faction() == faction)
+                .min(Comparator.comparingDouble(b -> Math.hypot(worldX(b.x()) - at.getX(), worldZ(b.z()) - at.getZ()))).map(CoreView.Brief::id).orElse(-1);
+    }
+
+    long coreX(int x) {
+        return (long) x - save.origin.getX() + size / 2;
+    }
+
+    long coreZ(int z) {
+        return (long) z - save.origin.getZ() + size / 2;
     }
 
     private int worldZ(long z) {
@@ -434,6 +450,7 @@ public final class Cities {
             if (!s.ruin && b != null && b.alive() && b.x() == s.coreX && b.z() == s.coreZ) continue;
             s.ruin = true;
             walls.forget(s);
+            boxed.forget(s);
             save.setDirty();
             if (s.fires().stream().allMatch(f -> loaded(f, Builder.RADIUS)) && (s.outer == null || loaded(s.center, s.outer.radius + 8))) {
                 Builder.decay(level, s);
@@ -527,7 +544,18 @@ public final class Cities {
     /** What envoys between two cities have to go around, and whose gates let them in. */
     Route.Pass pass(Vec3 near, int first, int second) {
         int a = faction(first), b = faction(second);
-        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, a, s -> s.city == first || s.city == second));
+        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, w -> true, s -> s.city == first || s.city == second));
+    }
+
+    /** Whether two cities stand together. */
+    boolean friends(int a, int b) {
+        List<CoreView.Brief> all = view.all();
+        return a >= 0 && b >= 0 && a < all.size() && b < all.size() && all.get(a).friend(all.get(b));
+    }
+
+    private boolean longWallOfFriend(long key, int city) {
+        LongWall w = Walls.longWall(save.longWalls, key);
+        return w != null && friends(w.owner(), city);
     }
 
     private int faction(int city) {
@@ -535,19 +563,28 @@ public final class Cities {
     }
 
     private void route(Site s, CoreView.City c) {
-        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> Walls.longGate(save.longWalls, k), walls.around(level, save.longWalls, s));
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city), walls.around(level, save.longWalls, s));
+        if (search == null) {
+            search = boxed.look(s, c, pass);
+            searcher = search == null ? null : s;
+            searchedHolding = -1;
+            if (search != null) return;
+        }
         for (CoreView.Holding h : c.holdings()) {
             Route r = s.routes.get(h.index());
             Pit pit = pit(h.deposit());
             int x = pit != null ? pit.center.getX() : worldX(h.x()), z = pit != null ? pit.center.getZ() : worldZ(h.z());
             boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
             long t = level.getGameTime();
+            // Perhaps somebody has opened the wall by now.
+            if (r != null && r.shut != null && t - r.when < 200) continue;
             boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level, pass);
             if (r != null && !moved && !blocked && (r.complete || t - r.when < 400)) continue;
             if (search != null) return; // one at a time
             search = new Route.Search(level, s.center, x, z, pass);
             searcher = s;
             searchedHolding = h.index();
+            searchedDeposit = h.deposit();
         }
     }
 
@@ -556,7 +593,12 @@ public final class Cities {
         if (found == null && !searcher.ruin) return;
         if (found != null) {
             found.when = level.getGameTime();
-            searcher.routes.put(searchedHolding, found);
+            if (searchedHolding < 0) {
+                boxed.blocked(searcher, found);
+            } else {
+                boxed.judge(searcher, searchedHolding, searchedDeposit, found);
+                searcher.routes.put(searchedHolding, found);
+            }
         }
         search = null;
         searcher = null;
@@ -642,8 +684,10 @@ public final class Cities {
             alarm = s.hiddenUntil;
         }
         CoreView.March m = c.march();
+        Around around = walls.around(level, longWalls(), s);
+        Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end(), walls.around(level, longWalls(), s));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around));
     }
 
     void tell(JsonObject n) {
@@ -666,6 +710,21 @@ public final class Cities {
             return;
         }
         remember(kind, n);
+        if (kind.equals("shut_in")) {
+            int by = n.get("by").getAsInt();
+            both(id, by, Component.translatable("message.clayfolk.shut_in", n.get("people").getAsInt(), name(id), name(by)));
+            return;
+        }
+        if (kind.equals("gave_up")) {
+            int from = n.get("from").getAsInt();
+            both(id, from, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.gave_up.camp" : "message.clayfolk.gave_up", n.get("people").getAsInt(), name(from), name(id)));
+            return;
+        }
+        if (kind.equals("perished")) {
+            int by = n.get("by").getAsInt();
+            both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
+            return;
+        }
         if (s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -752,6 +811,15 @@ public final class Cities {
     /** What a city is called, whether or not it has a place in the world. */
     private String name(int city) {
         return Faction.of(view.all().get(city).faction()).cityName(city);
+    }
+
+    /** For something between two cities. */
+    private void both(int a, int b, Component text) {
+        for (Site s : new Site[] {site(a), site(b)}) if (s != null) near(s, 128, text);
+    }
+
+    void send(JsonObject act) {
+        acts.add(act);
     }
 
     void near(Site s, double range, Component text) {

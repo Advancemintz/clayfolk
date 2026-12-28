@@ -51,6 +51,11 @@ final class LongWall {
         this.left = left;
     }
 
+    /** The city that looks after it. */
+    int owner() {
+        return (int) (long) line.getFirst();
+    }
+
     /** One leg from end to end. Of its columns only the gates are kept, with the side each is hung on. */
     static final class Stretch {
         static final Codec<Stretch> CODEC = RecordCodecBuilder.create(i -> i.group(
