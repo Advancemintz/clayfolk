@@ -42,7 +42,7 @@ public final class ToolClientTest implements FabricClientGameTest {
             WallClientTest.shoot(game, world, BlockPos.containing(rack), 2.2, 1.6, 0.6, Vec3.ZERO, "tools-rack");
             follow(game, world, city, "tools-shovel", EquipmentSlot.MAINHAND, Tool.SHOVEL.item, p -> p.act() == Scene.Act.DIG && p.carry() == Scene.Carry.SHOVEL);
             follow(game, world, city, "tools-pot", EquipmentSlot.HEAD, Tool.POT.item, p -> p.carry() == Scene.Carry.FULL_POT);
-            follow(game, world, city, "tools-trowel", EquipmentSlot.MAINHAND, Tool.TROWEL.item, p -> p.act() == Scene.Act.BUILD && p.carry() == Scene.Carry.TROWEL);
+            follow(game, world, city, "tools-trowel", EquipmentSlot.MAINHAND, Tool.TROWEL.item, p -> p.act() == Scene.Act.LAY && p.carry() == Scene.Carry.TROWEL);
             double pace = server.computeOnServer(s -> Clayfolk.cities().pace().mean());
             Clayfolk.LOG.info("Tools: {} ms a tick", pace);
         }

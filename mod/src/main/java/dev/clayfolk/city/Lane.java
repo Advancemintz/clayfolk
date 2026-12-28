@@ -11,15 +11,24 @@ final class Lane {
     static final double ASIDE = 0.36;
 
     private final double[] x, y, z, at, sideX, sideZ, right, left;
+    private List<Vec3> points;
+    private final Streets map;
 
     /** Rounds off the corners {@code soft} times, unless that leads into a house. */
     Lane(Streets map, List<Vec3> way, int soft) {
+        this.map = map;
         List<Vec3> p = way;
         for (int k = 0; k < soft; k++) {
             List<Vec3> next = new ArrayList<>(p);
             for (int i = 1; i < p.size() - 1; i++) {
                 Vec3 v = p.get(i - 1).add(p.get(i + 1)).scale(0.25).add(p.get(i).scale(0.5));
                 if (!map.blocked(v.x, v.z)) next.set(i, v);
+            }
+            // Nor across the corner of one.
+            for (int i = 1; i < p.size(); i++) {
+                if (!map.blocked((next.get(i - 1).x + next.get(i).x) / 2, (next.get(i - 1).z + next.get(i).z) / 2)) continue;
+                next.set(i - 1, p.get(i - 1));
+                next.set(i, p.get(i));
             }
             p = next;
         }
@@ -42,19 +51,37 @@ final class Lane {
             if (len < 1e-9) continue;
             sideX[i] = -dz / len;
             sideZ[i] = dx / len;
+        }
+        for (int i = 0; i < n; i++) {
             right[i] = room(map, i, 1);
             left[i] = room(map, i, -1);
         }
     }
 
     private double room(Streets map, int i, int side) {
-        double most = ASIDE + 0.12;
-        return map.blocked(x[i] + sideX[i] * side * most, z[i] + sideZ[i] * side * most) ? 0 : 1;
+        double dx = sideX[i] * side * (ASIDE + 0.12), dz = sideZ[i] * side * (ASIDE + 0.12);
+        for (int k = Math.max(0, i - 1); k <= Math.min(x.length - 1, i + 1); k++) if (map.blocked((x[i] + x[k]) / 2 + dx, (z[i] + z[k]) / 2 + dz)) return 0;
+        return 1;
     }
 
     /** The way someone faces who walks like this. */
     static float yaw(double dx, double dz) {
         return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /** Every place it goes through. */
+    List<Vec3> points() {
+        if (points == null) {
+            points = new ArrayList<>();
+            for (int i = 0; i < x.length; i++) points.add(new Vec3(x[i], y[i], z[i]));
+        }
+        return points;
+    }
+
+    /** Whether nothing stands between these two. */
+    boolean clear(Vec3 a, Vec3 b) {
+        for (int i = 1; i < 16; i++) if (map.blocked(a.x + (b.x - a.x) * i / 16, a.z + (b.z - a.z) * i / 16)) return false;
+        return true;
     }
 
     double length() {

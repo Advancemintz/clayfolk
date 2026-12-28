@@ -127,6 +127,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 
 ![Raiders on a spider, a frog and a bee](docs/images/riders.png)
 
+**A town at work.** Diggers pile clay beside the pit, haulers carry it to the store, and builders fetch bricks there and lay them where something is really being built. In the morning people sweep their doorsteps and fetch water, at midday they buy at the stalls, and in the evening they sit by the fire. They talk in pairs, turn their heads when you pass, and go inside when it rains.
+
+![A town through the day](docs/images/town-life.png)
+
 **Streets.** People keep to the right of their streets and walk around houses and each other. Everyone has a pace and a place of their own, by the fire or beside a street.
 
 **Walls that fit the land.** No two cities have the same outline. Where a river, lake or cliff is near enough, the wall ends in a tower and the water or cliff does the rest. A wall that already stands keeps its shape, and the next one gets the new kind.
@@ -481,7 +485,8 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. Its gates stay shut to them. People who are boxed in with no way home wait half a day for somebody to open the wall, and then join the city that built it or die.
 - Envoys who meet an enemy on the way do not fight.
 - Boats come later. Defenders at a wall fight on foot, and digging with an axolotl or silverfish gains little.
-- The 16 colours share four styles of building. Dyed roofs and flags are next.
+- The 16 colours share four styles of building. Only roofs, cloth and flags differ.
+- The stalls in a town are for its own people. You trade by the fire, as before.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.
 - They cannot open doors, only their own city gates.
 - If the country between a camp and its clay is not loaded, they are drawn walking straight there until it is, apart from any walls. They may pass through a tree then.
