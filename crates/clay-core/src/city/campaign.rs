@@ -267,7 +267,7 @@ impl City {
         let kit = &raid.kit;
         self.news.push(News::Demand {
             city: self.id, from, goal, party, golems: force.golems.iter().map(|g| g.kind).collect(), until,
-            arms: kit.mix, fusers: kit.fusers, engine: kit.engine,
+            arms: kit.mix, garrison: self.garrison(cfg), fusers: kit.fusers, engine: kit.engine,
         });
         self.at(until, Kind::Answer(Box::new(Raid { golems: force.golems, ..raid })));
     }
