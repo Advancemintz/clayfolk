@@ -10,7 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -143,7 +143,7 @@ public final class WarClientTest extends Play {
         return server(p -> {
             int n = 0;
             Map<String, Integer> kinds = new HashMap<>();
-            for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p)) {
+            for (Entity e : p.level().getEntitiesOfClass(Entity.class, new AABB(home).inflate(70, 40, 70), e -> e != p && !(e instanceof Mob m && Clayfolk.cities().stabled(m)))) {
                 if (e instanceof ItemEntity i && i.getItem().is(net.minecraft.world.item.Items.CLAY_BALL)) continue;
                 // The city's own pile of weapons grows while it gets ready for a war.
                 if (e instanceof net.minecraft.world.entity.Display.ItemDisplay) continue;
@@ -200,13 +200,13 @@ public final class WarClientTest extends Play {
         check(city().stage() >= 2, "the city never became a village again: " + city().people() + " people");
         run("time set 2000"); // back to morning, for them too
         run("tp @a " + (home.getX() + 0.5) + " " + (home.getY() + 12) + " " + (home.getZ() + 14.5) + " 180 30");
-        waitFor(600, () -> guards() == 1 && chickens() == 1, "a guard rode out");
+        waitFor(600, () -> guards() == 1 && mounts() == 1, "a guard rode out");
         for (int i = 0; i < 4; i++) {
             tp(home.getX() + 900, 40, home.getZ() + 900, 0, 0);
             game.waitTicks(100);
             tp(home.getX() + 0.5, home.getY() + 12, home.getZ() + 14.5, 180, 30);
             game.waitTicks(200);
-            Clayfolk.LOG.info("Audit visit {}: {} guards, {} chickens, their clock {}, day time {}, {}", i, guards(), chickens(), cities(c -> Math.floorMod(c.clock(), 24_000L)),
+            Clayfolk.LOG.info("Audit visit {}: {} guards, {} mounts, their clock {}, day time {}, {}", i, guards(), mounts(), cities(c -> Math.floorMod(c.clock(), 24_000L)),
                     server(p -> p.level().getDefaultClockTime() % 24_000), cities(c -> c.places().stream().map(s -> s.name() + " " + StartClientTest.seen(s)).toList()).toString().replaceAll("soldiers=.*?]", ""));
         }
         oneGuard("after four visits");
@@ -218,16 +218,17 @@ public final class WarClientTest extends Play {
     }
 
     private void oneGuard(String when) {
-        check(guards() + chickens() > 0 || when.contains("fell") || city().stage() < 2, "nobody was on patrol " + when);
-        waitFor(1500, () -> guards() <= 1 && chickens() <= 1, "one guard at most " + when + ": " + guards() + " guards and " + chickens() + " chickens");
-        Clayfolk.LOG.info("Audit patrol {}: {} guards, {} chickens", when, guards(), chickens());
+        check(guards() + mounts() > 0 || when.contains("fell") || city().stage() < 2, "nobody was on patrol " + when);
+        waitFor(1500, () -> guards() <= 1 && mounts() <= 1, "one guard at most " + when + ": " + guards() + " guards and " + mounts() + " mounts");
+        Clayfolk.LOG.info("Audit patrol {}: {} guards, {} mounts", when, guards(), mounts());
     }
 
     private int guards() {
         return server(p -> soldiers(p.level(), m -> m.role == SoldierMob.Role.GUARD));
     }
 
-    private int chickens() {
-        return server(p -> p.level().getEntitiesOfClass(Chicken.class, new AABB(home).inflate(70, 40, 70)).size());
+    /** What guards ride on. Those at rest in a stable are meant to be there. */
+    private int mounts() {
+        return server(p -> p.level().getEntitiesOfClass(Mob.class, new AABB(home).inflate(70, 40, 70), m -> dev.clayfolk.city.Critter.mount(m) && (m.getFirstPassenger() instanceof SoldierMob r && r.role == SoldierMob.Role.GUARD || !Clayfolk.cities().stabled(m))).size());
     }
 }
