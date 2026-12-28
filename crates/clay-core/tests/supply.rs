@@ -108,8 +108,8 @@ fn food_goes_out_and_clay_comes_home() {
 }
 
 #[test]
-fn good_tools_dig_more() {
-    let dug = |tool_pieces: i64| {
+fn good_tools_go_to_an_outpost() {
+    let sent = |tool_pieces: i64| {
         let mut w = two(true, |c| {
             c.supply.tool_pieces = tool_pieces;
             c.supply.food_pieces = 1_000_000; // never enough for that
@@ -122,10 +122,10 @@ fn good_tools_dig_more() {
         w.act(Act::Outpost { city: 0, ware });
         w.act(Act::Supply { city: 0 });
         pass(&mut w, 2 * DAY);
-        let post = w.cities[0].posts().list.iter().find(|p| p.dep.is_none()).unwrap();
-        (post.tools, post.id)
+        // It may have found clay to live by on its own, and sends them there.
+        w.cities[0].posts().list.iter().map(|p| p.tools).max().unwrap()
     };
-    assert!(dug(8).0 > 0 && dug(1_000_000).0 == 0);
+    assert!(sent(8) > 0 && sent(1_000_000) == 0);
 }
 
 #[test]

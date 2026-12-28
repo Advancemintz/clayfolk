@@ -38,8 +38,9 @@ impl City {
     fn is_near(&self, i: usize) -> bool {
         match self.soldiers.job[i] {
             Job::Rest | Job::Renew => true,
-            // Not those who build an outpost, or went for wood and stone.
-            Job::Build => self.soldiers.target[i] as usize >= self.holdings.len() && gear::errand(self.soldiers.target[i] as usize).is_none(),
+            // Not those who build an outpost, went for wood and stone, or are down the mine.
+            Job::Build => self.soldiers.target[i] as usize >= self.holdings.len() && gear::errand(self.soldiers.target[i] as usize).is_none()
+                && !matches!(mine::work_at(self.soldiers.target[i] as usize), Some(mine::Work::Down)),
             _ => false,
         }
     }

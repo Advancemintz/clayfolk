@@ -101,6 +101,8 @@ pub enum News {
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.
     Wall { city: u32, tier: usize },
+    /// Their mine has reached something new.
+    Struck { city: u32, ore: crate::city::mine::Ore },
     /// A tool that a player lent them broke at last.
     GearWorn { city: u32, gear: crate::city::gear::Gear },
     /// A player took it from the last of its crew.

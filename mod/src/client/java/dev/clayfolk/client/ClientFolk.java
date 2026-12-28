@@ -228,11 +228,10 @@ public final class ClientFolk {
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
             case LETTER -> FolkContent.LETTER;
-            case SHOVEL -> FolkContent.CLAY_SHOVEL;
-            case TROWEL -> FolkContent.CLAY_TROWEL;
+            case SHOVEL, TROWEL, PICK, ORE -> dev.clayfolk.city.Fine.shown(p.carry(), s);
             case FLAG, LOAD, POT, FULL_POT -> null;
         });
-        if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, p.carry() == Scene.Carry.FULL_POT);
+        if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, dev.clayfolk.city.Fine.shown(p.carry(), s), p.carry() == Scene.Carry.FULL_POT);
         else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
@@ -257,9 +256,9 @@ public final class ClientFolk {
     }
 
     /** A pot on the head. */
-    private static void balance(SoldierMob m, boolean full) {
-        ItemStack pot = new ItemStack(FolkContent.CLAY_POT);
-        if (full) pot.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, dev.clayfolk.mini.MiniContent.id("clay_pot_full"));
+    private static void balance(SoldierMob m, Item of, boolean full) {
+        ItemStack pot = new ItemStack(of);
+        if (full) pot.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, dev.clayfolk.mini.MiniContent.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(of).getPath() + "_full"));
         if (!ItemStack.matches(m.getItemBySlot(EquipmentSlot.HEAD), pot)) m.setItemSlot(EquipmentSlot.HEAD, pot);
     }
 
