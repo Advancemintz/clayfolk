@@ -26,10 +26,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools) {
+                       Campaign campaign, Demand demand, Kit tools, Labour labour) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE);
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, null);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -108,6 +108,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
      * {@code clay} what is in their huts, {@code waiting} what they have dug, and {@code crew} who is there.
      */
     public record Outpost(int city, int faction, int id, Cargo.Good ware, int deposit, long x, long z, long clay, long most, boolean open, long waiting, List<Long> crew) {}
+
+    /** What an avatar at home is to bring, or null, and how many. {@code grade} is how good its tools are, and {@code owed} are blocks it dug
+     *  while nobody was near, in a quarry, off trees and in a mine. */
+    public record Labour(String want, int count, int grade, List<Integer> owed) {}
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
@@ -252,7 +256,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), labour(o.getAsJsonArray("labour")));
     }
 
     private static List<Lent> gear(JsonArray a) {
@@ -265,6 +269,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Stock> out = new ArrayList<>();
         for (JsonElement e : a) out.add(new Stock(ints(e.getAsJsonObject().getAsJsonArray("whole")), ints(e.getAsJsonObject().getAsJsonArray("idle"))));
         return out;
+    }
+
+    private static Labour labour(JsonArray a) {
+        if (a == null) return null;
+        JsonArray w = a.get(0).isJsonNull() ? null : a.get(0).getAsJsonArray();
+        return new Labour(w == null ? null : w.get(0).getAsString(), w == null ? 0 : i(w, 1), i(a, 1), ints(a.get(3).getAsJsonArray()));
     }
 
     private static Dug dug(JsonObject o) {

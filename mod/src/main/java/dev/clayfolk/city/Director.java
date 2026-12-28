@@ -290,7 +290,10 @@ final class Director {
             CoreView.City c = cities.view().cities().get(city);
             if (s == null || c == null) return;
             for (GolemMob m : all.values()) {
-                if (m.kind() == GolemMob.Kind.AVATAR && m.isAlive() && !m.isRemoved() && !m.isFighting()) duty(level, s, c, m, now);
+                if (m.kind() == GolemMob.Kind.AVATAR && m.isAlive() && !m.isRemoved()) {
+                    cities.labour().seen(level, city);
+                    if (!m.isFighting()) duty(level, s, c, m, now);
+                }
             }
         });
     }
@@ -326,7 +329,7 @@ final class Director {
             m.post = friend.position();
             if (now % 100 < 20) cities.engage(m, 200); // it stays with them rather than go raiding
             present(level, s, m, friend, most, now);
-        } else if (now % 300 < 20) {
+        } else if (!cities.labour().go(level, s, c, m) && now % 300 < 20) {
             // Its rounds.
             double a = level.getRandom().nextDouble() * Math.PI * 2, r = 5 + level.getRandom().nextDouble() * (Builder.RADIUS - 5);
             double x = m.home.x + Math.cos(a) * r, z = m.home.z + Math.sin(a) * r;
