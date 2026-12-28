@@ -74,10 +74,22 @@ public final class AltarClientTest implements FabricClientGameTest {
             if (!found[0].making()) throw new AssertionError("nothing is being made");
             server.runCommand("gamemode spectator @a");
             look(game, world, altar, library, 2.6, "altar-tablet");
-            look(game, world, altar, library, 12, "altar-library");
             server.runCommand("gamemode creative @a");
             stand(server, altar, library);
-            game.waitTicks(10);
+            // Seen from outside, over the altar.
+            game.computeOnClient(mc -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                return null;
+            });
+            game.getInput().pressKey(o -> o.keyToggleGui);
+            game.waitTicks(20);
+            world.getConnection().waitForChunksRender();
+            game.takeScreenshot("altar-player");
+            game.computeOnClient(mc -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                return null;
+            });
+            game.getInput().pressKey(o -> o.keyToggleGui);
             server.runOnServer(s -> found[0].hurry());
             server.runOnServer(s -> {
                 var p = s.getPlayerList().getPlayers().getFirst();
@@ -85,7 +97,27 @@ public final class AltarClientTest implements FabricClientGameTest {
                 if (!p.getInventory().contains(i -> i.is(FolkContent.MEMORY_TABLET))) throw new AssertionError("no tablet");
             });
 
-            // The city makes its own, and has some from elsewhere.
+            // The city makes its own there, with its avatar beside it.
+            server.runCommand("gamemode spectator @a");
+            server.runCommand("clear @a");
+            server.runCommand("execute as @p at @s run clayfolk giant shape");
+            until(game, 200, () -> statue(world, site) != null, "a statue");
+            Site.Building statue = statue(world, site);
+            double off = Math.hypot(statue.corner.getX() - altar.getX(), statue.corner.getZ() - altar.getZ());
+            if (off > 14) throw new AssertionError("the avatar stands " + off + " blocks from the altar");
+            server.runCommand("clayfolk skip 6");
+            server.runOnServer(s -> Clayfolk.cities().offer(s.getPlayerList().getPlayers().getFirst(), c, new ItemStack(Items.BOOK, 8)));
+            server.runOnServer(s -> Clayfolk.cities().offer(s.getPlayerList().getPlayers().getFirst(), c, new ItemStack(Items.CLAY, 64)));
+            for (int day = 0; city(world, site).tools().altar().making() != Marvel.LIBRARY; day++) {
+                if (day > 20) throw new AssertionError("they never made one: " + city(world, site).tools().altar());
+                server.runCommand("clayfolk skip 1");
+                game.waitTicks(20);
+            }
+            until(game, 200, () -> statue(world, site) == null || statue(world, site).done > 32, "half a statue");
+            server.runCommand("time set 3000");
+            look(game, world, altar, library, 5.5, "altar-city");
+
+            // They have some from elsewhere.
             server.runCommand(here + "craft bell");
             server.runCommand(here + "craft colosseum");
             until(game, 100, () -> city(world, site).tools().altar().have().contains(Marvel.BELL), "they have an ear");
@@ -101,23 +133,23 @@ public final class AltarClientTest implements FabricClientGameTest {
             BlockPos up = new BlockPos(c.getX(), c.getY() + 60, c.getZ());
             server.runOnServer(s -> {
                 var level = s.overworld();
-                for (int x = -5; x <= 5; x++) for (int z = -2; z <= 3; z++) level.setBlock(up.offset(x, 0, z), Blocks.SMOOTH_STONE.defaultBlockState(), Block.UPDATE_ALL);
-                for (int x = -5; x <= 5; x++) for (int y = 1; y < 4; y++) level.setBlock(up.offset(x, y, -2), Blocks.STONE_BRICKS.defaultBlockState(), Block.UPDATE_ALL);
-                level.setBlock(up.offset(-3, 2, -1), FolkContent.EAR.defaultBlockState().setValue(EarBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
-                level.setBlock(up.offset(-1, 1, 0), FolkContent.LUMP.defaultBlockState(), Block.UPDATE_ALL);
-                level.setBlock(up.offset(-1, 1, -1), Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
-                level.setBlock(up.offset(4, 1, 0), FolkContent.ALTAR.defaultBlockState(), Block.UPDATE_ALL);
-                if (level.getBlockEntity(up.offset(4, 1, 0)) instanceof AltarEntity a) {
+                for (int x = -5; x <= 5; x++) for (int z = -5; z <= 2; z++) level.setBlock(up.offset(x, 0, z), Blocks.SMOOTH_STONE.defaultBlockState(), Block.UPDATE_ALL);
+                for (int x = -5; x <= 5; x++) for (int y = 1; y < 4; y++) level.setBlock(up.offset(x, y, 2), Blocks.STONE_BRICKS.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(up.offset(2, 2, 1), FolkContent.EAR.defaultBlockState().setValue(EarBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
+                level.setBlock(up.offset(1, 1, 0), FolkContent.LUMP.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(up.offset(1, 1, 1), Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(up.offset(-2, 1, 0), FolkContent.ALTAR.defaultBlockState(), Block.UPDATE_ALL);
+                if (level.getBlockEntity(up.offset(-2, 1, 0)) instanceof AltarEntity a) {
                     a.set(-9, Marvel.COLOSSEUM);
                     a.show(true);
                 }
                 var nobody = java.util.UUID.randomUUID();
                 for (boolean champion : new boolean[] {false, true}) {
-                    SoldierMob m = SoldierMob.companion(level, Vec3.atBottomCenterOf(up.offset(champion ? 2 : 1, 1, 0)), new Rider(champion ? "Champion" : "Pip", 1, -1, 10, champion), nobody);
+                    SoldierMob m = SoldierMob.companion(level, Vec3.atBottomCenterOf(up.offset(champion ? -1 : 0, 1, -1)), new Rider(champion ? "Champion" : "Pip", 1, -1, 10, champion), nobody);
                     m.setNoAi(true);
-                    m.setYRot(0);
-                    m.setYBodyRot(0);
-                    m.setYHeadRot(0);
+                    m.setYRot(180);
+                    m.setYBodyRot(180);
+                    m.setYHeadRot(180);
                 }
             });
             server.runCommand("clear @a");
@@ -125,7 +157,7 @@ public final class AltarClientTest implements FabricClientGameTest {
             server.runCommand("give @p clayfolk:waking_lump");
             server.runCommand("give @p clayfolk:champion_clay");
             server.runCommand("give @p clayfolk:memory_tablet");
-            server.runCommand(String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 180 20", up.getX() + 0.5, up.getY() + 1.6, up.getZ() + 4.4));
+            server.runCommand(String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 0 24", up.getX() + 0.5, up.getY() + 1.3, up.getZ() - 2.6));
             game.waitTicks(40);
             world.getConnection().waitForChunksRender();
             game.takeScreenshot("altar-things");
@@ -157,6 +189,10 @@ public final class AltarClientTest implements FabricClientGameTest {
             p.gameMode.useItemOn(p, p.level(), stack, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(altar), Direction.UP, altar, false));
             return p.getMainHandItem().getCount();
         });
+    }
+
+    private static Site.Building statue(TestSingleplayerContext world, Site site) {
+        return world.getServer().computeOnServer(s -> site.buildings.stream().filter(b -> b.plan.equals(Builder.STATUE)).findFirst().orElse(null));
     }
 
     private static CoreView.City city(TestSingleplayerContext world, Site site) {

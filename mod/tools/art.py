@@ -71,7 +71,8 @@ w('models/block/altar.json',{'textures':{'stone':'minecraft:block/polished_andes
     cube((2,0,2),(14,3,14),all='stone'),cube((4,3,4),(12,10,12),all='trim'),cube((1,10,1),(15,13,15),all='stone'),cube((3,13,3),(13,13.6,13),all='clay')]
     +[cube((x,13,z),(x+2,14.5,z+2),all='trim') for x in(1,13) for z in(1,13)]})
 w('models/block/listening_ear.json',{'textures':{'back':'minecraft:block/clay','ear':'minecraft:block/terracotta','deep':'minecraft:block/brown_terracotta','particle':'minecraft:block/clay'},
-    'display':{'gui':{'rotation':[0,0,0],'translation':[0,0,0],'scale':[1.1,1.1,1.1]},'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1,1,1]}},'elements':[
+    'display':{'gui':{'rotation':[12,160,0],'translation':[1.5,0,0],'scale':[1.1,1.1,1.1]},'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1,1,1]},'ground':{'translation':[0,2,-3],'scale':[.5]*3},
+        **{h+'person_righthand':{'rotation':r,'translation':t,'scale':[.45]*3} for h,r,t in(('third',[75,45,0],[0,2.5,0]),('first',[0,160,0],[0,3,0]))}},'elements':[
     cube((4,2,15),(12,14,16),all='back'),cube((5,3,13),(11,13,15),all='ear'),cube((6.5,5,12.9),(10,11.5,13),all='deep'),
     cube((5,11,12),(11,13.4,13),all='ear'),cube((4.6,5,12),(6.4,11,13),all='ear'),cube((5.6,3,12),(9,5,13),all='ear')]})
 w('models/block/waking_lump.json',{'textures':{'clay':'minecraft:block/clay','eye':'minecraft:block/magenta_concrete','gem':'minecraft:block/amethyst_block','particle':'minecraft:block/clay'},'elements':[
