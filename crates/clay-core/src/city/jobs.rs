@@ -29,10 +29,12 @@ impl City {
             self.news.push(News::Eaten { city: self.id });
             return;
         }
-        let pot = self.held(i) == Tool::Pot as u8 + 1;
+        let pot = self.uses(i, Tool::Pot);
+        let big = self.hauls(i);
         self.wear_tool(cfg, i);
         match job {
             Job::Scout => self.explore(map, load),
+            Job::Dig if big.is_some() => self.dug_with_gear(cfg, t, load),
             Job::Dig => {
                 let h = &mut self.holdings[t];
                 h.dig_reserved -= load;
@@ -56,6 +58,8 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_built(cfg, t, load),
+            Job::Build if let Some(g) = gear::errand(t) => self.fetched(cfg, g),
+            Job::Build if let Some(w) = mine::work_at(t) => self.mine_done(cfg, w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
                 self.carried -= load;
                 self.end_tool(tool, true);
@@ -87,7 +91,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Post => return self.post_due(cfg, i),
-            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Dead => {}
+            Job::Rest | Job::March | Job::Envoy | Job::Shut | Job::Trade | Job::Rob | Job::Run | Job::Foray | Job::Supply | Job::Dead => {}
         }
         self.next_job(cfg, i);
     }
@@ -121,7 +125,7 @@ impl City {
         self.consider_claim(map);
     }
 
-    fn start(&mut self, cfg: &Config, i: usize, job: Job, target: usize, load: i64, ticks: i64) {
+    pub(super) fn start(&mut self, cfg: &Config, i: usize, job: Job, target: usize, load: i64, ticks: i64) {
         self.set_job(i, job);
         self.soldiers.target[i] = target as u32;
         self.soldiers.load[i] = load;
@@ -141,7 +145,8 @@ impl City {
 
     /// For one load, with a trowel if there is one.
     fn build_ticks(&mut self, cfg: &Config, i: usize) -> i64 {
-        cfg.work.build_ticks * if self.borrow_tool(i, Tool::Trowel) { cfg.tools.build_percent } else { 100 } / 100
+        let pace = self.borrow_tool(i, Tool::Trowel).map_or(100, |g| cfg.tools.build_percent * cfg.mines.pace(g) / 100);
+        cfg.work.build_ticks * pace / 100
     }
 
     pub(super) fn next_job(&mut self, cfg: &Config, i: usize) {
@@ -173,6 +178,9 @@ impl City {
         if broken > 0 {
             return self.build_home(cfg, i, broken);
         }
+        if self.muster(cfg, i, room) {
+            return;
+        }
         // New people come before new tools.
         if spare >= cfg.clay.soldier_pieces + tools::COST && let Some(what) = self.tool_wanted(cfg) {
             self.begin_tool(what);
@@ -181,15 +189,19 @@ impl City {
             return self.start(cfg, i, Job::Build, what, tools::COST, cfg.tools.make_ticks);
         }
 
+        if self.go_smithing(cfg, i) || self.go_down(cfg, i) {
+            return;
+        }
+
         // Clear full loads next, or the last scraps of a finished deposit.
         if room && let Some(t) = nearest(self, &|h| {
-            let free = h.pile - h.haul_reserved;
+            let free = h.pile - h.haul_reserved - self.for_train(cfg, h);
             free >= w.haul_pieces || (free > 0 && h.ground == 0)
         }) {
             let free = self.holdings[t].pile - self.holdings[t].haul_reserved;
-            let pot = free > w.haul_pieces && self.borrow_tool(i, Tool::Pot);
+            let pot = if free > w.haul_pieces { self.borrow_tool(i, Tool::Pot) } else { None };
             let h = &mut self.holdings[t];
-            let load = (w.haul_pieces * if pot { cfg.tools.haul_percent } else { 100 } / 100).min(free);
+            let load = (w.haul_pieces * pot.map_or(100, |g| cfg.tools.haul_percent * cfg.mines.more(g) / 100) / 100).min(free);
             h.haul_reserved += load;
             let ticks = walk(h.dist);
             return self.start(cfg, i, Job::Haul, t, load, ticks);
@@ -226,7 +238,7 @@ impl City {
         }
 
         if room && let Some(t) = nearest(self, &|h| h.outpost == 0 && h.ground > h.dig_reserved) {
-            let pace = if self.borrow_tool(i, Tool::Shovel) { cfg.tools.dig_percent } else { 100 };
+            let pace = self.borrow_tool(i, Tool::Shovel).map_or(100, |g| cfg.tools.dig_percent * cfg.mines.pace(g) / 100);
             let h = &mut self.holdings[t];
             let load = w.dig_pieces.min(h.ground - h.dig_reserved);
             h.dig_reserved += load;

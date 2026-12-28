@@ -99,6 +99,9 @@ public final class Cities {
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
+    private final Mine mines = new Mine();
+    private final Loans loans = new Loans(this);
+    private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -151,6 +154,9 @@ public final class Cities {
         close();
         wonders.forget();
         rack.clear();
+        mines.clear();
+        loans.clear();
+        brigade.clear();
         highest.clear();
         born.clear();
         paused = "no world is running";
@@ -333,6 +339,7 @@ public final class Cities {
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
                 wonders.show(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                if (now % 20 == 17) mines.show(level, s, c.tools().mine());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -343,6 +350,8 @@ public final class Cities {
             pace.lap("feet");
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
+            if (now % 20 == 11) loans.think();
+            if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
             pace.lap("dealing with players");
@@ -726,7 +735,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city));
     }
 
     void tell(JsonObject n) {
@@ -753,6 +762,10 @@ public final class Cities {
             heard(id, at, Component.translatable("message.clayfolk.outpost", name(id), (int) at.x, (int) at.z, Outposts.ware(Cargo.Good.of(n.get("ware").getAsString()))));
             return;
         }
+        if (kind.equals("fell") || kind.equals("moved")) {
+            rack.forget(id);
+            mines.forget(id);
+        }
         remember(kind, n);
         if (kind.equals("shut_in")) {
             int by = n.get("by").getAsInt();
@@ -769,7 +782,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
-        if (post.tell(kind, n, s == null || s.ruin ? null : s) || s == null || s.ruin) return;
+        if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
                 int stage = n.get("stage").getAsInt();
@@ -785,11 +798,17 @@ public final class Cities {
             case "envoys" -> near(s, 128, Component.translatable("message.clayfolk.envoys", s.name(), name(n.get("to").getAsInt())));
             case "caravan" -> near(s, 128, Component.translatable("message.clayfolk.caravan", s.name(), name(n.get("to").getAsInt()), CoreView.cargo(n.getAsJsonObject("give")).text()));
             case "traded" -> near(s, 128, Component.translatable("message.clayfolk.traded", s.name(), name(n.get("with").getAsInt()), CoreView.cargo(n.getAsJsonObject("got")).text()));
+            case "aid" -> {
+                Component with = n.get("people").getAsInt() > 0 ? Component.translatable("message.clayfolk.aid.people", n.get("people").getAsInt()) : CoreView.cargo(n.getAsJsonObject("load")).text();
+                near(s, 128, Component.translatable("message.clayfolk.aid", s.name(), name(n.get("to").getAsInt()), with));
+            }
+            case "aided" -> near(s, 128, Component.translatable("message.clayfolk.aided", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text(), name(n.get("from").getAsInt())));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
+            case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
                 near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
@@ -903,7 +922,7 @@ public final class Cities {
         return o;
     }
 
-    private void cityAct(String kind, int city, Object... more) {
+    void cityAct(String kind, int city, Object... more) {
         if (core == null) return;
         JsonObject o = act(kind);
         o.addProperty("city", city);
@@ -1093,6 +1112,20 @@ public final class Cities {
                 deed(giver, s.city, "gift", n * 2);
                 director.pleased(giver, s.city);
             }
+        } else if (Loans.Kind.of(stack) != null) {
+            n = loans.accept(s, giver, stack);
+            if (n == 0) return 0;
+        } else if (Fine.of(stack) != null && Fine.of(stack) != Fine.CLAY) {
+            CoreView.City c = view.cities().get(s.city);
+            Fine f = Fine.of(stack);
+            Tool t = java.util.Arrays.stream(Tool.values()).filter(k -> f.item(k) != null && stack.is(f.item(k))).findFirst().orElseThrow();
+            n = c == null ? 0 : Math.min(n, c.people() - c.tools().fine().get(f.ordinal() - 1).whole().get(t.ordinal()));
+            if (n <= 0) return 0;
+            cityAct("tools", s.city, "tool", t.id(), "count", n, "grade", f.ordinal());
+            if (giver != null) {
+                deed(giver, s.city, "gift", 1);
+                director.pleased(giver, s.city);
+            }
         } else if (Tool.of(stack) != null) {
             CoreView.City c = view.cities().get(s.city);
             Tool t = Tool.of(stack);
@@ -1146,7 +1179,7 @@ public final class Cities {
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(s.center).inflate(3, 2, 3), e -> e.onGround() && e.tickCount > 30)) {
             ServerPlayer giver = e.getOwner() instanceof ServerPlayer p ? p : null;
             // Only presents: not the remains of soldiers or broken blocks.
-            int taken = giver == null ? 0 : accept(s, giver, e.getItem());
+            int taken = giver == null || Loans.dear(e.getItem()) ? 0 : accept(s, giver, e.getItem());
             if (taken == 0) continue;
             if (taken >= e.getItem().getCount()) e.discard();
             else e.setItem(e.getItem().copyWithCount(e.getItem().getCount() - taken));
@@ -1225,7 +1258,7 @@ public final class Cities {
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
-        letFall(it, player.position());
+        letFall(city, it, player.position());
         return true;
     }
 
@@ -1281,14 +1314,15 @@ public final class Cities {
         cityAct("slay", city, "soldier", it.index(), "generation", it.generation());
         SoldierMob.crumble(level, at);
         level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
-        letFall(it, at);
+        letFall(city, it, at);
         return true;
     }
 
     /** The tool they were using, for whoever wants it. */
-    private void letFall(Soldier it, Vec3 at) {
+    private void letFall(int city, Soldier it, Vec3 at) {
         Tool t = Tool.held(it.tool());
-        if (t != null) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(t.item)));
+        if (Scene.Crew.of(it.tool()) != null) loans.struck(city, it.tool(), at);
+        if (t != null) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Fine.held(it.tool()).item(t))));
     }
 
     /** Where a pose really is, or null if hidden. */
@@ -1371,6 +1405,7 @@ public final class Cities {
             return;
         }
         Site s = siteAt(hearth);
+        if (core != null && s != null && p.isShiftKeyDown() && loans.ask(p, s)) return;
         CoreView.City c = s == null ? null : view.cities().get(s.city);
         if (c == null) {
             p.sendOverlayMessage(Component.translatable("message.clayfolk.cold"));
@@ -1382,7 +1417,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW, Soldier.POST -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY, Soldier.SUPPLY -> 4;
                 default -> 0;
             }]++;
         }
@@ -1595,6 +1630,21 @@ public final class Cities {
         return true;
     }
 
+    /** For trying things out: the nearest camp sends a caravan to one of its outposts, if it has any. */
+    public boolean supply(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 1000);
+        if (at == null) return false;
+        cityAct("supply", cityAt(at));
+        return true;
+    }
+
+    /** For trying things out: the nearest camp helps its neighbor, with people or with clay. */
+    public boolean aid(ServerPlayer p, boolean people) {
+        if (!toNeighbor(p, "aid")) return false;
+        acts.get(acts.size() - 1).getAsJsonObject().addProperty("need", people ? "people" : "clay");
+        return true;
+    }
+
     /** For trying things out: a rival goes for the nearest camp's outpost. */
     public boolean foray(ServerPlayer p) {
         return deal(p, "foray", "to", "from");
@@ -1669,9 +1719,52 @@ public final class Cities {
         return true;
     }
 
+    List<Loans.Loan> loans() {
+        return save.loans;
+    }
+
+    Brigade brigade() {
+        return brigade;
+    }
+
+    Loans lent() {
+        return loans;
+    }
+
+    void dirty() {
+        save.setDirty();
+    }
+
+    /** Tells the core, and remembers to save. */
+    void changed(String kind, int city, Object... more) {
+        cityAct(kind, city, more);
+        dirty();
+    }
+
+    /** For trying things out: the nearest camp gets a shovel, an axe and a pickaxe from this player. */
+    public boolean gear(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        for (var i : List.of(Items.IRON_SHOVEL, Items.IRON_AXE, Items.IRON_PICKAXE)) loans.accept(siteAt(at), p, new ItemStack(i));
+        return true;
+    }
+
     /** Where a city lays out its tools, for tests. */
     Vec3 rack(int city) {
         return rack.at(city);
+    }
+
+    /** For trying things out: the mine of the nearest camp gets down to the next kind of ore. */
+    public boolean mine(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        cityAct("sink", siteAt(at).city, "depth", 300);
+        return true;
+    }
+
+    /** Where the mouth of a city's mine is, for tests. */
+    Vec3 mouth(int city) {
+        return mines.at(city);
     }
 
     /** For trying things out: the nearest camp gets some of every tool. */

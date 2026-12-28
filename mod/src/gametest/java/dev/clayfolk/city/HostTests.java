@@ -61,12 +61,13 @@ public final class HostTests {
         });
         test.runAfterDelay(200, () -> {
             before[0] = far(s, h.army());
-            test.assertTrue(h.army().stream().allMatch(m -> m.position().distanceTo(m.post) < 3), "they do not stand in their places");
+            test.assertTrue(h.army().stream().allMatch(m -> m.position().distanceTo(m.post) < 0.7), "they do not stand in their places");
             test.assertTrue(h.guards().stream().allMatch(m -> s.fromCenter(m.getX(), m.getZ()) < edge), "the guards went out");
             p.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 3.5);
         });
         test.runAfterDelay(320, () -> {
             test.assertTrue(far(s, h.army()) > before[0] + 2, "they do not mind a giant: " + before[0] + " and now " + far(s, h.army()));
+            test.assertTrue(h.army().stream().allMatch(m -> m.position().distanceTo(m.post) < 0.7), "they do not stand in their new places");
             h.leave(false);
         });
         test.runAfterDelay(760, () -> {

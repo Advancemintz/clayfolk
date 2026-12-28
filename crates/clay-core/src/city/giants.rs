@@ -53,6 +53,8 @@ pub struct CityView<'a> {
     stalls: usize,
     taming: Option<&'a super::animals::Taming>,
     tools: &'a super::tools::Tools,
+    gear: &'a super::gear::Store,
+    mine: &'a super::mine::Mine,
     overlord: Option<u32>,
     /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
     campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
@@ -92,6 +94,8 @@ impl City {
             stalls: self.stalls(&map.cfg),
             taming: self.taming(),
             tools: self.tools(),
+            gear: self.gear(),
+            mine: self.mine(),
             overlord: self.overlord,
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
             kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),

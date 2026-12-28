@@ -322,10 +322,10 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Goes to the post and waits there, or beats on whatever is in the way. */
     private void stand(ServerLevel level) {
         double left = distanceToSqr(post);
-        if (left > 2.5) {
+        if (left > 4) {
             if (tickCount % 10 == 0) walk(post, 1.2);
         } else if (left > 0.1) {
-            // Paths end at the middle of a block. The last step is on foot.
+            // Paths end in the middle of a block, often the one before. The last two blocks are on foot.
             getNavigation().stop();
             getMoveControl().setWantedPosition(post.x, post.y, post.z, 0.8);
         } else {

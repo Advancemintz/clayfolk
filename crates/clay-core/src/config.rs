@@ -15,10 +15,10 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
-    #[serde(default)] posts: Posts,
+    #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -399,6 +399,59 @@ impl Default for ToolCfg {
     }
 }
 
+// Full-size tools that players give them, each carried by a crew. This section may be left out of the file too.
+section!(GearCfg {
+    dig_blocks: i64, dig_percent: i64, carry_blocks: i64, find_blocks: i64, distance: i64, work_ticks: i64,
+});
+
+impl Default for GearCfg {
+    fn default() -> Self {
+        GearCfg {
+            dig_blocks: 8,    // of clay on each trip, and what that takes off the shovel
+            dig_percent: 50,  // of the time it would take them by hand
+            carry_blocks: 2,  // that come home on the blade
+            find_blocks: 4,   // of wood with an axe, or stone with a pickaxe
+            distance: 40,     // to where they find it
+            work_ticks: 1000, // and how long they are at it
+        }
+    }
+}
+
+// Their own mines, and what a smith makes from it. This section may be left out of the file too.
+section!(MineCfg {
+    people_per_miner: i64, trip_ticks: i64, pick_percent: i64, find: i64, layers: [i64; 3], keep: i64,
+    pick_ore: i64, tool_ore: i64, make_ticks: i64, dig_percent: [i64; 3], haul_percent: [i64; 3], last_percent: [i64; 3],
+});
+
+impl Default for MineCfg {
+    fn default() -> Self {
+        MineCfg {
+            people_per_miner: 100,         // one may be down there for each, and always one. 0 for no mines
+            trip_ticks: 4000,
+            pick_percent: 10,              // of that saved by each better kind of pick
+            find: 1,                       // brought up each time
+            layers: [0, 200, 600],         // trips until they are at flint, copper and iron
+            keep: 24,                      // of what they are at, before they stop
+            pick_ore: 16,
+            tool_ore: 8,
+            make_ticks: 2000,
+            dig_percent: [95, 88, 78],     // of the time it takes with clay tools, for flint, copper and iron
+            haul_percent: [100, 105, 112], // of what fits in a clay pot
+            last_percent: [125, 200, 300], // of the jobs a clay one lasts
+        }
+    }
+}
+
+impl MineCfg {
+    /// Percent of the time that a clay tool takes, by grade.
+    pub(crate) fn pace(&self, grade: usize) -> i64 {
+        grade.checked_sub(1).map_or(100, |g| self.dig_percent[g])
+    }
+    pub(crate) fn more(&self, grade: usize) -> i64 {
+        grade.checked_sub(1).map_or(100, |g| self.haul_percent[g])
+    }
+}
+
 // Caravans and robbers. This section may be left out of the file too.
 section!(TradeCfg {
     min_people: i64, party: usize, reach: i64, wait_days: u64, stay_ticks: u64, load_blocks: i64, least_pieces: i64,
@@ -432,6 +485,44 @@ impl Default for TradeCfg {
             rob_party_percent: 15,
             rob_wait_days: 5,
         }
+    }
+}
+
+// Caravans to outposts and to friends in need. This section may be left out of the file too.
+section!(SupplyCfg {
+    most: [usize; 5], every_days: u64, kept_loads: i64, min_people: i64, party_most: i64, carry_pieces: i64, least_pieces: i64, stay_ticks: u64,
+    food_pieces: i64, tool_pieces: i64, tool_days: i64, tool_percent: i64, guards: usize, alarm_days: u64,
+    aid_reach: i64, aid_people: usize, aid_wait_days: u64,
+});
+
+impl Default for SupplyCfg {
+    fn default() -> Self {
+        SupplyCfg {
+            most: [0, 1, 1, 2, 3], // out at once to outposts, by stage
+            every_days: 2,         // to the same one
+            kept_loads: 4,         // of a caravan that others leave for the next ones
+            min_people: 8,
+            party_most: 5,
+            carry_pieces: 32,      // of clay each. Stone and wood are lighter, see carry
+            least_pieces: 64,      // waiting there before it is worth the walk
+            stay_ticks: 300,
+            food_pieces: 32,
+            tool_pieces: 64,       // of wood or stone
+            tool_days: 8,          // that they last
+            tool_percent: 130,     // of what is dug without them
+            guards: 2,             // who stay at an outpost while raiders are about
+            alarm_days: 15,        // after they last won
+            aid_reach: 1500,
+            aid_people: 5,
+            aid_wait_days: 10,
+        }
+    }
+}
+
+impl SupplyCfg {
+    /// How much each of them can carry.
+    pub fn carry(&self, ware: crate::city::trade::Ware) -> i64 {
+        if ware == crate::city::trade::Ware::Clay { self.carry_pieces } else { self.carry_pieces * 4 }
     }
 }
 
@@ -522,7 +613,11 @@ impl Config {
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
+            (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
+            (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
+            (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
@@ -543,6 +638,7 @@ impl Config {
             ((0..5).all(|s| self.stages.total_blocks[s] * 64 >= self.stages.soldiers[s] * self.clay.soldier_pieces), "total_blocks must cover the stage's soldiers"),
             (self.stages.max_population >= self.stages.soldiers[4], "max_population is below the city stage"),
             (self.work.idle_ticks > 0 && self.work.ticks_per_block > 0 && self.work.birth_ticks > 0, "work times must be positive"),
+            (self.supply.party_most >= 2 && self.supply.carry_pieces > 0 && self.supply.food_pieces > 0 && self.supply.tool_pieces > 0 && self.supply.aid_people > 0 && self.supply.stay_ticks > 0, "supply caravans need people and something to carry"),
             (self.work.dig_pieces > 0 && self.work.haul_pieces > 0 && self.work.build_pieces > 0, "work loads must be positive"),
             (self.scouting.vision > 0 && self.scouting.max_distance > self.scouting.min_distance, "scouting distances are out of order"),
         ];
