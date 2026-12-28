@@ -96,17 +96,17 @@ fn about(world: &crate::World, a: &City, b: &City) -> Option<Topic> {
     }
     let with = a.last_quarrel()?;
     let rival = &world.cities[with as usize];
-    (rival.collapsed_at.is_none() && rival.faction != b.faction && !b.has_dealings(with)).then_some(Topic::Rival { with })
+    (rival.collapsed_at.is_none() && !rival.friends_with(b) && !b.has_dealings(with)).then_some(Topic::Rival { with })
 }
 
 /// For trying things out: something to write to them, whether or not it is news.
 pub(crate) fn anything(world: &crate::World, from: u32, to: u32) -> Topic {
     let (a, b) = (&world.cities[from as usize], &world.cities[to as usize]);
-    if a.faction != b.faction && !a.truce_with(to, world.now) {
+    if !a.friends_with(b) && !a.truce_with(to, world.now) {
         return Topic::Peace;
     }
     about(world, a, b).unwrap_or_else(|| {
-        let other = world.cities.iter().filter(|c| c.collapsed_at.is_none() && c.faction != b.faction).min_by_key(|c| (distance(c.pos, a.pos), c.id));
+        let other = world.cities.iter().filter(|c| c.collapsed_at.is_none() && !c.friends_with(b)).min_by_key(|c| (distance(c.pos, a.pos), c.id));
         Topic::Rival { with: other.map_or(from, |c| c.id) }
     })
 }

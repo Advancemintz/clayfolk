@@ -199,6 +199,10 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let mut soon: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.first_avatar_at).min()).map(|t| t / day).collect();
     println!("Avatars per world: {:.2} made, {:.2} fallen, {:.2} at home at the end. First on day {} in {} of {} worlds",
         made as f64 / a.seeds as f64, fell as f64 / a.seeds as f64, standing as f64 / a.seeds as f64, median(&mut soon), soon.len(), a.seeds);
+    let mut done: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.wonder()?.finished).min()).map(|t| t / day).collect();
+    let mut took: Vec<u64> = all().filter_map(|c| c.wonder().and_then(|w| Some((w.finished? - w.since) / day))).collect();
+    println!("Wonders standing per world: {:.2} finished, {:.2} begun. First on day {} in {} of {} worlds, built in {} days (medians)",
+        took.len() as f64 / n, all().filter(|c| c.wonder().is_some_and(|w| w.finished.is_none())).count() as f64 / n, median(&mut done), done.len(), a.seeds, median(&mut took));
     let mut age: Vec<u64> = all().filter_map(|c| Some((c.great_at? - c.founded_at) / day)).collect();
     println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
     let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;

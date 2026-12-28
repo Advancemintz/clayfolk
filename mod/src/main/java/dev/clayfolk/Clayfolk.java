@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -29,6 +30,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.animal.feline.Ocelot;
 import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.world.entity.monster.Monster;
@@ -73,6 +75,8 @@ public final class Clayfolk implements ModInitializer {
             watchForWaves(server);
         });
         ServerPlayNetworking.registerGlobalReceiver(Packets.Touch.TYPE, (packet, context) -> CITIES.touch(context.player(), packet));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> player instanceof ServerPlayer p && CITIES.copy(p, hit.getBlockPos(), p.getItemInHand(hand))
+                ? InteractionResult.SUCCESS : InteractionResult.PASS);
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, entity) -> {
             if (!(player instanceof ServerPlayer p)) return;
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
@@ -101,6 +105,11 @@ public final class Clayfolk implements ModInitializer {
             }
             giants.then(Commands.literal("shape").executes(c -> CITIES.shape(c.getSource().getPosition().x, c.getSource().getPosition().z)
                     ? say(c.getSource(), "The nearest camp starts on its avatar") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            var marvel = Commands.literal("wonder").requires(admin)
+                    .executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, true)
+                            ? say(c.getSource(), "The nearest camp has its wonder") : fail(c.getSource(), "There is no camp within 200 blocks"))
+                    .then(Commands.literal("start").executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, false)
+                            ? say(c.getSource(), "The nearest camp starts on its wonder") : fail(c.getSource(), "There is no camp within 200 blocks")));
             var walls = Commands.literal("wall").requires(admin);
             for (String w : List.of("fence", "earth", "stone", "great", "long")) {
                 int tier = Math.min(4, List.of("fence", "earth", "stone", "great", "long").indexOf(w) + 1);
@@ -142,7 +151,7 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has a letter for you to carry") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
-                    .then(giants)
+                    .then(giants).then(marvel)
                     .then(walls)
                     .then(streets)
                     .then(trees).then(grow)

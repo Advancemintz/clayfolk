@@ -149,6 +149,73 @@ razed_percent = 20           # of the buildings, when raiders win
 quarrel_percent = 40
 quarrel_reach = 1500         # blocks, or as far as it digs if that is more
 
+# Clay giants. Lists have one number each for the brute, the golem and the avatar.
+[golems]
+cost_blocks = [8, 40, 100]   # brute, golem, avatar
+health = [40, 150, 160]
+strength = [6, 25, 35]       # soldiers it is worth in a fight, at full health
+stage = [3, 4, 4]            # town, city, and an avatar takes a great city
+most = [2, 1, 1]             # per city
+days = [1, 3, 12]            # to shape one
+mend_percent = 20            # of full health a day, for clay
+# Chance a day that a city with a golem starts a war, times its
+# faction's raid_percent.
+war_percent = 8
+gems = 8                     # diamonds in an avatar
+gem_days = 4                 # for a great city to come across one, on average
+avatar_rest_days = 30        # after losing one, before they start another
+avatar_haul_blocks = 4       # of clay it brings home on a day without war
+avatar_known_trust = 30      # liked or hated this much, a player is worth copying
+
+# City walls, one number for each stage: nothing, a stick fence, earth and logs, stone,
+# and a thick wall with a walkway. Sizes are in visible pieces.
+[walls]
+pieces = [0, 600, 3200, 6400, 14_400]
+defense_percent = [0, 5, 15, 30, 50] # when whole, against soldiers
+breach_percent = 25          # of the ring, lost with a battle
+store_percent = 40           # clay is spared only when the store is this full
+start_percent = 33           # of a great wall goes up without waiting for that
+builders_percent = 25        # of the soldiers, at most
+links = 3                    # long walls per city
+link_reach = 2500            # blocks
+link_pieces = 12             # per block of length
+outer_percent = 350          # both walls of a great city, next to one alone
+
+# How raiders get past walls.
+[siege]
+# Out of the total: break a gate, break the wall, a wooden horse, false friends.
+ways = [55, 20, 13, 12]
+backstab_percent = 70        # of raids on someone they have a truce with
+fooled_percent = 50          # chance that a trick works
+friend_percent = 85          # the same for friends who turn
+wise_days = 30               # before another trick can work on the same city
+
+# How cities judge themselves, from 0 to 100.
+[status]
+weights = [25, 30, 25, 10, 10] # people, food, supply, homes, safety
+food_days = 10               # clay in store for this long is a full score
+raid_days = 10               # to feel safe again after losing a fight at home
+good = 70                    # health to spare clay for wars of choice
+low = 50                     # food or supply below this comes before anything else
+poor = 35                    # health at which they look for a friend to join
+patience_days = 2            # this long in a row, or at once after a lost fight
+host_health = 50             # friends worse off than this cannot take anyone in
+reach = 2500                 # blocks they will walk
+camp_gap = 90                # where they camp if they cannot move in after all
+
+# The one great building of a great city.
+[wonders]
+blocks = 160
+days = 20                    # to build one, with clay to spare
+rare = 16                    # of what its faction's wonder needs
+find_days = 2                # for a great city to come across one, on average
+spoil_percent = 15           # knocked down by raiders who win
+works_percent = 50           # of it must stand for it to do its work
+bell_percent = 60            # of the people defend a city with a bell
+sight_percent = 150          # of how far others scout, from a lighthouse
+train_percent = 115          # of their skill, with a colosseum
+peace_percent = 30           # more ready to make peace, with a library
+
 [[factions]]
 name = "Brick"
 raid_percent = 50

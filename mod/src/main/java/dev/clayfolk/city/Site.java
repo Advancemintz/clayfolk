@@ -1,6 +1,7 @@
 package dev.clayfolk.city;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,14 +53,24 @@ public final class Site {
             return done >= blueprint().parts().size();
         }
 
+        /** Whether a block is within its outline, from the ground up. */
+        boolean covers(BlockPos p) {
+            return p.getX() >= corner.getX() && p.getX() < corner.getX() + blueprint().blocksX(turns) && p.getZ() >= corner.getZ()
+                    && p.getZ() < corner.getZ() + blueprint().blocksZ(turns) && p.getY() >= corner.getY() && p.getY() <= corner.getY() + (blueprint().height() + 3) / 4;
+        }
+
         Scene.Door door() {
             List<net.minecraft.world.phys.Vec3> way = blueprint().way().stream().map(p -> blueprint().turned(p, turns).scale(0.25).add(corner.getX(), corner.getY(), corner.getZ())).toList();
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
         }
 
-        /** Drawings and statues, which cost the city no clay. */
+        /** Drawings and statues, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE);
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || wonder();
+        }
+
+        boolean wonder() {
+            return Marvel.is(plan);
         }
 
         /** Just outside the door. */
@@ -90,7 +101,17 @@ public final class Site {
             Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets),
             Codec.INT.optionalFieldOf("razed", 0).forGetter(s -> s.razed),
             BlockPos.CODEC.listOf().optionalFieldOf("quarters", List.of()).forGetter(s -> s.quarters),
-            Ring.CODEC.optionalFieldOf("outer").forGetter(s -> Optional.ofNullable(s.outer))).apply(i, Site::new));
+            More.CODEC.forGetter(More::of)).apply(i, Site::new));
+
+    /** The rest of what is saved, as one codec takes no more than 16 fields. Add new ones here, as optional fields. */
+    private record More(Optional<Ring> outer) {
+        static final MapCodec<More> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                Ring.CODEC.optionalFieldOf("outer").forGetter(More::outer)).apply(i, More::new));
+
+        static More of(Site s) {
+            return new More(Optional.ofNullable(s.outer));
+        }
+    }
 
     public final int city;
     public final int faction;
@@ -139,14 +160,14 @@ public final class Site {
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
-        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), Optional.empty());
+        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), new More(Optional.empty()));
     }
 
     private Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets, int razed,
-         List<BlockPos> quarters, Optional<Ring> outer) {
+         List<BlockPos> quarters, More more) {
         this.quarters = new ArrayList<>(quarters);
-        this.outer = outer.orElse(null);
+        this.outer = more.outer.orElse(null);
         this.razed = razed;
         this.city = city;
         this.faction = faction;

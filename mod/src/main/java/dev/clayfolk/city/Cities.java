@@ -94,6 +94,9 @@ public final class Cities {
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
     private final Roads roads = new Roads(this);
+    private final Wonders wonders = new Wonders(this);
+    /** The highest stage already written down, for each city. */
+    private final Map<Integer, Integer> highest = new HashMap<>();
     private final Envoys envoys = new Envoys(this);
     private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
 
@@ -139,6 +142,8 @@ public final class Cities {
         if (core == null) return;
         long tick = core.status().tick();
         close();
+        wonders.forget();
+        highest.clear();
         paused = "no world is running";
         Clayfolk.LOG.info("Clayfolk core stopped at tick {}", tick);
     }
@@ -299,6 +304,9 @@ public final class Cities {
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
+                int chipped = wonders.work(level, s, c, now);
+                if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
+                wonders.show(level, s, c, now);
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -653,6 +661,7 @@ public final class Cities {
         if (kind.equals("betrayed")) {
             // Both of them have something to say about it.
             int with = n.get("with").getAsInt();
+            remember(kind, n);
             for (Site o : new Site[] {s, site(with)}) if (o != null && !o.ruin) near(o, 128, Component.translatable("message.clayfolk.betrayed", name(id), name(with)));
             return;
         }
@@ -660,6 +669,7 @@ public final class Cities {
             robbed(n);
             return;
         }
+        remember(kind, n);
         if (post.tell(kind, n, s == null || s.ruin ? null : s) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -684,6 +694,7 @@ public final class Cities {
             case "raid" -> {
                 CoreView.City c = view.cities().get(id);
                 s.razed += (int) Math.round(n.get("razed").getAsInt() * (c == null ? Builder.PIECES_PER_CLAY : c.perClay()));
+                Wonders.ring(level, s, c);
                 director.battle(s, n);
             }
             case "golem" -> near(s, 96, Component.translatable("message.clayfolk.golem", s.name(),
@@ -693,10 +704,53 @@ public final class Cities {
                 near(s, 128, like == null ? Component.translatable("message.clayfolk.shaping", s.name())
                         : Component.translatable("message.clayfolk.shaping.like", s.name(), like.getDisplayName()));
             }
+            case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
+                    Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
+    }
+
+    /** Writes down what will matter later: nothing about mere camps. */
+    private void remember(String kind, JsonObject n) {
+        int id = n.get("city").getAsInt(), stage = view.all().size() > id ? view.all().get(id).stage() : 0;
+        String what = switch (kind) {
+            case "stage" -> n.get("stage").getAsInt() >= 3 && n.get("stage").getAsInt() > highest.getOrDefault(id, 0) ? "stage." + n.get("stage").getAsInt() : null;
+            case "district" -> n.get("great").getAsBoolean() ? "great" : null;
+            case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
+            case "shaping" -> "shaping";
+            case "avatar_fell", "betrayed" -> kind;
+            case "truce" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
+            case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
+            default -> null;
+        };
+        if (what == null) return;
+        if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
+        List<String> names = new ArrayList<>(List.of(name(id)));
+        for (String other : new String[] {"with", "from"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
+        Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
+        save.setDirty();
+    }
+
+    /** A library copies its chronicle into an empty book. False if this is not one. */
+    public boolean copy(ServerPlayer p, BlockPos pos, ItemStack stack) {
+        if (!stack.is(Items.BOOK)) return false;
+        for (Site s : sites()) {
+            Site.Building b = s.ruin ? null : Wonders.of(s);
+            if (b == null || Marvel.of(b.plan) != Marvel.LIBRARY || !b.finished() || !b.covers(pos)) continue;
+            stack.consume(1, p);
+            ItemStack book = Chronicle.copy(s.name(), save.chronicle);
+            if (!p.getInventory().add(book)) net.minecraft.world.level.block.Block.popResource(level, p.blockPosition(), book);
+            level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1, 1.2f);
+            return true;
+        }
+        return false;
+    }
+
+    /** Someone who fights for show, on this spot. */
+    dev.clayfolk.folk.SoldierMob fighter(Vec3 at, Site s, int ticks) {
+        return director.fighter(at, s.faction, 0, 12, s.city, ticks);
     }
 
     /** What a city is called, whether or not it has a place in the world. */
@@ -765,6 +819,17 @@ public final class Cities {
         BlockPos at = nearestCamp(x, z, 200);
         if (at == null) return false;
         cityAct("mould", cityAt(at), "kind", kind.ordinal());
+        return true;
+    }
+
+    /** For trying things out: the nearest city starts on its wonder, or has it at once. */
+    public boolean marvel(double x, double z, boolean whole) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null || core == null) return false;
+        JsonObject o = act("wonder");
+        o.addProperty("city", cityAt(at));
+        o.addProperty("whole", whole);
+        acts.add(o);
         return true;
     }
 
@@ -858,6 +923,13 @@ public final class Cities {
                 deed(giver, s.city, "gift", n * 4);
                 director.pleased(giver, s.city);
             }
+        } else if (rare(s, stack) > 0) {
+            n = Math.min(n, rare(s, stack));
+            cityAct("goods", s.city, "good", view.cities().get(s.city).treasure().kind().good, "count", n);
+            if (giver != null) {
+                deed(giver, s.city, "gift", n * 2);
+                director.pleased(giver, s.city);
+            }
         } else if (stack.is(Items.CLAY_BALL) || stack.is(Items.CLAY)) {
             int pieces = n * (stack.is(Items.CLAY) ? BLOCK : BALL);
             if (giver != null) gift(giver, s.city, pieces);
@@ -875,6 +947,13 @@ public final class Cities {
         }
         cheer(s);
         return n;
+    }
+
+    /** How many more of this a city wants for its wonder. Only big cities dream of one. */
+    private int rare(Site s, ItemStack stack) {
+        CoreView.City c = view.cities().get(s.city);
+        if (c == null || c.stage() < 4 || c.wonder() != null || !stack.is(c.treasure().kind().gift)) return 0;
+        return Math.max(0, c.treasure().need() - c.treasure().have());
     }
 
     /** Plain full blocks that look right on a small house. */
@@ -1109,7 +1188,9 @@ public final class Cities {
                 Arrays.stream(jobs).boxed().toList(), c.golems().stream().map(CoreView.Golem::kind).sorted().toList(),
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
-                c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need()));
+                c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
+                c.wonder() != null || c.great() || c.treasure().have() > 0 ? c.treasure().kind().id() : "", c.wonder() == null ? -1 : c.wonder().percent(), c.wonder() != null && c.wonder().finished(),
+                c.treasure().have(), c.treasure().need()));
     }
 
     /** The names of the rivals a city has a truce with. */
@@ -1340,7 +1421,7 @@ public final class Cities {
         if (at == null) return false;
         Site s = siteAt(at);
         CoreView.Brief me = view.all().get(s.city);
-        CoreView.Brief rival = view.all().stream().filter(b -> b.alive() && b.faction() != me.faction())
+        CoreView.Brief rival = view.all().stream().filter(b -> b.alive() && !b.friend(me))
                 .min(Comparator.comparing((CoreView.Brief b) -> b.stage() == 0).thenComparingDouble(b -> Math.hypot(b.x() - me.x(), b.z() - me.z()))).orElse(null);
         if (rival == null) return false;
         JsonObject o = act(kind);

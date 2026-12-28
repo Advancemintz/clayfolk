@@ -95,7 +95,7 @@ impl City {
     }
 
     fn explore(&mut self, map: &Map, dist: i64) {
-        let vision = map.cfg.scouting.vision;
+        let vision = map.cfg.scouting.vision * self.sight(&map.cfg) / 100;
         let o = self.rng.offset(dist);
         let steps = (dist / vision).max(1);
         for s in 1..=steps {
@@ -133,7 +133,7 @@ impl City {
 
         if self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
             let s = &cfg.scouting;
-            let dist = s.min_distance + self.rng.below(s.max_distance - s.min_distance);
+            let dist = s.min_distance + self.rng.below(s.max_distance * self.sight(cfg) / 100 - s.min_distance);
             return self.start(cfg, i, Job::Scout, 0, dist, walk(dist));
         }
 
@@ -201,6 +201,11 @@ impl City {
         }
         self.set_job(i, Job::Rest);
         self.wake(i, self.now + w.idle_ticks as u64);
+    }
+
+    /// Percent of what other cities' scouts can do.
+    fn sight(&self, cfg: &Config) -> i64 {
+        if self.blessed(cfg, wonder::Marvel::Lighthouse) { cfg.wonders.sight_percent } else { 100 }
     }
 
     fn scouts_wanted(&self, cfg: &Config) -> i64 {

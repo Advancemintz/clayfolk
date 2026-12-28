@@ -1,6 +1,7 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 mod giants;
+pub mod goods;
 pub mod golems;
 mod growth;
 mod jobs;
@@ -11,15 +12,18 @@ pub mod trade;
 pub mod truce;
 pub mod walls;
 mod war;
+pub mod wonder;
 
 pub use giants::CityView;
 use letters::{Letter, Post, Topic};
+use goods::Goods;
 use golems::{Force, Golem, Moulding};
 use siege::Way;
 use status::{Plan, Refugees};
 use trade::{Market, Offer, Robbed, Robbers, Traded, Trading};
 use truce::{Dealing, Mission};
 use walls::Wall;
+use wonder::Wonder;
 
 use crate::world::{Map, Pos, distance};
 use crate::{BALL, Config, Ledger, rng::Rng};
@@ -42,7 +46,7 @@ pub enum Kind {
     Born,
     Arrive,
     Claimed { dep: u32, pieces: i64 },
-    Contested { dep: u32, owner: u32, faction: usize },
+    Contested { dep: u32, owner: u32, faction: usize, #[serde(default)] friend: bool },
     Empty { dep: u32 },
     ShareAsk { from: u32, dep: u32 },
     ShareGive { dep: u32, pieces: i64 },
@@ -367,6 +371,14 @@ pub struct City {
     pub first_avatar_at: Option<u64>,
     #[serde(default)]
     wall: Wall,
+    /// Things other than clay.
+    #[serde(default)]
+    pub goods: Goods,
+    #[serde(default)]
+    wonder: Option<Wonder>,
+    /// The city this one answers to.
+    #[serde(default)]
+    pub overlord: Option<u32>,
     #[serde(default)]
     plan: Plan,
     /// Days in a row that things have looked hopeless.
@@ -409,6 +421,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
+            goods: Goods::default(), wonder: None, overlord: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, trade: Trading::default(), post: Post::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -431,6 +444,16 @@ impl City {
                 haul_reserved: 0, dist, outpost: 0, outpost_reserved: 0,
             });
         }
+    }
+
+    /// The city at the top: its overlord, or itself.
+    pub fn liege(&self) -> u32 {
+        self.overlord.unwrap_or(self.id)
+    }
+    /// Whether they stand together. Everything that treats cities as friends or
+    /// rivals asks this.
+    pub fn friends_with(&self, other: &City) -> bool {
+        self.faction == other.faction || self.liege() == other.liege()
     }
 
     pub fn next_event(&self) -> Option<u64> {
@@ -489,7 +512,7 @@ impl City {
                 }
                 Kind::Arrive => self.arrive(&map.cfg),
                 Kind::Claimed { dep, pieces } => self.claimed(map, dep, pieces),
-                Kind::Contested { dep, owner, faction } => self.contested(&map.cfg, dep, owner, faction),
+                Kind::Contested { dep, owner, faction, friend } => self.contested(&map.cfg, dep, owner, friend || faction == self.faction),
                 Kind::Empty { dep } => {
                     self.claiming = false;
                     self.move_target = None;
@@ -653,7 +676,7 @@ impl City {
         l.stock += self.stock;
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
-        l.buildings += self.buildings + self.outposts + self.wall.clay;
+        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
         l.golems += self.golem_clay();
         l.ruins += self.totals.ruins;
         l.transit += self.on_the_road();
@@ -697,6 +720,12 @@ impl City {
         self.feed_dealings(add);
         self.feed_trade(add);
         self.feed_post(add);
+        self.goods.list().iter().for_each(|n| add(*n));
+        if let Some(w) = &self.wonder {
+            add(w.clay);
+            add(w.finished.map_or(-1, |t| t as i64));
+        }
+        add(self.overlord.map_or(-1, i64::from));
         for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.districts as i64, self.gems, self.avatar_after as i64, self.wise_until as i64] {
             add(v);
         }

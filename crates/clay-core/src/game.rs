@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, letters::{self, Letter}, siege::Way, trade::{self, Load, Walk, on_way}};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, goods::Good, letters::{self, Letter}, siege::Way, trade::{self, Load, Walk, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -53,6 +53,12 @@ pub enum Act {
     Mould { city: u32, kind: usize },
     /// Diamonds handed over.
     Gems { city: u32, count: i64 },
+    /// Something other than clay, stone and wood handed over.
+    Goods { city: u32, good: Good, count: i64 },
+    /// For trying things out: a city starts on its wonder, or has it at once.
+    Wonder { city: u32, whole: bool },
+    /// Somebody broke this much clay out of the wonder and it is gone.
+    Chip { city: u32, pieces: i64 },
     /// For trying things out: a city starts on its avatar, whatever its size.
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
@@ -77,8 +83,9 @@ pub struct Ask {
 #[derive(Serialize)]
 pub struct View<'a> {
     now: u64,
-    /// number, faction, x, z, stage, people, alive
-    all: Vec<(u32, usize, i64, i64, usize, i64, bool)>,
+    /// number, faction, x, z, stage, people, alive, the city it answers to
+    #[allow(clippy::type_complexity)]
+    all: Vec<(u32, usize, i64, i64, usize, i64, bool, u32)>,
     cities: Vec<CityView<'a>>,
     /// number, x, z, pieces left in the ground, owner or -1
     deposits: Vec<(u32, i64, i64, i64, i64)>,
@@ -132,7 +139,7 @@ impl World {
         near.dedup();
         View {
             now: self.now,
-            all: self.cities.iter().map(|c| (c.id, c.faction, c.pos.0, c.pos.1, c.stage, c.population(), c.collapsed_at.is_none())).collect(),
+            all: self.cities.iter().map(|c| (c.id, c.faction, c.pos.0, c.pos.1, c.stage, c.population(), c.collapsed_at.is_none(), c.liege())).collect(),
             cities: ask.cities.iter().filter_map(|&c| self.cities.get(c as usize)).map(|c| c.view(&self.map)).collect(),
             deposits: near.into_iter().map(|d| {
                 let (p, (left, owner)) = (self.map.deposits[d as usize].pos, self.deposit_left(d));
@@ -279,7 +286,7 @@ impl World {
             }
             Act::Truce { a, b } => {
                 let (Some(x), Some(y)) = (self.living(a), self.living(b)) else { return };
-                if self.cities[x].faction != self.cities[y].faction {
+                if !self.cities[x].friends_with(&self.cities[y]) {
                     let until = self.now + cfg.diplomacy.truce_days * cfg.world.day_ticks;
                     for (c, with) in [(x, b), (y, a)] {
                         self.cities[c].wind(self.now);
@@ -290,7 +297,7 @@ impl World {
             }
             Act::Envoys { from, to } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
-                if self.cities[a].faction != self.cities[b].faction {
+                if !self.cities[a].friends_with(&self.cities[b]) {
                     let pos = self.cities[b].pos;
                     self.post(from, self.now, Kind::Talk { to, pos });
                 }
@@ -319,7 +326,7 @@ impl World {
                 }
                 let any = || {
                     let a = &self.cities[c];
-                    let b = self.cities.iter().filter(|b| b.collapsed_at.is_none() && b.id != city).min_by_key(|b| (b.faction == a.faction, distance(a.pos, b.pos)))?;
+                    let b = self.cities.iter().filter(|b| b.collapsed_at.is_none() && b.id != city).min_by_key(|b| (b.friends_with(a), distance(a.pos, b.pos)))?;
                     Some((b.id, letters::anything(self, city, b.id)))
                 };
                 if let Some((to, topic)) = letters::subject(self, city, true).or_else(|| if force { any() } else { None }) {
@@ -377,6 +384,23 @@ impl World {
             Act::Gems { city, count } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].hoard(count.max(0));
+                }
+            }
+            Act::Goods { city, good, count } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].goods.add(good, count);
+                }
+            }
+            Act::Wonder { city, whole } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_wonder(&self.map.cfg, whole);
+                }
+            }
+            Act::Chip { city, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].chip_wonder(pieces);
                 }
             }
             Act::Shape { city } => {

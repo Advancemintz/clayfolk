@@ -31,6 +31,7 @@ impl City {
             self.consider_golem(cfg);
         }
         self.avatar_day(cfg);
+        self.wonder_day(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.
         if self.plan == Plan::Join {
@@ -121,7 +122,7 @@ impl City {
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay()
-            + self.leave_wall();
+            + self.leave_wall() + self.leave_wonder();
         self.golems.clear();
         self.moulding = None;
         self.damage = 0;
@@ -323,7 +324,7 @@ impl City {
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
-            + self.leave_wall() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
+            + self.leave_wall() + self.leave_wonder() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.damage = 0;
         self.marching = true;
