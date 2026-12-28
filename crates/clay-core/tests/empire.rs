@@ -5,6 +5,7 @@ use clay_core::city::empire::Cause;
 use clay_core::city::siege::Way;
 use clay_core::game::Act;
 use clay_core::news::News;
+use clay_core::opinion::Deed;
 use clay_core::world::distance;
 use clay_core::{BLOCK, Config, World};
 use serde_json::{Value, json};
@@ -369,4 +370,90 @@ fn empires_rise_and_break_up_the_same_on_any_number_of_threads() {
     assert!(one.1 > 0 && one.2 > 0, "{one:?}");
     assert_eq!(one, run(4));
     assert_eq!(one, run(8));
+}
+
+fn trust(w: &World, city: usize, player: &str) -> i64 {
+    w.cities[city].relations.iter().find(|r| r.player == player).map_or(0, |r| r.trust)
+}
+
+fn befriend(w: &mut World, city: u32, player: &str) {
+    for _ in 0..3 {
+        w.act(Act::Deed { city, player: player.into(), deed: Deed::Gift, weight: 10 });
+    }
+}
+
+fn side(w: &mut World, city: u32, player: &str, free: bool) {
+    w.act(Act::Side { city, player: player.into(), free });
+}
+
+#[test]
+fn a_friend_can_talk_a_subject_into_staying() {
+    let mut w = empire(20, 0, quiet);
+    w.act(Act::Swear { city: 1, to: 0, unrest: 70 });
+    side(&mut w, 1, "ann", false);
+    assert_eq!(unrest(&w, 1), 70, "they do not know them");
+    befriend(&mut w, 1, "ann");
+    side(&mut w, 1, "ann", false);
+    assert_eq!(unrest(&w, 1), 40);
+    assert!(trust(&w, 0, "ann") > 0, "the ruler hears of it");
+    // Once is enough for a while, and they do not take both sides.
+    side(&mut w, 1, "ann", false);
+    side(&mut w, 1, "ann", true);
+    assert_eq!(unrest(&w, 1), 40);
+    befriend(&mut w, 1, "ben");
+    side(&mut w, 1, "ben", true);
+    assert_eq!(unrest(&w, 1), 60, "someone else may");
+    days(&mut w, 11);
+    side(&mut w, 1, "ann", false);
+    assert_eq!(unrest(&w, 1), 30, "and they again later");
+    // Nobody listens who is content, or answers to nobody.
+    befriend(&mut w, 2, "ann");
+    side(&mut w, 2, "ann", true);
+    assert_eq!(unrest(&w, 2), 0);
+    befriend(&mut w, 0, "ann");
+    side(&mut w, 0, "ann", true);
+    assert_eq!(unrest(&w, 0), 0);
+}
+
+/// A subject at the end of its patience whose ruler is a little too strong for it.
+fn waiting(seed: u64) -> World {
+    let mut w = four(seed, |c| { quiet(c); c.empires.dare_percent = 100; c.empires.win_back_percent = 0; });
+    people(&mut w, 0, 120);
+    w.act(Act::Swear { city: 1, to: 0, unrest: 85 });
+    befriend(&mut w, 1, "ann");
+    w
+}
+
+#[test]
+fn rebels_count_on_a_giant_and_their_ruler_finds_out() {
+    let mut w = waiting(21);
+    w.act(Act::Swear { city: 1, to: 0, unrest: 100 });
+    days(&mut w, 3);
+    assert_eq!(w.cities[1].overlord, Some(0), "it does not dare to alone");
+
+    let mut w = waiting(21);
+    side(&mut w, 1, "ann", true);
+    assert_eq!(unrest(&w, 1), 100);
+    assert_eq!(trust(&w, 0, "ann"), 0, "the ruler knows nothing yet");
+    let before = trust(&w, 1, "ann");
+    // It is saved, and an old save without it still loads.
+    let mut w = edited(&w, |v| v["cities"][1]["bond"]["since"] = json!(0));
+    edited(&w, |v| { v["cities"][1].as_object_mut().unwrap().remove("sides"); });
+    days(&mut w, 3);
+    assert_eq!(w.cities[1].overlord, None);
+    assert!(news(&w, |n| matches!(n, News::Blamed { city: 0, player, of: 1 } if player == "ann")));
+    assert!(trust(&w, 0, "ann") < 0 && trust(&w, 1, "ann") >= before);
+}
+
+#[test]
+fn those_who_asked_them_to_stay_are_not_to_blame() {
+    let mut w = empire(22, 0, |c| { quiet(c); c.empires.dare_percent = 0; c.empires.win_back_percent = 0; });
+    w.act(Act::Swear { city: 1, to: 0, unrest: 90 });
+    befriend(&mut w, 1, "ann");
+    side(&mut w, 1, "ann", false);
+    let liked = trust(&w, 0, "ann");
+    let mut w = edited(&w, |v| { v["cities"][1]["bond"]["unrest"] = json!(100); v["cities"][1]["bond"]["since"] = json!(0); });
+    days(&mut w, 2);
+    assert_eq!(w.cities[1].overlord, None);
+    assert!(!news(&w, |n| matches!(n, News::Blamed { .. })) && trust(&w, 0, "ann") == liked);
 }

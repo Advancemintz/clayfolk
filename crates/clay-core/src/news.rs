@@ -107,6 +107,8 @@ pub enum News {
     Rebelled { city: u32, from: u32, cause: crate::city::empire::Cause, leader: u32 },
     /// So many cities that answered to one that is gone answer to this one now.
     Heir { city: u32, of: u32, cities: usize },
+    /// It found out which player told `of` and whoever went along to break away.
+    Blamed { city: u32, player: String, of: u32 },
     /// This city is gone, and as many that answered to it are free.
     Freed { city: u32, cities: usize },
     /// Clay arrived from a city that answers to this one.

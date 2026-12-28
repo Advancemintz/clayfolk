@@ -104,6 +104,8 @@ public final class Cities {
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
+    private final Flags flags = new Flags();
+    private final Sides sides = new Sides();
     private final Mine mines = new Mine();
     private final Waker wakers = new Waker();
     private final Loans loans = new Loans(this);
@@ -166,6 +168,8 @@ public final class Cities {
         wonders.forget();
         altars.forget();
         rack.clear();
+        flags.clear();
+        sides.clear();
         mines.clear();
         wakers.clear();
         loans.clear();
@@ -359,6 +363,7 @@ public final class Cities {
                 wonders.show(level, s, c, now);
                 if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                if (now % 20 == 15) flags.show(level, s, view);
                 wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
                 if (now % 7 == 0) smoke(s);
@@ -799,6 +804,7 @@ public final class Cities {
         }
         if (kind.equals("fell") || kind.equals("moved")) {
             rack.forget(id);
+            flags.forget(id);
             mines.forget(id);
             wakers.forget(id);
         }
@@ -1213,6 +1219,8 @@ public final class Cities {
                 director.pleased(giver, s.city);
                 giver.sendOverlayMessage(Component.translatable("message.clayfolk.heart", s.name()));
             }
+        } else if (sides.give(this, s, giver, stack)) {
+            n = 1;
         } else if (rare(s, stack) > 0) {
             n = Math.min(n, rare(s, stack));
             cityAct("goods", s.city, "good", view.cities().get(s.city).treasure().kind().good, "count", n);
@@ -2047,6 +2055,11 @@ public final class Cities {
         o.addProperty(them, rival.id());
         acts.add(o);
         return true;
+    }
+
+    /** The flag a city flies, for tests. */
+    net.minecraft.world.entity.Display.ItemDisplay flag(int city) {
+        return flags.up(city);
     }
 
     /** Where a city is or would be, for tests. */

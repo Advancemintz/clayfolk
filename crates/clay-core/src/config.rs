@@ -19,7 +19,7 @@ section!(Config {
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
-    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires, #[serde(default)] sides: Sides,
     #[serde(default)] living: Living,
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
@@ -414,6 +414,21 @@ section!(Alliances {
 section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
 
 // Rulers and those who answer to them. This section may be left out of the file. Unrest goes from 0 to 100.
+// Players who take a side in an empire.
+section!(Sides { uneasy: i64, trust: i64, urge: i64, soothe: i64, days: u64 });
+
+impl Default for Sides {
+    fn default() -> Self {
+        Sides {
+            uneasy: 30, // unrest from which a subject listens
+            trust: 15,  // it must have in whoever speaks
+            urge: 20,   // more unrest when told to break away
+            soothe: 30, // less when told to stay
+            days: 10,   // it remembers that, and listens to nothing more from them
+        }
+    }
+}
+
 section!(Empires {
     capital: usize, capital_rules: usize, min_days: u64, easy: i64, strain: i64, hunger: i64, defeat: i64, no_avatar: i64, neglect: i64,
     calm: i64, kin: i64, awe: i64, courage_percent: i64, ambition_percent: i64, join_unrest: i64, dare_percent: i64, pact_days: u64, win_back_percent: i64, heir_stage: usize, new_ruler: i64,
@@ -850,6 +865,7 @@ impl Config {
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
             (self.empires.capital > 0 && self.empires.courage_percent > 0 && self.empires.calm >= 0 && (0..=100).contains(&self.empires.new_ruler) && (0..=100).contains(&self.empires.ambition_percent), "empire settings are wrong"),
+            (self.sides.urge >= 0 && self.sides.soothe >= 0 && self.sides.days > 0, "side settings are wrong"),
             ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
