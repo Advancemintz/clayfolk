@@ -159,7 +159,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     /** Ticks they linger where there is no door, and over how many they come and go at dawn and dusk. */
     private static final int TO_DOOR = 40, STAGGER = 400;
     /** Ticks a block when frightened, and the most that takes. Some notice so many ticks later than others. */
-    private static final int RUN = 4, HURRY = 70, STARTLED = 15;
+    private static final int RUN = 5, HURRY = 90, STARTLED = 30;
     /** About how long a walk through town takes with all that belongs to it. */
     private static final double OUTING = 1200;
 

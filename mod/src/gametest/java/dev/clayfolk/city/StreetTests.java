@@ -162,7 +162,7 @@ public final class StreetTests {
         for (int i = 0; i < 100; i++) {
             Soldier it = new Soldier(i, 1, i % 4 == 0 ? Soldier.BUILD : Soldier.REST, -1, 8, alarm - 300, alarm + 900);
             Scene.Pose last = scene.pose(it, alarm - 1);
-            for (long now = alarm; now < alarm + 100; now++) {
+            for (long now = alarm; now < alarm + 125; now++) {
                 Scene.Pose p = scene.pose(it, now);
                 if (p.act() == Scene.Act.HIDDEN) break;
                 test.assertTrue(jump(p, last) < 0.9, i + " leapt " + jump(p, last) + " after " + (now - alarm));
@@ -170,7 +170,7 @@ public final class StreetTests {
                 if (jump(p, last) > 0.05) ran++;
                 last = p;
             }
-            test.assertTrue(scene.pose(it, alarm + 100).act() == Scene.Act.HIDDEN, i + " is still outside");
+            test.assertTrue(scene.pose(it, alarm + 125).act() == Scene.Act.HIDDEN, i + " is still outside");
         }
         test.assertTrue(ran > 1000, "nobody ran");
         test.succeed();
