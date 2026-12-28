@@ -172,6 +172,8 @@ public final class OutpostTests {
         ServerPlayer p = Steps.survivor(test);
         Steps.visit(test, p);
         int[] city = {-1};
+        // Another test may give the same camp one more, so it is about the first of them.
+        Vec3[] spot = {null};
         Set<Long> hit = new HashSet<>();
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
@@ -182,9 +184,9 @@ public final class OutpostTests {
                 cities.join(city[0], 8); // too small to spare anyone
                 cities.outpost(p.getX(), p.getZ(), Cargo.Good.STONE);
             }
-            var post = cities.seen().outposts().stream().filter(o -> o.city() == city[0] && o.open()).findFirst().orElse(null);
-            if (post == null) return;
-            Vec3 at = cities.place(post.x(), post.z());
+            if (spot[0] == null) spot[0] = cities.seen().outposts().stream().filter(o -> o.city() == city[0] && o.open()).findFirst().map(o -> cities.place(o.x(), o.z())).orElse(null);
+            if (spot[0] == null) return;
+            Vec3 at = spot[0];
             if (Math.hypot(p.getX() - at.x, p.getZ() - at.z) > 60) {
                 WallTests.country(test, (int) at.x, (int) at.z, 60);
                 p.teleportTo(at.x, Ground.top(p.level(), (int) at.x, (int) at.z) + 1, at.z);
@@ -192,10 +194,10 @@ public final class OutpostTests {
         });
         test.succeedWhen(() -> {
             test.assertTrue(city[0] >= 0, "no camp");
-            Site s = cities.outposts().stream().filter(x -> x.city == city[0]).findFirst().orElse(null);
+            Site s = spot[0] == null ? null : cities.outposts().stream().filter(x -> x.city == city[0] && x.fromCenter(spot[0].x, spot[0].z) < 50).findFirst().orElse(null);
             test.assertTrue(s != null && s.buildings.size() == 2 && s.unfinished() == null, "not up yet: " + cities.seen().outposts() + cities.describe());
             test.assertTrue(s.streets.size() >= 3, "no streets");
-            Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.CAMP && x.city() == city[0]).findFirst().orElse(null);
+            Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.CAMP && x.city() == city[0] && x.a().distanceTo(Vec3.atBottomCenterOf(s.center)) < 2).findFirst().orElse(null);
             if (hit.isEmpty()) {
                 test.assertTrue(t != null, "nobody lives there");
                 Vec3 at = cities.envoys().entrySet().stream().filter(e -> e.getValue().equals(t)).map(Map.Entry::getKey).findFirst().orElse(null);
