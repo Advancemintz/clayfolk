@@ -22,6 +22,12 @@ Last updated for version 0.15.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | An avatar is shaped, guards a friend, hunts an enemy and dies cleanly | **Pass; fairness not tried by a person** | Auto, new in 0.11.0: the statue grew, stood up as a clay copy of the player, followed them, and killed a monster. Once the city hated them it came for them. A player in plain diamond armour who stood still lost 12 of 20 health in 7 seconds. Only the standard skins were looked at. For downloaded skins, only that they are kept was checked |
 | Great cities build wonders | **Pass** | Simulator, new in 0.13.0: with nobody playing, about 2 finished in each world by day 400. Auto: all four were built, damaged and mended, and pictures were looked at |
 | Cities trade, and caravans can be robbed | **Pass** | Simulator, new in 0.13.0: about 290 caravans per world in 400 days, 15 of them robbed. Auto: a caravan goes there and back, and robbers fight it for the load |
+| Sixteen factions keep the balance | **Pass** | Simulator, new in 0.15.0: 120 worlds of 400 days had about 4.3 great cities, 1.1 avatars and 2.1 wonders each, and war a tenth of the time. The first four factions keep their number, so older worlds load |
+| Clay people are made of clay in sixteen colours | **Pass** | Auto, new in 0.15.0: all sixteen side by side, and strays of plain clay. Pictures were looked at |
+| Friends form alliances and send help, and the weak can pay for peace | **Pass** | Simulator and auto, new in 0.15.0: help on its way to a city under attack, and clay changing hands instead of a siege |
+| Caravans supply outposts, and soldiers ride small animals | **Pass** | Auto, new in 0.15.0 |
+| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed |
+| Camps dig tiny mines and make better tools | **Pass** | Auto, new in 0.15.0: a camp made tools by itself and took others from a player. You can lend them real tools, and they put out fires |
 | Letters arrive, or are lost, once each | **Pass** | Auto, new in 0.13.0: a runner's letter, one that a player carries, reads or takes back, and an offer of peace with its answer |
 | Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers and all three kinds of giant told to get inside never did, until a hole was made |
 | Long walls have gates | **Pass** | Auto: every gap is a gate, shut to rivals even if there is no way round, and open to envoys and the city's own faction. Walls from older saves got gates in the same places |
@@ -62,6 +68,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 ## Running them
 
+`CLAYFOLK_ONLY` picks play tests, with or without `ClientTest` at the end. A name that does not exist fails.
+
 ```
 cd mod
 CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
@@ -80,6 +88,8 @@ CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
 ```
 
 `CLAYFOLK_TWO=dedicated` hosts on a dedicated server instead. It needs `eula=true` in `mod/build/run/clientGameTest/eula.txt`, which means you accept Minecraft's EULA. This variant has not been run.
+
+Until 0.15.0 a short name such as `Avatar` picked nothing, and the run still passed. Play tests of the changes merged on 28 December 2026 were therefore only really run at the end, all together. They turned up one fault: an avatar rarely came for a player its city hated.
 
 ## By hand
 

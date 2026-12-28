@@ -15,7 +15,6 @@ import net.minecraft.world.phys.Vec3;
 public final class VisualsClientTest extends Play {
     /** Where the posed pictures are taken. */
     private static final int X = 0, Y = -60, Z = 700;
-    private static final String[] NAMES = {"brick", "terracotta", "mud", "porcelain"};
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -105,8 +104,11 @@ public final class VisualsClientTest extends Play {
         shot(3.6, 1.2 , 3.6, 135, 33, "camp");
         run("setblock " + (c.getX() - 3) + " " + c.getY() + " " + (c.getZ() + 1) + " air");
         run("clayfolk skip 24");
-        List<BlockPos> all = cities(x -> x.largest(4));
-        for (BlockPos at : all) {
+        List<BlockPos> seen = new java.util.ArrayList<>();
+        for (int n = 0; n < 4; n++) {
+            // Asked anew each time, as a camp may move on while another has its picture taken.
+            BlockPos at = cities(x -> x.largest(16)).stream().filter(b -> seen.stream().allMatch(o -> o.distSqr(b) > 100 * 100)).findFirst().orElseThrow();
+            seen.add(at);
             tp(at.getX(), Y + 14, at.getZ(), 0, 90);
             waitFor(600, () -> cities(x -> x.places().stream().anyMatch(s -> Math.hypot(s.center.getX() - at.getX(), s.center.getZ() - at.getZ()) < 40)), "a village appeared");
             Site s = cities(x -> x.places().stream().filter(p -> Math.hypot(p.center.getX() - at.getX(), p.center.getZ() - at.getZ()) < 40).findFirst().orElseThrow());
@@ -122,10 +124,10 @@ public final class VisualsClientTest extends Play {
             run("summon minecraft:mannequin " + (h.getX() + 2.5) + " " + h.getY() + " " + (h.getZ() + 2.5) + " {Rotation:[-45f,0f]}");
             tp(h.getX() + 9, h.getY() + 6.5, h.getZ() + 9, 135, 36);
             game.waitTicks(60);
-            picture("village-" + NAMES[s.faction]);
+            picture("village-" + s.folk().name().toLowerCase(java.util.Locale.ROOT));
             tp(h.getX() + 5, h.getY() - 1.0, h.getZ() + 4, 130, 14);
             game.waitTicks(20);
-            picture("street-" + NAMES[s.faction]);
+            picture("street-" + s.folk().name().toLowerCase(java.util.Locale.ROOT));
         }
     }
 
