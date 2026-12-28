@@ -20,6 +20,7 @@ pub mod supply;
 pub mod tools;
 pub mod trade;
 pub mod truce;
+pub mod waking;
 pub mod walls;
 mod war;
 pub mod wonder;
@@ -413,6 +414,9 @@ pub struct Totals {
     /// Those of flint, copper and iron.
     #[serde(default)]
     pub fine: u32,
+    /// Lumps of clay that got up.
+    #[serde(default)]
+    pub woken: u32,
     /// Pieces of clay in the ones that broke.
     #[serde(default)]
     pub worn: i64,
@@ -563,6 +567,8 @@ pub struct City {
     #[serde(default)]
     mine: mine::Mine,
     #[serde(default)]
+    lump: waking::Lump,
+    #[serde(default)]
     posts: Posts,
     #[serde(default)]
     supplies: Supplies,
@@ -585,7 +591,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), posts: Posts::default(),
             supplies: Supplies::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -864,7 +870,7 @@ impl City {
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay();
-        l.golems += self.golem_clay();
+        l.golems += self.golem_clay() + self.lump.clay;
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
@@ -914,6 +920,7 @@ impl City {
         self.feed_stable(add);
         self.feed_tools(add);
         self.feed_mine(add);
+        self.feed_lump(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);

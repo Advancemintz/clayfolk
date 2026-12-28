@@ -112,6 +112,9 @@ pub enum News {
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.
     Wall { city: u32, tier: usize },
+    /// A lump of clay got up to look for more of it, or lay down again.
+    Woke { city: u32 },
+    Slept { city: u32 },
     /// Their mine has reached something new.
     Struck { city: u32, ore: crate::city::mine::Ore },
     /// A tool that a player lent them broke at last.

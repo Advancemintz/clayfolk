@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] waking: WakingCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
@@ -453,6 +453,21 @@ impl Default for MineCfg {
     }
 }
 
+// Clay that gets up and looks for more in the mine. This section may be left out of the file too.
+section!(WakingCfg { crystals: i64, clay_blocks: i64, stock_blocks: i64, days: u64, find_pieces: i64 });
+
+impl Default for WakingCfg {
+    fn default() -> Self {
+        WakingCfg {
+            crystals: 30,    // from the mine for each one, one a trip. 0 for none at all
+            clay_blocks: 1,  // in it, which they get back
+            stock_blocks: 4, // they must have to lend it any
+            days: 4,         // until it goes back to sleep
+            find_pieces: 32, // that it brings up in a day
+        }
+    }
+}
+
 impl MineCfg {
     /// Percent of the time that a clay tool takes, by grade.
     pub(crate) fn pace(&self, grade: usize) -> i64 {
@@ -628,6 +643,7 @@ impl Config {
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),

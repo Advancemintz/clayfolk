@@ -184,6 +184,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has some new tools") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("mine").requires(admin).executes(c -> CITIES.mine(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has dug deeper") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("wake").requires(admin).executes(c -> CITIES.wake(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "A lump of clay gets up in the nearest camp") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("gear").requires(admin).executes(c -> CITIES.gear(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has your shovel, axe and pickaxe") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())

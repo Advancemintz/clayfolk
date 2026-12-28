@@ -75,6 +75,30 @@ public final class MineClientTest implements FabricClientGameTest {
             Vec3 rack = server.computeOnServer(s -> Clayfolk.cities().rack(city));
             WallClientTest.shoot(game, world, BlockPos.containing(rack), 1.5, 1.9, 2.6, Vec3.ZERO, "mine-rack");
             if (rack.distanceTo(server.computeOnServer(s -> Clayfolk.cities().mouth(city))) < 1.2) throw new AssertionError("the tools lie in the mine");
+            server.runOnServer(s -> Clayfolk.cities().cityAct("wake", city));
+            await(game, world, "it did not get up", c -> c.lump(city) != null);
+            for (boolean laden : new boolean[] {false, true}) {
+                Vec3 fire = server.computeOnServer(s -> Vec3.atBottomCenterOf(Clayfolk.cities().site(city).center)), hole = server.computeOnServer(s -> Clayfolk.cities().mouth(city));
+                Route way = server.computeOnServer(s -> Clayfolk.cities().mineWay(city));
+                Vec3 half = Mine.along(way, fire, hole, 0.6), dir = Mine.along(way, fire, hole, 0.75).subtract(half);
+                WallClientTest.shoot(game, world, BlockPos.containing(half), 1.7, 1, Math.atan2(dir.z, dir.x) + (laden ? Math.PI - 0.7 : Math.PI + 0.5), Vec3.ZERO, "wake-before");
+                for (int i = 0; ; i++) {
+                    if (i > 2000) throw new AssertionError("it never hops: laden " + laden);
+                    boolean passes = server.computeOnServer(s -> {
+                        Cities c = Clayfolk.cities();
+                        Waker.Place now = Waker.place(c.clock());
+                        return now.laden() == laden && !now.below() && now.up() > 0.05 && c.lump(city) != null && c.lump(city).distanceTo(half) < 0.7;
+                    });
+                    if (passes) break;
+                    // Not at night, when it rests.
+                    if (i % 100 == 0) server.runOnServer(s -> {
+                        Cities c = Clayfolk.cities();
+                        if (c.clock() % 24_000 > 11_000) c.skipTo((c.clock() / 24_000 + 1) * 24_000 + 1000);
+                    });
+                    game.waitTicks(1);
+                }
+                game.takeScreenshot(laden ? "wake-back" : "wake-out");
+            }
             double pace = server.computeOnServer(s -> Clayfolk.cities().pace().mean());
             Clayfolk.LOG.info("Mines: {} ms a tick", pace);
         }
