@@ -84,3 +84,7 @@ Not done yet. Tick them off as you go.
 | 6 | Start the game on Windows, and on a Mac | `/clayfolk` lists camps and does not say they are paused |
 | 7 | Join a dedicated server with a friend, build and break near a village | You both see the same houses |
 | 8 | Fly over a large village on an ordinary graphics card | It stays smooth |
+
+## Tests that start by themselves
+
+`.github/workflows/checks.yml` runs on every pull request that is ready for review: clippy, the core's tests, `bridgeCheck`, `runGameTest` and `runGameTestPaused`, on Linux. Drafts and changes to documents only are skipped, and a new push stops the run for the one before. Everything else here is still run by hand.

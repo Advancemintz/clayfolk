@@ -42,11 +42,7 @@ public final class TreeTests {
         double y = (v.y - p.getY()) * 4;
         var piece = m.grid().get((int) ((v.x - p.getX()) * 4), (int) y, (int) ((v.z - p.getZ()) * 4));
         double x = (v.x - p.getX()) * 4 % 1, z = (v.z - p.getZ()) * 4 % 1;
-        return piece != null && switch (piece.shape()) {
-            case CUBE -> true;
-            case SLAB -> y % 1 < 0.5;
-            case POST -> Math.abs(x - 0.5) < 0.19 && Math.abs(z - 0.5) < 0.19;
-        };
+        return piece != null && piece.shape().boxes.stream().anyMatch(b -> x >= b.x0() && x <= b.x1() && y % 1 >= b.y0() && y % 1 <= b.y1() && z >= b.z0() && z <= b.z1());
     }
 
     /** Whether every piece of a building is up. */

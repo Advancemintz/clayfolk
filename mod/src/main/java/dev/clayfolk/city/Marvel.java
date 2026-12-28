@@ -1,5 +1,6 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -55,7 +56,7 @@ public enum Marvel {
     /** Pieces by place. A later one replaces an earlier one, and '.' leaves it empty. */
     private static final class Sheet {
         final int w, d;
-        final List<char[][]> layers = new ArrayList<>();
+        final List<Blueprint.Part[][]> layers = new ArrayList<>();
 
         Sheet(int w, int d) {
             this.w = w;
@@ -63,9 +64,43 @@ public enum Marvel {
         }
 
         void put(int x, int y, int z, char kind) {
+            put(x, y, z, kind, null);
+        }
+
+        /** Without a shape it is whatever that kind usually is. */
+        void put(int x, int y, int z, char kind, Shape shape) {
             if (x < 0 || z < 0 || y < 0 || x >= w || z >= d) return;
-            while (layers.size() <= y) layers.add(new char[d][w]);
-            layers.get(y)[z][x] = kind == '.' ? 0 : kind;
+            while (layers.size() <= y) layers.add(new Blueprint.Part[d][w]);
+            layers.get(y)[z][x] = kind == '.' ? null : shape == null ? new Blueprint.Part(x, y, z, kind) : new Blueprint.Part(x, y, z, kind, shape);
+        }
+
+        /** Steps around a rectangle, rising inwards on all four sides. */
+        void steps(int x0, int z0, int x1, int z1, int y, char kind) {
+            for (int z = z0; z <= z1; z++) {
+                put(x0, y, z, kind, Shape.STAIR_EAST);
+                put(x1, y, z, kind, Shape.STAIR_WEST);
+            }
+            for (int x = x0; x <= x1; x++) {
+                put(x, y, z0, kind, Shape.STAIR_SOUTH);
+                put(x, y, z1, kind, Shape.STAIR_NORTH);
+            }
+        }
+
+        /** The same around a circle. */
+        void steps(int y, double from, double to, char kind, boolean inwards) {
+            for (int z = 0; z < d; z++) {
+                for (int x = 0; x < w; x++) {
+                    double dx = x + 0.5 - w / 2.0, dz = z + 0.5 - d / 2.0, r = Math.hypot(dx, dz);
+                    if (r < from || r >= to) continue;
+                    boolean sideways = Math.abs(dx) > Math.abs(dz), more = (sideways ? dx : dz) > 0 != inwards;
+                    put(x, y, z, kind, sideways ? more ? Shape.STAIR_EAST : Shape.STAIR_WEST : more ? Shape.STAIR_SOUTH : Shape.STAIR_NORTH);
+                }
+            }
+        }
+
+        /** Glass in a wall along x, or else along z. */
+        void glass(int x0, int y0, int z0, int x1, int y1, int z1, boolean alongX) {
+            for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) put(x, y, z, 'g', alongX ? Shape.PANE_NORTH : Shape.PANE_EAST);
         }
 
         /** Both ends included. */
@@ -94,7 +129,7 @@ public enum Marvel {
         Blueprint finish() {
             List<Blueprint.Part> parts = new ArrayList<>();
             for (int y = 0; y < layers.size(); y++) {
-                for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (layers.get(y)[z][x] != 0) parts.add(new Blueprint.Part(x, y, z, layers.get(y)[z][x]));
+                for (int z = 0; z < d; z++) for (int x = 0; x < w; x++) if (layers.get(y)[z][x] != null) parts.add(layers.get(y)[z][x]);
             }
             return new Blueprint(w, d, layers.size(), List.copyOf(parts), List.of(), false);
         }
@@ -114,7 +149,9 @@ public enum Marvel {
     private static void bell(Sheet s) {
         int top = 24;
         s.box(1, 0, 1, 18, 0, 18, 'b');
+        s.steps(1, 1, 18, 18, 0, 'b');
         s.box(2, 1, 2, 17, 1, 17, 'b');
+        s.steps(2, 2, 17, 17, 1, 'b');
         s.box(3, 2, 3, 16, 2, 16, 'f');
         s.walls(3, 2, 3, 16, top - 1, 16, 'w');
         for (int y = 2; y < top; y++) for (int x : new int[] {3, 16}) for (int z : new int[] {3, 16}) s.put(x, y, z, 'l');
@@ -122,10 +159,10 @@ public enum Marvel {
         for (int y : new int[] {9, 16, top - 1}) s.walls(2, y, 2, 17, y, 17, y == top - 1 ? 'r' : 'b');
         for (int y : new int[] {11, 12, 13, 18, 19, 20}) {
             for (int k : new int[] {6, 7, 12, 13}) {
-                s.put(k, y, 3, 'g');
-                s.put(k, y, 16, 'g');
-                s.put(3, y, k, 'g');
-                s.put(16, y, k, 'g');
+                s.glass(k, y, 3, k, y, 3, true);
+                s.glass(k, y, 16, k, y, 16, true);
+                s.glass(3, y, k, 3, y, k, false);
+                s.glass(16, y, k, 16, y, k, false);
             }
         }
         s.box(3, top, 3, 16, top, 16, 'f');
@@ -148,17 +185,19 @@ public enum Marvel {
         s.box(3, top + 9, 9, 16, top + 9, 10, 'l');
         s.walls(3, top + 10, 3, 16, top + 10, 16, 'l');
         for (int i = 0; i < 8; i++) {
-            s.walls(2 + i, top + 11 + i, 2 + i, 17 - i, top + 11 + i, 17 - i, 'r');
+            s.steps(2 + i, 2 + i, 17 - i, 17 - i, top + 11 + i, 'r');
             s.walls(Math.min(9, 3 + i), top + 11 + i, Math.min(9, 3 + i), Math.max(10, 16 - i), top + 11 + i, Math.max(10, 16 - i), 'r');
         }
         s.box(9, top + 19, 9, 10, top + 20, 10, 'C');
-        door(s, 9, 2, 16, 18);
+        door(s, 9, 2, 16, 18, 16);
     }
 
     private static void lighthouse(Sheet s) {
         int top = 36;
         s.ring(0, 0, 9.9, 'b');
-        s.ring(1, 0, 9.2, 'b');
+        s.steps(0, 9, 9.9, 'b', true);
+        s.ring(1, 0, 9, 'b');
+        s.steps(1, 7.9, 9, 'b', true);
         for (int y = 2; y < top; y++) {
             double r = 7.6 - 2.2 * y / top;
             s.ring(y, r - 1.2, r, y / 6 % 2 == 0 ? 'i' : 'w');
@@ -170,7 +209,7 @@ public enum Marvel {
                     // Whichever pieces of these two rows are wall.
                     for (int[] at : new int[][] {{9 + k, e}, {e, 9 + k}}) {
                         double r = Math.hypot(at[0] + 0.5 - 10, at[1] + 0.5 - 10), wall = 7.6 - 2.2 * (y + 1) / top;
-                        if (r >= wall - 1.4 && r < wall) for (int h = 0; h < 2; h++) if (y / 12 % 2 == 0 == (at[0] == 9 + k)) s.put(at[0], y + h, at[1], 'g');
+                        if (r >= wall - 1.4 && r < wall) for (int h = 0; h < 2; h++) if (y / 12 % 2 == 0 == (at[0] == 9 + k)) s.put(at[0], y + h, at[1], 'g', at[0] == 9 + k ? Shape.PANE_NORTH : Shape.PANE_EAST);
                     }
                 }
             }
@@ -185,9 +224,12 @@ public enum Marvel {
         s.box(9, top + 1, 9, 10, top + 2, 10, 'b');
         s.box(8, top + 3, 8, 11, top + 5, 11, 'L');
         double[] roof = {6.2, 5.2, 4.2, 3.2, 2.2, 1.2};
-        for (int i = 0; i < roof.length; i++) s.ring(top + 8 + i, 0, roof[i], 'r');
+        for (int i = 0; i < roof.length; i++) {
+            s.ring(top + 8 + i, 0, roof[i], 'r');
+            if (i < 5) s.steps(top + 8 + i, roof[i + 1], roof[i], 'r', true);
+        }
         s.box(9, top + 14, 9, 10, top + 15, 10, 'p');
-        door(s, 9, 2, 14, 18);
+        door(s, 9, 2, 14, 18, 16);
     }
 
     private static void colosseum(Sheet s) {
@@ -200,7 +242,7 @@ public enum Marvel {
             // The seats, lower towards the middle.
             double r = 8.5 + y * 0.6;
             if (y < 9) s.ring(y, r, 13.8, 'b');
-            if (y < 9) s.ring(y, r, r + 1.1, 'f');
+            if (y < 9) s.steps(y, r, r + 1.1, 'f', false);
         }
         // Arches in three rows, with pillars between them.
         for (int z = 0; z < 32; z++) {
@@ -236,7 +278,10 @@ public enum Marvel {
     }
 
     private static void library(Sheet s) {
-        for (int i = 0; i < 3; i++) s.box(i, i, i, 27 - i, i, 23 - i, 'b');
+        for (int i = 0; i < 3; i++) {
+            s.box(i, i, i, 27 - i, i, 23 - i, 'b');
+            s.steps(i, i, 27 - i, 23 - i, i, 'b');
+        }
         int f = 3, high = 13;
         s.walls(3, f, 3, 24, high, 17, 'w');
         s.box(4, f - 1, 4, 23, f - 1, 16, 'f');
@@ -244,9 +289,9 @@ public enum Marvel {
         for (int x : new int[] {4, 23}) s.box(x, f, 5, x, f + 7, 15, 'B');
         s.box(5, f, 4, 22, f + 7, 4, 'B');
         for (int x : new int[] {8, 18}) s.box(x, f, 8, x + 1, f + 4, 13, 'B');
-        for (int k = 5; k < 16; k += 4) for (int x : new int[] {3, 24}) s.box(x, f + 2, k, x, f + 7, k + 1, 'g');
-        for (int k = 5; k < 23; k += 4) s.box(k, f + 2, 3, k + 1, f + 7, 3, 'g');
-        for (int x : new int[] {5, 21}) s.box(x, f + 2, 17, x + 1, f + 7, 17, 'g');
+        for (int k = 5; k < 16; k += 4) for (int x : new int[] {3, 24}) s.glass(x, f + 2, k, x, f + 7, k + 1, false);
+        for (int k = 5; k < 23; k += 4) s.glass(k, f + 2, 3, k + 1, f + 7, 3, true);
+        for (int x : new int[] {5, 21}) s.glass(x, f + 2, 17, x + 1, f + 7, 17, true);
         for (int x : new int[] {3, 24}) for (int z : new int[] {3, 17}) s.box(x, f, z, x, high, z, 'l');
         s.box(13, f + 5, 10, 14, f + 5, 11, 'L');
         s.box(13, f + 6, 10, 13, high, 10, 'p');
@@ -261,25 +306,26 @@ public enum Marvel {
         // A gable towards the front, and a roof that steps up to the ridge.
         for (int i = 0; i < 6; i++) {
             int y = high + 2 + i, x0 = 2 + i * 2, x1 = 25 - i * 2;
-            for (int k = 0; k < 2; k++) {
-                s.box(x0 + k, y, 2, x0 + k, y, 21, 'r');
-                s.box(x1 - k, y, 2, x1 - k, y, 21, 'r');
+            s.box(x0 + 1, y, 2, x0 + 1, y, 21, 'r');
+            s.box(x1 - 1, y, 2, x1 - 1, y, 21, 'r');
+            for (int z = 2; z < 22; z++) {
+                s.put(x0, y, z, 'r', Shape.STAIR_EAST);
+                s.put(x1, y, z, 'r', Shape.STAIR_WEST);
             }
             for (int z : new int[] {3, 20}) if (x0 + 2 <= x1 - 2) s.box(x0 + 2, y, z, x1 - 2, y, z, 'i');
         }
         s.box(13, high + 4, 20, 14, high + 5, 20, 'G');
         s.box(13, high + 8, 2, 14, high + 8, 21, 'r');
-        door(s, 13, 3, 17, 17);
-        // Steps up to it.
-        for (int x = 11; x < 17; x++) {
-            s.put(x, 0, 23, 's');
-            s.put(x, 1, 22, 's');
-            s.put(x, 2, 21, 's');
-        }
+        door(s, 13, 3, 17, 17, 17);
     }
 
-    /** An opening two wide and three high, through everything from {@code z0} to {@code z1}. */
-    private static void door(Sheet s, int x, int y, int z0, int z1) {
-        s.box(x, y + (y == 2 ? 1 : 0), z0, x + 1, y + 3, z1, '.');
+    /** An opening two wide and three high, through everything from {@code z0} to {@code z1}, with open doors at {@code hung}. */
+    private static void door(Sheet s, int x, int y, int z0, int z1, int hung) {
+        int from = y == 2 ? 3 : y;
+        s.box(x, from, z0, x + 1, from + 2, z1, '.');
+        for (int h = 0; h < 3; h++) {
+            s.put(x, from + h, hung, 'f', Shape.DOOR_WEST);
+            s.put(x + 1, from + h, hung, 'f', Shape.DOOR_EAST);
+        }
     }
 }

@@ -59,6 +59,11 @@ public final class Site {
                     && p.getZ() < corner.getZ() + blueprint().blocksZ(turns) && p.getY() >= corner.getY() && p.getY() <= corner.getY() + (blueprint().height() + 3) / 4;
         }
 
+        /** What it is for: "hut", say, whichever plan for huts it follows. */
+        public String kind() {
+            return Blueprint.kind(plan);
+        }
+
         Scene.Door door() {
             List<net.minecraft.world.phys.Vec3> way = blueprint().way().stream().map(p -> blueprint().turned(p, turns).scale(0.25).add(corner.getX(), corner.getY(), corner.getZ())).toList();
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
