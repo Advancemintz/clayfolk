@@ -102,7 +102,8 @@ fn the_greatest_have_all_four() {
         live(&mut w);
         let c = &w.cities[0];
         assert!(c.wonders().iter().filter(|x| x.finished.is_none()).count() < 2, "two at once");
-        assert!(c.wonders().len() as u32 <= c.districts / 3, "{} with {} districts", c.wonders().len(), c.districts);
+        let room = 1 + [5, 8, 11].iter().filter(|n| c.districts >= **n).count();
+        assert!(c.wonders().len() <= room, "{} with {} districts", c.wonders().len(), c.districts);
         assert!(w.now < 900 * DAY, "{:?} with {} districts", c.wonders(), c.districts);
         if w.now.is_multiple_of(100 * DAY) {
             w.act(Act::Expand { city: 0, districts: w.now as u32 / DAY as u32 / 100 * 3 + 3 });
