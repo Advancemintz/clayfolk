@@ -325,6 +325,7 @@ public final class Cities {
                 pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
+                Bridges.work(level, s, now);
                 if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
                 int chipped = wonders.work(level, s, c, now);
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
@@ -695,7 +696,7 @@ public final class Cities {
         Map<BlockPos, List<Scene.Door>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
             if (b.finished() && !b.art() && !b.plan.equals("store") && !b.kind().equals("tower")) {
-                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door());
+                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door().over(Bridges.stroll(s, b)));
             }
         }
         List<Scene.Home> homes = new ArrayList<>();
@@ -998,6 +999,16 @@ public final class Cities {
         Site s = at == null ? null : site(cityAt(at));
         if (s == null || s.ruin || !loaded(s.center, Builder.RADIUS)) return false;
         return Builder.nest(level, s, TreeHome.Kind.valueOf(kind.toUpperCase(java.util.Locale.ROOT)));
+    }
+
+    /** For trying things out: the nearest city joins the two nearest homes in trees with a bridge at once, if it can. */
+    public boolean bridge(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 200);
+        Site s = at == null ? null : site(cityAt(at));
+        if (s == null || s.ruin || !loaded(s.center, Builder.RADIUS)) return false;
+        Site.Building b = Bridges.next(level, s);
+        if (b != null) Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+        return b != null;
     }
 
     /** For trying things out: the nearest city gets at least this kind of street. */
