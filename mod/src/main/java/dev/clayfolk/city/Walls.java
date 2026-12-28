@@ -266,6 +266,23 @@ final class Walls {
         return at.add(in.scale(1.1));
     }
 
+    /** The most stops on the round that guards walk. */
+    static final int BEAT = 96;
+
+    /** The round just inside the newest wall, once that is done. Not through any house. */
+    static List<Vec3> beat(Site s) {
+        Ring r = s.ring();
+        if (r == null || !r.finished() || r.columns.size() < 8) return List.of();
+        List<Vec3> out = new ArrayList<>();
+        int step = Math.max(3, (r.columns.size() + BEAT - 1) / BEAT);
+        for (int i = 0; i < r.columns.size(); i += step) {
+            Vec3 at = Vec3.atBottomCenterOf(r.columns.get(i).pos());
+            Vec3 p = at.add(Vec3.atBottomCenterOf(s.center).subtract(at).multiply(1, 0, 1).normalize().scale(1.4));
+            if (s.buildings.stream().noneMatch(b -> b.covers(BlockPos.containing(p.x, b.corner.getY(), p.z)))) out.add(p);
+        }
+        return out;
+    }
+
     static void decay(ServerLevel level, Site s, RandomSource random) {
         for (Ring r : s.walls()) for (int i = r.from; i < r.done; i++) Wall.crumble(level, r.tier, r.columns.get(i), random);
     }

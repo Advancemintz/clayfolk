@@ -112,6 +112,8 @@ pub struct View<'a> {
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    /// Cities whose signal fires burn.
+    fires: Vec<u32>,
     /// Pairs of rivals who have a truce, and when it runs out.
     truces: Vec<(u32, u32, u64)>,
     envoys: Vec<Trip>,
@@ -193,6 +195,7 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+            fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
             truces: self.truces(),
             envoys: self.cities.iter().flat_map(|c| {
                 let w = |w: &Walk, what, agreed| Trip {
@@ -383,7 +386,8 @@ impl World {
                     let (pos, offer) = (self.cities[b].pos, self.cities[b].sample(cfg));
                     self.arrived += offer.give.n;
                     self.cities[a].fund(offer.give.n);
-                    self.post(from, self.now, Kind::Deal { to, pos, offer });
+                    let tolls = self.tolls(from, to);
+                    self.post(from, self.now, Kind::Deal { to, pos, offer, tolls });
                 }
             }
             Act::Rob { from, to } => {

@@ -338,6 +338,7 @@ public final class Cities {
             if (outposts.work(level, save.outposts, roads, now, until)) save.setDirty();
             if (now % 7 == 0) for (Outposts.Camp c : save.outposts) if (c.now != null && c.now.open()) smoke(c.site);
             pace.lap("outposts");
+            if (now % 7 == 0) SignalFires.burn(level, sites(), longWalls(), view.fires());
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 20 == 11) director.think();
@@ -702,7 +703,7 @@ public final class Cities {
             }
         }
         List<Scene.Home> homes = new ArrayList<>();
-        homes.add(new Scene.Home(s.center, Scene.Home.HERE, doors.getOrDefault(s.center, List.of())));
+        homes.add(new Scene.Home(s.center, Scene.Home.HERE, doors.getOrDefault(s.center, List.of()), Walls.beat(s)));
         // People move in once there is a way to walk there.
         for (BlockPos f : s.quarters) {
             Route way = roads.avenue(s, f);
@@ -823,6 +824,12 @@ public final class Cities {
             case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
                     Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
+            case "beacon" -> {
+                int of = n.get("of").getAsInt();
+                String foe = name(n.get("foe").getAsInt());
+                near(s, 128, of == id ? Component.translatable("message.clayfolk.beacon", s.name(), foe) : Component.translatable("message.clayfolk.beacon.passed", s.name(), foe, name(of)));
+            }
+            case "toll" -> near(s, 96, Component.translatable("message.clayfolk.toll", name(n.get("from").getAsInt()), CoreView.cargo(n.getAsJsonObject("load")).text(), s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
@@ -1589,6 +1596,11 @@ public final class Cities {
         o.addProperty("to", other.id());
         acts.add(o);
         return true;
+    }
+
+    /** Whether the clay people's night has come, when gates are shut to strangers. */
+    boolean night() {
+        return Math.floorMod(clock, 24_000L) >= Trip.WORK;
     }
 
     /** Where a city is, or null if it never was. */

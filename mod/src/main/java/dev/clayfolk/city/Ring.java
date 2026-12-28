@@ -86,6 +86,16 @@ public final class Ring {
         return Math.max(0, done - from);
     }
 
+    /** Whether a place is on the city's side of it. It is seldom quite round. */
+    boolean inside(double x, double z) {
+        boolean in = false;
+        for (int i = 0, j = columns.size() - 1; i < columns.size(); j = i++) {
+            double ax = columns.get(i).pos().getX() + 0.5, az = columns.get(i).pos().getZ() + 0.5, bx = columns.get(j).pos().getX() + 0.5, bz = columns.get(j).pos().getZ() + 0.5;
+            if (az > z != bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) in = !in;
+        }
+        return in;
+    }
+
     boolean covers(int x0, int z0, int x1, int z1) {
         for (Wall.Column c : columns) {
             BlockPos p = c.pos();
