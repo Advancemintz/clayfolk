@@ -155,7 +155,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         Crew crew = Crew.of(s.tool());
         Pose p = crew != null ? together(s, crew, t, cx, cy, cz) : switch (s.job()) {
             case Soldier.MARCH -> march(s, now, hx, hz);
-            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
+            case Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.POST, Soldier.FORAY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
                 Around.Way to = around.way(cx + hx, cz + hz, cx + hx + Math.cos(way) * s.load(), cz + hz + Math.sin(way) * s.load(), true);
