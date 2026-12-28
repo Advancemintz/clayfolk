@@ -98,6 +98,8 @@ public final class Cities {
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
+    private final Loans loans = new Loans(this);
+    private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -150,6 +152,8 @@ public final class Cities {
         close();
         wonders.forget();
         rack.clear();
+        loans.clear();
+        brigade.clear();
         highest.clear();
         born.clear();
         paused = "no world is running";
@@ -342,6 +346,8 @@ public final class Cities {
             pace.lap("feet");
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
+            if (now % 20 == 11) loans.think();
+            if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
             pace.lap("dealing with players");
@@ -725,7 +731,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city));
     }
 
     void tell(JsonObject n) {
@@ -768,7 +774,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
-        if (post.tell(kind, n, s == null || s.ruin ? null : s) || s == null || s.ruin) return;
+        if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
                 int stage = n.get("stage").getAsInt();
@@ -1063,6 +1069,9 @@ public final class Cities {
                 deed(giver, s.city, "gift", n * 2);
                 director.pleased(giver, s.city);
             }
+        } else if (Loans.Kind.of(stack) != null) {
+            n = loans.accept(s, giver, stack);
+            if (n == 0) return 0;
         } else if (Tool.of(stack) != null) {
             CoreView.City c = view.cities().get(s.city);
             Tool t = Tool.of(stack);
@@ -1116,7 +1125,7 @@ public final class Cities {
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(s.center).inflate(3, 2, 3), e -> e.onGround() && e.tickCount > 30)) {
             ServerPlayer giver = e.getOwner() instanceof ServerPlayer p ? p : null;
             // Only presents: not the remains of soldiers or broken blocks.
-            int taken = giver == null ? 0 : accept(s, giver, e.getItem());
+            int taken = giver == null || Loans.dear(e.getItem()) ? 0 : accept(s, giver, e.getItem());
             if (taken == 0) continue;
             if (taken >= e.getItem().getCount()) e.discard();
             else e.setItem(e.getItem().copyWithCount(e.getItem().getCount() - taken));
@@ -1195,7 +1204,7 @@ public final class Cities {
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
         player.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider(Rider.nameFor(it.hash(3)), faction, city, Rider.MAX_HEALTH)));
-        letFall(it, player.position());
+        letFall(city, it, player.position());
         return true;
     }
 
@@ -1251,13 +1260,14 @@ public final class Cities {
         cityAct("slay", city, "soldier", it.index(), "generation", it.generation());
         SoldierMob.crumble(level, at);
         level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(Items.CLAY_BALL, SLAIN_BALLS)));
-        letFall(it, at);
+        letFall(city, it, at);
         return true;
     }
 
     /** The tool they were using, for whoever wants it. */
-    private void letFall(Soldier it, Vec3 at) {
+    private void letFall(int city, Soldier it, Vec3 at) {
         Tool t = Tool.held(it.tool());
+        if (Scene.Crew.of(it.tool()) != null) loans.struck(city, it.tool(), at);
         if (t != null) level.addFreshEntity(new ItemEntity(level, at.x, at.y + 0.2, at.z, new ItemStack(t.item)));
     }
 
@@ -1341,6 +1351,7 @@ public final class Cities {
             return;
         }
         Site s = siteAt(hearth);
+        if (core != null && s != null && p.isShiftKeyDown() && loans.ask(p, s)) return;
         CoreView.City c = s == null ? null : view.cities().get(s.city);
         if (c == null) {
             p.sendOverlayMessage(Component.translatable("message.clayfolk.cold"));
@@ -1654,6 +1665,36 @@ public final class Cities {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         entrust(siteAt(at).city, p, true);
+        return true;
+    }
+
+    List<Loans.Loan> loans() {
+        return save.loans;
+    }
+
+    Brigade brigade() {
+        return brigade;
+    }
+
+    Loans lent() {
+        return loans;
+    }
+
+    void dirty() {
+        save.setDirty();
+    }
+
+    /** Tells the core, and remembers to save. */
+    void changed(String kind, int city, Object... more) {
+        cityAct(kind, city, more);
+        dirty();
+    }
+
+    /** For trying things out: the nearest camp gets a shovel, an axe and a pickaxe from this player. */
+    public boolean gear(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        for (var i : List.of(Items.IRON_SHOVEL, Items.IRON_AXE, Items.IRON_PICKAXE)) loans.accept(siteAt(at), p, new ItemStack(i));
         return true;
     }
 

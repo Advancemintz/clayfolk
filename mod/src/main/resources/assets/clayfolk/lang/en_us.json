@@ -210,6 +210,11 @@
 	"item.clayfolk.clay_shovel": "Tiny Shovel",
 	"item.clayfolk.clay_pot": "Tiny Pot",
 	"item.clayfolk.clay_trowel": "Tiny Trowel",
+	"message.clayfolk.gear.lent": "%s will put your %s to good use",
+	"message.clayfolk.gear.full": "%s has one of these already",
+	"message.clayfolk.gear.back": "You have your %s back",
+	"message.clayfolk.gear.busy": "They are out with your %s. Ask again later",
+	"message.clayfolk.gear.worn": "%s has worn out your %s",
 	"message.clayfolk.preparing": "%s is piling up weapons",
 	"message.clayfolk.called_off": "%s has put its weapons away",
 	"message.clayfolk.demand.deposit": "An army from %s is outside %s and wants its clay",
@@ -246,5 +251,6 @@
 	"chronicle.clayfolk.allied": "%s and %s became allies.",
 	"message.clayfolk.offer": "%s sends %s clay to %s, to be left in peace",
 	"message.clayfolk.paid": "%s has taken %s clay from %s to leave them in peace",
-	"chronicle.clayfolk.paid": "%s took clay from %s for peace."
+	"chronicle.clayfolk.paid": "%s took clay from %s for peace.",
+	"message.clayfolk.fire.out": "%s has put out a fire"
 }

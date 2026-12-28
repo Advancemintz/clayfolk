@@ -377,3 +377,12 @@ build_percent = 75           # of the time
 mud_pieces = 1               # more from each job, with a pot to fetch water
 make_ticks = 800
 people_per_maker = 40        # one more may make tools at once for each
+
+# Full-size tools that players give them, each carried by a crew of four.
+[gear]
+dig_blocks = 8     # a crew digs this much in one trip
+dig_percent = 50   # of the time it takes by hand
+carry_blocks = 2   # extra clay that comes home on the blade
+find_blocks = 4    # wood or stone from one trip
+distance = 40      # how far those trips are
+work_ticks = 1000  # how long they stay there
