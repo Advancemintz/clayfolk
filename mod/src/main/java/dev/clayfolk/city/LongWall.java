@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 
 /** What has been put up of a wall between two cities. It is built in legs, each when a player is near. */
@@ -67,14 +69,19 @@ final class LongWall {
                 BlockPos.CODEC.fieldOf("from").forGetter(s -> s.from),
                 BlockPos.CODEC.fieldOf("to").forGetter(s -> s.to),
                 Wall.COLUMNS.fieldOf("gates").forGetter(s -> s.columns),
-                Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x))).apply(i, (a, b, c, h) -> new Stretch(a, b, c, h.boxed().toList())));
+                Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x)),
+                Codec.LONG_STREAM.optionalFieldOf("shore", LongStream.empty()).forGetter(s -> s.shore.stream().mapToLong(x -> x)))
+                .apply(i, (a, b, c, h, w) -> new Stretch(a, b, c, h.boxed().toList(), w.boxed().collect(Collectors.toSet()))));
 
         final BlockPos from, to;
         final List<Wall.Column> columns;
         final List<Integer> hinges;
         final List<Ring.Gate> gates = new ArrayList<>();
+        /** The water and cliffs it leaves to keep people out, by {@link Wall#key}. */
+        final Set<Long> shore;
 
-        Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges) {
+        Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges, Set<Long> shore) {
+            this.shore = Set.copyOf(shore);
             this.from = from;
             this.to = to;
             this.columns = List.copyOf(columns);
@@ -86,11 +93,11 @@ final class LongWall {
             }
         }
 
-        /** Picks the gates out of a whole leg. */
-        static Stretch of(List<Wall.Column> wall) {
+        /** Picks the gates out of a whole leg along this path. */
+        static Stretch of(List<BlockPos> path, List<Wall.Column> wall, Set<Long> shore) {
             int[] gates = IntStream.range(0, wall.size()).filter(i -> wall.get(i).gate()).toArray();
-            return new Stretch(wall.getFirst().pos(), wall.getLast().pos(), IntStream.of(gates).mapToObj(wall::get).toList(),
-                    IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList());
+            return new Stretch(path.getFirst(), path.getLast(), IntStream.of(gates).mapToObj(wall::get).toList(),
+                    IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList(), shore);
         }
 
         private static boolean beside(BlockPos a, BlockPos b) {

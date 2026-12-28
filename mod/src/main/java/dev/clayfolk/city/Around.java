@@ -21,7 +21,15 @@ public final class Around {
     private static final int DEEP = 8;
 
     /** A wall around a city. With gates if they may go through it. */
-    record Round(double x, double z, double r, List<Vec3> gates) {}
+    record Round(Outline line, List<Vec3> gates) {
+        Round(double x, double z, double r, List<Vec3> gates) {
+            this(Outline.circle(x, z, r), gates);
+        }
+
+        Vec3 middle() {
+            return new Vec3(line.x(), 0, line.z());
+        }
+    }
 
     /** One stretch of a long wall. */
     record Stretch(double x0, double z0, double x1, double z1) {}
@@ -50,7 +58,7 @@ public final class Around {
 
     /** Rounds everything to what fits in a packet, so that the server gets the same answers as its clients. */
     Around(List<Round> rounds, List<Line> lines) {
-        this.rounds = rounds.stream().map(r -> new Round((float) r.x, (float) r.z, (float) r.r, floats(r.gates))).toList();
+        this.rounds = rounds.stream().map(r -> new Round(new Outline((float) r.line.x(), (float) r.line.z(), r.line.r()), floats(r.gates))).toList();
         this.lines = lines.stream().map(l -> new Line(l.stretches.stream().map(s -> new Stretch((float) s.x0, (float) s.z0, (float) s.x1, (float) s.z1)).toList(), floats(l.gates), l.own)).toList();
     }
 
@@ -121,32 +129,19 @@ public final class Around {
         return go(beyond, b, stops, cities, now, deep + 1, out);
     }
 
-    static double off(Round r, Vec3 p) {
-        return Math.hypot(p.x - r.x, p.z - r.z);
-    }
-
     /** How far along someone comes to this wall, from 0 to 1, or 2 if it is not in the way. */
     private static double meets(Round r, Vec3 a, Vec3 b, boolean stops) {
-        boolean in = off(r, a) < r.r, to = off(r, b) < r.r;
-        if (in == to) {
-            if (in) return 2;
-            double t = nearest(r, a, b);
-            return t <= 0 || t >= 1 || off(r, a.lerp(b, t)) >= r.r ? 2 : edge(r, a, b, -1);
-        }
+        boolean in = r.line.in(a), to = r.line.in(b);
+        if (in == to) return in || r.line.crossed(a, b) == null ? 2 : edge(r, a, b, -1);
         // Whoever starts or ends in a city of others is let through, or is only told to be there.
         if (r.gates.isEmpty()) return !in && stops ? edge(r, a, b, -1) : 2;
         return edge(r, a, b, in ? 1 : -1);
     }
 
-    static double nearest(Round r, Vec3 a, Vec3 b) {
-        double dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
-        return len == 0 ? 0 : ((r.x - a.x) * dx + (r.z - a.z) * dz) / len;
-    }
-
     /** Where the line goes in, for -1, or comes out, for 1. */
     private static double edge(Round r, Vec3 a, Vec3 b, int side) {
-        double t = nearest(r, a, b), off = off(r, a.lerp(b, t)), half = Math.sqrt(Math.max(0, r.r * r.r - off * off));
-        return Math.clamp(t + side * half / Math.max(1e-6, a.distanceTo(b)), 0, 1);
+        double[] all = r.line.crossed(a, b);
+        return all == null ? side < 0 ? 0 : 1 : all[side < 0 ? 0 : 1];
     }
 
     static double crosses(Stretch s, Vec3 a, Vec3 b) {
@@ -157,8 +152,8 @@ public final class Around {
     }
 
     private boolean past(Round r, Vec3 a, Vec3 b, boolean stops, List<Line> passed, int deep, List<Vec3> out) {
-        boolean in = off(r, a) < r.r, to = off(r, b) < r.r;
-        Vec3 middle = new Vec3(r.x, 0, r.z);
+        boolean in = r.line.in(a), to = r.line.in(b);
+        Vec3 middle = r.middle();
         if (in != to) {
             if (r.gates.isEmpty()) {
                 out.add(a.lerp(b, Math.max(0, edge(r, a, b, -1) - SHORT / Math.max(SHORT, a.distanceTo(b)))));
@@ -167,37 +162,57 @@ public final class Around {
             Vec3 gate = null;
             for (Vec3 g : r.gates) if (gate == null || a.distanceTo(g) + g.distanceTo(b) < a.distanceTo(gate) + gate.distanceTo(b)) gate = g;
             Vec3 way = gate.subtract(middle).normalize();
-            Vec3 inner = gate.subtract(way.scale(2)), outer = middle.add(way.scale(Math.max(r.r + 1, gate.distanceTo(middle) + 2)));
+            Vec3 inner = gate.subtract(way.scale(2)), outer = beyond(r, gate);
             if (!go(a, in ? inner : outer, stops, true, passed, deep + 1, out)) return false;
             out.add(in ? outer : inner);
             return go(in ? outer : inner, b, stops, true, passed, deep + 1, out);
         }
         // Around the outside, whichever way is shorter.
-        double wide = r.r + 0.5, from = angle(r, a.lerp(b, edge(r, a, b, -1))), turn = angle(r, a.lerp(b, edge(r, a, b, 1))) - from;
-        if (turn > Math.PI) turn -= Math.PI * 2;
-        if (turn < -Math.PI) turn += Math.PI * 2;
-        int steps = Math.max(1, (int) Math.ceil(Math.abs(turn) / (2 * Math.acos(1 - 0.4 / wide))));
+        double from = angle(r, a.lerp(b, edge(r, a, b, -1))), to1 = angle(r, a.lerp(b, edge(r, a, b, 1)));
+        List<Vec3> one = side(r, from, to1), other = side(r, to1, from).reversed();
         Vec3 last = a;
-        for (int i = 0; i <= steps; i++) {
-            double w = from + turn * i / steps;
-            Vec3 next = middle.add(Math.cos(w) * wide, 0, Math.sin(w) * wide);
+        for (Vec3 next : length(one) <= length(other) ? one : other) {
             // A long wall may begin right here.
-            if (!go(last, next, stops, i == 0, passed, deep + 1, out)) return false;
+            if (!go(last, next, stops, last == a, passed, deep + 1, out)) return false;
             last = next;
         }
         return go(last, b, stops, true, passed, deep + 1, out);
     }
 
+    /** Just outside a gate, clear of the wall beside it. */
+    static Vec3 beyond(Round r, Vec3 gate) {
+        double way = angle(r, gate);
+        return r.middle().add(new Vec3(Math.cos(way), 0, Math.sin(way)).scale(Math.max(r.line.at(way) + 1, gate.distanceTo(r.middle()) + 2)));
+    }
+
+    /** Along the outside from one angle on to another. */
+    private static List<Vec3> side(Round r, double from, double to) {
+        int n = r.line.corners();
+        double step = Math.PI * 2 / n;
+        if (to < from) to += Math.PI * 2;
+        List<Vec3> out = new ArrayList<>(List.of(r.line.spot(from, 0.5)));
+        for (int k = (int) Math.floor(from / step) + 1; k * step < to; k++) out.add(r.line.corner(k, 0.5));
+        out.add(r.line.spot(to, 0.5));
+        return out;
+    }
+
+    private static double length(List<Vec3> way) {
+        double sum = 0;
+        for (int i = 1; i < way.size(); i++) sum += way.get(i).distanceTo(way.get(i - 1));
+        return sum;
+    }
+
     private static double angle(Round r, Vec3 p) {
-        return Math.atan2(p.z - r.z, p.x - r.x);
+        return Outline.turn(p.x - r.line.x(), p.z - r.line.z());
     }
 
     void write(FriendlyByteBuf b) {
         b.writeVarInt(rounds.size());
         for (Round r : rounds) {
-            b.writeFloat((float) r.x);
-            b.writeFloat((float) r.z);
-            b.writeFloat((float) r.r);
+            b.writeFloat((float) r.line.x());
+            b.writeFloat((float) r.line.z());
+            b.writeByte(r.line.corners());
+            for (float v : r.line.r()) b.writeFloat(v);
             write(b, r.gates);
         }
         b.writeVarInt(lines.size());
@@ -211,7 +226,7 @@ public final class Around {
 
     static Around read(FriendlyByteBuf b) {
         List<Round> rounds = new ArrayList<>();
-        for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) rounds.add(new Round(b.readFloat(), b.readFloat(), b.readFloat(), spots(b)));
+        for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) rounds.add(new Round(outline(b), spots(b)));
         List<Line> lines = new ArrayList<>();
         for (int n = Math.min(b.readVarInt(), 256); n > 0; n--) {
             boolean own = b.readBoolean();
@@ -220,6 +235,13 @@ public final class Around {
             lines.add(new Line(all, spots(b), own));
         }
         return new Around(rounds, lines);
+    }
+
+    private static Outline outline(FriendlyByteBuf b) {
+        double x = b.readFloat(), z = b.readFloat();
+        double[] r = new double[Math.clamp(b.readUnsignedByte(), 3, Outline.FINE)];
+        for (int i = 0; i < r.length; i++) r[i] = b.readFloat();
+        return Outline.of(x, z, r);
     }
 
     private static void write(FriendlyByteBuf b, List<Vec3> spots) {

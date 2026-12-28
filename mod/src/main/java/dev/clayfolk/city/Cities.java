@@ -579,7 +579,8 @@ public final class Cities {
     /** What envoys between two cities have to go around, and whose gates let them in. */
     Route.Pass pass(Vec3 near, int first, int second) {
         int a = faction(first), b = faction(second);
-        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, w -> true, s -> s.city == first || s.city == second));
+        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, w -> true, s -> s.city == first || s.city == second),
+                walls.shore(save.longWalls, near, w -> true, s -> s.faction == a || s.faction == b));
     }
 
     /** Whether two cities stand together. */
@@ -610,7 +611,7 @@ public final class Cities {
     }
 
     private void route(Site s, CoreView.City c) {
-        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city) || gateOfFriend(k, s.city), walls.around(level, save.longWalls, s));
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city) || gateOfFriend(k, s.city), walls.around(level, save.longWalls, s), walls.shore(save.longWalls, s));
         if (search == null) {
             search = boxed.look(s, c, pass);
             searcher = search == null ? null : s;
