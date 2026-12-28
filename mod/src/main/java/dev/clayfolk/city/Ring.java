@@ -3,8 +3,12 @@ package dev.clayfolk.city;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 /** A wall around a city. Columns from {@code from} up to {@code done} are standing. */
 public final class Ring {
@@ -13,16 +17,29 @@ public final class Ring {
             Codec.INT.fieldOf("radius").forGetter(r -> r.radius),
             Wall.COLUMNS.fieldOf("columns").forGetter(r -> r.columns),
             Codec.INT.fieldOf("from").forGetter(r -> r.from),
-            Codec.INT.fieldOf("done").forGetter(r -> r.done)).apply(i, Ring::new));
+            Codec.INT.fieldOf("done").forGetter(r -> r.done),
+            Codec.LONG_STREAM.optionalFieldOf("line", LongStream.empty()).forGetter(r -> r.line.stream().mapToLong(BlockPos::asLong)))
+            .apply(i, (tier, radius, columns, from, done, line) -> new Ring(tier, radius, columns, from, done, line.mapToObj(BlockPos::of).toList())));
 
-    public final int tier, radius;
+    public final int tier;
+    /** How far from the fire the furthest part of it is. */
+    public final int radius;
     public final List<Wall.Column> columns;
     public int from, done;
     /** Where to look next for holes. Not saved. */
     int looked;
     private List<Gate> gates;
+    /** The whole way around, with the water and cliffs that do without a wall. Empty if there are none. */
+    private final List<BlockPos> line;
+    private Outline outline;
+    private Set<Long> shore;
 
     Ring(int tier, int radius, List<Wall.Column> columns, int from, int done) {
+        this(tier, radius, columns, from, done, List.of());
+    }
+
+    Ring(int tier, int radius, List<Wall.Column> columns, int from, int done, List<BlockPos> line) {
+        this.line = line;
         this.tier = tier;
         this.radius = radius;
         this.columns = new ArrayList<>(columns);
@@ -84,6 +101,50 @@ public final class Ring {
 
     public int standing() {
         return Math.max(0, done - from);
+    }
+
+    /** All the way around: walls, gates, water and cliffs. */
+    List<BlockPos> line() {
+        return line.isEmpty() ? columns.stream().map(Wall.Column::pos).toList() : line;
+    }
+
+    /** The water and cliffs it leaves to keep people out, by {@link Wall#key}. */
+    Set<Long> shore() {
+        if (shore != null) return shore;
+        Set<Long> out = new HashSet<>();
+        for (BlockPos p : line) out.add(Wall.key(p.getX(), p.getZ()));
+        for (Wall.Column c : columns) out.remove(Wall.key(c.pos().getX(), c.pos().getZ()));
+        return shore = out;
+    }
+
+    /** Its shape, around the fire in the middle, with a block to spare. */
+    Outline outline(BlockPos center) {
+        if (outline == null) outline = Outline.around(center, line());
+        return outline;
+    }
+
+    /** The way out through the wall here: straight across it, whichever way it runs. */
+    Vec3 out(List<Integer> at, BlockPos center) {
+        BlockPos a = columns.get(at.getFirst()).pos(), b = columns.get(at.getLast()).pos();
+        Vec3 along = new Vec3(b.getX() - a.getX(), 0, b.getZ() - a.getZ());
+        Vec3 away = Vec3.atLowerCornerOf(a).add(Vec3.atLowerCornerOf(b)).scale(0.5).subtract(Vec3.atLowerCornerOf(center)).multiply(1, 0, 1).normalize();
+        if (along.lengthSqr() < 0.5) return away;
+        Vec3 across = new Vec3(-along.z, 0, along.x).normalize();
+        return across.dot(away) < 0 ? across.scale(-1) : across;
+    }
+
+    /** Whether a place is on the city's side of it. It is seldom quite round. */
+    boolean inside(double x, double z) {
+        return inside(line(), x, z);
+    }
+
+    static boolean inside(List<BlockPos> line, double x, double z) {
+        boolean in = false;
+        for (int i = 0, j = line.size() - 1; i < line.size(); j = i++) {
+            double ax = line.get(i).getX() + 0.5, az = line.get(i).getZ() + 0.5, bx = line.get(j).getX() + 0.5, bz = line.get(j).getZ() + 0.5;
+            if (az > z != bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) in = !in;
+        }
+        return in;
     }
 
     boolean covers(int x0, int z0, int x1, int z1) {

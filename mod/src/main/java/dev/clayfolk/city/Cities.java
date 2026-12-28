@@ -80,6 +80,8 @@ public final class Cities {
     private JsonArray acts = new JsonArray();
     /** The last each player was told about each city. */
     private final Map<UUID, Map<Integer, Packets.City>> sent = new HashMap<>();
+    /** The map of each city that a player has. */
+    private final Map<UUID, Map<Integer, Streets>> maps = new HashMap<>();
     /** Places that were all water, and soldiers already struck this moment. */
     private final Set<Integer> nowhere = new HashSet<>();
     private final Set<Long> struck = new HashSet<>();
@@ -220,6 +222,7 @@ public final class Cities {
         view = CoreView.EMPTY;
         acts = new JsonArray();
         sent.clear();
+        maps.clear();
         nowhere.clear();
         struck.clear();
         post.clear();
@@ -337,6 +340,7 @@ public final class Cities {
                 pace.lap("finding paths");
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
+                Bridges.work(level, s, now);
                 if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
                 int chipped = wonders.work(level, s, c, now);
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
@@ -349,6 +353,7 @@ public final class Cities {
             if (outposts.work(level, save.outposts, roads, now, until)) save.setDirty();
             if (now % 7 == 0) for (Outposts.Camp c : save.outposts) if (c.now != null && c.now.open()) smoke(c.site);
             pace.lap("outposts");
+            if (now % 7 == 0) SignalFires.burn(level, sites(), longWalls(), view.fires());
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 20 == 11) director.think();
@@ -475,6 +480,7 @@ public final class Cities {
         sent.entrySet().removeIf(e -> {
             if (level.getPlayerByUUID(e.getKey()) != null) return false;
             forget(e.getKey(), e.getValue());
+            maps.remove(e.getKey());
             return true;
         });
     }
@@ -584,7 +590,8 @@ public final class Cities {
     /** What envoys between two cities have to go around, and whose gates let them in. */
     Route.Pass pass(Vec3 near, int first, int second) {
         int a = faction(first), b = faction(second);
-        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, w -> true, s -> s.city == first || s.city == second));
+        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, w -> true, s -> s.city == first || s.city == second),
+                walls.shore(save.longWalls, near, w -> true, s -> s.faction == a || s.faction == b));
     }
 
     /** Whether two cities stand together. */
@@ -615,7 +622,7 @@ public final class Cities {
     }
 
     private void route(Site s, CoreView.City c) {
-        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city) || gateOfFriend(k, s.city), walls.around(level, save.longWalls, s));
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> longWallOfFriend(k, s.city) || gateOfFriend(k, s.city), walls.around(level, save.longWalls, s), walls.shore(save.longWalls, s));
         if (search == null) {
             search = boxed.look(s, c, pass);
             searcher = search == null ? null : s;
@@ -661,12 +668,15 @@ public final class Cities {
     /** {@code bodies} holds what has been written already, as it is the same for everyone. */
     private void send(ServerPlayer p, Map<Integer, byte[]> bodies) {
         Map<Integer, Packets.City> had = sent.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        Map<Integer, Streets> known = maps.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         Set<Integer> still = new HashSet<>();
         for (CoreView.City c : view.cities().values()) {
             Site s = site(c.id());
             if (s == null || s.ruin || !c.alive() || s.distanceTo(p.getX(), p.getZ()) > SENT) continue;
             still.add(c.id());
             Packets.City now = new Packets.City(clock - level.getGameTime(), bodies.computeIfAbsent(c.id(), k -> Packets.write(scene(s, c), c.soldiers()))), last = had.get(c.id());
+            Streets map = s.map(level.getGameTime());
+            if (map != known.put(c.id(), map) && ServerPlayNetworking.canSend(p, Packets.Map.TYPE)) ServerPlayNetworking.send(p, new Packets.Map(c.id(), map.write()));
             // Time can jump without anyone's orders changing, and clients must follow.
             if (last != null && last.ahead() == now.ahead() && Arrays.equals(last.body(), now.body())) continue;
             had.put(c.id(), now);
@@ -676,6 +686,7 @@ public final class Cities {
             int id = it.next();
             if (still.contains(id)) continue;
             it.remove();
+            known.remove(id);
             if (ServerPlayNetworking.canSend(p, Packets.Gone.TYPE)) ServerPlayNetworking.send(p, new Packets.Gone(id));
         }
     }
@@ -714,11 +725,11 @@ public final class Cities {
         Map<BlockPos, List<Scene.Door>> doors = new HashMap<>();
         for (Site.Building b : s.buildings) {
             if (b.finished() && !b.art() && !b.plan.equals("store") && !b.kind().equals("tower")) {
-                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door());
+                doors.computeIfAbsent(s.fire(b.doorX(), b.doorZ()), k -> new ArrayList<>()).add(b.door().over(Bridges.stroll(s, b)));
             }
         }
         List<Scene.Home> homes = new ArrayList<>();
-        homes.add(new Scene.Home(s.center, Scene.Home.HERE, doors.getOrDefault(s.center, List.of())));
+        homes.add(new Scene.Home(s.center, Scene.Home.HERE, doors.getOrDefault(s.center, List.of()), Walls.beat(s)));
         // People move in once there is a way to walk there.
         for (BlockPos f : s.quarters) {
             Route way = roads.avenue(s, f);
@@ -741,7 +752,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), s.map(level.getGameTime()));
     }
 
     void tell(JsonObject n) {
@@ -788,6 +799,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
+        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s)) return;
         if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -811,6 +823,10 @@ public final class Cities {
             case "aided" -> near(s, 128, Component.translatable("message.clayfolk.aided", s.name(), CoreView.cargo(n.getAsJsonObject("load")).text(), name(n.get("from").getAsInt())));
             case "truce" -> near(s, 128, Component.translatable("message.clayfolk.truce", s.name(), name(n.get("with").getAsInt())));
             case "truce_over" -> near(s, 128, Component.translatable("message.clayfolk.truce_over", s.name(), name(n.get("with").getAsInt())));
+            case "allied" -> near(s, 128, Component.translatable("message.clayfolk.allied", s.name(), name(n.get("with").getAsInt())));
+            case "alliance_over" -> near(s, 128, Component.translatable("message.clayfolk.alliance_over", s.name(), name(n.get("with").getAsInt())));
+            case "rescue" -> near(s, 128, Component.translatable("message.clayfolk.rescue", s.name(), n.get("people").getAsInt(), name(n.get("to").getAsInt())));
+            case "helped" -> near(s, 128, Component.translatable("message.clayfolk.helped", n.get("people").getAsInt(), name(n.get("from").getAsInt()), s.name()));
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
@@ -830,6 +846,8 @@ public final class Cities {
                 if (!n.get("fought").getAsBoolean()) director.answered(id, true);
             }
             case "bowed" -> near(s, 160, Component.translatable("message.clayfolk.bowed", s.name(), name(n.get("to").getAsInt())));
+            case "offer" -> near(s, 128, Component.translatable("message.clayfolk.offer", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("to").getAsInt())));
+            case "paid" -> near(s, 128, Component.translatable("message.clayfolk.paid", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "tribute" -> near(s, 64, Component.translatable("message.clayfolk.tribute", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "destroyed" -> near(s, 192, Component.translatable("message.clayfolk.destroyed", name(n.get("from").getAsInt()), s.name()));
             case "taming" -> near(s, 64, Component.translatable("message.clayfolk.taming", s.name(), Critter.of(n.get("animal").getAsString()).title()));
@@ -854,6 +872,12 @@ public final class Cities {
             case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
                     Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
+            case "beacon" -> {
+                int of = n.get("of").getAsInt();
+                String foe = name(n.get("foe").getAsInt());
+                near(s, 128, of == id ? Component.translatable("message.clayfolk.beacon", s.name(), foe) : Component.translatable("message.clayfolk.beacon.passed", s.name(), foe, name(of)));
+            }
+            case "toll" -> near(s, 96, Component.translatable("message.clayfolk.toll", name(n.get("from").getAsInt()), CoreView.cargo(n.getAsJsonObject("load")).text(), s.name()));
             case "wall" -> near(s, 96, Component.translatable("message.clayfolk.wall", s.name(), Component.translatable("wall.clayfolk." + n.get("tier").getAsInt())));
             default -> {}
         }
@@ -868,9 +892,9 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed" -> kind;
-            case "bowed" -> stage >= 2 ? kind : null;
+            case "bowed", "paid" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
-            case "truce" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
+            case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
             default -> null;
         };
@@ -903,7 +927,7 @@ public final class Cities {
     }
 
     /** What a city is called, whether or not it has a place in the world. */
-    private String name(int city) {
+    String name(int city) {
         return Faction.of(view.all().get(city).faction()).cityName(city);
     }
 
@@ -1061,6 +1085,16 @@ public final class Cities {
         Site s = at == null ? null : site(cityAt(at));
         if (s == null || s.ruin || !loaded(s.center, Builder.RADIUS)) return false;
         return Builder.nest(level, s, TreeHome.Kind.valueOf(kind.toUpperCase(java.util.Locale.ROOT)));
+    }
+
+    /** For trying things out: the nearest city joins the two nearest homes in trees with a bridge at once, if it can. */
+    public boolean bridge(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 200);
+        Site s = at == null ? null : site(cityAt(at));
+        if (s == null || s.ruin || !loaded(s.center, Builder.RADIUS)) return false;
+        Site.Building b = Bridges.next(level, s);
+        if (b != null) Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+        return b != null;
     }
 
     /** For trying things out: the nearest city gets at least this kind of street. */
@@ -1431,7 +1465,7 @@ public final class Cities {
                 case Soldier.DIG, Soldier.RENEW, Soldier.POST -> 1;
                 case Soldier.HAUL -> 2;
                 case Soldier.BUILD -> 3;
-                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY, Soldier.SUPPLY -> 4;
+                case Soldier.SCOUT, Soldier.ENVOY, Soldier.TRADE, Soldier.ROB, Soldier.RUN, Soldier.FORAY, Soldier.SUPPLY, Soldier.AID -> 4;
                 default -> 0;
             }]++;
         }
@@ -1472,6 +1506,8 @@ public final class Cities {
             if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));
             else if (rules > 0) out.add(Component.translatable("screen.clayfolk.rules", rules));
         }
+        List<String> allies = allies(c.id());
+        if (!allies.isEmpty() && out.size() < 2) out.add(allies.size() == 1 ? Component.translatable("screen.clayfolk.ally", allies.getFirst()) : Component.translatable("screen.clayfolk.allies", allies.size()));
         return out;
     }
 
@@ -1480,9 +1516,17 @@ public final class Cities {
         if (city >= 0) cityAct("stand", city);
     }
 
-    /** The names of the rivals a city has a truce with. */
+    /** The names of the rivals a city has a truce with, and nothing more. */
     List<String> truces(int city) {
-        return view.truces().stream().filter(t -> t.a() == city || t.b() == city).map(t -> name(t.a() == city ? t.b() : t.a())).toList();
+        return agreed(city, false);
+    }
+
+    List<String> allies(int city) {
+        return agreed(city, true);
+    }
+
+    private List<String> agreed(int city, boolean ally) {
+        return view.truces().stream().filter(t -> (t.a() == city || t.b() == city) && t.ally() == ally).map(t -> name(t.a() == city ? t.b() : t.a())).toList();
     }
 
     public void wave(ServerPlayer p) {
@@ -1578,6 +1622,11 @@ public final class Cities {
         return r == null ? 14 : Math.max(14, r.radius + 4);
     }
 
+    /** -1 if there is no such city. */
+    public int factionOf(int city) {
+        return city < 0 || city >= view.all().size() ? -1 : view.all().get(city).faction();
+    }
+
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */
     public boolean found(double x, double z, int count, boolean made) {
         return found(x, z, count, made, null);
@@ -1616,6 +1665,16 @@ public final class Cities {
     /** For trying things out: the nearest city to {@code p} makes a truce with the nearest rival past a camp, or any rival. */
     public boolean truce(ServerPlayer p) {
         return deal(p, "truce", "a", "b");
+    }
+
+    /** For trying things out: the same, but they become allies. */
+    public boolean ally(ServerPlayer p) {
+        return deal(p, "ally", "a", "b");
+    }
+
+    /** For trying things out: that ally sends soldiers to the nearest camp. */
+    public boolean help(ServerPlayer p) {
+        return deal(p, "rescue", "to", "from");
     }
 
     /** A fight on the road, for whoever is near enough to see it, and news for those at the caravan's home. */
@@ -1697,6 +1756,11 @@ public final class Cities {
         o.addProperty("to", other.id());
         acts.add(o);
         return true;
+    }
+
+    /** Whether the clay people's night has come, when gates are shut to strangers. */
+    boolean night() {
+        return Math.floorMod(clock, 24_000L) >= Trip.WORK;
     }
 
     /** Where a city is, or null if it never was. */
@@ -1816,6 +1880,19 @@ public final class Cities {
     /** For trying things out: the same, but sends envoys, who may be turned away. */
     public boolean envoys(ServerPlayer p) {
         return deal(p, "envoys", "from", "to");
+    }
+
+    /** For trying things out: the same, and they bring what peace costs. */
+    public boolean offer(ServerPlayer p) {
+        return deal(p, "offer", "from", "to");
+    }
+
+    /** The same for two cities, for tests. */
+    void offer(int from, int to) {
+        JsonObject o = act("offer");
+        o.addProperty("from", from);
+        o.addProperty("to", to);
+        acts.add(o);
     }
 
     private boolean deal(ServerPlayer p, String kind, String us, String them) {
@@ -1961,6 +2038,8 @@ public final class Cities {
                     .append(Component.translatable("plan.clayfolk." + c.status().plan()).getString());
             List<String> truces = truces(site.city);
             if (!truces.isEmpty()) out.append(", truce with ").append(String.join(", ", truces));
+            List<String> allies = allies(site.city);
+            if (!allies.isEmpty()) out.append(", allied with ").append(String.join(", ", allies));
         }
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most (mostly %s)", pace.mean(), pace.slowest(), pace.blame()));
         return out.toString();

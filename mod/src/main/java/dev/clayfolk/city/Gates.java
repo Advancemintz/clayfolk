@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -19,12 +20,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Opens city gates for the people who live there and shuts them again behind
- * them, and the same for long walls. Players are let in too, unless the city has turned against them. Only
- * looks while a player is near enough to see.
+ * them, and the same for long walls. Players are let in too, unless the city has turned against them. At
+ * night a city lets in only friends, but always lets everyone out. Only looks while a player is near enough to see.
  */
 final class Gates {
     private static final int EVERY = 5;
     private static final double SEEN = 64, NEAR = 2.6;
+    /** Trust from which the guards know someone well enough to open at night. */
+    static final int KNOWN = 10;
 
     private final Cities cities;
 
@@ -88,7 +91,7 @@ final class Gates {
             Scene scene = cities.scene(s, c);
             for (Soldier it : c.soldiers()) {
                 Scene.Pose p = scene.pose(it, cities.clock());
-                if (p.act() != Scene.Act.HIDDEN) out.add(new Vec3(p.x(), p.y(), p.z()));
+                if (p.act() != Scene.Act.HIDDEN && p.act() != Scene.Act.PATROL) out.add(new Vec3(p.x(), p.y(), p.z()));
             }
             return out;
         });
@@ -116,6 +119,7 @@ final class Gates {
     private List<Vec3> passers(ServerLevel level, Site s, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
         List<Vec3> out = new ArrayList<>();
         CoreView.City c = cities.view().cities().get(s.city);
+        boolean night = cities.night();
         double r = 0;
         for (Ring ring : s.walls()) r = Math.max(r, ring.radius);
         if (s.cart != null) out.add(s.cart);
@@ -130,10 +134,32 @@ final class Gates {
         // Envoys come to talk, so they are let in and out.
         for (Vec3 at : envoys) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
         AABB all = new AABB(s.center).inflate(r + 12, 24, r + 12);
-        for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
+        for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) {
+            if (!night || m.role != SoldierMob.Role.STRAY || within(s, m.getX(), m.getZ())) out.add(m.position());
+        }
         for (GolemMob m : level.getEntitiesOfClass(GolemMob.class, all, m -> m.isAlive() && m.welcome(s.faction))) out.add(m.position());
-        for (ServerPlayer p : level.players()) if (!p.isSpectator() && welcome(c == null ? null : c.relations().get(p.getStringUUID()))) out.add(p.position());
+        for (ServerPlayer p : level.players()) {
+            if (p.isSpectator()) continue;
+            CoreView.Relation is = c == null ? null : c.relations().get(p.getStringUUID());
+            if (welcome(is, night, within(s, p.getX(), p.getZ()))) out.add(p.position());
+            else if (welcome(is) && level.getGameTime() % 40 == 0 && atGate(s, p.position())) p.sendOverlayMessage(Component.translatable("message.clayfolk.gate.night", s.name()));
+        }
         return out;
+    }
+
+    /** Inside the last wall out. */
+    private static boolean within(Site s, double x, double z) {
+        return s.edge() != null && s.edge().inside(x, z);
+    }
+
+    private static boolean atGate(Site s, Vec3 v) {
+        for (Ring r : s.walls()) for (Ring.Gate g : r.gates()) for (int i : g.columns) if (r.columns.get(i).pos().closerToCenterThan(v, 4)) return true;
+        return false;
+    }
+
+    /** The same at any time of day. At night only friends get in, and whoever is in already may leave. */
+    static boolean welcome(CoreView.Relation r, boolean night, boolean inside) {
+        return welcome(r) && (!night || inside || r != null && r.trust() >= KNOWN);
     }
 
     /** Whether the guards let a player in. Strangers may come and look. */

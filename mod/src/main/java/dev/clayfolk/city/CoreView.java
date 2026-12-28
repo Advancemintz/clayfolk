@@ -7,11 +7,14 @@ import dev.clayfolk.folk.GolemMob;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
-public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news) {
+public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
+                       Set<Integer> fires) {
     /** {@code liege} is the city it answers to, which may be itself. */
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
         public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
@@ -103,14 +106,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** A wall from one city to another. */
     public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
 
-    /** Two rivals who have agreed not to fight until a time on the core's clock. {@code a} is the lower number. */
-    public record Truce(int a, int b, long until) {
+    /** Two rivals who have agreed not to fight until a time on the core's clock, or even are allies. {@code a} is the lower number. */
+    public record Truce(int a, int b, long until, boolean ally) {
+        public Truce(int a, int b, long until) {
+            this(a, b, until, false);
+        }
+
         boolean between(int x, int y) {
             return a == Math.min(x, y) && b == Math.max(x, y);
         }
     }
 
-    /** Envoys, a caravan, robbers or a runner from one city, and how long they walk each way. {@code letter} is what a runner has with them, or null. {@code to} is whose city it is about. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
+    /** Envoys, a caravan, robbers, a runner or soldiers helping an ally from one city, and how long they walk each way. {@code letter} is what a runner has with them, or null. {@code to} is whose city it is about. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
     public record Envoys(int city, int faction, int to, long x0, long z0, long x1, long z1, long left, long walk, long stay, Trip.What what, int answer, Cargo load, JsonObject letter, List<Long> party) {}
 
     /**
@@ -152,7 +159,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -179,7 +186,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Truce> truces = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("truces")) {
             JsonArray a = e.getAsJsonArray();
-            truces.add(new Truce(i(a, 0), i(a, 1), l(a, 2)));
+            truces.add(new Truce(i(a, 0), i(a, 1), l(a, 2), a.get(3).getAsBoolean()));
         }
         List<Envoys> envoys = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("envoys")) {
@@ -199,7 +206,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news);
+        Set<Integer> fires = new HashSet<>();
+        for (JsonElement e : o.getAsJsonArray("fires")) fires.add(e.getAsInt());
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires);
     }
 
     private static List<Long> people(JsonArray all) {

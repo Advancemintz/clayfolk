@@ -39,10 +39,6 @@ public final class CompanionItem extends Item {
     public static ItemStack stack(Rider rider) {
         ItemStack stack = new ItemStack(FolkContent.COMPANION);
         stack.set(FolkContent.RIDER, rider);
-        // Picks the model with the right colours.
-        String look = rider.faction() < 0 ? "stray" : Faction.of(rider.faction()).style().name().toLowerCase(java.util.Locale.ROOT);
-        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
-                new net.minecraft.world.item.component.CustomModelData(java.util.List.of(), java.util.List.of(), java.util.List.of(look), java.util.List.of()));
         return stack;
     }
 
@@ -58,8 +54,10 @@ public final class CompanionItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
         Rider r = rider(stack);
-        out.accept((r.city() < 0 ? Component.translatable("tooltip.clayfolk.stray")
+        out.accept((r.city() < 0 && r.faction() >= 0 ? Component.translatable("tooltip.clayfolk.stained", Component.translatable("color.minecraft." + Faction.of(r.faction()).dye.getName()))
+                : r.city() < 0 ? Component.translatable("tooltip.clayfolk.stray")
                 : Component.translatable("tooltip.clayfolk.from", Faction.of(r.faction()).cityName(r.city()))).withStyle(ChatFormatting.GRAY));
+        if (r.city() < 0 && r.faction() < 0) out.accept(Component.translatable("tooltip.clayfolk.plain").withStyle(ChatFormatting.DARK_GRAY));
         if (r.city() < 0) out.accept(Component.translatable("tooltip.clayfolk.free").withStyle(ChatFormatting.DARK_GRAY));
         if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
     }

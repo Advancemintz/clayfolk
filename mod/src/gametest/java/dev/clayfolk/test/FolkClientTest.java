@@ -76,7 +76,8 @@ public final class FolkClientTest extends Play {
             check(site.city == city, "another city stands there");
             check(cities(c -> c.status().tick()) >= day, "time went backwards");
             check(Math.abs(city().people() - people) < 12, people + " people became " + city().people());
-            waitFor(200, () -> game.computeOnClient(mc -> ClientFolk.shown()) >= 3, "soldiers came back into view");
+            // They may be hiding from the player who just turned up, for 400 ticks.
+            waitFor(600, () -> game.computeOnClient(mc -> ClientFolk.shown()) >= 3, "soldiers came back into view");
             check(site.piecesUp() >= pieces, pieces + " pieces became " + site.piecesUp());
         }
         Clayfolk.LOG.info("Clay folk client test passed");
