@@ -18,6 +18,7 @@ section!(Config {
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns,
+    #[serde(default)] posts: Posts,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -400,6 +401,34 @@ impl Default for TradeCfg {
     }
 }
 
+// Life at outposts, and raids on them. This section may be left out of the file too.
+section!(Posts {
+    crew: [i64; 5], dig_pieces: i64, carry_pieces: i64, quarry_near: i64, quarry_far: i64, least_pieces: i64, wait_days: u64,
+    raid_percent: i64, raid_reach: i64, raid_party: i64, raid_wait_days: u64, raid_ticks: u64, guard_percent: i64, loot_pieces: i64, safe_days: u64,
+});
+
+impl Default for Posts {
+    fn default() -> Self {
+        Posts {
+            crew: [1, 2, 2, 3, 4], // who live at each, by stage
+            dig_pieces: 128,       // that each digs in a day
+            carry_pieces: 256,     // of stone or wood that one of them takes home
+            quarry_near: 120,      // where to look for stone or wood
+            quarry_far: 280,
+            least_pieces: 512,     // missing from the wall before it is worth it
+            wait_days: 10,         // before the next one for stone or wood
+            raid_percent: 20,      // of raid_percent, the chance a day to go for an outpost
+            raid_reach: 900,
+            raid_party: 6,
+            raid_wait_days: 8,
+            raid_ticks: 300,       // that raiders stay
+            guard_percent: 140,    // how well people defend their own hut
+            loot_pieces: 64,       // that each raider takes home
+            safe_days: 8,          // before anyone goes for the same people again
+        }
+    }
+}
+
 // The one great building of a great city. This section may be left out of the file too.
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
@@ -464,6 +493,7 @@ impl Config {
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
+            (self.posts.crew.iter().all(|n| *n > 0) && self.posts.dig_pieces > 0 && self.posts.carry_pieces > 0 && self.posts.raid_party >= 2 && 0 < self.posts.quarry_near && self.posts.quarry_near <= self.posts.quarry_far, "outposts need people, work and somewhere to be"),
             (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
