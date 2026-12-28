@@ -12,7 +12,7 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Cities look for clay and dig it | **Pass** | Auto, core and game |
 | Broken homes are rebuilt | **Pass** | Auto, new in 0.9.0: a smashed hut came back block for block within two days and cost the camp its clay. After a lost raid, wrecked homes were being mended a day later. A chest put in a gap stayed |
 | Growth stalls when clay runs out | **Pass** | Auto: 40 worlds gained 450 people with clay and lost 65 without it |
-| Two factions fight unprompted, and fights end | **Pass** | Simulator: about 227 raids per world in 200 days, 125 won by the attackers. In the game: a raid is watched until it ends |
+| Two factions fight unprompted, and fights end | **Pass** | Simulator: about 210 raids per world in 400 days, 150 won by the attackers. In the game: a raid is watched until it ends |
 | The fallen are cleaned up | **Pass** | Auto: the same creatures were there before and after a raid, with no arrows, fighters or loose chickens left. Clay from the fallen stays on purpose |
 | Giants: a fair fight, a clean death | **Dies cleanly; fairness not tried by a person** | Auto: the giant game tests fight them and check that they simply die and leave clay. Whether a fight feels fair needs someone to play it |
 | Great cities appear, but are rare | **Pass** | Simulator, new in 0.10.0: with nobody playing, 36 of 36 worlds had one by day 400, and about 5 each. On day 100 about a quarter did. See the README |
@@ -57,6 +57,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 0.12.0 (walls, sieges and tree homes) was checked with the core and server tests, the packaged jar, the two-player test, and the Siege, Wall, Avatar, Folk, Tree, Repair, District, Envoy, Road and Start client tests. The War, Visuals and Mini client tests were not run again.
 
 0.13.0 (small pieces, wonders, gates that shut to rivals, trade and letters) was checked with the core and server tests, the packaged jar, the two-player test, the load test, and the Letter, Wonder, Trade, War, Mini, Repair, Avatar and Visuals client tests. The District test was run by itself on the letters branch. Wall, Siege, Folk, Road and Start were last run on earlier versions of this code. In the load test Clayfolk used 0.5 to 0.7 ms a tick. Single ticks took up to 45 ms in the first seconds after three cities appeared at once, each time in another step.
+
+0.14.0 (wars for a reason, weapons, siege engines and outposts) was checked with 149 core tests, 111 server tests, the packaged jar, the two-player test, the load test, and the Siege, Host, War, Letter, Wonder, Outpost, Trade, Road, Repair, Folk, Avatar, Visuals and District client tests. The Wall test passed before outposts were merged. Mini, Tree, Envoy, Shut and Start were last run on earlier versions of this code. In the load test Clayfolk used 0.44 ms a tick on average and 46 ms at most.
 
 ## Running them
 

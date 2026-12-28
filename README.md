@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.13.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.14.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -85,6 +85,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - **You count as strength.** Stand with a city that trusts you while an army waits, and the army steps back and may leave.
 - A city that trusts you tells you its war plans at the fire.
 
+**Tools.** Cities make their own shovels, pots and trowels from a clay ball each. Shovels dig faster, pots carry half as much again and fetch water, and trowels build faster. They wear out after 25 to 40 jobs, and the ones not in use lie by the fire. Hit someone who holds one and it drops. You can keep it, or give it to any city at its fire.
+
+![Tools by the fire, a digger, pots on heads and trowels](docs/images/tools.png)
+
 **Outposts.** Clay too far for a day's walk gets a small camp of its own, where one to four people live, dig and carry it home. Towns also send people for wood or stone while their wall needs it. They fell at most three wild trees or dig up to 12 blocks of natural ground, never anything you made. Rivals may plunder an outpost, and the city sets it up again later.
 
 If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders without anything made for it try one of the first four ways in, a little over half the time the gate:
@@ -118,7 +122,7 @@ A trick that works makes the wall useless, but leaves it standing. It works abou
 
 Cities never stop growing. Once its great wall is up and its homes are nearly full, a city opens a new district about 48 blocks away, with its own fire, homes and streets, and an avenue to the old middle. Each costs a third more clay than the last. People move there and still go to work from it.
 
-**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 38 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
+**A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 57 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
 
 ![A great city](docs/images/great-city.png)
 
@@ -223,6 +227,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse), `guests`, `ladder`, `catapult` or `fuse` to choose how they get in |
 | `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
+| `/clayfolk tools` | The nearest camp gets five of each tiny tool |
 | `/clayfolk outpost` | The nearest camp gets a finished outpost, and says where. Add `clay`, `stone` or `wood` to choose what for, or `raid` to have a rival go after one |
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
@@ -305,26 +310,26 @@ Measured on a 4-core Intel Xeon at 2.10 GHz.
 
 | Died out | Camp | Settlement | Village | Town | City |
 |---|---|---|---|---|---|
-| 67 | 4 | 4 | 7 | 17 | 7 |
+| 75 | 4 | 5 | 6 | 21 | 7 |
 
 **How rare great cities are.** Average of 12 worlds (seeds 900-911) of 400 days, with nobody playing:
 
 | Day | Cities | Great cities | Worlds with a great city | Soldiers in the largest city |
 |---|---|---|---|---|
-| 40 | 0.5 | 0 | 0 of 12 | 132 |
-| 100 | 2.7 | 0.3 | 3 of 12 | 223 |
-| 160 | 4.8 | 0.8 | 7 of 12 | 274 |
-| 200 | 6.5 | 1.5 | 11 of 12 | 326 |
-| 300 | 12.6 | 3.0 | 12 of 12 | 369 |
-| 400 | 16.2 | 4.7 | 12 of 12 | 406 |
+| 40 | 0.3 | 0 | 0 of 12 | 127 |
+| 100 | 2.6 | 0.3 | 3 of 12 | 250 |
+| 160 | 4.5 | 0.7 | 6 of 12 | 300 |
+| 200 | 6.4 | 1.2 | 8 of 12 | 322 |
+| 300 | 10.6 | 2.2 | 10 of 12 | 342 |
+| 400 | 14.5 | 3.5 | 12 of 12 | 389 |
 
-- The first town came on day 17, the first city on day 60 and the first great city on day 158 (medians).
-- One in 9 camps became a city, and one in 38 a great city.
-- The nearest great city was typically about 2,000 blocks from where a player starts.
-- The same worlds before truces and envoys were added also had 4.7 great cities on day 400, as did 24 others (4.8).
-- There were 372 raids per world in 400 days, 226 of them won.
-- Run again with avatars: 9 of the 12 worlds had one by day 400, the first typically on day 196, and about 2 per world. None of them fell. Great cities were about as common as before (4.4 per world on day 400).
-- Run again with wonders: 8 of the 12 worlds had a finished one by day 400, the first typically on day 265, and 1.5 per world. Great cities stayed as common (4.6 per world), and avatars went from 2.3 to 1.9.
+Of 60 worlds, on day 400:
+
+- All 60 had a great city, 3.7 on average. The first came on day 130 (median).
+- 37 had an avatar, the first typically on day 243. There were 0.8 per world.
+- 53 had begun or finished a wonder, with 1.5 finished per world.
+- Cities prepared 330 wars per world and called off a third of them. 98 cities gave in and 28 were destroyed. Villages and bigger places are at war about a tenth of the time.
+- 19 sieges per world used ladders and 4 or 5 a catapult, and 42 fusers ran at a wall.
 
 To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
 

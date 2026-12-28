@@ -227,6 +227,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
+    println!("Tools per world {:.0} made, {:.0} pieces of clay worn away", sum(|t| t.tools), sum(|t| t.worn as u32));
     let posts = |clay: bool| all().filter(|c| c.collapsed_at.is_none()).flat_map(|c| &c.posts().list).filter(|p| p.open() && p.dep.is_some() == clay).count() as f64 / n;
     println!("Outposts standing per world: {:.1} for clay and {:.1} for stone or wood. {:.0} were plundered", posts(true), posts(false), sum(|t| t.posts_lost));
     Ok(())
