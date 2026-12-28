@@ -1690,6 +1690,14 @@ public final class Cities {
         return deal(p, "offer", "from", "to");
     }
 
+    /** The same for two cities, for tests. */
+    void offer(int from, int to) {
+        JsonObject o = act("offer");
+        o.addProperty("from", from);
+        o.addProperty("to", to);
+        acts.add(o);
+    }
+
     private boolean deal(ServerPlayer p, String kind, String us, String them) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;

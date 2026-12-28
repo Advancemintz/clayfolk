@@ -6,6 +6,7 @@ import dev.clayfolk.test.Steps;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,19 +42,23 @@ public final class TributeTests {
         }
         for (String m : List.of("message.clayfolk.offer", "message.clayfolk.paid", "chronicle.clayfolk.paid")) test.assertTrue(Language.getInstance().has(m), "no words for " + m);
         ServerPlayer p = Steps.survivor(test);
-        Steps.visit(test, p);
-        boolean[] joined = {false};
+        // Not the camp other tests visit. Once they have stopped its envoys, it sends no others for days.
+        CoreView.Brief[] us = {null};
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
-            var camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
-            if (camp == null) return;
-            if (!joined[0]) cities.join(cities.cityAt(camp), 8); // too small to spare anyone
-            joined[0] = true;
-            // Envoys from another test may be on their way, and only one party goes at a time.
-            if (test.getTick() % 100 == 0) cities.offer(p);
+            if (us[0] == null) {
+                BlockPos busy = cities.nearestCity(0, 0);
+                if (busy == null) return;
+                us[0] = cities.seen().all().stream().filter(b -> b.alive() && !cities.whereabouts(b.id()).closerThan(busy.atY(0), 100)).findFirst().orElse(null);
+                if (us[0] == null) return;
+                cities.join(us[0].id(), 8); // too small to spare anyone
+            }
+            BlockPos there = cities.whereabouts(us[0].id());
+            p.teleportTo(there.getX() + 8, p.getY(), there.getZ() + 8);
+            if (test.getTick() % 100 == 0) cities.seen().all().stream().filter(b -> b.alive() && !b.friend(us[0])).findFirst().ifPresent(b -> cities.offer(us[0].id(), b.id()));
         });
         test.succeedWhen(() -> {
-            Trip t = cities.trips().stream().filter(x -> x.what() == Trip.What.ENVOYS && !x.load().empty()).findFirst().orElse(null);
+            Trip t = us[0] == null ? null : cities.trips().stream().filter(x -> x.city() == us[0].id() && x.what() == Trip.What.ENVOYS && !x.load().empty()).findFirst().orElse(null);
             test.assertTrue(t != null, "nobody brings clay: " + cities.describe());
             test.assertTrue(t.load().good() == Cargo.Good.CLAY && t.load().count() % 64 == 0, "a strange load " + t.load());
             tell(cities, "{\"kind\":\"offer\",\"city\":" + t.city() + ",\"to\":" + t.about() + ",\"pieces\":128}");
