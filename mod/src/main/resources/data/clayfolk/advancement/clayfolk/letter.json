@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/gate",
+	"display": {
+		"icon": {
+			"id": "clayfolk:letter"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.letter.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.letter.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"letter": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "letter"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"letter"
+		]
+	],
+	"sends_telemetry_event": false
+}

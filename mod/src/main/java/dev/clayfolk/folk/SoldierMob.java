@@ -529,6 +529,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
         if (band.size() >= 4 && tickCount > 400 && tickCount % 200 == 0 || band.size() >= 4 && tickCount == 400) {
             if (cities.found(getX(), getZ(), band.size(), made, colour(band))) {
+                if (made && colour(band) != null && level.getNearestPlayer(this, 24) instanceof ServerPlayer p) Found.mark(p, "colour");
                 band.forEach(Entity::discard);
                 return;
             }

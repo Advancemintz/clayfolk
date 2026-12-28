@@ -144,4 +144,46 @@ L.update({
 "note.clayfolk.drive_off.1":"GO AWAY BIG","note.clayfolk.drive_off.2":"this is OUR mud","note.clayfolk.drive_off.3":"we have many arrow",
 "note.clayfolk.kill.1":"we get the knees","note.clayfolk.kill.2":"it falls. all things fall","note.clayfolk.kill.3":"tonight. bring ladder",
 "note.clayfolk.appease.1":"please have flower","note.clayfolk.appease.2":"we were wrong. you are big","note.clayfolk.appease.3":"not food. we are not food"})
+# The advancements. "what" is one of the names in Found.java, and all of them are needed if there are several.
+DATA=os.path.join(R,'../../data/clayfolk/')
+def dw(p,o):
+    os.makedirs(os.path.dirname(DATA+p),exist_ok=True); json.dump(o,open(DATA+p,'w'),indent='\t'); open(DATA+p,'a').write('\n')
+def adv(name,parent,icon,title,text,*what,frame='task',hidden=False,criteria=None,any=False):
+    c=criteria or {k:{'trigger':'clayfolk:found','conditions':{'what':k}} for k in what}
+    key='advancements.clayfolk.'+name; L[key+'.title'],L[key+'.description']=title,text
+    show={'icon':{'id':icon},'title':{'translate':key+'.title'},'description':{'translate':key+'.description'},'frame':frame}
+    if hidden: show['hidden']=True
+    if parent is None: show.update(background='minecraft:block/clay',announce_to_chat=False)
+    o={**({'parent':'clayfolk:clayfolk/'+parent} if parent else {}),'display':show,'criteria':c,'requirements':[list(c)] if any else [[k] for k in c],'sends_telemetry_event':False}
+    dw('advancement/clayfolk/'+name+'.json',o)
+def holds(items): return {'made':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':items}]}}}
+adv('root',None,'minecraft:clay_ball','Clayfolk','There is smoke, and nobody lives here','smoke','person',any=True)
+adv('person','root','clayfolk:companion','They Are Real','Get a good look at one of the clay people','person')
+adv('wave','person','minecraft:leather_boots','Smaller Than You Look','Crouch twice, quickly, and have one wave back','wave')
+adv('gift','wave','minecraft:clay','An Offering','Give something at one of their fires','gift')
+adv('trade','gift','minecraft:brown_carpet','Fair Swap','Take what lies on their mat, and leave what they ask for','trade')
+adv('gate','gift','minecraft:oak_fence_gate','Come In','Have a gate opened for you','gate')
+adv('friend','gate','minecraft:poppy','The Good Giant','Be a dear friend to a city','friend',frame='goal')
+adv('letter','gate','clayfolk:letter','Long Legs, Fast Post','Bring a letter to where it belongs, unopened','letter')
+adv('nosy','letter','minecraft:shears','It Was Sealed','Read what was not meant for you','nosy',hidden=True)
+adv('stand','gate','minecraft:shield','Big Shoulders','Stand with a city while an army waits outside it','stand',frame='goal')
+adv('pocket','person','minecraft:leather','Pocket Friend','Take one of them along',criteria=holds('clayfolk:companion'))
+adv('colour','pocket','minecraft:orange_dye','Your Own Colours','Start a camp with dyed soldiers','colour',frame='goal')
+adv('tree','person','minecraft:ladder','Upstairs','Find a home in a tree','tree')
+adv('rider','person','minecraft:saddle','Saddled Up','See one of them ride an animal','rider')
+adv('giant','person','minecraft:brick','They Made a Bigger One','Meet a giant of clay','brute','golem',any=True)
+adv('avatar','giant','minecraft:diamond','Eye to Eye','Meet one that is as tall as you','avatar')
+adv('like','avatar','minecraft:player_head','A Good Likeness','Be the one a city makes its statue of','like',hidden=True,frame='goal')
+adv('hunted','avatar','minecraft:goat_horn','They Remember','Be hunted by something that looks like you','hunted',hidden=True)
+adv('victor','avatar','minecraft:diamond_sword','Only Clay','Bring down an avatar',frame='challenge',criteria={'fell':{'trigger':'minecraft:player_killed_entity','conditions':{'entity':{'type':'minecraft:entity_properties','entity':'this','predicate':{'minecraft:entity_type':'clayfolk:avatar'}}}}})
+adv('army','person','minecraft:note_block','Tiny Drums','See an army draw up outside a city','army')
+adv('city','person','minecraft:bricks','It Has Streets','Look out over a whole city of them','city')
+W=['bell','lighthouse','colosseum','library']
+adv('wonder','city','minecraft:bell','Built by Small Hands','See a finished wonder',*['wonder.'+x for x in W],any=True)
+adv('wonders','wonder','minecraft:spyglass','The Grand Tour','See all four of the wonders',*['wonder.'+x for x in W],frame='challenge')
+adv('history','wonder','minecraft:written_book','A Small History','Have a library copy its chronicle into a book of yours','history')
+adv('altar','wonder','minecraft:amethyst_shard','Not Made by You','Hold something that is only made at an altar',criteria=holds('#clayfolk:from_altars'))
+adv('stomp','person','minecraft:iron_boots','Watch Your Feet','You felt that, and so did they','stomp',hidden=True)
+# Those that this version has.
+dw('tags/item/from_altars.json',{'values':[{'id':'clayfolk:'+x,'required':False} for x in('listening_ear','waking_lump','champion_clay','memory_tablet')]})
 w('lang/en_us.json',L)

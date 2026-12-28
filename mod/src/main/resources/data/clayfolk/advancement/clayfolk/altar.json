@@ -1,0 +1,33 @@
+{
+	"parent": "clayfolk:clayfolk/wonder",
+	"display": {
+		"icon": {
+			"id": "minecraft:amethyst_shard"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.altar.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.altar.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"made": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "#clayfolk:from_altars"
+					}
+				]
+			}
+		}
+	},
+	"requirements": [
+		[
+			"made"
+		]
+	],
+	"sends_telemetry_event": false
+}

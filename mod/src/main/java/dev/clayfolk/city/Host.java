@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
@@ -190,8 +191,10 @@ final class Host {
         CoreView.City c = cities.view().cities().get(site.city);
         boolean with = false;
         for (ServerPlayer p : level.players()) {
+            if (Sights.sees(p, gate.add(out.scale(STAND)).add(0, 1, 0), 48, false)) Found.mark(p, "army");
             if (p.isSpectator() || !p.isAlive() || site.fromCenter(p.getX(), p.getZ()) > reach || !Gates.welcome(c == null ? null : c.relations().get(p.getStringUUID()))) continue;
             with = true;
+            Found.mark(p, "stand");
             if (backed == 0) p.sendOverlayMessage(Component.translatable("message.clayfolk.stand", site.name()));
         }
         if (with && now - backed >= BACKED) {

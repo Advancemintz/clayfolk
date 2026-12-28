@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.Letter;
 import dev.clayfolk.folk.LetterItem;
 import dev.clayfolk.folk.SoldierMob;
@@ -123,6 +124,7 @@ final class Post {
             return true;
         }
         cities.deliver(s.city, l.from().city(), l.id(), p, l.opened());
+        if (l.to().city() == s.city && !l.opened()) Found.mark(p, "letter");
         if (l.from().city() == s.city) p.sendOverlayMessage(Component.translatable("message.clayfolk.letter.back", s.name()));
         stack.shrink(1);
         return true;

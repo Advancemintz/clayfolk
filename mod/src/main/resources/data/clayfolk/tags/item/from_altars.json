@@ -1,0 +1,20 @@
+{
+	"values": [
+		{
+			"id": "clayfolk:listening_ear",
+			"required": false
+		},
+		{
+			"id": "clayfolk:waking_lump",
+			"required": false
+		},
+		{
+			"id": "clayfolk:champion_clay",
+			"required": false
+		},
+		{
+			"id": "clayfolk:memory_tablet",
+			"required": false
+		}
+	]
+}

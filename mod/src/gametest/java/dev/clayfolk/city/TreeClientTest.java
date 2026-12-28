@@ -40,6 +40,7 @@ public final class TreeClientTest implements FabricClientGameTest {
                 Site.Building b = server.computeOnServer(s -> site.buildings.stream().filter(x -> x.plan.startsWith("tree/" + kind)).findFirst().orElse(null));
                 if (b == null) throw new AssertionError("no tree took a " + kind);
                 look(game, world, b, 2.6, "tree-" + kind);
+                Play.found(game, server, "tree");
             }
             // Dusk: those who live in trees go home.
             server.runCommand("clayfolk skip 3");

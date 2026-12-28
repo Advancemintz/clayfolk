@@ -1,0 +1,35 @@
+{
+	"parent": "clayfolk:clayfolk/avatar",
+	"display": {
+		"icon": {
+			"id": "minecraft:diamond_sword"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.victor.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.victor.description"
+		},
+		"frame": "challenge"
+	},
+	"criteria": {
+		"fell": {
+			"trigger": "minecraft:player_killed_entity",
+			"conditions": {
+				"entity": {
+					"type": "minecraft:entity_properties",
+					"entity": "this",
+					"predicate": {
+						"minecraft:entity_type": "clayfolk:avatar"
+					}
+				}
+			}
+		}
+	},
+	"requirements": [
+		[
+			"fell"
+		]
+	],
+	"sends_telemetry_event": false
+}
