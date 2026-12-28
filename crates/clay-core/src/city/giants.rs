@@ -89,7 +89,7 @@ impl City {
                 (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
             }).collect(),
             blocked: self.block.is_some(),
-            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains(), g.heart)).collect(),
+            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golem_health(g.kind), g.remains(), g.heart)).collect(),
             hearts: self.hearts(),
             gems: (self.gems, map.cfg.golems.gems),
             labour: self.avatar().map(|_| (self.avatar_wants(&map.cfg), self.mine.pick, self.labour.stairs, self.labour.owed)),

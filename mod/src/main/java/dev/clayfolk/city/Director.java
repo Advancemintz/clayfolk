@@ -214,9 +214,9 @@ final class Director {
             Map<Integer, GolemMob> out = golems.computeIfAbsent(s.city, k -> new HashMap<>());
             for (CoreView.Golem g : c.golems()) {
                 GolemMob m = out.get(g.id());
-                if (m == null && !near && g.kind() != GolemMob.Kind.AVATAR.ordinal()) continue;
+                if (m == null && !near && g.kind() < GolemMob.Kind.AVATAR.ordinal()) continue;
                 // Someone built on the spot where it stood: find it another.
-                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
+                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && m.colossus() == null && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
                     m.discard();
                     out.remove(g.id());
                     m = null;
@@ -235,7 +235,7 @@ final class Director {
             CoreView.City c = seen.get(e.getKey());
             e.getValue().values().removeIf(m -> {
                 if (m.isRemoved() || !m.isAlive()) return true;
-                double range = m.kind() == GolemMob.Kind.AVATAR ? GolemMob.ROAM + 32 : GOLEM_NEAR + 32;
+                double range = m.kind() == GolemMob.Kind.AVATAR || m.colossus() != null ? GolemMob.ROAM + 32 : GOLEM_NEAR + 32;
                 boolean watched = s != null && c != null && c.march() == null
                         && level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < range);
                 if (watched && c.golems().stream().anyMatch(g -> g.id() == m.golem)) return false;
@@ -271,7 +271,7 @@ final class Director {
             if (m != null) return named(m, s, g);
         }
         for (int i = 0; i < 16; i++) {
-            double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = 4 + kind.ordinal() + i * 0.6;
+            double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = kind == GolemMob.Kind.COLOSSUS ? 9 + i : 4 + kind.ordinal() + i * 0.6;
             Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(a) * r, 0, Math.sin(a) * r);
             int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z), y = Ground.top(level, x, z);
             if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 5) continue;

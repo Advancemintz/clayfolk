@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::COLOSSUS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -570,7 +570,7 @@ impl World {
                     self.arrived -= self.cities[c].fell(&self.map.cfg, golem);
                 }
             }
-            Act::Mould { city, kind } if kind < KINDS => {
+            Act::Mould { city, kind } if kind <= COLOSSUS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
                 }

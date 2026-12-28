@@ -13,6 +13,8 @@ pub const KINDS: usize = 3;
 pub const BRUTE: usize = 0;
 pub const GOLEM: usize = 1;
 pub const AVATAR: usize = 2;
+/// Eight blocks tall. Cities do not make one by themselves, so it is not among the `KINDS`.
+pub const COLOSSUS: usize = 3;
 /// How much likelier a golem is to be hit than soldiers of the same worth.
 const FRONT: i64 = 3;
 
@@ -33,7 +35,7 @@ pub struct Golem {
 
 impl Golem {
     fn new(cfg: &Config, id: u32, kind: usize) -> Self {
-        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0, heart: None }
+        Golem { id, kind, health: cfg.golem_health(kind), clay: cfg.golem_cost(kind), engaged: 0, heart: None }
     }
     /// Clay left lying where it falls. The rest is lost.
     pub fn remains(&self) -> i64 {
@@ -41,7 +43,7 @@ impl Golem {
     }
     /// How many soldiers it is worth in its present state.
     pub(super) fn units(&self, cfg: &Config) -> i64 {
-        let (max, strength) = (cfg.golems.health[self.kind], cfg.golems.strength[self.kind]);
+        let (max, strength) = (cfg.golem_health(self.kind), cfg.golem_strength(self.kind));
         ((self.health * strength + max - 1) / max).max(1)
     }
 }
@@ -85,7 +87,7 @@ impl Force {
             let g = &mut self.golems[i];
             let units = g.units(cfg) * FRONT;
             if at < units {
-                let (max, strength) = (cfg.golems.health[g.kind], cfg.golems.strength[g.kind]);
+                let (max, strength) = (cfg.golem_health(g.kind), cfg.golem_strength(g.kind));
                 g.health -= (max + strength - 1) / strength;
                 let dead = (g.health <= 0).then(|| self.golems.remove(i));
                 self.hearts.extend(dead.and_then(|g| g.heart));
@@ -227,7 +229,7 @@ impl City {
         let g = &cfg.golems;
         let mut spare = self.stock - self.reserve(cfg);
         for x in &mut self.golems {
-            let max = g.health[x.kind];
+            let max = cfg.golem_health(x.kind);
             let heal = (max - x.health).min((max * g.mend_percent / 100).max(1));
             // Being mended from nothing costs half a new body.
             let price = (heal * x.clay / 2 + max - 1) / max;
@@ -241,7 +243,7 @@ impl City {
     }
 
     pub(super) fn fit_to_march(&self, cfg: &Config, g: &Golem) -> bool {
-        g.engaged <= self.now && g.health * 2 >= cfg.golems.health[g.kind]
+        g.kind != COLOSSUS && g.engaged <= self.now && g.health * 2 >= cfg.golem_health(g.kind)
     }
 
     /// Villages and up look for a reason to go to war. Nobody pays for a golem
