@@ -99,7 +99,7 @@ impl City {
         let truce = self.truce_with(from, self.now) && !friends;
         let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep && !truce) else {
             // Nothing left to fight over.
-            let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems };
+            let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems, gems: 0 };
             return self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         };
         self.totals.raids_suffered += 1;
@@ -111,17 +111,19 @@ impl City {
         self.quarrel(from);
         let fooled = self.fooled(cfg, way, friends);
         let (party, dropped, won) = self.battle(cfg, Some(from), party, attack, way, fooled);
-        let (mut loot, mut pieces) = (0, 0);
+        let (mut loot, mut pieces, mut gems) = (0, 0, 0);
         if won {
             pieces = self.close_holding(h);
             let taken = self.stock.min(party.units(cfg) * w.loot_pieces);
             self.stock -= taken;
             loot = taken + dropped;
+            gems = (self.gems + 1) / 2;
+            self.gems -= gems;
             self.send(Msg::Transfer { dep, to: from });
         } else {
             self.stock += dropped;
         }
-        let back = RaidBack { survivors: party.soldiers, loot, dep, pieces, won, golems: party.golems };
+        let back = RaidBack { survivors: party.soldiers, loot, dep, pieces, won, golems: party.golems, gems };
         self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         self.update_stage(cfg);
     }
@@ -132,7 +134,11 @@ impl City {
         for _ in 0..raid.survivors {
             self.add_soldier();
         }
+        if std::mem::take(&mut self.avatar_out) && !raid.golems.iter().any(|g| g.kind == golems::AVATAR) {
+            self.lost_avatar(&map.cfg);
+        }
         self.golems.extend(raid.golems);
+        self.hoard(raid.gems);
         self.stock += raid.loot;
         if raid.won {
             self.totals.raids_won += 1;
@@ -176,6 +182,9 @@ impl City {
                 self.remove_random();
             }
             if let Some(g) = golem {
+                if ours && g.kind == golems::AVATAR {
+                    self.lost_avatar(cfg);
+                }
                 dropped += self.mourn(g);
             }
             (a, d) = (them.units(cfg), us.units(cfg));
@@ -191,6 +200,7 @@ impl City {
             if !fooled {
                 self.breach(cfg);
             }
+            self.spoil_avatar(cfg);
             razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
             self.totals.ruins += razed;
         }

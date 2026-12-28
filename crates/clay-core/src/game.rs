@@ -39,6 +39,10 @@ pub enum Act {
     Fell { city: u32, golem: u32 },
     /// For trying things out: a finished golem, clay and all.
     Mould { city: u32, kind: usize },
+    /// Diamonds handed over.
+    Gems { city: u32, count: i64 },
+    /// For trying things out: a city starts on its avatar, whatever its size.
+    Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
     Damage { city: u32, pieces: i64 },
     /// Building material handed over, in pieces.
@@ -267,12 +271,24 @@ impl World {
             }
             Act::Fell { city, golem } => {
                 if let Some(c) = self.living(city) {
-                    self.arrived -= self.cities[c].fell(golem);
+                    self.arrived -= self.cities[c].fell(&self.map.cfg, golem);
                 }
             }
             Act::Mould { city, kind } if kind < KINDS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
+                }
+            }
+            Act::Gems { city, count } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].hoard(count.max(0));
+                }
+            }
+            Act::Shape { city } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].begin_avatar(&self.map.cfg);
                 }
             }
             Act::Damage { city, pieces } => {

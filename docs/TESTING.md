@@ -18,6 +18,8 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Great cities appear, but are rare | **Pass** | Simulator, new in 0.10.0: with nobody playing, 36 of 36 worlds had one by day 400, and about 5 each. On day 100 about a quarter did. See the README |
 | A great city builds all of its districts | **Pass** | Auto, new in 0.10.0: four districts, their streets, avenues and the second wall, on flat ground and in the forest of seed `clay`. On seed `hills` the districts were built, but the run was stopped before the wall |
 | A great city does not slow the game | **Pass** | Auto: 38,500 pieces, 159 buildings and 5 fires took the mod 0.8 ms of each 50 ms tick once built. The slowest tick was 34 ms, while planning the second wall |
+| Avatars appear, but later and more rarely | **Pass** | Simulator, new in 0.11.0: with nobody playing, 9 of 12 worlds had one by day 400, the first typically on day 196 |
+| An avatar is shaped, guards a friend, hunts an enemy and dies cleanly | **Pass; fairness not tried by a person** | Auto, new in 0.11.0: the statue grew, stood up as a clay copy of the player, followed them, and killed a monster. Once the city hated them it came for them. A player in plain diamond armour who stood still lost 12 of 20 health in 7 seconds. Only the standard skins were looked at. For downloaded skins, only that they are kept was checked |
 | Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers told to get inside never did, until a hole was made |
 | Gates open for the right people | **Pass** | Auto: they open for the city's own people and for guests it has let in, stay shut for rivals, and shut again. Walls from older saves get gates too |
 | Raids happen at the wall | **Pass** | Auto: all four ways in, won and lost, played until the right side is left and the horse is gone. Pictures of each were looked at |
@@ -43,7 +45,7 @@ In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft'
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
-The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it, or on 0.10.0, which adds districts.
+The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it, on 0.10.0, which adds districts, or on 0.11.0, which adds avatars.
 
 ## Running them
 

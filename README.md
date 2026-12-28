@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.10.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.11.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -51,6 +51,7 @@ Towns and cities raise clay giants when they can spare the clay. They stand guar
 |---|---|---|---|---|
 | Clay Brute | Towns, up to 2 | 1 block | 8 | 40 |
 | Clay Golem | Cities, 1 | 3 blocks | 40 | 150 |
+| Clay Avatar | Great cities, 1 | A player's height | 100, and 8 diamonds | 160 |
 
 A giant cracks as it is hurt, and a killed one simply dies, leaving half its clay behind.
 
@@ -87,6 +88,17 @@ Cities never stop growing. Once its great wall is up and its homes are nearly fu
 **A city with three districts beyond its first is a great city.** It builds a second great wall around all of them. Only about one camp in 38 gets that far on its own, so there are one or two in a world after 200 days. Districts past the eighth stand outside the second wall.
 
 ![A great city](docs/images/great-city.png)
+
+**A great city can shape an avatar: a clay person your own size.** It goes up in the open near the first fire, over 12 days. If the city likes or hates a player enough, it copies that player's skin in clay. Otherwise it looks like the city's own people.
+
+![An avatar being shaped, and walking](docs/images/avatar.png)
+
+- It takes 100 blocks of clay and 8 diamonds. A great city comes across a diamond about every 4 days, takes some from cities it raids, and takes yours at the fire. The city's screen shows how far along it is.
+- It is about a match for a player in diamond armour.
+- What it does depends on what the city thinks of you. It walks with a player the city trusts, fights monsters near them, and now and then has a present. It hunts one the city hates, up to 96 blocks from home.
+- The rest of the time it guards the city, brings home clay and goes along on raids. It leaves creepers alone.
+- It never breaks blocks. You can knock pieces off the statue, but they are put back, and the city minds.
+- A city that loses its avatar waits 30 days before starting another, and needs the clay and diamonds again. Raiders who win while one is being shaped set it back 3 days.
 
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
@@ -132,7 +144,8 @@ Rivals fight over clay, but they can also make peace:
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
 | `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse) or `guests` to choose how they get in |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
-| `/clayfolk giant <brute or golem>` | Has the nearest camp raise a clay giant |
+| `/clayfolk giant <brute, golem or avatar>` | Has the nearest camp raise a clay giant |
+| `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
 | `/clayfolk envoys` | The nearest camp sends envoys to a rival, who may say no. It needs at least 6 people |
 | `/clayfolk wall <kind>` | Gives the nearest camp a finished `fence`, `earth`, `stone` or `great` wall. `long` adds one to its nearest neighbour |
@@ -222,6 +235,7 @@ Measured on a 4-core Intel Xeon at 2.10 GHz.
 - The nearest great city was typically about 2,000 blocks from where a player starts.
 - The same worlds before truces and envoys were added also had 4.7 great cities on day 400, as did 24 others (4.8).
 - There were 372 raids per world in 400 days, 226 of them won.
+- Run again with avatars: 9 of the 12 worlds had one by day 400, the first typically on day 196, and about 2 per world. None of them fell. Great cities were about as common as before (4.4 per world on day 400).
 
 To repeat it: `cargo run --release -p clay-sim -- --great --seed 900 --seeds 12 --days 400`.
 
@@ -294,7 +308,9 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Pits, streets and drawings are not repaired. A wall only gets whole missing blocks back, for free.
 - A raid is decided by the simulation. The fight you see is a show of it.
 - Towns, cities and their districts use the same buildings as villages, only more of them.
-- Great cities have no special powers yet. The clay avatar is next, then wonders, empires and the colossus.
+- Wonders, empires and the colossus are still to come.
+- An avatar copies a skin only while that player is or has been online with you. Until then it wears one of the game's standard skins.
+- An avatar cannot trade, and its work (bringing clay, going to war) happens in the simulation, not before your eyes.
 - Pieces come in three shapes. Stairs, windows and doors come later.
 - The outline around a mini block shows the whole block, not the piece you are aiming at.
 - The colossus, giants' hearts and riders, and water weakening raw clay come later.

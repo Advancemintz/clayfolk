@@ -31,6 +31,9 @@ pub struct CityView<'a> {
     holdings: Vec<(usize, u32, i64, i64, i64, i64)>,
     /// number, kind, health, full health, clay left when it falls
     golems: Vec<(u32, usize, i64, i64, i64)>,
+    /// Diamonds in store and how many an avatar takes, and the player it looks like.
+    gems: (i64, i64),
+    likeness: Option<&'a str>,
     /// The one being shaped: kind, start, end
     moulding: Option<(usize, u64, u64)>,
     /// stage it is for, pieces up, pieces in all, donated stone and wood waiting,
@@ -54,6 +57,8 @@ impl City {
                 (i, h.dep, p.0, p.1, h.ground, h.pile)
             }).collect(),
             golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
+            gems: (self.gems, map.cfg.golems.gems),
+            likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),
             status: self.status(&map.cfg),

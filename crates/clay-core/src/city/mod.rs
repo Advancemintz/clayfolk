@@ -89,6 +89,8 @@ pub struct RaidBack {
     won: bool,
     #[serde(default)]
     golems: Vec<Golem>,
+    #[serde(default)]
+    gems: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -213,6 +215,11 @@ pub struct Totals {
     pub golems: u32,
     #[serde(default)]
     pub golems_fallen: u32,
+    #[serde(default)]
+    pub avatars: u32,
+    /// On either side of a fight here.
+    #[serde(default)]
+    pub avatars_fallen: u32,
     /// Gave up their city to live with friends.
     #[serde(default)]
     pub merged: u32,
@@ -294,6 +301,20 @@ pub struct City {
     next_golem: u32,
     #[serde(default)]
     moulding: Option<Moulding>,
+    /// Diamonds kept for an avatar.
+    #[serde(default)]
+    gems: i64,
+    /// The player its avatar looks like.
+    #[serde(default)]
+    likeness: Option<String>,
+    /// No new avatar before this.
+    #[serde(default)]
+    avatar_after: u64,
+    /// The avatar is out with the raiders.
+    #[serde(default)]
+    avatar_out: bool,
+    #[serde(default)]
+    pub first_avatar_at: Option<u64>,
     #[serde(default)]
     wall: Wall,
     #[serde(default)]
@@ -333,7 +354,7 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, wall: Wall::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None,
             relations: Vec::new(), news: Vec::new(),
         };
@@ -606,7 +627,7 @@ impl City {
             self.wall.links.iter().for_each(|l| add(l.pieces));
         }
         self.feed_dealings(add);
-        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.wise_until as i64, self.districts as i64] {
+        for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.districts as i64, self.gems, self.avatar_after as i64, self.wise_until as i64] {
             add(v);
         }
         for h in &self.holdings {

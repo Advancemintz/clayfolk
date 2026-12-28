@@ -41,6 +41,24 @@ public final class GolemTests {
         return test.getLevel().getEntitiesOfClass(type, new AABB(test.absolutePos(new BlockPos(4, 2, 4))).inflate(7), e -> true);
     }
 
+    /** An avatar lets a friend's slip pass, and nobody else's. */
+    @GameTest(maxTicks = 60, padding = 8)
+    public void anAvatarKnowsItsFriend(GameTestHelper test) {
+        floor(test);
+        GolemMob m = golem(test, 4, 4, Kind.AVATAR, -1);
+        Mob friend = test.spawn(EntityTypes.HUSK, new BlockPos(2, 1, 4)), other = test.spawn(EntityTypes.HUSK, new BlockPos(6, 1, 4));
+        for (Mob x : List.of(friend, other)) x.setNoAi(true);
+        m.friend = friend.getUUID();
+        test.assertTrue(m.kind() == Kind.AVATAR && m.getBbHeight() == 1.8f, "it is not the size of a player");
+        m.hurtServer(test.getLevel(), test.getLevel().damageSources().mobAttack(friend), 1);
+        test.assertTrue(!m.isFighting(), "it turned on a friend");
+        test.runAfterDelay(25, () -> {
+            m.hurtServer(test.getLevel(), test.getLevel().damageSources().mobAttack(other), 1);
+            test.assertTrue(m.isFighting(), "it did not hit back");
+            test.succeed();
+        });
+    }
+
     @GameTest(maxTicks = 100, padding = 8)
     public void aGiantSimplyDies(GameTestHelper test) {
         floor(test);

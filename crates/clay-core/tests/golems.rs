@@ -1,6 +1,6 @@
 //! Clay giants: who makes them, what they cost and how they fight and die.
 use clay_core::city::siege::Way;
-use clay_core::city::golems::{BRUTE, GOLEM};
+use clay_core::city::golems::{AVATAR, BRUTE, GOLEM};
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -67,7 +67,7 @@ fn wins(attacker: Option<usize>, defender: Option<usize>) -> (i32, i32) {
 
 #[test]
 fn only_advanced_cities_make_them_and_they_go_to_war() {
-    let (mut made, mut marched, mut met, mut fell) = ([0; 2], 0, 0, 0);
+    let (mut made, mut marched, mut met, mut fell) = ([0; 3], 0, 0, 0);
     let mut took_in = std::collections::HashSet::new();
     for seed in 500..506 {
         let mut w = world(seed);
@@ -81,7 +81,7 @@ fn only_advanced_cities_make_them_and_they_go_to_war() {
                 }
             }
             for c in &w.cities {
-                for kind in [BRUTE, GOLEM] {
+                for kind in [BRUTE, GOLEM, AVATAR] {
                     let n = c.golems().iter().filter(|g| g.kind == kind).count();
                     // People who move in bring their giants along, on top of what a city makes.
                     assert!(n <= cfg.most[kind] || took_in.contains(&(seed, c.id)), "city {} has {n} of kind {kind}", c.id);
@@ -222,10 +222,10 @@ fn the_game_can_see_them() {
 #[test]
 fn the_balance_section_is_optional() {
     let plain = BALANCE.split("[golems]").next().unwrap();
-    assert_eq!(Config::parse(plain).unwrap().golems.cost_blocks, [8, 40]);
+    assert_eq!(Config::parse(plain).unwrap().golems.cost_blocks, [8, 40, 100]);
     let section = |health: &str| {
-        format!("{plain}\n[golems]\ncost_blocks = [9, 41]\nhealth = {health}\nstrength = [6, 25]\nstage = [3, 4]\nmost = [2, 1]\ndays = [1, 3]\nmend_percent = 20\nwar_percent = 8\n")
+        format!("{plain}\n[golems]\ncost_blocks = [9, 41, 100]\nhealth = {health}\nstrength = [6, 25, 35]\nstage = [3, 4, 4]\nmost = [2, 1, 1]\ndays = [1, 3, 12]\nmend_percent = 20\nwar_percent = 8\ngems = 8\ngem_days = 4\navatar_rest_days = 30\navatar_haul_blocks = 4\navatar_known_trust = 30\n")
     };
-    assert_eq!(Config::parse(&section("[40, 150]")).unwrap().golems.cost_blocks, [9, 41]);
-    assert!(Config::parse(&section("[0, 150]")).is_err());
+    assert_eq!(Config::parse(&section("[40, 150, 160]")).unwrap().golems.cost_blocks, [9, 41, 100]);
+    assert!(Config::parse(&section("[0, 150, 160]")).is_err());
 }

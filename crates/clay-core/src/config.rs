@@ -70,22 +70,27 @@ section!(Faction {
 section!(Golems {
     cost_blocks: [i64; KINDS], health: [i64; KINDS], strength: [i64; KINDS],
     stage: [usize; KINDS], most: [usize; KINDS], days: [u64; KINDS], mend_percent: i64,
-    war_percent: i64,
+    war_percent: i64, gems: i64, gem_days: i64, avatar_rest_days: u64, avatar_haul_blocks: i64, avatar_known_trust: i64,
 });
 
 impl Default for Golems {
     fn default() -> Self {
         Golems {
-            cost_blocks: [8, 40],
-            health: [40, 150],
-            strength: [6, 25], // soldiers it is worth in a fight, at full health
-            stage: [3, 4],     // town, city
-            most: [2, 1],      // per city
-            days: [1, 3],      // to shape one
+            cost_blocks: [8, 40, 100], // brute, golem, avatar
+            health: [40, 150, 160],
+            strength: [6, 25, 35], // soldiers it is worth in a fight, at full health
+            stage: [3, 4, 4],  // town, city, and an avatar takes a great city
+            most: [2, 1, 1],   // per city
+            days: [1, 3, 12],  // to shape one
             mend_percent: 20,  // of full health a day, for clay
             // Chance a day that a city with a golem starts a war, times its
             // faction's raid_percent.
             war_percent: 8,
+            gems: 8,                // diamonds in an avatar
+            gem_days: 4,            // for a great city to come across one, on average
+            avatar_rest_days: 30,   // after losing one, before they start another
+            avatar_haul_blocks: 4,  // of clay it brings home on a day without war
+            avatar_known_trust: 30, // liked or hated this much, a player is worth copying
         }
     }
 }
@@ -242,6 +247,7 @@ impl Config {
             (self.factions.iter().all(|f| !f.approaches.is_empty() && f.stubborn > 0), "factions need approaches and stubbornness"),
             (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
+            (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),

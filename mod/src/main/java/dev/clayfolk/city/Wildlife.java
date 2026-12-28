@@ -113,7 +113,11 @@ final class Wildlife {
     static void pack(ServerLevel level, BlockPos at, int n) {
         RandomSource random = level.getRandom();
         for (int i = 0; i < n; i++) {
-            SoldierMob.send(level, Vec3.atBottomCenterOf(at).add(random.nextDouble() * 1.5 - 0.7, 0, random.nextDouble() * 1.5 - 0.7), SoldierMob.Role.STRAY, -1, -1, false);
+            Vec3 spot = Vec3.atBottomCenterOf(at), near = spot.add(random.nextDouble() * 1.5 - 0.7, 0, random.nextDouble() * 1.5 - 0.7);
+            // Not inside the tree next to it.
+            BlockPos there = BlockPos.containing(near);
+            boolean open = Ground.loaded(level, there.getX(), there.getZ()) && Ground.clear(level, there.getX(), there.getY(), there.getZ(), 1);
+            SoldierMob.send(level, open ? near : spot, SoldierMob.Role.STRAY, -1, -1, false);
         }
     }
 

@@ -24,6 +24,9 @@ public final class ClayfolkClient implements ClientModInitializer {
         draw("soldier", FolkContent.SOLDIER, SoldierRenderer::new);
         draw("brute", FolkContent.BRUTE, x -> new GolemRenderer(x, GolemMob.Kind.BRUTE));
         draw("golem", FolkContent.GOLEM, x -> new GolemRenderer(x, GolemMob.Kind.GOLEM));
+        ModelLayerRegistry.registerModelLayer(AvatarRenderer.WIDE, () -> AvatarRenderer.layer(false));
+        ModelLayerRegistry.registerModelLayer(AvatarRenderer.SLIM, () -> AvatarRenderer.layer(true));
+        draw("avatar", FolkContent.AVATAR, AvatarRenderer::new);
         draw("thrown_soldier", FolkContent.THROWN_RIDER, c -> new ThrownItemRenderer<>(c, 1, false));
         draw("tiny_arrow", FolkContent.TINY_ARROW, c -> new ThrownItemRenderer<>(c, 0.35f, false));
         BlockEntityRendererProvider<dev.clayfolk.folk.TradeMatEntity, TradeMatRenderer.State> mat = TradeMatRenderer::new;

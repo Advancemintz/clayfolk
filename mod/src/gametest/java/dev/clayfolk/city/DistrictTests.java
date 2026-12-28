@@ -22,7 +22,7 @@ public final class DistrictTests {
     private static CoreView.City city(int districts, boolean outer) {
         long shown = 12_800 + districts * 6400L;
         return new CoreView.City(-7, 1, 0, 0, 4, districts, districts >= 3, 300, 0, shown, 0, shown, 0, 0, true, null, List.of(), List.of(), List.of(),
-                new CoreView.Wall(Wall.GREAT, outer ? ALL : INNER, outer ? ALL : INNER, 0, 0, INNER), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of());
+                new CoreView.Wall(Wall.GREAT, outer ? ALL : INNER, outer ? ALL : INNER, 0, 0, INNER), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE);
     }
 
     @GameTest(maxTicks = 200)

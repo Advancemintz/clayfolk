@@ -36,6 +36,10 @@ pub enum News {
         attacking_golems: Vec<usize>, defending_golems: Vec<usize>,
         way: crate::city::siege::Way, fooled: bool,
     },
+    /// A great city began on its avatar. `like` is the player it is to look like.
+    Shaping { city: u32, like: Option<String> },
+    /// An avatar fell, at home or away.
+    AvatarFell { city: u32 },
     /// A golem of this kind was finished.
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.

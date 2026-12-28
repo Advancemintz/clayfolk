@@ -12,7 +12,7 @@ import net.minecraft.world.item.Items;
 
 /** What you can tell about a city by crouching at its fire. */
 final class CityScreen extends Screen {
-    private static final int WIDTH = 232, HEIGHT = 232, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
+    private static final int WIDTH = 232, HEIGHT = 234, INK = 0xFF3B2F2A, FAINT = 0xFF7A6A5E;
     private static final Item[] JOBS = {Items.CAMPFIRE, Items.STONE_SHOVEL, Items.CLAY_BALL, Items.BRICK, Items.SPYGLASS};
     private static final String[] JOB_NAMES = {"rest", "dig", "haul", "build", "scout"};
 
@@ -53,18 +53,24 @@ final class CityScreen extends Screen {
         g.text(font, Component.translatable("screen.clayfolk.people", card.people()), x + 8, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.clay", card.clayBlocks()), x + 84, row, INK, false);
         g.text(font, Component.translatable("screen.clayfolk.pieces", card.pieces()), x + 154, row, INK, false);
-        health(g, x + 8, y + 170);
-        if (!card.golems().isEmpty()) {
+        health(g, x + 8, y + 168);
+        boolean avatar = card.golems().contains(GolemMob.Kind.AVATAR.ordinal());
+        if (avatar || card.shaping() >= 0 || card.gems() > 0) {
+            g.text(font, avatar ? Component.translatable("screen.clayfolk.avatar") : card.shaping() >= 0 ? Component.translatable("screen.clayfolk.avatar.shaping", card.shaping())
+                    : Component.translatable("screen.clayfolk.avatar.gems", card.gems(), card.needed()), x + 8, y + HEIGHT - 30, INK, false);
+        }
+        int brutes = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.BRUTE.ordinal()).count();
+        if (card.golems().size() > (avatar ? 1 : 0)) {
             int golems = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.GOLEM.ordinal()).count();
-            g.text(font, Component.translatable("screen.clayfolk.golems", card.golems().size() - golems, golems), x + 8, y + HEIGHT - 24, INK, false);
+            g.text(font, Component.translatable("screen.clayfolk.golems", brutes, golems), x + 8, y + HEIGHT - 20, INK, false);
         }
         if (!card.truces().isEmpty()) {
             Component truce = card.truces().size() == 1 ? Component.translatable("screen.clayfolk.truce", card.truces().getFirst()) : Component.translatable("screen.clayfolk.truces", card.truces().size());
-            g.text(font, truce, x + WIDTH - 8 - font.width(truce), y + HEIGHT - 24, INK, false);
+            g.text(font, truce, x + WIDTH - 8 - font.width(truce), y + HEIGHT - 20, INK, false);
         }
         if (card.wall() > 0) {
             Component wall = Component.translatable("wall.clayfolk." + card.wall());
-            g.text(font, card.built() < 100 ? Component.translatable("screen.clayfolk.wall.part", wall, card.built()) : Component.translatable("screen.clayfolk.wall", wall), x + 8, y + HEIGHT - 12, INK, false);
+            g.text(font, card.built() < 100 ? Component.translatable("screen.clayfolk.wall.part", wall, card.built()) : Component.translatable("screen.clayfolk.wall", wall), x + 8, y + HEIGHT - 10, INK, false);
         }
 
         for (int i = 0; i < JOBS.length && i < card.jobs().size(); i++) {

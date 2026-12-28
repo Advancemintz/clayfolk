@@ -90,7 +90,7 @@ final class Roads {
             return;
         }
         for (Site.Building b : s.buildings) {
-            if (!b.finished() || b.plan.startsWith("mural") || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
+            if (!b.finished() || b.art() || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
             s.streets.add(new Road(b.corner, street(level, s, b), tier));
             return;
         }

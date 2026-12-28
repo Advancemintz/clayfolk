@@ -34,7 +34,7 @@ final class Repair {
 
     /** Drawings and tents cost no clay. */
     private static boolean free(Site.Building b) {
-        return b.plan.startsWith("mural") || b.plan.equals("tent");
+        return b.art() || b.plan.equals("tent");
     }
 
     /**

@@ -46,6 +46,9 @@ public final class FolkContent {
             .sized(0.6f, 1).eyeHeight(0.85f).clientTrackingRange(6).updateInterval(3).noLootTable().noSave());
     public static final EntityType<GolemMob> GOLEM = entity("golem", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
             .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable().noSave());
+    /** As tall as a player. */
+    public static final EntityType<GolemMob> AVATAR = entity("avatar", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
+            .sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).updateInterval(2).noLootTable().noSave());
     public static final EntityType<ThrownRider> THROWN_RIDER = entity("thrown_soldier", EntityType.Builder.<ThrownRider>of(ThrownRider::new, MobCategory.MISC)
             .sized(0.3f, 0.3f).clientTrackingRange(4).updateInterval(5).noLootTable());
     public static final EntityType<TinyArrow> TINY_ARROW = entity("tiny_arrow", EntityType.Builder.<TinyArrow>of(TinyArrow::new, MobCategory.MISC)
