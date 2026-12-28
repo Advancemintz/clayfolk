@@ -125,6 +125,7 @@ impl City {
         self.totals.ruins += self.mission.take().map_or(0, |m| m.gift);
         self.close_trade();
         self.post = Post::default();
+        self.gear = gear::Store::default();
         self.quit_posts();
         self.stage = 0;
         self.districts = 0;

@@ -2,6 +2,7 @@
 //! out for a job, and they break after enough of those. Whoever finds none left
 //! does the job by hand, as everyone did before there were any.
 use super::*;
+use super::gear::Gear;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,7 +22,7 @@ pub const COST: i64 = BALL;
 const GROG: i64 = COST / 2;
 
 /// `target` for a builder who shapes one: this, or one or two less. Next after the wall's.
-const MAKE: usize = walls::WOOD - 1;
+pub(super) const MAKE: usize = walls::WOOD - 1;
 
 /// By kind.
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
@@ -64,30 +65,42 @@ impl City {
             return false;
         }
         self.tools.idle[k] -= 1;
+        self.grip(i, k as u8 + 1);
+        true
+    }
+
+    pub(super) fn grip(&mut self, i: usize, what: u8) {
         // Older saves have none.
         if self.soldiers.tool.len() <= i {
             self.soldiers.tool.resize(self.soldiers.job.len(), 0);
         }
-        self.soldiers.tool[i] = k as u8 + 1;
-        true
+        self.soldiers.tool[i] = what;
     }
 
-    fn empty_hands(&mut self, i: usize) -> Option<usize> {
+    /// The tiny tool this one held, if it was one. `then` is for something bigger.
+    fn empty_hands(&mut self, i: usize, then: impl FnOnce(&mut Self, Gear)) -> Option<usize> {
         let k = self.held(i).checked_sub(1)? as usize;
+        let big = self.hauls(i);
         self.soldiers.tool[i] = 0;
-        Some(k)
+        match big {
+            Some(g) => {
+                then(self, g);
+                None
+            }
+            None => Some(k),
+        }
     }
 
     /// Back on the rack, no worse for it.
     pub(super) fn put_back(&mut self, i: usize) {
-        if let Some(k) = self.empty_hands(i) {
+        if let Some(k) = self.empty_hands(i, Self::put_gear_down) {
             self.tools.idle[k] += 1;
         }
     }
 
     /// Back on the rack after a job, unless that was one too many.
     pub(super) fn wear_tool(&mut self, cfg: &Config, i: usize) {
-        let Some(k) = self.empty_hands(i) else { return };
+        let Some(k) = self.empty_hands(i, |c, g| c.wear_gear(cfg, g)) else { return };
         self.tools.wear[k] += 1;
         if self.tools.wear[k] < cfg.tools.uses[k] {
             self.tools.idle[k] += 1;
@@ -107,7 +120,8 @@ impl City {
 
     /// Lost with its owner.
     pub(super) fn lose_tool(&mut self, i: usize) {
-        if let Some(k) = self.empty_hands(i) {
+        // The city fetches what is left of a crew's.
+        if let Some(k) = self.empty_hands(i, Self::put_gear_down) {
             self.break_tool(k);
         }
     }
@@ -117,7 +131,7 @@ impl City {
         if !self.has(i, generation) {
             return 0;
         }
-        let Some(k) = self.empty_hands(i as usize) else { return 0 };
+        let Some(k) = self.empty_hands(i as usize, Self::drop_gear) else { return 0 };
         self.tools.whole[k] -= 1;
         COST
     }

@@ -1,53 +1,132 @@
-<!-- Approved by the user on 2026-12-28. "Me" is the lead agent. -->
-# Clayfolk: plan for everything in the outline that isn't built yet
+# Clayfolk: your five changes
 
 ## Context
 
-You asked for a plan covering every unbuilt item in "Clayfolk: everything the mod has". `main` has 0.12.0, with tree homes (PR #7) and walls (PR #8).
+You asked for five changes: clay people made of real dyed clay, a town that looks alive, walls with natural shapes, wonders with a purpose, and avatars that matter. This plan replaces the old release plan as the next work. Empires, the colossus and the rest of the outline come after it.
 
-Your answers shape the plan:
-- **Order:** small features are mixed in, each before the big feature that needs it. Wonders, then empires, then the colossus stays.
-- **War:** an attack must have a purpose. A civilization prepares expendable forces and equipment to take over or destroy another for its resources. A great enough force can convince a smaller one to join, sometimes only after a fight.
-- **Pace:** I keep going from release to release and send you each jar with pictures.
-- **Team:** the work is split between me and your two other agents, who work at the same time.
+**Your answers**
+- A crafted group in a colour that already has cities joins that colour.
+- Avatars really mine, at the speed of a real player. They go into mineshafts or dig their own to find rare ores.
+- An avatar out alone also breaks what you built.
+- The city uses the altar, and so do you if they trust you.
 
-## Who does what, and when
+**Rule that changes:** until now nothing ever broke a player's builds. From now on, one thing can: an avatar hunting a player its city hates. Everyone else still leaves your blocks alone.
 
-Three can work at once, so eight steps become five releases. Each agent gets the parts closest to what it already built.
+## Who does what
 
-| Release | Me (lead) | Platforms agent | Content agent |
-|---|---|---|---|
-| **0.12** | Review and merge PR #8, then lay the groundwork below | Finish the walls | Read this plan, prepare trade |
-| **0.13** | Wonders | Stair, window and door pieces, then automatic tests | Trade, letters, you as messenger |
-| **0.14** | War with a purpose, including takeovers | Shields, pikes, Fusers, siege weapons | Alliances, tribute, rumors, then the first five mounts |
-| **0.15** | Empires and rebellion | Living walls: patrols, signal fires, night gates, tolls | Bee, axolotl and silverfish |
-| **0.16** | The colossus | Water and raw clay, repairs, platform checks | Giants' hearts and riders, tree bridges and bent trees |
+| | Work | Pull requests |
+|---|---|---|
+| **Me (Maya)** | Merge what is waiting. Lay the groundwork. Lone avatar raids and hunts (5b). Balance, docs, releases | Straight to `main`, as now |
+| **Priya** | 1. Looks: dyed clay skins, colours of buildings and flags, dye recipe | 1a skins, 1b town colours and recipe |
+| **Nora** | 2. Daily life | 2a walking and streets, 2b work and free time |
+| **Leo** | 3. Natural walls | 3a shapes and borders, 3b stepping |
+| **Theo** | 4. Wonders and altars | 4a any wonder for any city, 4b altars and crafting |
+| **Sam** | 5a. Avatar mining, felling and hauling | One |
 
-**Why this split:** the platforms agent wrote the gates, the sieges and the two-player and platform tests. The content agent wrote truces, envoys, giants and tree homes. I keep the parts that touch everything: war, empires and merging.
+Everyone finishes and pushes what they have open first. Then they start on their share, from a `main` with the groundwork in it.
 
-### Waiting on each other
-- **0.13:** I start with the wonder rules in the core, which need no new pieces. The wonder buildings follow once the pieces are merged.
-- **0.14:** first I merge the campaign's basic types: preparation, equipment and the demand. The platforms agent then plugs its weapons into them. Tribute uses `overlord` from the groundwork.
-- **0.15 and 0.16:** patrols and tolls need only the shared friend check. Hearts and riders are built on the golem first, and I reuse them for the colossus.
-- Anyone who finishes early takes the next item in their own column. If one part is late, the release goes out without it.
+## Step 1: clear the queue (me)
 
-### Groundwork, right after PR #8
-One small commit from me, so the three of us rarely edit the same lines:
-- one shared "are they friends" check in the core and the mod, and the new `overlord` field
-- one nested record for new city data, since `Site.CODEC` is full
-- the missing sections in `config/balance.toml`
+One at a time, each with the full checks: **#24** (soldiers stop short), **#16, #18, #27** (tools, in that order), **#20** (Leo's supply caravans; Sam's #17 is already closed), **#19** then **#23** (alliances, tribute), **#21** (mounts), **#25** (outline), **#22** (tree bridges).
+- #19, #23 and #22 have conflicts, which their authors fix.
+- #22 also waits until bridges keep a one-block gap from players' blocks.
+- Together these add great cities and wonders, so I tune after the last one. Target: about 4 great cities per world by day 400, as now.
+- This goes out as **0.15.0**.
 
-### Rules for working at the same time
-| Rule | Detail |
-|---|---|
-| Own files | New features go in new files. Each of us owns our own area: war, wonders and empires (me); `Shape`, `PieceGrid`, `Siege`, `Gates`, `Wall*` (platforms); `truce.rs`, `Envoys`, `Trip`, trade, animals, trees (content) |
-| Shared files | `city/mod.rs`, `config.rs`, `Cities.java`, `Director.java`: small additions only, no tidying or moving code |
-| Mine only | Version number, README, handoff document, release jar. The others put their notes in the pull request |
-| Branches | One branch and one pull request per feature, updated from `main` before review. Only I merge. Nobody rewrites another's branch |
-| Tests | The author runs the full checks on their branch. I review, and run them again on `main` with everything together |
-| Balance | Each pull request shows the 12-world survey before and after. I do the final tuning, because features that are fine alone can upset the balance together |
+## Step 2: groundwork (me)
 
-**What approving this allows:** I may send the two agents their tasks and answer their questions. They open pull requests, and I merge those that pass review and tests without asking you each time. They may ask you to confirm in their own chats, since a message from me isn't the same as one from you. I start no other sessions.
+- **Sixteen factions.** `[[factions]]` in `config/balance.toml` grows from 4 to 16, one per dye. The first four keep their number and nature so old worlds load: Brick becomes red, Terracotta orange, Mud brown, Porcelain white. The other twelve get their own mix of warlike, curious, trading or shy.
+- **Colours of new camps** (`found_camp` in `strays.rs`): about one in three takes the colour of a neighbour, the rest any other. With 16 instead of 4, fewer cities would be friends, so this number keeps wars and long walls near today's level. I measure it.
+- **`Act::Found`** gets an optional colour, for Priya's recipe.
+- **`Placed.java`:** remembers which blocks players place, saved with each chunk. Blocks placed before this version can't be known, so near beds, chests, torches, doors and other made blocks everything counts as built.
+
+## The five changes
+
+### 1. Real clay people (Priya)
+- **Shape:** a small player. `SoldierRenderer` drops the big head and uses the player model `AvatarRenderer` already has.
+- **Skin:** made when the game starts, like `ClaySkins` does for avatars: Minecraft's own clay texture, stained with the faction's dye, with a pressed-in face and thumb marks. No clothes that look like brick, mud or terracotta. It follows resource packs. Strays are plain unstained clay.
+- Brutes, golems, avatars, the item in your hand and the map colours use the same stain.
+- **Towns:** four building styles stay (`Faction.java`), spread over the 16 colours. Roof, cloth and flags take the faction's dye, so you can tell whose town it is.
+- **Recipe:** clay soldier + any dye = a stained soldier, which keeps its name. Set four down together, as now. A new colour starts a new faction, and a known one makes your camp part of it. In a mixed group the most common colour wins. Undyed groups get a random one.
+
+### 2. A town that looks alive (Nora)
+Today people slide in straight lines, and those with nothing to do circle within three blocks of the fire. Everything stays worked out from the time and each person's number (`Scene.java`), so it costs no network traffic.
+- **Walking:** along streets and around houses, each at their own pace, turning before they walk, keeping right and not standing inside each other. New `Streets.java`, built from the paths in `Road.java`.
+- **Work you can follow:** diggers fill a heap at the pit, haulers take from it to the store, builders fetch bricks there and work at the wall or house really being built. Each has their own movements, for example swinging, lifting, laying and carrying.
+- **Free time:** new `Life.java`. They talk in pairs, sit by the fire, sweep, carry water, trade at a stall, stand guard at the gate, and watch travellers and you go by. Morning, midday and evening look different, and people stay indoors in rain.
+- **Limit:** a city of 400 in view must not cost noticeably more frame time than now. It is measured before and after.
+
+### 3. Natural walls (Leo)
+Today `Walls.Plan` aims for points on a circle, and `Around` treats every city as a circle.
+- **Shape:** each city gets its own outline from its number: bulges, corners and straight runs, always outside its houses. No two are alike.
+- **Borders:** the outline is drawn out to a shore, river or cliff that is close enough. There the wall ends in a tower and the water or cliff does the rest. A border counts only if nobody can simply walk around it.
+- **Stepping:** the top follows the ground in quarter-block steps, and bigger drops get proper stairs with a tower at a cliff. Nothing floats, and gaps under it are filled.
+- `Around.Round`, `Gates`, `Siege` and `Roads` use the real outline rather than a radius.
+- Long walls between cities use the same stepping and borders.
+- Standing walls keep their shape. A city's next wall gets the new one.
+
+### 4. Wonders with a purpose (Theo)
+- **Any wonder for anyone:** a great city picks the one it needs most and can get the rare material for. A threatened one picks the Bell, a warlike one the Colosseum, and so on. Each further three districts allow another, so the greatest cities can own all four.
+- **An altar in each,** where the city makes advanced things. New `city/altar.rs` in the core, a new altar block and screen in the mod.
+- **Avatars are made only at an altar** of a finished wonder. Their number stays near today's 1 per world, by making the diamonds easier to find.
+- **Each wonder has its own specialty:**
+
+| Wonder | Its people get | Made at its altar |
+|---|---|---|
+| Bell | More defenders | **Listening ear:** set in a wall, it hears raiders early |
+| Lighthouse | Farther scouts | **Waking lump:** clay that keeps digging by itself for a while |
+| Colosseum | Better fighters | **Champion's clay:** makes one soldier much stronger |
+| Library | Easier peace | **Memory tablet:** passes a fallen worker's skill on |
+
+- **You,** if they trust you: right-click the altar, put in clay and materials, and come back when it is done. You get the same things for yourself or your companion, but not an avatar of your own. Without trust they chase you off.
+- Raiders who win can loot the altar.
+- Priya had planned the ear, lump and tablet. They move to Theo, who takes over any notes on them.
+
+### 5. Avatars that matter
+**5a. Mining and hauling (Sam).** New `avatar.rs` in the core, `AvatarWork.java` in the mod.
+- It digs for real, at the speed Minecraft gives a player with the same pickaxe or axe, and needs time to walk and unload. It carries as much as a player's full inventory.
+- It takes what the city lacks: a hill for stone, whole trees for wood, clay too far or too deep for the others. For iron, gold and diamonds it looks for a cave or mineshaft within reach, or digs its own stairs down with torches.
+- It stays 16 blocks away from anything a player built (`Placed.java`) and never takes a protected area such as spawn.
+- **When nobody is near,** Minecraft doesn't load that land. The core then counts what it would have dug at the same speed, and the holes are made, a little at a time, when someone comes back. Rare ores then come from the usual amounts at that depth.
+- A server setting limits or turns off real digging.
+
+**5b. The lone raider (me).** In `city/war.rs` and `Director.java`.
+- **Against cities:** a warlike great city may send its avatar alone, with no army and no demand. It can wipe out camps, villages and many towns. Great cities with walls, giants and pikes can beat it. It then drops clay and gems.
+- **Against you:** if a city hates you, its avatar may come for you, wherever you are within its reach. You hear a horn first and have some minutes.
+- **It breaks blocks** in its way at the speed of a player: walls, doors and fences you built. Broken blocks drop as items.
+- **My limits:** only while you are online and in survival. Never chests or other containers, beds or anything it can't mine. It gives up when badly hurt, when you get away or at the end of the night, and then rests for days. The game rule `mob_griefing` and a setting of our own turn block breaking off.
+- About as tough as a strong mini-boss: hard in iron, fair in diamond.
+
+## What touches the same files
+- Priya and Theo both use the avatar's look: Priya's 1a goes first.
+- Sam's 5a and my 5b share `GolemMob.java`: Sam's work goes in new files, and I merge first.
+- Nora's streets use Leo's gates: Leo changes `Around` in 3a, and Nora only reads from it.
+- One owner per file otherwise, small additions only in `Cities.java`, `Director.java`, `config.rs` and `city/mod.rs`. Version, README, HANDOFF, `balance.toml` and natives stay mine.
+
+## Releases
+- **0.15.0:** the queue from step 1.
+- **0.16.0:** groundwork, colours, natural walls and daily life.
+- **0.17.0:** wonders, altars and avatars.
+- A late part moves to the next release. You get each jar with pictures and what was and wasn't tested.
+- Then empires and rebellion, the rest of living walls, and the colossus. Leo's living walls, Nora's second half of mounts and Theo's rumors pause unless they are nearly done.
+
+## What approving this allows
+- I send Leo, Priya, Sam, Nora and Theo their share, answer their questions, and put this plan in `docs/PLAN.md`. I start no other sessions.
+- I merge what passes my review and tests, as you already said.
+
+## Verification
+1. **Core:** same result on 1, 4 and 8 threads, the clay ledger balances, Clippy clean, a test for each new rule. A 0.14 world still loads, with its four factions in their new colours.
+2. **Server tests** normally, with the core missing and from the finished jar. New ones: crafted colours join or start a faction; no wall crosses a house or floats, and none leaves a walkable gap at a border; an avatar's digging time matches a player's; it never mines near placed blocks; a hunt breaks a placed wall but no chest, and stops when the player logs off.
+3. **Play tests with pictures I look at:** all 16 colours side by side; a town in the morning, at noon and in the evening; walls on flat land, at a river, on a hill and at a cliff; an altar in use by a city and by a player; a mine an avatar dug; a hunt through a wooden house.
+4. **Surveys** of 60 worlds over 400 days before and after: great cities about 4, avatars about 1 per world, wars at least 10% of the time.
+5. **Speed:** under 2 ms a tick for 5,000 soldiers, the load test, and frame time with 400 people in view.
+6. **Not testable here:** Windows, Mac and real players.
+
+---
+
+# The earlier plan, for what comes after
+
+Its split and its release numbers are out of date. What it says about empires, living walls and the colossus still holds.
 
 ## The features
 
@@ -145,22 +224,3 @@ Today a village can start a raid by a daily dice roll (`quarrel_percent`), 60% o
 - The outline lists caves, other dimensions and opening full-size doors as limits, not as unbuilt features, so I leave them.
 - Ideas only in the handoff document: explorer cannon, boats, flight, companion gear, shrinking potion.
 
-## My choices you may want to change
-- One wonder per faction, as in the table.
-- Cities that join keep their own faction, look and homes.
-- One colossus per empire. The handoff document said one per city.
-
-## How each release is made
-- My own work goes straight to `main`, as now. The other agents' work arrives by pull request. Old worlds must still load: new core fields use `#[serde(default)]`, and new balance sections are optional.
-- `Cities.java` (1,291 lines) and `Director.java` (700) are large, so new features go in their own classes.
-- README, handoff and testing notes are updated each time.
-
-## Verification for each release
-1. Core tests: same result on 1, 4 and 8 threads, the clay ledger balances, and there are new tests for each rule. Clippy stays clean.
-2. In-game server tests, run normally, with the core missing and from the finished jar.
-3. A client test that plays the new feature and takes pictures, which I look at. Then the older client tests it could affect, and the two-player test.
-4. A survey of 12 worlds over 400 days (`clay-sim --great`) before and after. Great cities, now 4.4 per world, should stay rare but findable. From 0.14 on it also counts wars by reason and outcome, takeovers and empires.
-5. Speed: the core stays under 2 ms a tick with 5,000 soldiers.
-6. You get the jar, pictures, what was tested and what wasn't.
-
-**First steps after approval:** send both agents their part of this plan, review and merge PR #8 once it is ready, commit the groundwork, then start on wonders.

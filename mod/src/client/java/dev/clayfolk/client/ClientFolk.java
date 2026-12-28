@@ -115,6 +115,7 @@ public final class ClientFolk {
     }
 
     private static void clear() {
+        BigTools.clear();
         CITIES.clear();
         envoys = List.of();
         PICTURES.clear();
@@ -147,17 +148,26 @@ public final class ClientFolk {
         if (level != shownIn) {
             PICTURES.clear();
             BY_ID.clear();
+            BigTools.clear();
             shownIn = level;
         }
         TAKEN.replaceAll((k, t) -> t - 1);
         TAKEN.values().removeIf(t -> t <= 0);
         Set<Key> still = new HashSet<>();
+        Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
+        Map<Scene, Long> times = new java.util.IdentityHashMap<>();
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             for (City c : CITIES.values()) {
                 long now = level.getGameTime() + c.ahead;
                 for (Soldier s : c.soldiers) {
                     Key key = new Key(c.scene.city(), s.key());
-                    if (!TAKEN.containsKey(key) && show(level, player, c.scene.faction(), c.scene.raining(), s, key, c.scene.pose(s, now), now)) still.add(key);
+                    Scene.Pose p = c.scene.pose(s, now);
+                    if (TAKEN.containsKey(key) || !show(level, player, c.scene.faction(), c.scene.raining(), s, key, p, now)) continue;
+                    still.add(key);
+                    Scene.Crew crew = Scene.Crew.of(s.tool());
+                    if (crew == null) continue;
+                    times.put(c.scene, now);
+                    hands.computeIfAbsent(c.scene, k -> new java.util.ArrayList<>()).add(new BigTools.Hand(s, crew, PICTURES.get(key), p.act()));
                 }
             }
             long now = level.getGameTime() + envoysAhead;
@@ -177,6 +187,7 @@ public final class ClientFolk {
             }
         }
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
+        BigTools.tick(level, hands, times::get);
     }
 
     private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {
