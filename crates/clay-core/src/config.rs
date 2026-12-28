@@ -565,7 +565,7 @@ impl Default for Posts {
     }
 }
 
-// The one great building of a great city. This section may be left out of the file too.
+// The great buildings of a great city. This section may be left out of the file too.
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
     bell_percent: i64, sight_percent: i64, train_percent: i64, peace_percent: i64,
@@ -576,7 +576,7 @@ impl Default for Wonders {
         Wonders {
             blocks: 160,
             days: 20,           // to build one, with clay to spare
-            rare: 16,           // of what its faction's wonder needs
+            rare: 16,           // of the rare thing that a wonder needs
             find_days: 2,       // for a great city to come across one, on average
             spoil_percent: 15,  // knocked down by raiders who win
             works_percent: 50,  // of it must stand for it to do its work
