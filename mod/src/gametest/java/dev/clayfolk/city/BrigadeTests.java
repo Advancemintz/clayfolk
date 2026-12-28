@@ -118,7 +118,7 @@ public final class BrigadeTests {
             BucketLine line = cities.brigade().line(s.city);
             // It could go out by itself, but not before they are there.
             if (cities.brigade().saved(s.city) == 0) {
-                if (level.getBlockState(log[0]).isAir()) level.setBlockAndUpdate(log[0], Blocks.OAK_LOG.defaultBlockState()); // burnt
+                if (!level.getBlockState(log[0]).is(Blocks.OAK_LOG)) level.setBlockAndUpdate(log[0], Blocks.OAK_LOG.defaultBlockState()); // burnt, and there may be a street by now
                 if (!level.getBlockState(fire).is(Blocks.FIRE)) level.setBlockAndUpdate(fire, Blocks.FIRE.defaultBlockState());
                 return;
             }
