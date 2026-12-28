@@ -56,6 +56,11 @@ final class LongWall {
         return (int) (long) line.getFirst();
     }
 
+    /** The friend it leads to. */
+    int other() {
+        return (int) (long) line.get(1);
+    }
+
     /** One leg from end to end. Of its columns only the gates are kept, with the side each is hung on. */
     static final class Stretch {
         static final Codec<Stretch> CODEC = RecordCodecBuilder.create(i -> i.group(

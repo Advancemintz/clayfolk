@@ -137,8 +137,15 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         }
     }
 
-    /** A district: its fire, the way from there to the first fire, and the doors around it. The first is the oldest. */
-    public record Home(BlockPos fire, Route way, List<Door> doors) {
+    /**
+     * A district: its fire, the way from there to the first fire, and the doors around it. The first is the oldest.
+     * {@code beat} is the round along the inside of the wall that guards walk at night, and empty if there is none.
+     */
+    public record Home(BlockPos fire, Route way, List<Door> doors, List<Vec3> beat) {
+        Home(BlockPos fire, Route way, List<Door> doors) {
+            this(fire, way, doors, List.of());
+        }
+
         static final Route HERE = new Route(List.of(Vec3.ZERO), true, true);
 
         double off(Vec3 p) {
@@ -148,6 +155,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     public enum Act {
         WALK, IDLE, DIG, BUILD, HIDDEN,
+        /** Along the wall at night. Gates stay shut for them. */
+        PATROL,
         /** Up in a tree: on the way, and looking out. */
         CLIMB, WATCH,
         /** On a bridge from one tree to another. */
@@ -340,11 +349,44 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         boolean tree = door != null && !door.way.isEmpty();
         if (time >= WORK) {
             // Night: most sleep indoors, and a few keep watch by the fire.
-            if (s.hash(6) % 5 == 0) return new Pose(cx + hx * 0.7, cy, cz + hz * 0.7, Act.IDLE, Carry.TORCH);
+            if (s.hash(6) % 5 == 0) {
+                Pose fire = new Pose(cx + hx * 0.7, cy, cz + hz * 0.7, Act.IDLE, Carry.TORCH);
+                return home.beat.isEmpty() || s.hash(17) % 2 == 0 ? fire : patrol(s, home, fire, now, now - time);
+            }
             if (tree) return dusk(s, home, door, now, hearth, cx, cy, cz);
             return hide(s, home, hearth, now, s.since());
         }
         return tree ? day(s, home, door, now, now - time, hearth, cx, cy, cz) : stroll(s, now, cx, cy, cz);
+    }
+
+    /** Out to the wall, along it for half the night and back the same way, so that they are at the fire again by dawn. */
+    private static Pose patrol(Soldier s, Home home, Pose fire, long now, long morning) {
+        double from = Math.max(morning + WORK + Math.floorMod(s.hash(18), STAGGER), s.since()), to = morning + DAY - 20;
+        double gone = Math.min(now - from, to - now) / TICKS_PER_BLOCK;
+        if (gone <= 0) return fire;
+        List<Vec3> beat = home.beat;
+        int n = beat.size(), at = Math.floorMod(s.hash(19), n), step = Math.floorMod(s.hash(20), 2) * 2 - 1;
+        Vec3 last = new Vec3(fire.x, fire.y, fire.z);
+        double round = 0;
+        for (int i = 0; i < n; i++) round += beat.get(i).distanceTo(beat.get((i + 1) % n));
+        double out = last.distanceTo(beat.get(at));
+        if (gone > out) {
+            last = beat.get(at);
+            gone = round < 1 ? 0 : (gone - out) % round;
+            at = Math.floorMod(at + step, n);
+        }
+        for (int i = 0; i <= n; i++) {
+            Vec3 next = beat.get(at);
+            double d = next.distanceTo(last);
+            if (gone < d) {
+                Vec3 p = last.lerp(next, gone / d);
+                return new Pose(p.x, p.y, p.z, Act.PATROL, Carry.TORCH);
+            }
+            gone -= d;
+            last = next;
+            at = Math.floorMod(at + step, n);
+        }
+        return new Pose(last.x, last.y, last.z, Act.PATROL, Carry.TORCH);
     }
 
     /** People who live in trees go up one by one, for all to see. */
@@ -443,6 +485,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 b.writeVarInt(d.over.size());
                 d.over.forEach(v -> vec(b, v));
             }
+            b.writeVarInt(h.beat.size());
+            h.beat.forEach(v -> vec(b, v));
         }
         b.writeVarInt(routes.size());
         routes.forEach((i, r) -> {
@@ -495,7 +539,9 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                 for (int j = Math.min(b.readVarInt(), 128); j > 0; j--) over.add(vec(b));
                 doors.add(new Door(at, in, watch, over));
             }
-            homes.add(new Home(fire, way, doors));
+            List<Vec3> beat = new ArrayList<>();
+            for (int k = Math.min(b.readVarInt(), Walls.BEAT); k > 0; k--) beat.add(vec(b));
+            homes.add(new Home(fire, way, doors, beat));
         }
         Map<Integer, Route> routes = new HashMap<>();
         for (int n = Math.min(b.readVarInt(), 64); n > 0; n--) routes.put(b.readVarInt(), Route.read(b));

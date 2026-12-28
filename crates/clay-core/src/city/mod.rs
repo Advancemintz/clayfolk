@@ -3,6 +3,7 @@
 pub mod alliance;
 pub mod animals;
 pub mod arms;
+pub mod beacon;
 pub mod boxed;
 mod callup;
 pub mod campaign;
@@ -37,6 +38,7 @@ use golems::{Force, Golem, Moulding};
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
+use beacon::{Paid, Toll, Watch};
 use supply::{Need, Supplies};
 use tools::Tools;
 use trade::{Load, Market, Offer, Robbed, Robbers, Traded, Trading, Walk, Ware};
@@ -101,9 +103,14 @@ pub enum Kind {
     /// Those shut in at this holding have waited long enough.
     Fate { holding: u32 },
     /// Someone to trade with, and what for.
-    Deal { to: u32, pos: Pos, offer: Offer },
+    Deal { to: u32, pos: Pos, offer: Offer, #[serde(default)] tolls: Vec<Toll> },
     /// The caravan that left then has arrived, there or back.
     Caravan { left: u64 },
+    /// The caravan that left then is at a gate of this city's long wall.
+    Gate { left: u64, to: u32 },
+    Paid(Paid),
+    /// An army of `foe` gets to `of` at `lands`, as the fires along the wall tell.
+    Beacon { of: u32, foe: u32, lands: u64 },
     Market(Box<Market>),
     Traded(Box<Traded>),
     /// A rival's caravan will pass there at that time. It left home at `prey`.
@@ -242,6 +249,8 @@ pub enum Msg {
     Envoy { to: u32 },
     /// Boxed in by that city: whether they join its people or die. `roll` is from 0 to 99.
     Yield { by: u32, who: boxed::Caught, roll: i64 },
+    /// Sent an army to that city, which gets there then.
+    March { to: u32, lands: u64 },
     /// Looking for someone to trade with.
     Trade,
     /// Looking for a caravan to rob.
@@ -410,6 +419,12 @@ pub struct Totals {
     /// Caravans of this city that lost their load to robbers.
     #[serde(default)]
     pub robbed: u32,
+    /// Times a caravan of this city paid at a rival's long wall.
+    #[serde(default)]
+    pub tolls: u32,
+    /// Armies that signal fires warned it of.
+    #[serde(default)]
+    pub warnings: u32,
     /// Supply caravans sent out.
     #[serde(default)]
     pub supplies: u32,
@@ -590,6 +605,8 @@ pub struct City {
     #[serde(default)]
     mine: mine::Mine,
     #[serde(default)]
+    watch: Watch,
+    #[serde(default)]
     posts: Posts,
     #[serde(default)]
     supplies: Supplies,
@@ -614,7 +631,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -740,7 +757,10 @@ impl City {
                 Kind::Lapsed { with, until, ally } => self.lapsed(with, until, ally),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
                 Kind::Fate { holding } => self.fate(holding as usize),
-                Kind::Deal { to, pos, offer } => self.trade_with(&map.cfg, to, pos, offer),
+                Kind::Deal { to, pos, offer, tolls } => self.trade_with(&map.cfg, to, pos, offer, &tolls),
+                Kind::Gate { left, to } => self.toll_due(&map.cfg, left, to),
+                Kind::Paid(p) => self.toll_paid(p),
+                Kind::Beacon { of, foe, lands } => self.warned(&map.cfg, of, foe, lands),
                 Kind::Caravan { left } => self.caravan_due(left),
                 Kind::Market(m) => self.market(&map.cfg, *m),
                 Kind::Traded(t) => self.traded(*t),
@@ -946,6 +966,7 @@ impl City {
         self.feed_post(add);
         self.feed_stable(add);
         self.feed_tools(add);
+        self.feed_watch(add);
         self.feed_mine(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);

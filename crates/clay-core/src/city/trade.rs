@@ -431,7 +431,7 @@ impl City {
 
     // ---- Caravans ----
 
-    pub(super) fn trade_with(&mut self, cfg: &Config, to: u32, end: Pos, offer: Offer) {
+    pub(super) fn trade_with(&mut self, cfg: &Config, to: u32, end: Pos, offer: Offer, tolls: &[Toll]) {
         let t = &cfg.trade;
         if self.marching || self.collapsed_at.is_some() || self.trade.caravan.is_some() || self.at_hand() < t.min_people || self.ware(offer.give.good) < offer.give.n {
             return;
@@ -441,6 +441,9 @@ impl City {
         let walk = (distance(self.pos, end) * cfg.work.ticks_per_block).max(1) as u64;
         let mut trip = self.walk_out(Job::Trade, t.party, to, end, walk, t.stay_ticks);
         trip.load = offer.give;
+        for t in tolls {
+            self.at(trip.left + walk * t.at as u64 / 1000, Kind::Gate { left: trip.left, to: t.to });
+        }
         self.at(trip.left + walk, Kind::Caravan { left: trip.left });
         self.at(trip.home_at(), Kind::Caravan { left: trip.left });
         self.see_home(&trip);
@@ -645,6 +648,7 @@ pub(super) fn in_transit(kind: &Kind) -> i64 {
         Kind::Market(m) => m.offer.give.clay(),
         Kind::Traded(t) => t.load.clay(),
         Kind::Robbed(r) => r.load.clay(),
+        Kind::Paid(p) => p.load.clay(),
         _ => 0,
     }
 }

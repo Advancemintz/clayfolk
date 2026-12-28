@@ -20,6 +20,7 @@ section!(Config {
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
+    #[serde(default)] living: Living,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -445,6 +446,22 @@ impl Default for ToolCfg {
     }
 }
 
+// Signal fires and tolls at long walls. This section may be left out of the file too.
+section!(Living { warn_ticks: u64, hop_ticks: u64, burn_ticks: u64, ready_ticks: u64, ready_percent: i64, toll_percent: i64 });
+
+impl Default for Living {
+    fn default() -> Self {
+        Living {
+            warn_ticks: 3000,   // before an army arrives
+            hop_ticks: 60,      // from one city to the next
+            burn_ticks: 1200,   // after it was to arrive
+            ready_ticks: 24000, // that a warned city stays on guard
+            ready_percent: 15,  // better at defending while it does
+            toll_percent: 10,   // of the load of a rival's caravan, or 0 for none
+        }
+    }
+}
+
 // Full-size tools that players give them, each carried by a crew. This section may be left out of the file too.
 section!(GearCfg {
     dig_blocks: i64, dig_percent: i64, carry_blocks: i64, find_blocks: i64, distance: i64, work_ticks: i64,
@@ -659,6 +676,7 @@ impl Config {
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
+            (self.living.ready_percent >= 0 && (0..100).contains(&self.living.toll_percent), "a toll must leave something of the load"),
             (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),

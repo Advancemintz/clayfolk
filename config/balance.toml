@@ -586,3 +586,12 @@ offer_percent = 3   # of the times such a city's scouts are seen, with a pride o
 stock_percent = 40  # of their clay, at most
 raider_pieces = 12  # for each of the others' raiders is a full price
 least_percent = 25  # of that, or they do not try
+
+# Walls by night, signal fires and tolls.
+[living]
+warn_ticks = 3000    # before an army arrives
+hop_ticks = 60       # from one city to the next
+burn_ticks = 1200    # after it was to arrive
+ready_ticks = 24000  # that a warned city stays on guard
+ready_percent = 15   # better at defending while it does
+toll_percent = 10    # of the load of a rival's caravan, or 0 for none
