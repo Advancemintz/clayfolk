@@ -651,8 +651,14 @@ public final class AvatarWork {
         if (Math.abs(p.getX() - spawn.getX()) <= keep && Math.abs(p.getZ() - spawn.getZ()) <= keep) return false;
         if (!level.getWorldBorder().isWithinBounds(p)) return false;
         for (Pit pit : cities.pits()) if (Math.hypot(pit.center.getX() - p.getX(), pit.center.getZ() - p.getZ()) < KEEP + 8) return false;
-        Predicate<BlockPos> ours = q -> ignored.test(q) || digs.stream().anyMatch(d -> d.left(q)) && (level.getBlockState(q).is(Blocks.TORCH) || level.getBlockState(q).is(Blocks.COBBLESTONE));
-        return !Built.near(level, p, KEEP + 2, ours);
+        Predicate<BlockPos> ours = q -> ignored.test(q) || digs.stream().anyMatch(d -> d.left(q)) && level.getBlockState(q).is(Blocks.TORCH) && !Placed.is(level, q);
+        return !pieces(level, p, 6) && !Placed.near(level, p, KEEP + 2, ours);
+    }
+
+    /** Whether a city has built anything within so many blocks: a street, a bridge or a long wall. */
+    private boolean pieces(ServerLevel level, BlockPos at, int r) {
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r))) if (level.getBlockState(p).is(MiniContent.MINI_BLOCK) && !ignored.test(p)) return true;
+        return false;
     }
 
     /** The foot of a hill with enough rock in it, or null. */

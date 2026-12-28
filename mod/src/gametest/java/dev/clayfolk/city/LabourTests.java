@@ -144,11 +144,13 @@ public final class LabourTests {
         test.setBlock(4, 1, 4, Blocks.TORCH);
         java.util.function.Predicate<BlockPos> others = p -> !p.equals(c);
         for (Direction d : Direction.values()) {
-            test.assertTrue(Built.near(level, c.relative(d, 16), 16, others), "the torch does not count 16 blocks " + d);
-            test.assertTrue(d.getAxis().isVertical() || !Built.near(level, c.relative(d, 17), 16, others), "it counts 17 blocks " + d);
+            test.assertTrue(Placed.near(level, c.relative(d, 16), 16, others), "the torch does not count 16 blocks " + d);
+            test.assertTrue(d.getAxis().isVertical() || !Placed.near(level, c.relative(d, 17), 16, others), "it counts 17 blocks " + d);
         }
         test.setBlock(4, 1, 4, Blocks.STONE);
-        test.assertTrue(!Built.near(level, c, 16, others), "plain stone counts as built");
+        test.assertTrue(!Placed.near(level, c, 16, others), "plain stone counts as built");
+        Placed.add(level, c);
+        test.assertTrue(Placed.near(level, c.east(16), 16, others), "stone that a player put there does not count");
         test.succeed();
     }
 

@@ -44,7 +44,7 @@ final class CityScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
         int x = (width - WIDTH) / 2, y = (height - HEIGHT) / 2;
-        boolean pale = Faction.of(card.faction()) == Faction.PORCELAIN;
+        boolean pale = Faction.of(card.faction()).pale();
         g.text(font, title, x + 8, y + 8, pale ? INK : 0xFFFFFFFF, !pale);
         Component kind = Component.translatable("screen.clayfolk.kind", Faction.of(card.faction()).title, Component.translatable("stage.clayfolk." + card.stage()));
         g.text(font, kind, x + WIDTH - 8 - font.width(kind), y + 8, pale ? INK : 0xFFFFFFFF, !pale);

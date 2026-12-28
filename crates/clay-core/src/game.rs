@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -22,7 +22,14 @@ pub enum Act {
     /// They come home, or strays from the world join.
     Join { city: u32, count: i64 },
     /// Strays in the world start a camp.
-    Found { x: i64, z: i64, count: i64, #[serde(default)] made: bool },
+    Found {
+        x: i64, z: i64, count: i64,
+        #[serde(default)]
+        made: bool,
+        /// Which one they belong to, if that is known already. A player may have dyed them.
+        #[serde(default)]
+        faction: Option<usize>,
+    },
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
@@ -51,6 +58,10 @@ pub enum Act {
     Write { from: u32, to: u32 },
     /// For trying things out: a finished outpost with people in it.
     Outpost { city: u32, ware: Ware },
+    /// For trying things out: a supply caravan to one of its outposts.
+    Supply { city: u32 },
+    /// For trying things out: help for another city, needed or not.
+    Aid { from: u32, to: u32, need: Need },
     /// For trying things out: one city goes for the nearest outpost of another.
     Foray { from: u32, to: u32 },
     /// A golem has business with a player for this long, so it stays off raids.
@@ -231,6 +242,7 @@ impl World {
                     what: "crew", agreed: None, load: x.load, letter: None, party: x.party,
                 });
                 [m, run, raid, t.caravan.as_ref().map(|x| w(&x.trip, "caravan", x.dealt)), t.ambush.as_ref().map(|x| w(&x.trip, "robbers", x.won))].into_iter().flatten().chain(crew)
+                    .chain(c.supplies().trains.iter().map(move |t| w(&t.trip, "supply", t.done.then_some(true))))
             })
                 .filter(|t| ask.spots.iter().any(|p| distance(*p, on_way(t.from, t.end, t.left, t.walk, t.stay, self.now)) <= ask.range))
                 .map(|mut t| {
@@ -324,12 +336,12 @@ impl World {
                     self.cities[c].welcome(&self.map.cfg, count);
                 }
             }
-            Act::Found { x, z, count, made } => {
+            Act::Found { x, z, count, made, faction } => {
                 let size = cfg.world.size;
                 if (0..size).contains(&x) && (0..size).contains(&z) && (1..=50).contains(&count) {
                     let stock = cfg.strays.carry_pieces * count;
                     self.arrived += count * body + stock;
-                    let camp = self.found_camp((x, z), count, stock);
+                    let camp = self.found_camp((x, z), count, stock, faction);
                     if made {
                         self.show_clay(camp);
                     }
@@ -462,6 +474,17 @@ impl World {
                 if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
                     let (pos, topic) = (self.cities[b].pos, letters::anything(self, from, to));
                     self.post(from, self.now, Kind::Write { to, pos, topic });
+                }
+            }
+            Act::Supply { city } => {
+                let Some(c) = self.living(city) else { return };
+                self.cities[c].wind(self.now);
+                self.cities[c].send_train(&self.map.cfg, true);
+            }
+            Act::Aid { from, to, need } => {
+                if let (Some(a), Some(b)) = (self.living(from), self.living(to)) && a != b {
+                    let pos = self.cities[b].pos;
+                    self.post(from, self.now, Kind::Help { to, pos, need });
                 }
             }
             Act::Outpost { city, ware } => {

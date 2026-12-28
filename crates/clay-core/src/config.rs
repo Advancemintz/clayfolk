@@ -18,7 +18,7 @@ section!(Config {
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] avatar: AvatarCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns,
-    #[serde(default)] posts: Posts,
+    #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -49,7 +49,7 @@ section!(Predators { trip_ppm: i64, per_100_blocks_ppm: i64, max_per_day: i64, m
 section!(StrayCfg {
     packs_per_day: i64, pack_max: i64, max_bands: usize, carry_pieces: i64, step_ticks: u64,
     walk: i64, notice: i64, hunted_percent: i64, patience_steps: i64, fight_percent: i64,
-    bold_ratio: i64, attack: i64, founders: i64, found_percent: i64,
+    bold_ratio: i64, attack: i64, founders: i64, found_percent: i64, kin_percent: i64,
 });
 section!(War {
     min_population: i64, party_percent: i64, defend_percent: i64, retreat_percent: i64,
@@ -69,6 +69,12 @@ section!(Faction {
     approaches: Vec<crate::opinion::Approach>, stubborn: i64,
     #[serde(default = "pride")] pride: i64, #[serde(default = "goals")] goals: [i64; 3],
 });
+/// How a faction builds and fights: bricks, terracotta, mud or porcelain. There are four
+/// styles for all the colours, in turn.
+pub fn style(faction: usize) -> usize {
+    faction % 4
+}
+
 fn pride() -> i64 {
     100
 }
@@ -198,7 +204,7 @@ section!(Arms {
 impl Default for Arms {
     fn default() -> Self {
         Arms {
-            // Swords, bows, shields and pikes, for each faction in turn.
+            // Swords, bows, shields and pikes, for each style of faction in turn.
             usual: [[30, 20, 40, 10], [35, 40, 15, 10], [50, 15, 10, 25], [25, 40, 25, 10]],
             adapt_percent: 40,     // take up whatever beats the other side
             edge_percent: 40,      // better, if everyone met the kind they beat
@@ -473,6 +479,44 @@ impl Default for TradeCfg {
     }
 }
 
+// Caravans to outposts and to friends in need. This section may be left out of the file too.
+section!(SupplyCfg {
+    most: [usize; 5], every_days: u64, kept_loads: i64, min_people: i64, party_most: i64, carry_pieces: i64, least_pieces: i64, stay_ticks: u64,
+    food_pieces: i64, tool_pieces: i64, tool_days: i64, tool_percent: i64, guards: usize, alarm_days: u64,
+    aid_reach: i64, aid_people: usize, aid_wait_days: u64,
+});
+
+impl Default for SupplyCfg {
+    fn default() -> Self {
+        SupplyCfg {
+            most: [0, 1, 1, 2, 3], // out at once to outposts, by stage
+            every_days: 2,         // to the same one
+            kept_loads: 4,         // of a caravan that others leave for the next ones
+            min_people: 8,
+            party_most: 5,
+            carry_pieces: 32,      // of clay each. Stone and wood are lighter, see carry
+            least_pieces: 64,      // waiting there before it is worth the walk
+            stay_ticks: 300,
+            food_pieces: 32,
+            tool_pieces: 64,       // of wood or stone
+            tool_days: 8,          // that they last
+            tool_percent: 130,     // of what is dug without them
+            guards: 2,             // who stay at an outpost while raiders are about
+            alarm_days: 15,        // after they last won
+            aid_reach: 1500,
+            aid_people: 5,
+            aid_wait_days: 10,
+        }
+    }
+}
+
+impl SupplyCfg {
+    /// How much each of them can carry.
+    pub fn carry(&self, ware: crate::city::trade::Ware) -> i64 {
+        if ware == crate::city::trade::Ware::Clay { self.carry_pieces } else { self.carry_pieces * 4 }
+    }
+}
+
 // Life at outposts, and raids on them. This section may be left out of the file too.
 section!(Posts {
     crew: [i64; 5], dig_pieces: i64, carry_pieces: i64, quarry_near: i64, quarry_far: i64, least_pieces: i64, wait_days: u64,
@@ -586,6 +630,7 @@ impl Config {
             ((0..5).all(|s| self.stages.total_blocks[s] * 64 >= self.stages.soldiers[s] * self.clay.soldier_pieces), "total_blocks must cover the stage's soldiers"),
             (self.stages.max_population >= self.stages.soldiers[4], "max_population is below the city stage"),
             (self.work.idle_ticks > 0 && self.work.ticks_per_block > 0 && self.work.birth_ticks > 0, "work times must be positive"),
+            (self.supply.party_most >= 2 && self.supply.carry_pieces > 0 && self.supply.food_pieces > 0 && self.supply.tool_pieces > 0 && self.supply.aid_people > 0 && self.supply.stay_ticks > 0, "supply caravans need people and something to carry"),
             (self.work.dig_pieces > 0 && self.work.haul_pieces > 0 && self.work.build_pieces > 0, "work loads must be positive"),
             (self.scouting.vision > 0 && self.scouting.max_distance > self.scouting.min_distance, "scouting distances are out of order"),
         ];
