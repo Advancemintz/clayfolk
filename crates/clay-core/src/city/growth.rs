@@ -123,6 +123,8 @@ impl City {
         self.mission = None;
         self.close_trade();
         self.post = Post::default();
+        self.gear = gear::Store::default();
+        self.mine = mine::Mine::default();
         self.quit_posts();
         self.stage = 0;
         self.districts = 0;
@@ -336,6 +338,7 @@ impl City {
         self.stock = kept;
         self.damage = 0;
         self.marching = true;
+        self.leave_mine();
 
         let dist = distance(self.pos, to);
         let gap = dist.min(gap);

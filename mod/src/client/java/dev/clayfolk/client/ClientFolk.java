@@ -115,6 +115,7 @@ public final class ClientFolk {
     }
 
     private static void clear() {
+        BigTools.clear();
         CITIES.clear();
         envoys = List.of();
         PICTURES.clear();
@@ -147,17 +148,26 @@ public final class ClientFolk {
         if (level != shownIn) {
             PICTURES.clear();
             BY_ID.clear();
+            BigTools.clear();
             shownIn = level;
         }
         TAKEN.replaceAll((k, t) -> t - 1);
         TAKEN.values().removeIf(t -> t <= 0);
         Set<Key> still = new HashSet<>();
+        Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
+        Map<Scene, Long> times = new java.util.IdentityHashMap<>();
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             for (City c : CITIES.values()) {
                 long now = level.getGameTime() + c.ahead;
                 for (Soldier s : c.soldiers) {
                     Key key = new Key(c.scene.city(), s.key());
-                    if (!TAKEN.containsKey(key) && show(level, player, c.scene.faction(), c.scene.raining(), s, key, c.scene.pose(s, now), now)) still.add(key);
+                    Scene.Pose p = c.scene.pose(s, now);
+                    if (TAKEN.containsKey(key) || !show(level, player, c.scene.faction(), c.scene.raining(), s, key, p, now)) continue;
+                    still.add(key);
+                    Scene.Crew crew = Scene.Crew.of(s.tool());
+                    if (crew == null) continue;
+                    times.put(c.scene, now);
+                    hands.computeIfAbsent(c.scene, k -> new java.util.ArrayList<>()).add(new BigTools.Hand(s, crew, PICTURES.get(key), p.act()));
                 }
             }
             long now = level.getGameTime() + envoysAhead;
@@ -177,6 +187,7 @@ public final class ClientFolk {
             }
         }
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
+        BigTools.tick(level, hands, times::get);
     }
 
     private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {
@@ -217,11 +228,10 @@ public final class ClientFolk {
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
             case LETTER -> FolkContent.LETTER;
-            case SHOVEL -> FolkContent.CLAY_SHOVEL;
-            case TROWEL -> FolkContent.CLAY_TROWEL;
+            case SHOVEL, TROWEL, PICK, ORE -> dev.clayfolk.city.Fine.shown(p.carry(), s);
             case FLAG, LOAD, POT, FULL_POT -> null;
         });
-        if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, p.carry() == Scene.Carry.FULL_POT);
+        if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, dev.clayfolk.city.Fine.shown(p.carry(), s), p.carry() == Scene.Carry.FULL_POT);
         else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
@@ -246,9 +256,9 @@ public final class ClientFolk {
     }
 
     /** A pot on the head. */
-    private static void balance(SoldierMob m, boolean full) {
-        ItemStack pot = new ItemStack(FolkContent.CLAY_POT);
-        if (full) pot.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, dev.clayfolk.mini.MiniContent.id("clay_pot_full"));
+    private static void balance(SoldierMob m, Item of, boolean full) {
+        ItemStack pot = new ItemStack(of);
+        if (full) pot.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, dev.clayfolk.mini.MiniContent.id(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(of).getPath() + "_full"));
         if (!ItemStack.matches(m.getItemBySlot(EquipmentSlot.HEAD), pot)) m.setItemSlot(EquipmentSlot.HEAD, pot);
     }
 

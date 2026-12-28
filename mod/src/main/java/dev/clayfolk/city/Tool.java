@@ -4,7 +4,7 @@ import dev.clayfolk.folk.FolkContent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** Tools of fired clay, in the order of {@code Tool} in clay-core. */
+/** Their tools, in the order of {@code Tool} in clay-core. The items here are those of fired clay, and {@link Fine} has the better ones. */
 public enum Tool {
     SHOVEL(FolkContent.CLAY_SHOVEL), POT(FolkContent.CLAY_POT), TROWEL(FolkContent.CLAY_TROWEL);
 
@@ -24,8 +24,8 @@ public enum Tool {
         return null;
     }
 
-    /** As the core tells what someone holds, where 0 is nothing. */
+    /** As the core tells what someone holds, where 0 is nothing. Whatever it is made of. */
     static Tool held(int n) {
-        return n > 0 && n <= values().length ? values()[n - 1] : null;
+        return n > 0 && n <= values().length ? values()[n - 1] : Fine.kind(n);
     }
 }
