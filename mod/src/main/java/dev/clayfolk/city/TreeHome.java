@@ -2,7 +2,10 @@ package dev.clayfolk.city;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -12,9 +15,23 @@ import net.minecraft.world.phys.Vec3;
  * Plans for homes in and on trees. Every tree is different, so these are worked
  * out from a few numbers, which are also the building's name in the save file.
  * The trunk stands in the middle, with one block free on each side of it, and
- * the way up is in front.
+ * the way up is in front. {@code gates} are the gaps in the rail that
+ * {@link Bridges} start from, each a side and how far along it.
  */
-record TreeHome(Kind kind, int level, int wide, String wood) {
+record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, Integer> gates) {
+    TreeHome(Kind kind, int level, int wide, String wood) {
+        this(kind, level, wide, wood, Map.of());
+    }
+
+    /** The sides of a deck. The house or tent is at the back. */
+    enum Side {
+        LEFT, RIGHT, FRONT;
+
+        private char key() {
+            return Character.toLowerCase(name().charAt(0));
+        }
+    }
+
     enum Kind {
         /** A room carved out of the foot of the trunk, with a loft. */
         HOLLOW,
@@ -37,12 +54,18 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
     }
 
     static TreeHome of(String plan) {
-        String[] p = plan.split("/", 5);
-        return new TreeHome(Kind.valueOf(p[1].toUpperCase(java.util.Locale.ROOT)), Integer.parseInt(p[2]), Integer.parseInt(p[3]), p[4]);
+        String[] p = plan.split("/", 5), end = p[4].split("\\+", 2);
+        Map<Side, Integer> gates = new EnumMap<>(Side.class);
+        if (end.length > 1) {
+            for (String g : end[1].split("\\+")) for (Side side : Side.values()) if (side.key() == g.charAt(0)) gates.put(side, Integer.parseInt(g.substring(1)));
+        }
+        return new TreeHome(Kind.valueOf(p[1].toUpperCase(java.util.Locale.ROOT)), Integer.parseInt(p[2]), Integer.parseInt(p[3]), end[0], gates);
     }
 
     String plan() {
-        return START + kind.key() + "/" + level + "/" + wide + "/" + wood;
+        StringBuilder s = new StringBuilder(START + kind.key() + "/" + level + "/" + wide + "/" + wood);
+        for (Side side : Side.values()) if (gates.containsKey(side)) s.append('+').append(side.key()).append(gates.get(side));
+        return s.toString();
     }
 
     Block trunk() {
@@ -52,6 +75,63 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
     /** Whether a block of the plan, counted from its corner, is part of the trunk. */
     boolean inTrunk(int x, int z) {
         return x >= 1 && x <= wide && z >= 1 && z <= wide;
+    }
+
+    // ---- Gaps in the rail ----
+
+    /** Where the gap on this side is, or -1. */
+    int gate(Side side) {
+        return gates.getOrDefault(side, -1);
+    }
+
+    /** The same home with one more gap. */
+    TreeHome open(Side side, int at) {
+        Map<Side, Integer> all = new EnumMap<>(Side.class);
+        all.putAll(gates);
+        all.put(side, at);
+        return new TreeHome(kind, level, wide, wood, all);
+    }
+
+    /** Where on a side there can be one, two pieces wide with a post on each side of it, clear of the house and of the way up. */
+    List<Integer> places(Side side) {
+        int n = size(), mid = n / 2;
+        return IntStream.rangeClosed(side == Side.FRONT ? 2 : M + 2, n - 2).filter(i -> side != Side.FRONT || Math.abs(i - mid) >= 2).boxed().toList();
+    }
+
+    /** The middle of a gap, {@code in} pieces in from the edge. */
+    Vec3 gate(Side side, int at, double in) {
+        return switch (side) {
+            case LEFT -> new Vec3(in, deck(), at);
+            case RIGHT -> new Vec3(size() - in, deck(), at);
+            case FRONT -> new Vec3(at, deck(), size() - in);
+        };
+    }
+
+    /** From where they look out to a gap. */
+    List<Vec3> way(Side side, int at) {
+        double row = size() - 1.6;
+        Vec3 view = new Vec3(2.5, deck(), row), out = gate(side, at, 0);
+        return switch (side) {
+            case LEFT -> List.of(view, new Vec3(2.5, deck(), at), out);
+            case RIGHT -> List.of(view, new Vec3(size() - 2, deck(), row), new Vec3(size() - 2, deck(), at), out);
+            case FRONT -> List.of(view, new Vec3(at, deck(), row), out);
+        };
+    }
+
+    /** How high people stand on the deck, in pieces. */
+    private int deck() {
+        return kind == Kind.LOOKOUT ? level * 4 + 1 : level * 4;
+    }
+
+    /** Opens the rail, with a taller post on each side of the gap. */
+    private void open(Sheet s) {
+        gates.forEach((side, at) -> {
+            for (int k = at - 2; k <= at + 1; k++) {
+                int x = side == Side.LEFT ? 0 : side == Side.RIGHT ? size() - 1 : k, z = side == Side.FRONT ? size() - 1 : k;
+                if (k == at - 2 || k == at + 1) for (int y = 0; y < 2; y++) s.put(x, deck() + y, z, 'p');
+                else s.parts.removeIf(p -> p.x() == x && p.z() == z && (p.y() == deck() || p.y() == deck() + 1));
+            }
+        });
     }
 
     // ---- Drawing them ----
@@ -72,6 +152,7 @@ record TreeHome(Kind kind, int level, int wide, String wood) {
             case LOOKOUT -> lookout(s);
             default -> house(s);
         }
+        open(s);
         // Lowest first, as with every building.
         s.parts.sort(Comparator.comparingInt(Blueprint.Part::y));
         int high = s.parts.stream().mapToInt(Blueprint.Part::y).max().orElse(0) + 1;
