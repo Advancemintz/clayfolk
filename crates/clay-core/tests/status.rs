@@ -1,4 +1,5 @@
 //! How cities judge themselves, and moving in with friends when all else fails.
+use clay_core::city::siege::Way;
 use clay_core::city::golems::BRUTE;
 use clay_core::city::status::Plan;
 use clay_core::game::{Act, Ask};
@@ -119,7 +120,7 @@ fn a_lost_raid_is_felt() {
     w.run_until(3 * DAY);
     let before = w.cities[1].status(&w.map.cfg);
     assert_eq!(before.safety, 100);
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     while w.cities[1].totals.raids_suffered == 0 {
         w.run_until(w.now + 100);
         assert!(w.now < 10 * DAY, "the raid never came");

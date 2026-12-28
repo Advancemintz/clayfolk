@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
  * The server and every client share it, so nobody has to send movement.
  */
 public record Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
-                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd) {
+                    Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around) {
     /** Where they go in. {@code way} is what can be seen of them after that, and {@code watch} whether its last stop but one has a view. */
     public record Door(Vec3 at, List<Vec3> way, boolean watch) {
         /** Blocks a tick. */
@@ -117,7 +117,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             case Soldier.ENVOY -> new Pose(cx, cy, cz, Act.HIDDEN, Carry.NONE); // away, see Trip
             case Soldier.SCOUT -> {
                 double way = s.roll((int) s.since()) * Mth.TWO_PI, d = s.load() * (t < 0.5 ? t * 2 : 2 - t * 2);
-                yield new Pose(cx + hx + Math.cos(way) * d, d < 8 ? cy : Double.NaN, cz + hz + Math.sin(way) * d, Act.WALK, Carry.SPYGLASS);
+                Around.Way to = around.way(cx + hx, cz + hz, cx + hx + Math.cos(way) * s.load(), cz + hz + Math.sin(way) * s.load(), true);
+                double f = d / Math.max(1, s.load());
+                Vec3 at = to.at(f);
+                yield new Pose(at.x, d < 8 ? cy : Double.NaN, at.z, to.waiting(f) ? Act.IDLE : Act.WALK, Carry.SPYGLASS);
             }
             case Soldier.DIG, Soldier.HAUL -> trip(s, home, t, hx, hz);
             case Soldier.BUILD -> s.target() < 0 ? build(s, home, now, t, cx, cy, cz, hx, hz) : trip(s, home, t, hx, hz);
@@ -157,7 +160,9 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         if (homes.size() > 1 && home.off(to) > 32) return new Pose(cx + hx * 1.5, cy, cz + hz * 1.5, Act.BUILD, Carry.BRICK);
         double tx = to.x + Math.cos(a) * 0.6, tz = to.z + Math.sin(a) * 0.6;
         double f = t < 0.25 ? t * 4 : t > 0.75 ? (1 - t) * 4 : 1;
-        return new Pose(Mth.lerp(f, cx + hx, tx), Mth.lerp(f, cy, to.y), Mth.lerp(f, cz + hz, tz), f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
+        // The gates of the old wall may be on the way to a newer district.
+        Vec3 at = around.way(cx + hx, cz + hz, tx, tz, false).at(f);
+        return new Pose(at.x, Mth.lerp(f, cy, to.y), at.z, f >= 1 ? Act.BUILD : Act.WALK, t < 0.7 ? Carry.BRICK : Carry.NONE);
     }
 
     private Pose rest(Soldier s, Home home, long now, double cx, double cy, double cz, double hx, double hz) {
@@ -228,7 +233,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         double f = Math.clamp((now - marchStart) / (double) Math.max(1, marchEnd - marchStart), 0, 1);
         double back = s.roll(8) * 5 / Math.max(6, Math.hypot(cx - marchFrom.x, cz - marchFrom.z));
         f = Math.clamp(f * (1 + back) - back, 0, 1);
-        return new Pose(Mth.lerp(f, marchFrom.x, cx) + hx * 0.4, Double.NaN, Mth.lerp(f, marchFrom.z, cz) + hz * 0.4, Act.WALK, s.hash(9) % 3 == 0 ? Carry.CLAY : Carry.BRICK);
+        Vec3 at = around.way(marchFrom.x + hx * 0.4, marchFrom.z + hz * 0.4, cx + hx * 0.4, cz + hz * 0.4, false).at(f);
+        return new Pose(at.x, Double.NaN, at.z, Act.WALK, s.hash(9) % 3 == 0 ? Carry.CLAY : Carry.BRICK);
     }
 
     private static Pose hide(Soldier s, Home home, Pose p, long now, long from) {
@@ -273,6 +279,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
             b.writeLong(marchStart);
             b.writeLong(marchEnd);
         }
+        around.write(b);
     }
 
     public static Scene read(FriendlyByteBuf b) {
@@ -299,7 +306,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         for (int n = Math.min(b.readVarInt(), 64); n > 0; n--) routes.put(b.readVarInt(), Route.read(b));
         boolean march = b.readBoolean();
         return new Scene(city, faction, stage, center, from, until, raining, work, wall, homes, routes,
-                march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0);
+                march ? vec(b) : null, march ? b.readLong() : 0, march ? b.readLong() : 0, Around.read(b));
     }
 
     private static void vec(FriendlyByteBuf b, Vec3 v) {

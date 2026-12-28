@@ -58,6 +58,13 @@ public final class WallClientTest implements FabricClientGameTest {
             });
             Vec3 along = new Vec3(Math.cos(way), 0, Math.sin(way));
             shoot(game, world, c, 12, 24, way + Math.PI, along.scale(50), "wall-long");
+            Vec3 gate = server.computeOnServer(s -> Clayfolk.cities().longGate(Vec3.atBottomCenterOf(c)));
+            if (gate == null) throw new AssertionError("no gate in the long wall");
+            BlockPos at = BlockPos.containing(gate);
+            shoot(game, world, at, 5, 3, way + Math.PI / 2 + 0.5, new Vec3(0, 0.5, 0), "wall-long-gate");
+            // Players are let through.
+            server.runCommand("gamemode creative @a");
+            shoot(game, world, at, 2, 1, way + Math.PI / 2 + 0.3, new Vec3(0, 0.3, 0), "wall-long-gate-open");
             String said = server.computeOnServer(s -> Clayfolk.cities().describe());
             Clayfolk.LOG.info("Walls: {}", said);
         }

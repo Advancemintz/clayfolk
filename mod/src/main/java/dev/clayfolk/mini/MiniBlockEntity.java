@@ -15,6 +15,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 /** Holds the pieces of one mini block. It never ticks. */
 public final class MiniBlockEntity extends BlockEntity {
     private PieceGrid grid = PieceGrid.EMPTY;
+    /** The faction whose wall it is part of, or -1. */
+    private int guard = -1;
 
     public MiniBlockEntity(BlockPos pos, BlockState state) {
         super(MiniContent.MINI_BLOCK_ENTITY, pos, state);
@@ -22,6 +24,16 @@ public final class MiniBlockEntity extends BlockEntity {
 
     public PieceGrid grid() {
         return grid;
+    }
+
+    public int guard() {
+        return guard;
+    }
+
+    /** Makes it part of a faction's wall. Call before {@link #setGrid}, which tells the clients. */
+    public void setGuard(int faction) {
+        guard = faction;
+        setChanged();
     }
 
     /** Changes the pieces. An empty grid removes the block. */
@@ -39,11 +51,13 @@ public final class MiniBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput output) {
         output.store("pieces", PieceGrid.CODEC, grid);
+        if (guard >= 0) output.putInt("guard", guard);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         grid = input.read("pieces", PieceGrid.CODEC).orElse(PieceGrid.EMPTY);
+        guard = input.getIntOr("guard", -1);
         if (level != null && level.isClientSide()) {
             // The block itself has not changed, so ask for a redraw.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);

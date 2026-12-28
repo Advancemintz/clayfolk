@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.clayfolk.mini.MiniBlock;
 import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.Piece;
@@ -17,9 +18,12 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
+import java.util.function.LongPredicate;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -39,7 +43,8 @@ public final class Wall {
     /** The kinds, in the core's order: a stick fence, earth and logs, stone, and a thick one with a walkway. */
     public static final int FENCE = 1, EARTH = 2, STONE = 3, GREAT = 4;
     /** Which neighbours a column is joined to. */
-    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, TOWER = 16, GATE = 32;
+    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8, GATE = 32;
+    static final int TOWER = 16;
     private static final int N = PieceGrid.SIZE, FLAGS = Block.UPDATE_ALL;
     /** Blocks that must be open above the ground, enough for a tower. */
     private static final int ROOM = 3;
@@ -56,6 +61,15 @@ public final class Wall {
 
         Column with(int more) {
             return new Column(pos, form | more);
+        }
+
+        Column plain() {
+            return new Column(pos, form & ~TOWER);
+        }
+
+        /** The same spot as part of a gate. */
+        Column opened() {
+            return new Column(pos, form & ~TOWER | GATE);
         }
     }
 
@@ -140,8 +154,8 @@ public final class Wall {
 
     // ---- Building ----
 
-    /** Puts up a column. False only if a player is standing there right now. */
-    public static boolean raise(ServerLevel level, int tier, Column c, Function<Character, Block> material, boolean noisy) {
+    /** Puts up a column, or nothing for a gate: those are hung. False only if a player is standing there right now. */
+    public static boolean raise(ServerLevel level, int tier, Column c, Function<Character, Block> material, int owner, boolean noisy) {
         // The ground may have changed since it was planned.
         if (c.gate() || level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return true;
         AABB box = new AABB(c.pos).expandTowards(0, blocks(tier, c) - 1, 0).inflate(0.1);
@@ -152,8 +166,7 @@ public final class Wall {
             if (!s.isAir() && !s.canBeReplaced() && !Road.is(s) || !s.getFluidState().isEmpty()) return true;
             PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
             if (grid.isEmpty()) continue;
-            level.setBlock(p, MiniContent.MINI_BLOCK.defaultBlockState(), FLAGS);
-            if (level.getBlockEntity(p) instanceof MiniBlockEntity m) m.setGrid(grid);
+            put(level, p, WALL, grid, owner);
             if (noisy && up == 0) {
                 var sound = grid.pieces().getFirst().material().defaultBlockState().getSounds(level);
                 sound.placeSound().ifPresent(x -> level.playSound(null, p, x, SoundSource.BLOCKS, 0.4f, 1.4f));
@@ -162,9 +175,123 @@ public final class Wall {
         return true;
     }
 
+    private static final BlockState WALL = MiniContent.MINI_BLOCK.defaultBlockState().setValue(MiniBlock.PART, MiniBlock.Part.WALL);
+
+    private static void put(ServerLevel level, BlockPos p, BlockState state, PieceGrid grid, int owner) {
+        if (level.getBlockState(p) != state) level.setBlock(p, state, FLAGS);
+        if (!(level.getBlockEntity(p) instanceof MiniBlockEntity m) || m.guard() == owner && grid.equals(m.grid())) return;
+        m.setGuard(owner);
+        m.setGrid(grid);
+    }
+
+    /** Walls from before they stopped anyone. */
+    static void adopt(ServerLevel level, int tier, Column c, int owner) {
+        for (int up = 0; up < blocks(tier, c); up++) {
+            BlockPos p = c.pos.above(up);
+            BlockState s = level.getBlockState(p);
+            if (!s.is(MiniContent.MINI_BLOCK) || s.getValue(MiniBlock.PATH) || MiniBlock.part(s) != MiniBlock.Part.NONE || !(level.getBlockEntity(p) instanceof MiniBlockEntity m)) return;
+            Piece[] ours = pieces(tier, c, up, k -> Blocks.CLAY);
+            for (int i = 0; i < ours.length; i++) if (ours[i] != null && m.grid().get(i % N, i / (N * N), i / N % N) == null) return; // a player's
+            put(level, p, WALL, m.grid(), owner);
+        }
+    }
+
+    // ---- Gates ----
+
+    static boolean isGate(BlockState s) {
+        return MiniBlock.part(s) == MiniBlock.Part.GATE;
+    }
+
+    private static int gateHeight(int tier) {
+        return height(tier, false) + (tier <= EARTH ? 1 : 0);
+    }
+
+    /** The side of a gate its door is hung on: towards a neighbour that is not a gate. 0 if there is none. */
+    static int hinge(Column c, Column before, Column after) {
+        for (Column o : new Column[] {before, after}) {
+            if (o.gate()) continue;
+            int dx = o.pos.getX() - c.pos.getX(), dz = o.pos.getZ() - c.pos.getZ();
+            if (Math.abs(dx) + Math.abs(dz) == 1) return dx > 0 ? EAST : dx < 0 ? WEST : dz > 0 ? SOUTH : NORTH;
+        }
+        return 0;
+    }
+
+    /** Whether a part of the door is in this cell. Open doors stand flat against the side they are hung on. */
+    private static boolean door(Column c, int hinge, boolean open, int x, int z) {
+        if (open) return hinge == NORTH && z == 0 || hinge == SOUTH && z == N - 1 || hinge == WEST && x == 0 || hinge == EAST && x == N - 1;
+        return x == 1 && z == 1 || x == 1 && (z < 1 && has(c, NORTH) || z > 1 && has(c, SOUTH)) || z == 1 && (x < 1 && has(c, WEST) || x > 1 && has(c, EAST));
+    }
+
+    /**
+     * Hangs a gate, or swings one that is there. A road under it stays, and
+     * otherwise it gets a sill. False only if a player is standing in the way.
+     */
+    static boolean hang(ServerLevel level, int tier, Column c, int hinge, boolean open, Faction folk, int owner) {
+        BlockState there = level.getBlockState(c.pos);
+        boolean was = isGate(there), road = Road.is(there);
+        if (!was && !road && (!there.isAir() && !there.canBeReplaced() || !there.getFluidState().isEmpty())) return true;
+        if (level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return true;
+        int high = gateHeight(tier);
+        AABB box = new AABB(c.pos).expandTowards(0, (high - 1) / N, 0);
+        if (!open) for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return false;
+        PieceGrid old = level.getBlockEntity(c.pos) instanceof MiniBlockEntity m ? m.grid() : null;
+        for (int up = 0; up * N < high; up++) {
+            BlockPos p = c.pos.above(up);
+            BlockState s = level.getBlockState(p);
+            if (up > 0 && !s.isAir() && !s.canBeReplaced() && !isGate(s)) break;
+            Piece[] out = new Piece[PieceGrid.CELLS];
+            for (int y = 0; y < N && y + up * N < high; y++) {
+                for (int z = 0; z < N; z++) {
+                    for (int x = 0; x < N; x++) {
+                        Piece k = null;
+                        if (up == 0 && y == 0) k = old != null ? old.get(x, 0, z) : new Piece(tier <= EARTH ? Blocks.COARSE_DIRT : folk.material('b'), Shape.SLAB);
+                        else if (door(c, hinge, open, x, z)) k = new Piece(folk.material(y + up * N == high - 1 ? 'l' : 'f'), Shape.CUBE);
+                        out[PieceGrid.index(x, y, z)] = k;
+                    }
+                }
+            }
+            PieceGrid grid = PieceGrid.of(out);
+            BlockState state = MiniContent.MINI_BLOCK.defaultBlockState().setValue(MiniBlock.PART, MiniBlock.Part.GATE)
+                    .setValue(MiniBlock.PATH, up == 0 && (road || was && there.getValue(MiniBlock.PATH)));
+            if (!grid.isEmpty()) put(level, p, state, grid, owner);
+            else if (isGate(s)) level.removeBlock(p, false);
+        }
+        return true;
+    }
+
+    /** Takes a gate away. A road that went through it stays. */
+    static void unhang(ServerLevel level, int tier, Column c) {
+        for (int up = (gateHeight(tier) - 1) / N; up >= 0; up--) {
+            BlockPos p = c.pos.above(up);
+            BlockState s = level.getBlockState(p);
+            if (!isGate(s)) continue;
+            if (!s.getValue(MiniBlock.PATH) || !(level.getBlockEntity(p) instanceof MiniBlockEntity m)) {
+                level.removeBlock(p, false);
+                continue;
+            }
+            Piece[] left = new Piece[PieceGrid.CELLS];
+            for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) left[PieceGrid.index(x, 0, z)] = m.grid().get(x, 0, z);
+            put(level, p, s.setValue(MiniBlock.PART, MiniBlock.Part.NONE), PieceGrid.of(left), -1);
+        }
+    }
+
+    /** Raiders knock a column down. */
+    static void smash(ServerLevel level, int tier, Column c) {
+        for (int up = 0; up < Math.max(blocks(tier, c), 2); up++) {
+            BlockPos p = c.pos.above(up);
+            if (MiniBlock.part(level.getBlockState(p)) == MiniBlock.Part.NONE || !(level.getBlockEntity(p) instanceof MiniBlockEntity m) || m.grid().isEmpty()) continue;
+            var of = m.grid().pieces().getLast().material().defaultBlockState();
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, of), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 30, 0.3, 0.3, 0.3, 0.05);
+        }
+        remove(level, tier, c);
+    }
+
     /** Whether whole blocks are gone from a column that was up. What a player put there instead is no hole. */
     static boolean holed(ServerLevel level, int tier, Column c) {
-        if (c.gate()) return false;
+        if (c.gate()) {
+            BlockState s = level.getBlockState(c.pos);
+            return s.isAir() || Road.is(s);
+        }
         for (int up = 0; up < blocks(tier, c); up++) {
             BlockState s = level.getBlockState(c.pos.above(up));
             if (s.isAir()) return true;
@@ -174,7 +301,7 @@ public final class Wall {
     }
 
     /** Puts back the blocks that are gone, unless a player is standing there. */
-    static void mend(ServerLevel level, int tier, Column c, Function<Character, Block> material) {
+    static void mend(ServerLevel level, int tier, Column c, Function<Character, Block> material, int owner) {
         if (level.getBlockState(c.pos.below()).getCollisionShape(level, c.pos.below()).isEmpty()) return;
         AABB box = new AABB(c.pos).expandTowards(0, blocks(tier, c) - 1, 0).inflate(0.1);
         for (var p : level.players()) if (!p.isSpectator() && p.getBoundingBox().intersects(box)) return;
@@ -187,8 +314,7 @@ public final class Wall {
             }
             PieceGrid grid = PieceGrid.of(pieces(tier, c, up, material));
             if (grid.isEmpty()) continue;
-            level.setBlock(p, MiniContent.MINI_BLOCK.defaultBlockState(), FLAGS);
-            if (level.getBlockEntity(p) instanceof MiniBlockEntity m) m.setGrid(grid);
+            put(level, p, WALL, grid, owner);
         }
     }
 
@@ -201,10 +327,18 @@ public final class Wall {
     static void crumble(ServerLevel level, int tier, Column c, RandomSource random) {
         int h = height(tier, c.tower());
         take(level, tier, c, y -> 10 + 60 * y / h, random);
+        // Nobody keeps anyone out any more.
+        for (int up = 0; up < blocks(tier, c); up++) {
+            BlockState s = level.getBlockState(c.pos.above(up));
+            if (MiniBlock.part(s) == MiniBlock.Part.WALL) level.setBlock(c.pos.above(up), s.setValue(MiniBlock.PART, MiniBlock.Part.NONE), FLAGS);
+        }
     }
 
     private static void take(ServerLevel level, int tier, Column c, IntUnaryOperator percent, RandomSource random) {
-        if (c.gate()) return;
+        if (c.gate()) {
+            unhang(level, tier, c);
+            return;
+        }
         if (Road.is(level.getBlockState(c.pos))) return; // a road came through here
         for (int up = 0; up < blocks(tier, c); up++) {
             if (!(level.getBlockEntity(c.pos.above(up)) instanceof MiniBlockEntity m)) continue;
@@ -234,6 +368,8 @@ public final class Wall {
         final Set<Long> taken = new HashSet<>();
         /** Pieces of our own wall it may touch. It keeps away from all others. */
         final Set<Long> joins = new HashSet<>();
+        /** Where there is some of the wall already, which it goes along with. */
+        LongPredicate stands = k -> false;
         /** Only for walking on: it needs little headroom, and may pass right beside the city's own buildings. */
         boolean narrow;
         /** Above 1 it heads straight for the goal, which is much quicker over a long way, and seldom any worse. */
@@ -258,11 +394,12 @@ public final class Wall {
         private int look(int x, int z) {
             if (keep.cost(x, z) < 0 || !Ground.loaded(level, x, z)) return Ground.NONE;
             int y = Ground.top(level, x, z);
+            if (y != Ground.NONE && stands.test(key(x, z))) return y;
             boolean wet = narrow && y == Ground.NONE; // walkers get bridges and lily pads
             if (wet) y = Ground.water(level, x, z);
             if (y == Ground.NONE || !wet && (!Ground.clear(level, x, y, z, narrow ? 1 : ROOM) || !natural(level.getBlockState(new BlockPos(x, y - 1, z))))) return Ground.NONE;
             for (int[] d : SIDES) {
-                if (joins.contains(key(x + d[0], z + d[1]))) continue;
+                if (joins.contains(key(x + d[0], z + d[1])) || stands.test(key(x + d[0], z + d[1]))) continue;
                 if (!Ground.loaded(level, x + d[0], z + d[1])) return Ground.NONE;
                 for (int up = 0; up < 2; up++) {
                     BlockState s = level.getBlockState(new BlockPos(x + d[0], y + up, z + d[1]));

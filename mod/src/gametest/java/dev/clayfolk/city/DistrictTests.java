@@ -70,6 +70,24 @@ public final class DistrictTests {
         for (var e : before.entrySet()) test.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()) || !e.getValue().is(Blocks.OAK_PLANKS), "changed the house at " + e.getKey());
         test.assertTrue(WallTests.out(level, s, s.outer.radius + 12, true), "they walled themselves in");
 
+        // Both walls have gates that work, and raiders go for the outer one.
+        for (Ring r : s.walls()) {
+            test.assertTrue(r.gates().size() >= 3, r.gates().size() + " gates in the wall " + r.radius + " out");
+            for (Ring.Gate g : r.gates()) for (int i : g.columns) test.assertTrue(Wall.isGate(level.getBlockState(r.columns.get(i).pos())), "no gate at " + r.columns.get(i).pos());
+        }
+        BlockPos door = s.outer.columns.get(s.outer.gates().getFirst().columns.getFirst()).pos();
+        Gates.tend(level, s, List.of(Vec3.atBottomCenterOf(door)));
+        test.assertTrue(s.outer.gates().getFirst().open && s.outer.gates().stream().filter(g -> Boolean.TRUE.equals(g.open)).count() == 1, "the wrong gates opened");
+        long c0 = System.nanoTime();
+        for (int i = 0; i < 100; i++) Gates.tend(level, s, java.util.Collections.nCopies(500, Vec3.atBottomCenterOf(at)));
+        Clayfolk.LOG.info("Great city: looking after {} gates with 500 people takes {} us", s.walls().stream().mapToInt(r -> r.gates().size()).sum(), (System.nanoTime() - c0) / 100_000);
+        test.assertTrue(!s.outer.gates().getFirst().open, "the gate stayed open");
+        var raid = com.google.gson.JsonParser.parseString("{\"attackers\":2,\"defenders\":2,\"attacking_golems\":[],\"defending_golems\":[]}").getAsJsonObject();
+        Siege siege = Siege.lay(Clayfolk.cities(), Clayfolk.cities().director(), s, s.outer, 2, null, "gate", true, false, raid);
+        test.assertTrue(siege != null && s.siege, "no good gate to attack in the outer wall");
+        siege.end();
+        level.getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, new net.minecraft.world.phys.AABB(at).inflate(120, 30, 120)).forEach(m -> m.discard());
+
         // People spread out over the districts, and most stay where they were when one is added.
         Scene scene = Clayfolk.cities().scene(s, great);
         test.assertTrue(scene.homes().size() == s.quarters.size() + 1, scene.homes().size() + " places to live");

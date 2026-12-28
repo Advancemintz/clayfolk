@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -44,6 +45,41 @@ public final class FolkTests {
             test.assertTrue(test.getEntities(net.minecraft.world.entity.EntityTypes.ITEM).stream()
                     .anyMatch(i -> CompanionItem.rider(i.getItem()).equals(rider.withHealth(0))), "the wrong companion was left behind");
         });
+    }
+
+    /** One that is walled in does not leave its owner waiting for ever. */
+    @GameTest(maxTicks = 400)
+    public void aStuckCompanionComesBack(GameTestHelper test) {
+        BlockPos in = AT.offset(3, 0, 3);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = -1; y < 3; y++) if (dx != 0 || dz != 0 || y != 0) test.setBlock(in.offset(dx, y, dz), Blocks.STONE);
+        ServerPlayer p = test.makeMockServerPlayerInLevel();
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        Vec3 at = floor(test);
+        p.teleportTo(at.x, at.y, at.z);
+        SoldierMob.companion(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(in)), new Rider("Dab", 1, -1, 7), p.getUUID());
+        // Nobody sends this player's movements, so it would never be standing on anything.
+        test.onEachTick(() -> p.setOnGround(true));
+        test.succeedWhen(() -> {
+            test.assertTrue(p.getMainHandItem().is(FolkContent.COMPANION), "still in there");
+            Steps.leave(p);
+        });
+    }
+
+    /** Setting one down works even if another has walked into the way. */
+    @GameTest
+    public void strayInTheWay(GameTestHelper test) {
+        ServerPlayer p = test.makeMockServerPlayerInLevel();
+        Vec3 at = floor(test);
+        p.teleportTo(at.x, at.y, at.z);
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        SoldierMob one = SoldierMob.send(test.getLevel(), at, SoldierMob.Role.STRAY, -1, -1, false);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CompanionItem.stack(new Rider("Dab", -1, -1, Rider.MAX_HEALTH)));
+        p.setShiftKeyDown(true);
+        p.interactOn(one, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+        test.assertTrue(p.getMainHandItem().isEmpty(), "it is still in the hand");
+        test.assertTrue(test.getLevel().getEntitiesOfClass(SoldierMob.class, one.getBoundingBox().inflate(1), m -> m != one).size() == 1, "nobody was set down");
+        Steps.leave(p);
+        test.succeed();
     }
 
     @GameTest

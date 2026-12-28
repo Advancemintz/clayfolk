@@ -80,7 +80,9 @@ final class DuoLook {
                     + " doors " + s.homes().getFirst().doors().size() + " routes " + s.routes().size() + " hidden " + s.hiddenUntil() + " rain " + s.raining());
             for (Soldier it : seen.soldiers()) {
                 Scene.Pose p = s.pose(it, clock);
-                double y = Double.isNaN(p.y()) || !Ground.loaded(level, (int) Math.floor(p.x()), (int) Math.floor(p.z())) ? 0 : Ground.feet(level, p.x(), p.z(), p.y());
+                // Further away a player has no ground to put them on.
+                boolean far = Math.hypot(p.x() - center.getX(), p.z() - center.getZ()) > 90;
+                double y = far || Double.isNaN(p.y()) || !Ground.loaded(level, (int) Math.floor(p.x()), (int) Math.floor(p.z())) ? 0 : Ground.feet(level, p.x(), p.z(), p.y());
                 out.add(String.format(java.util.Locale.ROOT, "soldier %d/%d.%d job %d %s %s at %.2f %.2f %.2f", s.city(), it.index(), it.generation(), it.job(), p.act(), p.carry(), p.x(), y, p.z()));
             }
         }

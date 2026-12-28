@@ -105,6 +105,7 @@ public final class StartClientTest extends Play {
             game.waitTicks(4);
             press(1);
             game.waitTicks(4);
+            Clayfolk.LOG.info("Set down {}, hand has {}", i + 1, server(p -> p.getInventory().getItem(0).getCount()));
         }
         int down = server(p -> p.level().getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(24), m -> m.role == SoldierMob.Role.STRAY).size());
         game.takeScreenshot("made-" + seed);
@@ -134,8 +135,8 @@ public final class StartClientTest extends Play {
                     var s = mc.level.getBlockState(at);
                     all++;
                     if (s.is(dev.clayfolk.mini.MiniContent.MINI_BLOCK)) mini++;
-                    else if (s.isSolidRender() && solid++ == 0) {
-                        Clayfolk.LOG.info("Audit inside {}: {} at {}, ground at {}, {} blocks from the fire at {}", s.getBlock(), m.role, m.position(),
+                    else if (s.isSolidRender()) {
+                        if (solid++ == 0) Clayfolk.LOG.info("Audit inside {}: {} at {}, ground at {}, {} blocks from the fire at {}", s.getBlock(), m.role, m.position(),
                                 dev.clayfolk.city.Ground.top(mc.level, at.getX(), at.getZ()), Math.hypot(m.getX() - home.center.getX(), m.getZ() - home.center.getZ()), home.center);
                     }
                     if (mc.level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA)) lava++;

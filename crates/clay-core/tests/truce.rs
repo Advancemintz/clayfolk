@@ -1,4 +1,5 @@
 //! Rivals who talk instead of fighting, for a while.
+use clay_core::city::siege::Way;
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -48,7 +49,7 @@ fn a_quarrel_ends_in_a_truce() {
     w.run_until(w.now + 10 * DAY);
     assert!(w.truces().is_empty(), "nothing to make peace about");
     w.map.cfg.diplomacy.ask_percent = 100; // no waiting for a lucky day
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     let end = w.now + 40 * DAY;
     while w.truces().is_empty() && w.now < end {
         w.run_until(w.now + 1000);
@@ -92,7 +93,7 @@ fn whoever_breaks_one_is_not_believed_again() {
     let mut w = rivals(0);
     w.map.cfg.diplomacy.ask_percent = 100;
     w.act(Act::Truce { a: 0, b: 1 });
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     assert!(w.truces().is_empty() && w.cities[0].totals.truces_broken == 1);
     let wary = w.map.cfg.diplomacy.wary_days;
     w.run_until(w.now + DAY * (wary - 1));
@@ -107,7 +108,7 @@ fn whoever_breaks_one_is_not_believed_again() {
 fn raiders_on_their_way_turn_back() {
     let mut w = rivals(0);
     let people = w.cities[0].population();
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     w.act(Act::Truce { a: 0, b: 1 });
     w.run_until(w.now + 2 * DAY);
     assert_eq!((raids(&w), w.truces().len()), (0, 1));
@@ -184,6 +185,36 @@ fn one_survivor_is_enough_but_none_is_not() {
     party.iter().for_each(|p| slay(&mut w, *p));
     w.run_until(left + 2 * walk + 1000);
     assert!(!w.cities[0].truce_with(1, w.now) && w.truces().is_empty() && balanced(&w));
+}
+
+#[test]
+fn a_truce_nobody_heard_of_does_not_last() {
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    assert!(w.cities[1].truce_with(0, w.now), "they were turned away");
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(!w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now), "one side still believes in it");
+    // So raiders do not turn round at the gate.
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.run_until(w.now + 2 * DAY);
+    assert!(raids(&w) == 1 && balanced(&w));
+}
+
+#[test]
+fn losing_the_news_of_a_renewal_leaves_the_old_truce() {
+    let mut w = rivals(0);
+    w.act(Act::Truce { a: 0, b: 1 });
+    let old = w.truces()[0].2;
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    let until = |w: &World, c: usize| w.cities[c].truces(w.now).next().map(|d| d.until);
+    assert!(until(&w, 1) > Some(old), "it was not renewed");
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.now < old);
+    assert_eq!((until(&w, 0), until(&w, 1)), (Some(old), Some(old)));
 }
 
 #[test]
@@ -277,4 +308,21 @@ fn truces_survive_saving_and_old_saves_still_load() {
     assert!(old.truces().is_empty());
     old.run_until(old.now + 5 * DAY);
     assert!(balanced(&old));
+}
+
+/// Raiders whose city never heard of a truce do not turn back. In older saves
+/// the other side may still believe in one.
+#[test]
+fn a_truce_only_one_side_knows_of_stops_nobody() {
+    let mut w = rivals(0);
+    let (left, _, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    let mut old: serde_json::Value = serde_json::from_slice(&w.save().unwrap()).unwrap();
+    old["cities"][0]["mission"] = serde_json::Value::Null;
+    let mut w = World::load(w.map.cfg.clone(), &serde_json::to_vec(&old).unwrap(), 1).unwrap();
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now));
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.run_until(w.now + 2 * DAY);
+    assert!(raids(&w) == 1 && !w.cities[1].truce_with(0, w.now) && balanced(&w));
 }

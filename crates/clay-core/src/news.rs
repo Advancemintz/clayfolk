@@ -29,10 +29,12 @@ pub enum News {
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay
     /// knocked out of the buildings by raiders who won. The last two list the
-    /// kinds of golem on each side at the start.
+    /// kinds of golem on each side at the start. `way` is how they meant to get
+    /// past a wall, and `fooled` is whether they were let in.
     Raid {
         city: u32, from: Option<u32>, attackers: i64, attackers_left: i64, defenders: i64, won: bool, razed: i64,
         attacking_golems: Vec<usize>, defending_golems: Vec<usize>,
+        way: crate::city::siege::Way, fooled: bool,
     },
     /// A great city began on its avatar. `like` is the player it is to look like.
     Shaping { city: u32, like: Option<String> },

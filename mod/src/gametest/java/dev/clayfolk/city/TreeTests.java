@@ -233,7 +233,7 @@ public final class TreeTests {
         int kinds = 0;
         for (TreeHome.Kind kind : TreeHome.Kind.values()) {
             Site.Building b = new Site.Building(new TreeHome(kind, kind == TreeHome.Kind.HOLLOW ? 0 : 5, 1, "minecraft:oak_log").plan(), fire.offset(8, 0, 2), 1, 0);
-            Scene made = new Scene(1, 0, 2, fire, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(fire, Scene.Home.HERE, List.of(b.door()))), Map.of(), null, 0, 0);
+            Scene made = new Scene(1, 0, 2, fire, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(fire, Scene.Home.HERE, List.of(b.door()))), Map.of(), null, 0, 0, Around.NOTHING);
             FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
             made.write(buf);
             Scene scene = Scene.read(buf);

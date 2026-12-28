@@ -91,6 +91,7 @@ public final class Cities {
     private final Director director = new Director(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
+    private final Gates gates = new Gates(this);
     private final Roads roads = new Roads(this);
     private final Envoys envoys = new Envoys(this);
     private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
@@ -123,7 +124,7 @@ public final class Cities {
     private CoreView ready() {
         Builder.ready();
         Soldier someone = new Soldier(0, 0, Soldier.REST, -1, 0, 0, 1);
-        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(new Scene.Door(Vec3.ZERO, List.of(), false)))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0);
+        Scene nowhere = new Scene(-1, 0, 0, BlockPos.ZERO, 0, 0, false, Vec3.ZERO, Vec3.ZERO, List.of(new Scene.Home(BlockPos.ZERO, Scene.Home.HERE, List.of(new Scene.Door(Vec3.ZERO, List.of(), false)))), Map.of(0, new Route(List.of(Vec3.ZERO), true, true)), null, 0, 0, Around.NOTHING);
         nowhere.pose(someone, 0);
         Packets.write(nowhere, List.of(someone));
         new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
@@ -308,6 +309,8 @@ public final class Cities {
             pace.lap("wildlife");
             walls.tick();
             pace.lap("long walls");
+            gates.tick(level);
+            pace.lap("gates");
             roads.tick(level, save.roads);
             pace.lap("roads");
         } catch (IllegalStateException e) {
@@ -358,10 +361,18 @@ public final class Cities {
         List<ServerPlayer> players = level.players();
         JsonObject ask = new JsonObject();
         JsonArray cities = new JsonArray(), spots = new JsonArray();
+        // The guards on a long wall know who their city's enemies are, however far it is.
+        Set<Integer> guarding = new HashSet<>();
+        for (LongWall w : save.longWalls) {
+            // Only for someone right at a gate, as a whole city is a lot to ask about.
+            if (!w.left && w.stretches.stream().anyMatch(l -> l.columns.stream().anyMatch(g -> players.stream().anyMatch(p -> g.pos().closerToCenterThan(p.position(), 16))))) {
+                guarding.add((int) (long) w.line.getFirst());
+            }
+        }
         for (CoreView.Brief b : view.all()) {
             Site s = site(b.id());
             double x = s == null ? worldX(b.x()) : s.center.getX(), z = s == null ? worldZ(b.z()) : s.center.getZ();
-            if (b.alive() && players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40)) cities.add(b.id());
+            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40))) cities.add(b.id());
         }
         for (ServerPlayer p : players) {
             JsonArray spot = new JsonArray();
@@ -385,6 +396,7 @@ public final class Cities {
         dig();
         pace.lap("clay pits");
         walls.extend(level, save.longWalls, view.longWalls());
+        walls.leave(level, save.longWalls, view.all());
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces());
         pace.lap("roads");
@@ -500,17 +512,32 @@ public final class Cities {
         acts.add(act);
     }
 
+    List<LongWall> longWalls() {
+        return save == null ? List.of() : save.longWalls;
+    }
+
+    /** What envoys between two cities have to go around, and whose gates let them in. */
+    Route.Pass pass(Vec3 near, int first, int second) {
+        int a = faction(first), b = faction(second);
+        return new Route.Pass(f -> f == a || f == b, k -> Walls.longGate(save.longWalls, k), walls.around(save.longWalls, near, a, s -> s.city == first || s.city == second));
+    }
+
+    private int faction(int city) {
+        return city < view.all().size() ? view.all().get(city).faction() : -1;
+    }
+
     private void route(Site s, CoreView.City c) {
+        Route.Pass pass = new Route.Pass(f -> f == s.faction, k -> Walls.longGate(save.longWalls, k), walls.around(level, save.longWalls, s));
         for (CoreView.Holding h : c.holdings()) {
             Route r = s.routes.get(h.index());
             Pit pit = pit(h.deposit());
             int x = pit != null ? pit.center.getX() : worldX(h.x()), z = pit != null ? pit.center.getZ() : worldZ(h.z());
             boolean moved = r != null && (Math.abs(r.end().x - x - 0.5) > 1 || Math.abs(r.end().z - z - 0.5) > 1);
             long t = level.getGameTime();
-            boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level);
+            boolean blocked = r != null && r.complete && t % 200 == 5 && !r.open(level, pass);
             if (r != null && !moved && !blocked && (r.complete || t - r.when < 400)) continue;
             if (search != null) return; // one at a time
-            search = new Route.Search(level, s.center, x, z);
+            search = new Route.Search(level, s.center, x, z, pass);
             searcher = s;
             searchedHolding = h.index();
         }
@@ -567,7 +594,7 @@ public final class Cities {
         return envoys.trips();
     }
 
-    /** The same by where each of them is, for tests. */
+    /** The same by where each of them is. */
     public Map<Vec3, Trip> envoys() {
         Map<Vec3, Trip> out = new HashMap<>();
         for (Trip t : envoys.trips()) {
@@ -608,7 +635,7 @@ public final class Cities {
         }
         CoreView.March m = c.march();
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end());
+                m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5), m == null ? 0 : m.start(), m == null ? 0 : m.end(), walls.around(level, longWalls(), s));
     }
 
     void tell(JsonObject n) {
@@ -1076,6 +1103,10 @@ public final class Cities {
         return level;
     }
 
+    Director director() {
+        return director;
+    }
+
     CoreView view() {
         return view;
     }
@@ -1131,6 +1162,13 @@ public final class Cities {
     public LivingEntity defend(ServerLevel level, BlockPos camp, LivingEntity against, int count) {
         Site s = siteAt(camp);
         return s == null ? null : director.defend(s, against, count);
+    }
+
+    /** How far from the fire a stray that means trouble gets before anyone minds: the wall, if there is one. */
+    public double edge(BlockPos camp) {
+        Site s = siteAt(camp);
+        Ring r = s == null ? null : s.outer != null && s.outer.finished() ? s.outer : s.ring();
+        return r == null ? 14 : Math.max(14, r.radius + 4);
     }
 
     /** Strays start a camp here if there is room for one. Those a player made settle for less. */
@@ -1194,7 +1232,7 @@ public final class Cities {
     }
 
     /** For trying things out: the nearest city to {@code p} is raided by its nearest neighbour. */
-    public boolean raid(ServerPlayer p) {
+    public boolean raid(ServerPlayer p, String way) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
         if (at == null) return false;
         Site s = siteAt(at);
@@ -1205,6 +1243,7 @@ public final class Cities {
         JsonObject o = act("raid");
         o.addProperty("from", from.id());
         o.addProperty("to", s.city);
+        if (way != null) o.addProperty("way", way);
         acts.add(o);
         return true;
     }
@@ -1229,6 +1268,12 @@ public final class Cities {
         Map<Integer, CoreView.Brief> best = new HashMap<>();
         for (CoreView.Brief b : view.all()) if (b.alive()) best.merge(b.faction(), b, (x, y) -> y.people() > x.people() ? y : x);
         return best.values().stream().sorted((a, b) -> Long.compare(b.people(), a.people())).limit(n).map(b -> new BlockPos(worldX(b.x()), 0, worldZ(b.z()))).toList();
+    }
+
+    /** For tests: the middle of the gate of a long wall nearest to here, or null. */
+    public Vec3 longGate(Vec3 near) {
+        return longWalls().stream().flatMap(w -> w.stretches.stream()).flatMap(s -> s.gates.stream().map(g -> Walls.middle(g, s.columns)))
+                .min(java.util.Comparator.comparingDouble(near::distanceTo)).orElse(null);
     }
 
     /** For tests: how the walked paths turned out. */

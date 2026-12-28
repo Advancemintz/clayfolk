@@ -57,6 +57,7 @@ public final class DuoClient implements ClientModInitializer {
                 if (m != null) mc.gameMode.attack(mc.player, m);
                 yield List.of("" + (m != null));
             }
+            case "near" -> List.of("" + (mc.player.distanceToSqr(Vec3.atCenterOf(ask.at())) < 9));
             case "aim" -> {
                 mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(ask.at()));
                 yield List.of();

@@ -26,6 +26,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** A soldier in your hand: hold to aim, let go to throw. It also keeps watch behind you. */
 public final class CompanionItem extends Item {
@@ -97,13 +98,21 @@ public final class CompanionItem extends Item {
     /** Crouching sets one that belongs to no city down, to live its own life. */
     @Override
     public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
-        Player player = context.getPlayer();
-        Rider r = rider(context.getItemInHand());
+        return setDown(context.getItemInHand(), context.getPlayer(), context.getLevel(), Vec3.atBottomCenterOf(context.getClickedPos().relative(context.getClickedFace())));
+    }
+
+    /** Those already set down walk about, and one may be standing right where the next should go. */
+    @Override
+    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity to, InteractionHand hand) {
+        return to instanceof SoldierMob m && m.role == SoldierMob.Role.STRAY ? setDown(stack, player, player.level(), m.position()) : InteractionResult.PASS;
+    }
+
+    private static InteractionResult setDown(ItemStack stack, Player player, Level in, Vec3 at) {
+        Rider r = rider(stack);
         if (player == null || !player.isShiftKeyDown() || r.city() >= 0 || r.health() == 0) return InteractionResult.PASS;
-        if (context.getLevel() instanceof ServerLevel level) {
-            var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(context.getClickedPos().relative(context.getClickedFace()));
+        if (in instanceof ServerLevel level) {
             if (SoldierMob.free(level, at, r) == null) return InteractionResult.FAIL;
-            context.getItemInHand().shrink(1);
+            stack.shrink(1);
         }
         return InteractionResult.SUCCESS;
     }

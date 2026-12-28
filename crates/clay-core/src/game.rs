@@ -1,5 +1,5 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{CityView, Kind, STAGES, golems::KINDS};
+use crate::city::{CityView, Kind, STAGES, golems::KINDS, siege::Way};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -26,7 +26,7 @@ pub enum Act {
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
     /// For trying things out: one city marches on another at once.
-    Raid { from: u32, to: u32 },
+    Raid { from: u32, to: u32, #[serde(default)] way: Option<Way> },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
     /// For trying things out: one city sends envoys to a rival.
@@ -230,12 +230,13 @@ impl World {
                     }
                 }
             }
-            Act::Raid { from, to } => {
+            Act::Raid { from, to, way } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 let now = self.now;
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
                     self.cities[a].wind(now);
-                    self.cities[a].march_on(&self.map, to, dep);
+                    let way = way.unwrap_or_else(|| self.cities[a].choose_way(&self.map.cfg, to));
+                    self.cities[a].march_on(&self.map, to, dep, way);
                     self.deliver();
                 }
             }

@@ -168,7 +168,16 @@ public final class FolkClientTest extends Play {
         check(server(p -> p.getMainHandItem().isEmpty()), "the thrown soldier is still in the hand");
         game.takeScreenshot("thrown");
         world.getServer().runOnServer(s -> s.overworld().getEntity(zombie).discard());
-        waitFor(500, () -> server(p -> p.getMainHandItem().is(FolkContent.COMPANION)), "the companion came back");
+        try {
+            waitFor(500, () -> server(p -> p.getMainHandItem().is(FolkContent.COMPANION)), "the companion came back");
+        } catch (AssertionError e) {
+            // Seen once in seven runs. Say where it got to.
+            Clayfolk.LOG.info("Companions near {}: {}, inventory has {}", (Object) server(p -> p.position()),
+                    server(p -> p.level().getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(64), m -> m.role == SoldierMob.Role.COMPANION).stream()
+                            .map(m -> m.position() + " health " + m.getHealth() + " age " + m.tickCount + " fighting " + m.isFighting() + " walking " + !m.getNavigation().isDone()).toList()),
+                    server(p -> p.getInventory().countItem(FolkContent.COMPANION)));
+            throw e;
+        }
         run("clear @a");
     }
 

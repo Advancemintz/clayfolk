@@ -51,7 +51,8 @@ impl City {
             return;
         }
         if self.pop >= w.min_population {
-            self.march_on(map, owner, dep);
+            let way = self.choose_way(&map.cfg, owner);
+            self.march_on(map, owner, dep, way);
         }
     }
 
@@ -59,12 +60,19 @@ impl City {
         self.holdings.iter().find(|h| h.active).map(|h| h.dep)
     }
 
-    pub(crate) fn march_on(&mut self, map: &Map, owner: u32, dep: u32) {
+    pub(crate) fn march_on(&mut self, map: &Map, owner: u32, dep: u32, way: Way) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
         if self.away > 0 {
             return; // one raid at a time
         }
-        self.break_truce(owner);
+        let friends = way == Way::Guests && self.truce_with(owner, self.now);
+        if friends {
+            // Nobody is told until they are inside.
+            self.totals.truces_broken += 1;
+            self.dealings.iter_mut().filter(|d| d.with == owner).for_each(|d| d.until = 0);
+        } else {
+            self.break_truce(owner);
+        }
         self.quarrel(owner);
         let golems = self.march_golems(cfg);
         let party = self.pop * w.party_percent / 100;
@@ -76,7 +84,7 @@ impl City {
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
         let attack = cfg.factions[self.faction].attack;
-        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems })));
+        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now })));
     }
 
     fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
@@ -84,19 +92,24 @@ impl City {
     }
 
     pub(super) fn defend(&mut self, map: &Map, raid: Raid) {
-        let Raid { from, dep, attack, .. } = raid;
+        let Raid { from, dep, attack, way, friends, .. } = raid;
         let party = Force { soldiers: raid.party, golems: raid.golems };
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        // They may have set out before they heard of the truce.
-        let truce = self.truce_with(from, self.now);
+        let truce = !friends && self.turns_back(from, raid.sent);
         let Some(h) = self.holdings.iter().position(|h| h.active && h.dep == dep && !truce) else {
             // Nothing left to fight over.
             let back = RaidBack { survivors: party.soldiers, loot: 0, dep, pieces: 0, won: false, golems: party.golems, gems: 0 };
             return self.send_at(self.now + self.raid_walk(map, dep), from, Kind::RaidBack(Box::new(back)));
         };
         self.totals.raids_suffered += 1;
+        if friends || way == Way::Guests && self.wall.pieces > 0 {
+            // Coming in peace was a lie, whether or not anyone believed it.
+            self.betrayed(cfg, from);
+            self.news.push(News::Betrayed { city: from, with: self.id });
+        }
         self.quarrel(from);
-        let (party, dropped, won) = self.battle(cfg, Some(from), party, attack);
+        let fooled = self.fooled(cfg, way, friends);
+        let (party, dropped, won) = self.battle(cfg, Some(from), party, attack, way, fooled);
         let (mut loot, mut pieces, mut gems) = (0, 0, 0);
         if won {
             pieces = self.close_holding(h);
@@ -141,8 +154,10 @@ impl City {
 
     /// Fights at home until a side breaks. Returns what is left of the
     /// attackers, clay dropped by the fallen, and whether the attackers won.
-    fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64) -> (Force, i64, bool) {
-        let defense = self.walled(cfg, cfg.factions[self.faction].defense, &them);
+    /// A city that was `fooled` opened its gate, so its wall is no help.
+    fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64, way: Way, fooled: bool) -> (Force, i64, bool) {
+        let skill = cfg.factions[self.faction].defense;
+        let defense = if fooled { skill } else { self.walled(cfg, skill, &them) };
         // On the march nobody is ready to fight, big or small.
         let mut us = Force { soldiers: 0, golems: Vec::new() };
         if !self.marching {
@@ -181,13 +196,15 @@ impl City {
         let mut razed = 0;
         if won {
             self.beaten_at = Some(self.now);
-            self.breach(cfg);
+            if !fooled {
+                self.breach(cfg);
+            }
             self.spoil_avatar(cfg);
             razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
             self.totals.ruins += razed;
         }
         self.news.push(News::Raid {
-            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, razed, attacking_golems, defending_golems,
+            city: self.id, from, attackers, attackers_left: them.soldiers, defenders, won, razed, attacking_golems, defending_golems, way, fooled,
         });
         (them, dropped, won)
     }
@@ -198,7 +215,7 @@ impl City {
             return self.turn_out(members, stock);
         }
         let band = Force { soldiers: members, golems: Vec::new() };
-        let (band, dropped, won) = self.battle(cfg, None, band, cfg.strays.attack);
+        let (band, dropped, won) = self.battle(cfg, None, band, cfg.strays.attack, Way::Gate, false);
         let a = band.soldiers;
         let mut spoils = stock + dropped;
         if won && a > 0 {

@@ -2,6 +2,7 @@ package dev.clayfolk.folk;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Ground;
+import dev.clayfolk.mini.MiniBlock;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -26,12 +27,14 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -39,7 +42,7 @@ import net.minecraft.world.phys.Vec3;
  * while a player is near, so it is never saved. It has one health bar and
  * simply dies when that is empty.
  */
-public final class GolemMob extends PathfinderMob {
+public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     /** In the core's order. */
     public enum Kind {
         BRUTE(4, 0.4, 0.25, 0.27, 1.1, 24),
@@ -95,6 +98,8 @@ public final class GolemMob extends PathfinderMob {
     public Vec3 post;
     /** Where it came from, and will not stray too far from. */
     public Vec3 home;
+    /** A faction whose gates open for it although it is not one of theirs, or -1. */
+    public int guestOf = -1;
     /** The player it walks with, or null. */
     public UUID friend;
     private List<? extends LivingEntity> foes = List.of();
@@ -151,6 +156,33 @@ public final class GolemMob extends PathfinderMob {
         super.defineSynchedData(data);
         data.define(FACTION, 0);
         data.define(LIKE, "");
+    }
+
+    // ---- Walls ----
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new WallPaths(this, level);
+    }
+
+    @Override
+    public boolean welcome(int faction) {
+        return getFaction() == faction || guestOf == faction;
+    }
+
+    @Override
+    public boolean giant() {
+        return true;
+    }
+
+    /** From higher ground a low wall is only one more step, so beside one they mind their feet. */
+    @Override
+    public float maxUpStep() {
+        AABB near = getBoundingBox().inflate(0.6, 0, 0.6).expandTowards(0, -2, 0);
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(near.minX, near.minY, near.minZ), BlockPos.containing(near.maxX, near.minY + 3, near.maxZ))) {
+            if (MiniBlock.part(level().getBlockState(p)) == MiniBlock.Part.WALL) return 0.6f;
+        }
+        return super.maxUpStep();
     }
 
     // ---- Fighting ----

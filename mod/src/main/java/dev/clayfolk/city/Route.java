@@ -1,10 +1,14 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.mini.MiniBlock;
+import dev.clayfolk.mini.MiniBlockEntity;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.function.IntPredicate;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.Level;
@@ -22,6 +26,8 @@ public final class Route {
     final boolean complete;
     /** False if this is only a straight line, because there was no way round. */
     final boolean found;
+    /** It goes through a gate that is not meant for them, as there is no other way. */
+    boolean asked;
     /** The game time when it was looked for, for trying again later. */
     long when;
 
@@ -85,15 +91,38 @@ public final class Route {
         return up <= 1 ? up * 2 : up * up * 4;
     }
 
+    /** Whose gates someone may use, and what to walk around when there is no path at all. */
+    record Pass(IntPredicate factions, LongPredicate gates, Around around) {
+        static final Pass ANY = new Pass(f -> true, k -> true, Around.NOTHING);
+
+        /** {@code asking}, they are let through a long wall of others, since they have to get past somehow. */
+        boolean through(Level level, int x, int y, int z, boolean asking) {
+            BlockPos p = new BlockPos(x, y, z);
+            if (!Wall.isGate(level.getBlockState(p))) return true;
+            int guard = level.getBlockEntity(p) instanceof MiniBlockEntity m ? m.guard() : -1;
+            return guard < 0 || factions.test(guard) || asking && gates.test(Wall.key(x, z));
+        }
+    }
+
     /** False once something has been built across the path. */
-    boolean open(Level level) {
+    boolean open(Level level, Pass pass) {
         // The ends are the hearth and the pit, which change all the time.
         for (int i = 2; i < points.size() - 2; i++) {
             Vec3 p = points.get(i);
             int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
             if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && Ground.water(level, x, z) != y && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
+            if (Ground.loaded(level, x, z) && !pass.through(level, x, y, z, asked)) return false;
+            // Only every other step was kept, and walls are thin.
+            Vec3 q = points.get(i - 1), mid = p.lerp(q, 0.5);
+            if (i > 2 && p.distanceToSqr(q) > 2.5 && walled(level, Math.floor(mid.x - 0.01), Math.min(p.y, q.y), Math.floor(mid.z - 0.01)) && walled(level, Math.floor(mid.x), Math.min(p.y, q.y), Math.floor(mid.z))) return false;
         }
         return true;
+    }
+
+    private static boolean walled(Level level, double x, double y, double z) {
+        if (!Ground.loaded(level, (int) x, (int) z)) return false;
+        for (int up = 0; up < 3; up++) if (MiniBlock.part(level.getBlockState(new BlockPos((int) x, (int) y + up, (int) z))) == MiniBlock.Part.WALL) return true;
+        return false;
     }
 
     /**
@@ -126,12 +155,27 @@ public final class Route {
         private int steps;
         /** The way may lead through country nobody has seen yet: ask again later. */
         private boolean edge;
+        private final Pass pass;
+        /** Whether a gate was in the way that is not theirs, and whether they are asking to be let through. */
+        private boolean shut, asking;
 
         Search(Level level, BlockPos from, int toX, int toZ) {
+            this(level, from, toX, toZ, Pass.ANY);
+        }
+
+        Search(Level level, BlockPos from, int toX, int toZ, Pass pass) {
+            this.pass = pass;
             this.level = level;
             this.from = from;
             this.toX = toX;
             this.toZ = toZ;
+            begin();
+        }
+
+        private void begin() {
+            nodes.clear();
+            open.clear();
+            steps = 0;
             Node start = new Node(level, from.getX(), from.getZ(), from.getY());
             start.cost = 0;
             nodes.put(key(start.x, start.z), start);
@@ -140,7 +184,7 @@ public final class Route {
 
         /** The route, or null if there is more to do after {@code nanos}. */
         Route look(long nanos) {
-            if (!Ground.loaded(level, toX, toZ)) return straight(level, from, toX, toZ, true);
+            if (!Ground.loaded(level, toX, toZ)) return straight(true);
             long until = System.nanoTime() + nanos;
             while (!open.isEmpty() && steps < MOST_STEPS) {
                 if (++steps % 16 == 0 && System.nanoTime() > until) return null;
@@ -148,10 +192,33 @@ public final class Route {
                 Node n = s.node;
                 if (s.cost > n.cost) continue;
                 // Beside it will do: a tree may be standing on the very middle.
-                if (Math.abs(n.x - toX) <= 1 && Math.abs(n.z - toZ) <= 1) return trace(n);
+                if (Math.abs(n.x - toX) <= 1 && Math.abs(n.z - toZ) <= 1) return trace(level, n, asking);
                 for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) reach(n, dx, dz);
             }
-            return straight(level, from, toX, toZ, edge);
+            if (shut && !asking) {
+                asking = true;
+                begin();
+                return null;
+            }
+            return straight(edge);
+        }
+
+        /** Straight there, but still not through any walls. */
+        private Route straight(boolean unloaded) {
+            Route way = pass.around.way(from.getX() + 0.5, from.getZ() + 0.5, toX + 0.5, toZ + 0.5, false).route();
+            List<Vec3> points = new ArrayList<>();
+            double y = from.getY();
+            int n = Math.max(1, (int) (way.length() / 4));
+            for (int i = 0; i <= n; i++) {
+                Vec3 p = way.along((double) i / n);
+                int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
+                if (Ground.loaded(level, x, z)) {
+                    int h = walkable(level, x, z);
+                    if (h != Ground.NONE) y = h;
+                }
+                points.add(new Vec3(p.x, y, p.z));
+            }
+            return new Route(points, !unloaded, false);
         }
 
         private void reach(Node n, int dx, int dz) {
@@ -161,6 +228,10 @@ public final class Route {
                 boolean there = Ground.loaded(level, x, z);
                 if (!there) edge = true;
                 to = new Node(level, x, z, there ? walkable(level, x, z) : Ground.NONE);
+                if (to.height != Ground.NONE && !pass.through(level, x, to.height, z, asking)) {
+                    shut = true;
+                    to = new Node(level, x, z, Ground.NONE);
+                }
                 nodes.put(key(x, z), to);
             }
             if (to.height == Ground.NONE) return;
@@ -184,30 +255,16 @@ public final class Route {
         return Ground.clear(level, x, y, z, 1) ? y : Ground.NONE;
     }
 
-    private static Route trace(Search.Node goal) {
+    private static Route trace(Level level, Search.Node goal, boolean asked) {
         List<Vec3> points = new ArrayList<>();
         for (Search.Node n = goal; n != null; n = n.back) points.add(new Vec3(n.x + 0.5, n.height, n.z + 0.5));
         Collections.reverse(points);
-        // Every other point is plenty, and halves the packet.
+        // Every other point is plenty, and halves the packet. Not in a gate, where there is no room to cut a corner.
         List<Vec3> thin = new ArrayList<>();
-        for (int i = 0; i < points.size(); i++) if (i % 2 == 0 || i == points.size() - 1) thin.add(points.get(i));
-        return new Route(thin, true, true);
-    }
-
-    private static Route straight(Level level, BlockPos from, int toX, int toZ, boolean unloaded) {
-        List<Vec3> points = new ArrayList<>();
-        double dist = Math.hypot(toX - from.getX(), toZ - from.getZ());
-        int n = Math.max(1, (int) (dist / 4));
-        double y = from.getY();
-        for (int i = 0; i <= n; i++) {
-            double x = from.getX() + 0.5 + (toX - from.getX()) * (double) i / n, z = from.getZ() + 0.5 + (toZ - from.getZ()) * (double) i / n;
-            if (Ground.loaded(level, (int) Math.floor(x), (int) Math.floor(z))) {
-                int h = walkable(level, (int) Math.floor(x), (int) Math.floor(z));
-                if (h != Ground.NONE) y = h;
-            }
-            points.add(new Vec3(x, y, z));
-        }
-        return new Route(points, !unloaded, false);
+        for (int i = 0; i < points.size(); i++) if (i % 2 == 0 || i == points.size() - 1 || Wall.isGate(level.getBlockState(BlockPos.containing(points.get(i))))) thin.add(points.get(i));
+        Route r = new Route(thin, true, true);
+        r.asked = asked;
+        return r;
     }
 
     private static long key(int x, int z) {

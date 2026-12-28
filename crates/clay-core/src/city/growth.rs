@@ -312,7 +312,7 @@ impl City {
                 self.set_job(i, Job::March);
             }
         }
-        self.mission = None;
+        self.call_off();
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept

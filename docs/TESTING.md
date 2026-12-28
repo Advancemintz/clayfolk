@@ -20,6 +20,11 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | A great city does not slow the game | **Pass** | Auto: 38,500 pieces, 159 buildings and 5 fires took the mod 0.8 ms of each 50 ms tick once built. The slowest tick was 34 ms, while planning the second wall |
 | Avatars appear, but later and more rarely | **Pass** | Simulator, new in 0.11.0: with nobody playing, 9 of 12 worlds had one by day 400, the first typically on day 196 |
 | An avatar is shaped, guards a friend, hunts an enemy and dies cleanly | **Pass; fairness not tried by a person** | Auto, new in 0.11.0: the statue grew, stood up as a clay copy of the player, followed them, and killed a monster. Once the city hated them it came for them. A player in plain diamond armour who stood still lost 12 of 20 health in 7 seconds. Only the standard skins were looked at. For downloaded skins, only that they are kept was checked |
+| Walls and fences keep rivals out | **Pass** | Auto: for every kind of wall, enemy soldiers and all three kinds of giant told to get inside never did, until a hole was made |
+| Long walls have gates | **Pass** | Auto: every gap is a gate, rivals take the way round, and are let past only if there is none. Walls from older saves got gates in the same places |
+| Travellers do not walk through walls | **Pass** | Auto: 360 scouts and 360 moving camps of each of two sides, followed step by step past two walled cities and a long wall |
+| Gates open for the right people | **Pass** | Auto: they open for the city's own people and for guests it has let in, stay shut for rivals, and shut again. Walls from older saves get gates too |
+| Raids happen at the wall | **Pass** | Auto: all four ways in, won and lost, played until the right side is left and the horse is gone. Pictures of each were looked at |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |
@@ -42,7 +47,7 @@ In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft'
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
-The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it, on 0.10.0, which adds districts, or on 0.11.0, which adds avatars.
+The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test was run again with walls that stop rivals, gates, avatars and tree homes: a mean of 9.4 ms a tick with three cities in view and 10.7 with a war party out of each, against 7.1 with no cities near. The clay people's own part was 0.6 ms on average and 49 ms at most, for building. With three cities loading at once the slowest tick was 53 ms, mostly for planning a leg of road.
 
 ## Running them
 
@@ -51,6 +56,7 @@ cd mod
 CLAYFOLK_ONLY=StartClientTest CLAYFOLK_SEEDS=clay,hills,river ./gradlew runClientGameTest   # new player, terrain
 CLAYFOLK_ONLY=DistrictClientTest CLAYFOLK_SEEDS=clay ./gradlew runClientGameTest   # a great city; leave the seed out for flat ground
 CLAYFOLK_ONLY=WarClientTest ./gradlew runClientGameTest       # fights, leaving, builds, reopening
+CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each kind of raid at a wall
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 

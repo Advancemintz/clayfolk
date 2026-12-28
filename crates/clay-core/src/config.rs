@@ -14,9 +14,9 @@ section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
-    #[serde(default)] golems: Golems, #[serde(default)] walls: Walls,
-    #[serde(default)] status: StatusCfg, #[serde(default)] districts: Districts,
-    #[serde(default)] diplomacy: Diplomacy,
+    #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy,
+    #[serde(default)] districts: Districts,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -116,6 +116,24 @@ impl Default for Walls {
             link_reach: 2500,     // blocks
             link_pieces: 12,      // per block of length
             outer_percent: 350,   // both walls of a great city, next to one alone
+        }
+    }
+}
+
+// How raiders get past walls. This section may be left out of the file too.
+section!(Siege {
+    ways: [i64; 4], backstab_percent: i64, fooled_percent: i64, friend_percent: i64, wise_days: u64,
+});
+
+impl Default for Siege {
+    fn default() -> Self {
+        Siege {
+            // Out of the total: break a gate, break the wall, a wooden horse, false friends.
+            ways: [55, 20, 13, 12],
+            backstab_percent: 70, // of raids on someone they have a truce with
+            fooled_percent: 50,   // chance that a trick works
+            friend_percent: 85,   // the same for friends who turn
+            wise_days: 30,        // before another trick can work on the same city
         }
     }
 }
@@ -233,6 +251,7 @@ impl Config {
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
             ((0..=100).contains(&self.walls.breach_percent) && self.walls.defense_percent.iter().all(|p| *p >= 0), "walls cannot help attackers"),
+            (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),

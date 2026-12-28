@@ -71,9 +71,9 @@ public final class Road {
         this.done = done;
     }
 
-    /** Whether a block is part of a road nobody has changed. */
+    /** Whether a block is part of a road nobody has changed. Where a road goes through a gate, it is a gate. */
     static boolean is(BlockState s) {
-        return s.is(MiniContent.MINI_BLOCK) && s.getValue(MiniBlock.PATH);
+        return s.is(MiniContent.MINI_BLOCK) && s.getValue(MiniBlock.PATH) && s.getValue(MiniBlock.PART) == MiniBlock.Part.NONE;
     }
 
     public boolean finished() {

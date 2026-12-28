@@ -1,4 +1,5 @@
 //! Clay giants: who makes them, what they cost and how they fight and die.
+use clay_core::city::siege::Way;
 use clay_core::city::golems::{AVATAR, BRUTE, GOLEM};
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
@@ -37,7 +38,7 @@ fn rivals(seed: u64) -> World {
 }
 /// Sends city 0 against city 1 and waits. True if it won, None if it never came to blows.
 fn raid(w: &mut World) -> Option<bool> {
-    w.act(Act::Raid { from: 0, to: 1 });
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     assert!(balanced(w), "while they march");
     w.run_until(w.now + 3 * DAY);
     assert!(balanced(w), "after the fight");
@@ -67,16 +68,23 @@ fn wins(attacker: Option<usize>, defender: Option<usize>) -> (i32, i32) {
 #[test]
 fn only_advanced_cities_make_them_and_they_go_to_war() {
     let (mut made, mut marched, mut met, mut fell) = ([0; 3], 0, 0, 0);
+    let mut took_in = std::collections::HashSet::new();
     for seed in 500..506 {
         let mut w = world(seed);
         let cfg = w.map.cfg.golems.clone();
         for day in 1..=200 {
             w.run_until(day * DAY);
             assert!(balanced(&w), "clay changed on day {day}, seed {seed}");
+            for n in w.news.as_ref().unwrap() {
+                if let News::Joined { city, .. } = n {
+                    took_in.insert((seed, *city));
+                }
+            }
             for c in &w.cities {
                 for kind in [BRUTE, GOLEM, AVATAR] {
                     let n = c.golems().iter().filter(|g| g.kind == kind).count();
-                    assert!(n <= cfg.most[kind], "city {} has {n} of kind {kind}", c.id);
+                    // People who move in bring their giants along, on top of what a city makes.
+                    assert!(n <= cfg.most[kind] || took_in.contains(&(seed, c.id)), "city {} has {n} of kind {kind}", c.id);
                 }
                 if c.collapsed_at.is_some() {
                     assert!(c.golems().is_empty() && c.moulding().is_none(), "ruins with a golem in them");
@@ -157,7 +165,7 @@ fn one_busy_with_a_player_stays_off_raids() {
         if busy {
             w.act(Act::Engage { city: 0, golem: id, ticks: 2 * DAY });
         }
-        w.act(Act::Raid { from: 0, to: 1 });
+        w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
         assert_eq!(w.cities[0].golems().len(), busy as usize);
         assert!(balanced(&w));
     }
@@ -167,7 +175,7 @@ fn one_busy_with_a_player_stays_off_raids() {
 fn raids_with_golems_survive_saving() {
     let mut a = rivals(1);
     a.act(Act::Mould { city: 0, kind: GOLEM });
-    a.act(Act::Raid { from: 0, to: 1 });
+    a.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
     let mut b = World::load(a.map.cfg.clone(), &a.save().unwrap(), 1).unwrap();
     a.run_until(20 * DAY);
     b.run_until(20 * DAY);

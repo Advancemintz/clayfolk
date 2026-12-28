@@ -56,8 +56,9 @@ public final class RepairClientTest extends Play {
     }
 
     private void raid() {
-        int up = cities(x -> site.piecesUp()), low = up;
-        for (int day = 1; day <= 25 && low >= up; day++) {
+        // The city grows meanwhile and may beat off several raids, so look for the damage itself.
+        int up = 0;
+        for (int day = 1; day <= 60 && up == 0; day++) {
             if (day % 3 == 1) {
                 // The nearest camp is the one sent. On its own it may be a handful against a whole city.
                 world.getServer().runOnServer(s -> {
@@ -72,13 +73,15 @@ public final class RepairClientTest extends Play {
                 run("execute as @p at @s run clayfolk raid");
             }
             run("clayfolk skip 1");
-            for (int i = 0; i < 4 && low >= up; i++) {
-                game.waitTicks(10);
-                low = cities(x -> site.piecesUp());
+            for (int i = 0; i < 20 && up == 0; i++) {
+                game.waitTicks(2);
+                up = cities(x -> site.razed() > 0 ? site.piecesUp() : 0);
             }
         }
-        check(low < up, "no raid ever did any damage");
+        check(up > 0, "no raid ever did any damage");
+        int whole = up;
         waitFor(1500, () -> cities(x -> site.razed()) == 0, "the raiders finished");
+        check(cities(x -> site.piecesUp()) < whole, "the raiders wrecked nothing");
         say("raided");
         view("repair-3-raided");
         int after = cities(x -> site.piecesUp());
