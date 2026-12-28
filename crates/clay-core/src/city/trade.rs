@@ -173,7 +173,7 @@ impl TradeCfg {
 }
 
 /// Whether two cities would let each other's caravans in.
-fn partners(a: &City, b: &City, now: u64) -> bool {
+pub(super) fn partners(a: &City, b: &City, now: u64) -> bool {
     a.id != b.id && b.collapsed_at.is_none() && !b.marching && b.pop > 0
         && (a.friends_with(b) || a.truce_with(b.id, now) && b.truce_with(a.id, now))
 }
@@ -348,9 +348,14 @@ impl City {
         }
     }
 
+    /// Everyone who is neither away already nor shut in somewhere.
+    pub(super) fn at_hand(&self) -> i64 {
+        self.pop - [Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run].iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
+    }
+
     /// Some leave their work and set out together, those at rest first.
-    fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
-        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob];
+    pub(super) fn walk_out(&mut self, job: Job, n: usize, to: u32, end: Pos, walk: u64, stay: u64) -> Walk {
+        let busy = [Job::Dead, Job::Envoy, Job::Shut, Job::Trade, Job::Rob, Job::Run];
         let mut who: Vec<usize> = (0..self.soldiers.job.len()).filter(|&i| !busy.contains(&self.soldiers.job[i])).collect();
         who.sort_by_key(|&i| self.soldiers.job[i] != Job::Rest);
         who.truncate(n);
@@ -365,13 +370,13 @@ impl City {
 
     /// They are busy until then. After the events of the walk itself, so that
     /// they still belong to it when it ends.
-    fn see_home(&mut self, w: &Walk) {
+    pub(super) fn see_home(&mut self, w: &Walk) {
         for &(i, _) in &w.party {
             self.wake(i as usize, w.home_at());
         }
     }
 
-    fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
+    pub(super) fn still(&self, w: &Walk, job: Job) -> Vec<(u32, u32)> {
         w.party.iter().copied().filter(|&(i, g)| self.has(i, g) && self.soldiers.job[i as usize] == job).collect()
     }
 
@@ -418,7 +423,7 @@ impl City {
 
     pub(super) fn trade_with(&mut self, cfg: &Config, to: u32, end: Pos, offer: Offer) {
         let t = &cfg.trade;
-        if self.marching || self.collapsed_at.is_some() || self.trade.caravan.is_some() || self.pop < t.min_people || self.ware(offer.give.good) < offer.give.n {
+        if self.marching || self.collapsed_at.is_some() || self.trade.caravan.is_some() || self.at_hand() < t.min_people || self.ware(offer.give.good) < offer.give.n {
             return;
         }
         self.hand_out(offer.give);
@@ -488,7 +493,7 @@ impl City {
     pub(super) fn lie_in_wait(&mut self, cfg: &Config, whose: u32, prey: u64, spot: Pos, strike: u64) {
         let walk = (distance(self.pos, spot) * cfg.work.ticks_per_block).max(1) as u64;
         let n = (self.pop * cfg.trade.rob_party_percent / 100).clamp(2, cfg.trade.rob_party) as usize;
-        if self.marching || self.collapsed_at.is_some() || self.trade.ambush.is_some() || self.pop < cfg.trade.min_people || self.now + walk > strike {
+        if self.marching || self.collapsed_at.is_some() || self.trade.ambush.is_some() || self.at_hand() < cfg.trade.min_people || self.now + walk > strike {
             return;
         }
         self.trade.rob_after = self.now + cfg.trade.rob_wait_days * cfg.world.day_ticks;

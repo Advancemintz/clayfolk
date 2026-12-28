@@ -8,18 +8,18 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Envoys, a caravan or robbers on their way somewhere, there, or on their way home. Like a
+ * Envoys, a caravan, robbers or a runner on their way somewhere, there, or on their way home. Like a
  * {@link Scene}, it lets the server and every client work out where they are.
  *
  * @param a where the way begins, which is their own city unless {@code back}
  * @param legs how many equal parts the way is in, and {@code ways} the ones that have been looked at
  * @param about the other city, which for robbers is the one whose caravan they are after
- * @param answer below 0 until there is one, 0 for no and 1 for yes. For robbers, whether they got the load
+ * @param answer below 0 until there is one, 0 for no and 1 for yes. For robbers, whether they got the load, and for a runner, 1 once the letter is handed over
  * @param party the {@link Soldier#key} of each
  */
 public record Trip(What what, int city, int faction, int about, long left, long walk, long stay, int answer, boolean back, Vec3 a, Vec3 b, int legs, Map<Integer, Route> ways, Cargo load, List<Long> party) {
     /** The order matters for sending them. */
-    public enum What { ENVOYS, CARAVAN, ROBBERS }
+    public enum What { ENVOYS, CARAVAN, ROBBERS, RUNNER }
 
     /** They stop this far from the middle of the fire, and walk this far apart. */
     private static final double SHORT = 2, APART = 0.9;
@@ -62,6 +62,7 @@ public record Trip(What what, int city, int faction, int about, long left, long 
         return switch (what) {
             // The first has the flag. Turned away, they put it down.
             case ENVOYS -> answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
+            case RUNNER -> answer < 0 ? Scene.Carry.LETTER : Scene.Carry.NONE;
             case CARAVAN -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;
             // Someone keeps a hand free on the way home, too.
             case ROBBERS -> load.empty() || who == 0 ? Scene.Carry.SWORD : Scene.Carry.LOAD;

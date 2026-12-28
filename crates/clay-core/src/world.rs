@@ -1,5 +1,5 @@
 //! The map, deposit claims, time steps and message delivery.
-use crate::city::{City, Event, Kind, Msg, trade};
+use crate::city::{City, Event, Kind, Msg, letters, trade};
 use crate::{Config, Ledger, rng::Rng, strays::Strays};
 use crate::news::News;
 use rayon::prelude::*;
@@ -430,6 +430,12 @@ impl World {
                 Msg::Rob => {
                     if let Some((whose, prey, spot, at)) = trade::best_ambush(&self.cities, &self.map.cfg, from, None, self.now) {
                         self.post(from, self.now, Kind::Prey { whose, prey, spot, at });
+                    }
+                }
+                Msg::Write => {
+                    if let Some((to, topic)) = letters::subject(self, from, false) {
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Write { to, pos, topic });
                     }
                 }
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,

@@ -136,6 +136,7 @@ impl City {
         if !self.free_to_go() {
             return None;
         }
+        self.recall();
         let members = self.pop;
         while self.pop > 0 {
             self.remove_random();

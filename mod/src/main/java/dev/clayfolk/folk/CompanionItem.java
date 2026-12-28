@@ -177,7 +177,7 @@ public final class CompanionItem extends Item {
     }
 
     /** An arrow relative to where the player is facing. */
-    private static String arrow(Player player, BlockPos to) {
+    static String arrow(Player player, BlockPos to) {
         double yaw = Math.toDegrees(Math.atan2(-(to.getX() + 0.5 - player.getX()), to.getZ() + 0.5 - player.getZ()));
         int i = Math.floorMod(Math.round((float) (yaw - player.getYRot()) / 45), 8);
         return new String[] {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"}[i];
