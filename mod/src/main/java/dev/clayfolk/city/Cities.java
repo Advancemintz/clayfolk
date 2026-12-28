@@ -1,6 +1,7 @@
 package dev.clayfolk.city;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.bridge.ClayCore;
@@ -825,6 +826,11 @@ public final class Cities {
             case "bowed" -> near(s, 160, Component.translatable("message.clayfolk.bowed", s.name(), name(n.get("to").getAsInt())));
             case "tribute" -> near(s, 64, Component.translatable("message.clayfolk.tribute", s.name(), Math.max(1, n.get("pieces").getAsInt() / BLOCK), name(n.get("from").getAsInt())));
             case "destroyed" -> near(s, 192, Component.translatable("message.clayfolk.destroyed", name(n.get("from").getAsInt()), s.name()));
+            case "taming" -> near(s, 64, Component.translatable("message.clayfolk.taming", s.name(), Critter.of(n.get("animal").getAsString()).title()));
+            case "tamed" -> near(s, 64, Component.translatable("message.clayfolk.tamed" + (n.get("gift").getAsBoolean() ? ".gift" : ""), s.name(), Critter.of(n.get("animal").getAsString()).title()));
+            case "bolted" -> near(s, 64, Component.translatable("message.clayfolk.bolted" + (n.get("tame").getAsBoolean() ? ".hungry" : n.get("hurt").getAsBoolean() ? ".hurt" : ""), s.name(), Critter.of(n.get("animal").getAsString()).title()));
+            case "riding" -> director.riding(id, Critter.all(n.getAsJsonArray("animals")));
+            case "rustled" -> near(s, 128, Component.translatable("message.clayfolk.rustled", name(n.get("by").getAsInt()), s.name(), n.getAsJsonArray("animals").size()));
             case "eaten" -> wildlife.ate(level, s);
             case "raid" -> {
                 CoreView.City c = view.cities().get(id);
@@ -922,6 +928,7 @@ public final class Cities {
         o.addProperty("city", city);
         for (int i = 0; i < more.length; i += 2) {
             if (more[i + 1] instanceof Number n) o.addProperty((String) more[i], n);
+            else if (more[i + 1] instanceof JsonElement e) o.add((String) more[i], e);
             else o.addProperty((String) more[i], (String) more[i + 1]);
         }
         acts.add(o);
@@ -965,6 +972,34 @@ public final class Cities {
         BlockPos at = nearestCamp(x, z, 200);
         if (at == null) return false;
         cityAct("mould", cityAt(at), "kind", kind.ordinal());
+        return true;
+    }
+
+    /** Tests show the stables of cities the core has never heard of. */
+    void beasts(String kind, int city, Object... more) {
+        if (city >= 0) cityAct(kind, city, more);
+    }
+
+    /** Whether this animal is in some city's stable, out with a guard from there, or being broken in. */
+    public boolean stabled(LivingEntity e) {
+        return core != null && director.stables().keeper(e) != null;
+    }
+
+    /** An animal died. True if it was one of theirs, or the one they were breaking in. */
+    public boolean beastFell(LivingEntity e, ServerPlayer by) {
+        return core != null && director.stables().fell(e, by);
+    }
+
+    /** A player uses something on an animal. False if it is none of theirs. */
+    public boolean handle(ServerPlayer p, LivingEntity e, ItemStack with) {
+        return core != null && director.stables().handle(p, e, with);
+    }
+
+    /** For trying things out: the nearest city gets one of these, or starts to tame one. */
+    public boolean animal(double x, double z, Critter kind, boolean wild) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct(wild ? "tame" : "beast", cityAt(at), "kind", kind.id());
         return true;
     }
 
@@ -1041,6 +1076,7 @@ public final class Cities {
     public boolean offer(ServerPlayer player, BlockPos hearth, ItemStack stack) {
         Site s = siteAt(hearth);
         if (core == null || s == null) return false;
+        if (director.stables().give(player, s)) return true;
         if (post.deliver(player, s, stack)) return true;
         if (stack.is(FolkContent.COMPANION)) {
             Rider r = CompanionItem.rider(stack);
@@ -1423,6 +1459,8 @@ public final class Cities {
             }
         }
         CoreView.Brief me = c.id() < view.all().size() ? view.all().get(c.id()) : null;
+        Component stable = out.size() < 2 ? Stables.line(c.stable()) : null;
+        if (stable != null) out.add(stable);
         if (me != null && out.size() < 2) {
             long rules = view.all().stream().filter(b -> b.alive() && b.id() != me.id() && b.liege() == me.id()).count();
             if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));

@@ -1,0 +1,134 @@
+package dev.clayfolk.city;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.world.entity.animal.frog.Frog;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+
+/** The animals clay people tame and ride, in the core's order. */
+public enum Critter {
+    CHICKEN(EntityTypes.CHICKEN, Items.WHEAT_SEEDS),
+    RABBIT(EntityTypes.RABBIT, Items.CARROT),
+    CAT(EntityTypes.CAT, Items.COD),
+    FOX(EntityTypes.FOX, Items.SWEET_BERRIES),
+    FROG(EntityTypes.FROG, Items.SLIME_BALL),
+    SPIDER(EntityTypes.SPIDER, Items.ROTTEN_FLESH);
+
+    /** Marks those that belong to the clay people, so nothing takes them for wild ones. */
+    private static final String TAG = "clayfolk_mount";
+
+    final EntityType<? extends Mob> type;
+    final Item bait;
+
+    Critter(EntityType<? extends Mob> type, Item bait) {
+        this.type = type;
+        this.bait = bait;
+    }
+
+    public String id() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    static Critter of(String id) {
+        return valueOf(id.toUpperCase(Locale.ROOT));
+    }
+
+    static List<Critter> all(JsonArray ids) {
+        List<Critter> out = new ArrayList<>();
+        for (JsonElement e : ids) out.add(of(e.getAsString()));
+        return out;
+    }
+
+    /** What kind of mount this could be, or null. */
+    static Critter of(Entity e) {
+        for (Critter k : values()) if (e.getType() == k.type) return k;
+        return null;
+    }
+
+    Component title() {
+        return type.getDescription();
+    }
+
+    /** One of theirs, whether tame or being broken in. */
+    static boolean kept(Entity e) {
+        return e.entityTags().contains(TAG);
+    }
+
+    /** Anything that goes away with its rider. Older saves have chickens without a mark. */
+    public static boolean mount(Entity e) {
+        return e instanceof Chicken || kept(e);
+    }
+
+    /** Makes one that does only what it is told, and puts it in the world. Null if that did not work. */
+    Mob spawn(ServerLevel level, Vec3 at, float turn) {
+        Mob m = make(level);
+        m.snapTo(at.x, at.y, at.z, turn, 0);
+        // For the looks. Spiders would only bring a skeleton or a potion.
+        if (this != SPIDER) m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), EntitySpawnReason.EVENT, null);
+        if (m instanceof AgeableMob a) a.setBaby(false);
+        m.addTag(TAG);
+        m.setPersistenceRequired();
+        m.removeFreeWill();
+        return level.addFreshEntity(m) ? m : null;
+    }
+
+    /** They are only saved under a rider who is saved. The core knows about the rest. */
+    private Mob make(ServerLevel level) {
+        return switch (this) {
+            case CHICKEN -> new Chicken(EntityTypes.CHICKEN, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case RABBIT -> new Rabbit(EntityTypes.RABBIT, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case CAT -> new Cat(EntityTypes.CAT, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case FOX -> new Fox(EntityTypes.FOX, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case FROG -> new Frog(EntityTypes.FROG, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+            case SPIDER -> new Spider(EntityTypes.SPIDER, level) {
+                @Override
+                public boolean shouldBeSaved() {
+                    return isVehicle() && super.shouldBeSaved();
+                }
+            };
+        };
+    }
+}
