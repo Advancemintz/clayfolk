@@ -144,4 +144,21 @@ L.update({
 "note.clayfolk.drive_off.1":"GO AWAY BIG","note.clayfolk.drive_off.2":"this is OUR mud","note.clayfolk.drive_off.3":"we have many arrow",
 "note.clayfolk.kill.1":"we get the knees","note.clayfolk.kill.2":"it falls. all things fall","note.clayfolk.kill.3":"tonight. bring ladder",
 "note.clayfolk.appease.1":"please have flower","note.clayfolk.appease.2":"we were wrong. you are big","note.clayfolk.appease.3":"not food. we are not food"})
+L.update({'item.clayfolk.shrinking_potion':'Shrinking Potion','effect.clayfolk.shrunk':'Shrunk',
+'message.clayfolk.small.friend':'%s cheers. You are one of them now, nearly','message.clayfolk.small.curious':'%s has never seen a giant this small. They come to look','message.clayfolk.small.shy':'%s does not hide from someone this small',
+'message.clayfolk.small.fierce':'%s sees how small you are, and picks up its weapons','message.clayfolk.small.present':'%s has something for you to drink','message.clayfolk.small.heavy':'They are as big as you are now',
+'message.clayfolk.small.tight':'There is no room to grow here'})
+w('models/item/shrinking_potion.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/shrinking_potion'}}); w('items/shrinking_potion.json',{'model':mod('shrinking_potion')})
+FLASK=['................','......oooo......','......okko......','.......gg.......','......g..g......','......g..g......','.....g....g.....','....g......g....','...gccccccccg...','...gchccccccg...','...gchccmmccg...','...gcccmmmmcg...','...gccccccccg...','....gccccccg....','.....gggggg.....','................']
+FI={'o':(0x5f,0x46,0x30,255),'k':(0x9a,0x74,0x4e,255),'g':(0xb9,0xd3,0xdc,255),'c':(0x9a,0xa1,0xb0,255),'h':(0xe4,0xe9,0xf2,255),'m':(0x6d,0x74,0x86,255)}
+def draw(rows,ink,path):
+    i=Image.new('RGBA',(len(rows[0]),len(rows)))
+    for y,row in enumerate(rows):
+        for x,ch in enumerate(row):
+            if ch!='.': i.putpixel((x,y),ink[ch])
+    os.makedirs(os.path.dirname(R+path),exist_ok=True); i.save(R+path)
+draw(FLASK,FI,'textures/item/shrinking_potion.png')
+# a big outline, and a small figure in it
+MAN=['..................','......dddddd......','......d....d......','......d....d......','......dddddd......','....dd......dd....','....d........d....','....d...aa...d....','....d...aa...d....','....d..aaaa..d....','....dd.aaaa.dd....','......d.aa.d......','......d.aa.d......','......d.aa.d......','......d.aa.d......','......da..ad......','......dddddd......','..................']
+draw(MAN,{'d':(0x6d,0x74,0x86,150),'a':(0xc2,0xc8,0xd4,255)},'textures/mob_effect/shrunk.png')
 w('lang/en_us.json',L)

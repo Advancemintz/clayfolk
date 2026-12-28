@@ -81,6 +81,17 @@ final class Post {
         });
     }
 
+    /** Something else than a letter for a player nearby. */
+    void bring(ServerPlayer p, Site s, ItemStack what) {
+        Handing h = new Handing();
+        h.player = p.getUUID();
+        h.letter = what;
+        h.until = cities.level().getGameTime() + PATIENCE;
+        h.mob = cities.messenger(s);
+        if (h.mob != null) h.mob.setBubble(what.copy());
+        handing.add(h);
+    }
+
     private void give(Handing h) {
         ServerLevel level = cities.level();
         ServerPlayer p = level.getPlayerByUUID(h.player) instanceof ServerPlayer x ? x : null;

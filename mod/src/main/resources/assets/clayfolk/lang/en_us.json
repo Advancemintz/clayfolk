@@ -357,5 +357,14 @@
 	"screen.clayfolk.altar.making": "On the altar: %s, %s%%",
 	"tooltip.clayfolk.plain": "Craft it with a dye to stain its clay",
 	"tooltip.clayfolk.stained": "%s clay, with no city yet",
-	"message.clayfolk.heart": "%s keeps it for the heart of a golem"
+	"message.clayfolk.heart": "%s keeps it for the heart of a golem",
+	"item.clayfolk.shrinking_potion": "Shrinking Potion",
+	"effect.clayfolk.shrunk": "Shrunk",
+	"message.clayfolk.small.friend": "%s cheers. You are one of them now, nearly",
+	"message.clayfolk.small.curious": "%s has never seen a giant this small. They come to look",
+	"message.clayfolk.small.shy": "%s does not hide from someone this small",
+	"message.clayfolk.small.fierce": "%s sees how small you are, and picks up its weapons",
+	"message.clayfolk.small.present": "%s has something for you to drink",
+	"message.clayfolk.small.heavy": "They are as big as you are now",
+	"message.clayfolk.small.tight": "There is no room to grow here"
 }

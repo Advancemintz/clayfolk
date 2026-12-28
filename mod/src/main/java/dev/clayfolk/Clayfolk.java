@@ -72,6 +72,8 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.city.AvatarWork.register();
         Packets.register();
         Placed.register();
+        dev.clayfolk.folk.Shrinking.register();
+        dev.clayfolk.city.Visitors.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -80,6 +82,7 @@ public final class Clayfolk implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!server.tickRateManager().runsNormally()) return;
+            dev.clayfolk.folk.Shrinking.tick(server);
             CITIES.tick();
             watchForWaves(server);
         });
