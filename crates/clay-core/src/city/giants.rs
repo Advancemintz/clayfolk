@@ -41,6 +41,12 @@ pub struct CityView<'a> {
     /// stage it is for, pieces up, pieces in all, donated stone and wood waiting,
     /// and pieces in the inner one
     wall: (usize, i64, i64, i64, i64, i64),
+    /// kind, clay in it, clay when whole, whether it was ever finished
+    wonder: Option<(super::wonder::Marvel, i64, i64, bool)>,
+    /// What its wonder needs besides clay: what, how many it has, and how many it takes.
+    treasure: (super::goods::Good, i64, i64),
+    goods: &'a [i64],
+    overlord: Option<u32>,
     status: super::status::Status,
     relations: &'a [Relation],
 }
@@ -64,6 +70,10 @@ impl City {
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),
+            wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
+            treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
+            goods: self.goods.list(),
+            overlord: self.overlord,
             status: self.status(&map.cfg),
             relations: &self.relations,
         }

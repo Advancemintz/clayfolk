@@ -102,7 +102,7 @@ final class Boxed {
     /** The city whose gate it is, or -1. */
     private int owner(Route.Shut shut) {
         LongWall w = Walls.longWall(cities.longWalls(), Wall.key(shut.gate().getX(), shut.gate().getZ()));
-        if (w != null) return (int) (long) w.line.getFirst();
+        if (w != null) return w.owner();
         return cities.nearest(shut.guard(), shut.gate());
     }
 
@@ -156,7 +156,7 @@ final class Boxed {
         k.told = true;
         BlockPos at = stop(k);
         boolean in = found != null && found.shut != null;
-        int by = in ? owner(found.shut) : nearest(at, s.faction);
+        int by = in ? owner(found.shut) : nearest(at, s.city);
         if (by < 0) return;
         JsonObject o = act("blocked", s);
         o.addProperty("by", by);
@@ -170,16 +170,16 @@ final class Boxed {
     }
 
     /** Whose long wall they have come to. */
-    private int nearest(BlockPos at, int faction) {
+    private int nearest(BlockPos at, int city) {
         int best = -1;
         double off = Double.MAX_VALUE;
         for (LongWall w : cities.longWalls()) {
-            if (w.left || w.faction == faction) continue;
+            if (w.left || cities.friends(w.owner(), city)) continue;
             for (LongWall.Stretch s : w.stretches) for (Wall.Column c : s.columns) {
                 double d = c.pos().distSqr(at.atY(c.pos().getY()));
                 if (d >= off) continue;
                 off = d;
-                best = (int) (long) w.line.getFirst();
+                best = w.owner();
             }
         }
         return best;

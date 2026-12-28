@@ -224,6 +224,16 @@ final class Builder {
         return true;
     }
 
+    /** Room for something big: by the first fire if there is any, or else by another. Null if there is none. */
+    static Site.Building site(ServerLevel level, Site site, String plan) {
+        for (BlockPos fire : site.fires()) {
+            if (!loaded(level, fire, RADIUS)) continue;
+            Site.Building b = place(level, site, fire, WIDE + 4, plan, 6);
+            if (b != null) return b;
+        }
+        return null;
+    }
+
     /** Puts up or changes the city's drawing of a giant, near the hearth. */
     static void mural(ServerLevel level, Site site, String theory) {
         String plan = "mural_" + theory;
@@ -500,6 +510,7 @@ final class Builder {
                 if (random.nextFloat() < chance) remove(level, cell(b, bp.turned(p, b.turns)));
             }
         }
+        Wonders.leave(level, site);
         Walls.decay(level, site, random);
         Roads.decay(level, site, random);
         for (BlockPos fire : site.fires()) if (level.getBlockState(fire).is(FolkContent.HEARTH)) level.removeBlock(fire, false);

@@ -48,7 +48,7 @@ public final class TravelTests {
     }
 
     private static Route.Pass pass(List<LongWall> built, BlockPos at, int faction) {
-        return new Route.Pass(f -> f == faction, k -> false, Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), f -> f == faction, s -> false));
+        return new Route.Pass(f -> f == faction, k -> false, Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), w -> w.faction == faction, s -> false));
     }
 
     @GameTest(maxTicks = 100)
@@ -103,7 +103,7 @@ public final class TravelTests {
             test.assertTrue((in.shut != null) == home, "a camp there is" + (home ? " not" : "") + " shut in");
         }
         // Envoys are let through all the same, and so are its own people.
-        Route.Pass guests = new Route.Pass(f -> f == RIVAL, k -> Walls.longGate(built, k), Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), f -> true, s -> false));
+        Route.Pass guests = new Route.Pass(f -> f == RIVAL, k -> Walls.longGate(built, k), Walls.around(List.of(), built, Vec3.atBottomCenterOf(at), x -> true, s -> false));
         for (Route.Pass p : List.of(guests, pass(built, at, OWN))) {
             Route let = look(new Route.Search(level, north, south.getX(), south.getZ(), p));
             test.assertTrue(let.found && let.shut == null && let.open(level, p), "the gate is shut to its guests");
@@ -163,7 +163,7 @@ public final class TravelTests {
         List<LongWall> built = new ArrayList<>();
         wall(test, walls, built, at.offset(0, 0, -45));
         for (int faction : new int[] {OWN, RIVAL}) {
-            Around around = Walls.around(List.of(home, theirs), built, Vec3.atBottomCenterOf(at), f -> f == faction, s -> s == home);
+            Around around = Walls.around(List.of(home, theirs), built, Vec3.atBottomCenterOf(at), w -> w.faction == faction, s -> s == home);
             int far = 0, waiting = 0, round = 0;
             for (int i = 0; i < 360; i++) {
                 double a = i * Math.PI / 180;

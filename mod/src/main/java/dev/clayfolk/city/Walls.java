@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongPredicate;
-import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -70,19 +69,19 @@ final class Walls {
         long now = level.getGameTime();
         Known k = arounds.get(s);
         if (k != null && Math.abs(now - k.when) < 100) return k.around;
-        Around fresh = around(built, Vec3.atBottomCenterOf(s.center), f -> f == s.faction, o -> o == s);
+        Around fresh = around(built, Vec3.atBottomCenterOf(s.center), w -> cities.friends(w.owner(), s.city), o -> o == s);
         // They keep to the way they are on unless something has changed.
         if (k != null && k.around.same(fresh)) fresh = k.around;
         arounds.put(s, new Known(fresh, now));
         return fresh;
     }
 
-    /** The same for anyone near {@code at}, let through by the long walls of some factions, who may enter {@code open} cities. */
-    Around around(List<LongWall> built, Vec3 at, IntPredicate factions, Predicate<Site> open) {
-        return around(cities.sites(), built, at, factions, open);
+    /** The same for anyone near {@code at}, let through by some long walls, who may enter {@code open} cities. */
+    Around around(List<LongWall> built, Vec3 at, Predicate<LongWall> lets, Predicate<Site> open) {
+        return around(cities.sites(), built, at, lets, open);
     }
 
-    static Around around(Iterable<Site> sites, List<LongWall> built, Vec3 at, IntPredicate factions, Predicate<Site> open) {
+    static Around around(Iterable<Site> sites, List<LongWall> built, Vec3 at, Predicate<LongWall> lets, Predicate<Site> open) {
         List<Around.Round> rounds = new ArrayList<>();
         for (Site s : sites) {
             if (s.ruin || s.fromCenter(at.x, at.z) > REACH) continue;
@@ -108,7 +107,7 @@ final class Walls {
                 all.add(new Around.Stretch(s.from.getX() + 0.5, s.from.getZ() + 0.5, s.to.getX() + 0.5, s.to.getZ() + 0.5));
                 for (Ring.Gate g : s.gates) gates.add(middle(g, s.columns));
             }
-            if (!all.isEmpty()) lines.add(new Around.Line(all, gates, w.left || factions.test(w.faction)));
+            if (!all.isEmpty()) lines.add(new Around.Line(all, gates, w.left || w.old && gates.isEmpty() || lets.test(w)));
         }
         return new Around(rounds, lines);
     }

@@ -2,14 +2,14 @@
 use super::*;
 
 impl City {
-    pub(super) fn contested(&mut self, cfg: &Config, dep: u32, owner: u32, faction: usize) {
+    pub(super) fn contested(&mut self, cfg: &Config, dep: u32, owner: u32, friend: bool) {
         self.claiming = false;
         self.move_target = None;
         let wait = cfg.war.cooldown_days as u64 * cfg.world.day_ticks;
         for k in self.known.iter_mut().filter(|k| k.dep == dep) {
             k.blocked_until = self.now + wait;
         }
-        if faction == self.faction {
+        if friend {
             self.send_at(self.now, owner, Kind::ShareAsk { from: self.id, dep });
             return;
         }
@@ -83,7 +83,7 @@ impl City {
         self.totals.raids_sent += 1;
         self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
         let at = self.now + self.raid_walk(map, dep);
-        let attack = cfg.factions[self.faction].attack;
+        let attack = self.trained(cfg, cfg.factions[self.faction].attack);
         self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now })));
     }
 
@@ -156,12 +156,12 @@ impl City {
     /// attackers, clay dropped by the fallen, and whether the attackers won.
     /// A city that was `fooled` opened its gate, so its wall is no help.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, attack: i64, way: Way, fooled: bool) -> (Force, i64, bool) {
-        let skill = cfg.factions[self.faction].defense;
+        let skill = self.trained(cfg, cfg.factions[self.faction].defense);
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them) };
         // On the march nobody is ready to fight, big or small.
         let mut us = Force { soldiers: 0, golems: Vec::new() };
         if !self.marching {
-            us.soldiers = (self.pop * cfg.war.defend_percent + 99) / 100;
+            us.soldiers = (self.pop * self.rallied(cfg) + 99) / 100;
             us.golems = std::mem::take(&mut self.golems);
         }
         let kinds = |f: &Force| f.golems.iter().map(|g| g.kind).collect::<Vec<_>>();
@@ -200,6 +200,7 @@ impl City {
                 self.breach(cfg);
             }
             self.spoil_avatar(cfg);
+            self.spoil_wonder(cfg);
             razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
             self.totals.ruins += razed;
         }

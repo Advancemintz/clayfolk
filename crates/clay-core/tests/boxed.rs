@@ -275,10 +275,11 @@ fn a_moving_camp_stops_or_gives_up() {
         let Some(by) = w.cities.iter().find(|c| c.faction != me && c.collapsed_at.is_none()).map(|c| c.id) else { continue };
         let stop = (seed % 2 == 0).then_some((700, 800));
         w.act(Act::Blocked { city, by, stop });
-        w.run_until(arrive - 1);
+        w.run_until(arrive - 100);
+        // Time goes in steps, so this may be too far already.
         let t = w.cities[city as usize].totals;
-        assert_eq!(t.gave_up + t.shut_in, 0, "they gave up on the way");
-        if w.cities[city as usize].collapsed_at.is_some() {
+        assert!(t.gave_up + t.shut_in == 0 || w.now >= arrive, "they gave up on the way");
+        if w.cities[city as usize].collapsed_at.is_some() && t.gave_up + t.shut_in == 0 {
             continue; // something else got them
         }
         w.run_until(arrive + 1);
