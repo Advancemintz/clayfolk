@@ -41,8 +41,8 @@ pub struct CityView<'a> {
     /// The one being shaped: kind, start, end
     moulding: Option<(usize, u64, u64)>,
     /// stage it is for, pieces up, pieces in all, donated stone and wood waiting,
-    /// and pieces in the inner one
-    wall: (usize, i64, i64, i64, i64, i64),
+    /// pieces in the inner one, and pieces knocked out that count as up
+    wall: (usize, i64, i64, i64, i64, i64, i64),
     /// kind, clay in it, clay when whole, whether it was ever finished
     wonder: Option<(super::wonder::Marvel, i64, i64, bool)>,
     /// What its wonder needs besides clay: what, how many it has, and how many it takes.
@@ -86,7 +86,7 @@ impl City {
             gems: (self.gems, map.cfg.golems.gems),
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
-            wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier]),
+            wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier], self.wall.broken),
             wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
             treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
             goods: self.goods.list(),

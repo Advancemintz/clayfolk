@@ -3,10 +3,15 @@ package dev.clayfolk.test;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Ring;
 import dev.clayfolk.city.Site;
+import dev.clayfolk.city.Wall;
+import dev.clayfolk.mini.MiniContent;
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,6 +45,7 @@ public final class WallClientTest implements FabricClientGameTest {
                 shoot(game, world, c, out + 8, 12, 0.9, new Vec3(0, 0, 0), "wall-" + kind);
                 shoot(game, world, c, out + 5, 2.5, 0.2, new Vec3(out, 0.5, 0), "wall-" + kind + "-gate");
             }
+            mend(game, world, site);
             // Giants are only at home to someone they can see.
             server.runCommand("gamemode creative @a");
             server.runCommand("execute as @p at @s run clayfolk giant golem");
@@ -69,6 +75,42 @@ public final class WallClientTest implements FabricClientGameTest {
             Clayfolk.LOG.info("Walls: {}", said);
         }
         Clayfolk.LOG.info("Wall client test passed");
+    }
+
+    /** A hole costs them something, and is filled once they have brought it. */
+    private static void mend(ClientGameTestContext game, TestSingleplayerContext world, Site site) {
+        var server = world.getServer();
+        BlockPos c = site.center;
+        Ring r = site.ring();
+        List<BlockPos> hit = r.columns.stream().filter(k -> !k.gate()).map(Wall.Column::pos).sorted(java.util.Comparator.comparingDouble(p -> p.distToCenterSqr(c.getX() + r.radius, c.getY(), c.getZ() + 8))).limit(3).toList();
+        server.runOnServer(s -> hit.forEach(p -> {
+            for (int up = 0; up < 8; up++) if (s.overworld().getBlockState(p.above(up)).is(MiniContent.MINI_BLOCK)) s.overworld().removeBlock(p.above(up), false);
+        }));
+        Vec3 at = Vec3.atLowerCornerOf(hit.getFirst().subtract(c));
+        double way = Math.atan2(at.z, at.x), far = Math.hypot(at.x, at.z);
+        await(game, server, () -> site.ring() != null && broken(site) > 0, site, "the core never heard of the hole");
+        long most = server.computeOnServer(s -> broken(site));
+        shoot(game, world, c, far + 7, 5, way, at, "wall-hole");
+        // One at a time, and each is about a column.
+        server.runOnServer(s -> {
+            Clayfolk.cities().join(site.city, 20); // a camp alone takes most of a day
+            for (int i = 0; i < 4; i++) Clayfolk.cities().offer(s.getPlayerList().getPlayers().getFirst(), c, new ItemStack(Items.COBBLESTONE));
+        });
+        await(game, server, () -> broken(site) == 0 && hit.stream().noneMatch(p -> server.computeOnServer(s -> s.overworld().getBlockState(p).isAir())), site, "nobody mended the hole");
+        shoot(game, world, c, far + 7, 5, way, at, "wall-mended");
+        Clayfolk.LOG.info("A hole of {} columns was {} pieces, and is mended", hit.size(), most);
+    }
+
+    private static long broken(Site s) {
+        var c = Clayfolk.cities().seen().cities().get(s.city);
+        return c == null ? -1 : c.wall().broken();
+    }
+
+    private static void await(ClientGameTestContext game, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server, java.util.function.BooleanSupplier done, Site site, String otherwise) {
+        for (int i = 0; !done.getAsBoolean(); i++) {
+            if (i > 600) throw new AssertionError(otherwise + ": " + server.computeOnServer(s -> state(site)));
+            game.waitTicks(10);
+        }
     }
 
     private static String state(Site s) {

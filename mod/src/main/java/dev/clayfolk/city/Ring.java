@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -18,8 +19,13 @@ public final class Ring {
             Wall.COLUMNS.fieldOf("columns").forGetter(r -> r.columns),
             Codec.INT.fieldOf("from").forGetter(r -> r.from),
             Codec.INT.fieldOf("done").forGetter(r -> r.done),
-            Codec.LONG_STREAM.optionalFieldOf("line", LongStream.empty()).forGetter(r -> r.line.stream().mapToLong(BlockPos::asLong)))
-            .apply(i, (tier, radius, columns, from, done, line) -> new Ring(tier, radius, columns, from, done, line.mapToObj(BlockPos::of).toList())));
+            Codec.LONG_STREAM.optionalFieldOf("line", LongStream.empty()).forGetter(r -> r.line.stream().mapToLong(BlockPos::asLong)),
+            Codec.INT.listOf().optionalFieldOf("gaps", List.of()).forGetter(r -> List.copyOf(r.gaps)))
+            .apply(i, (tier, radius, columns, from, done, line, gaps) -> {
+                Ring r = new Ring(tier, radius, columns, from, done, line.mapToObj(BlockPos::of).toList());
+                r.gaps.addAll(gaps);
+                return r;
+            }));
 
     public final int tier;
     /** How far from the fire the furthest part of it is. */
@@ -28,6 +34,14 @@ public final class Ring {
     public int from, done;
     /** Where to look next for holes. Not saved. */
     int looked;
+    /** Columns with a hole that the core knows of, and which it was last told of. */
+    final TreeSet<Integer> gaps = new TreeSet<>();
+    /** Pieces missing that were too few to tell the core of. Not saved. */
+    double loose;
+    /** The one last filled. Not saved. */
+    int mended = -1;
+    /** When to believe what the core says of them again. Not saved. */
+    long told;
     private List<Gate> gates;
     /** The whole way around, with the water and cliffs that do without a wall. Empty if there are none. */
     private final List<BlockPos> line;

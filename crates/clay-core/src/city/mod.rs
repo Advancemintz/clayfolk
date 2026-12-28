@@ -968,6 +968,9 @@ impl City {
                 add(v);
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
+            if self.wall.broken > 0 {
+                add(self.wall.broken);
+            }
         }
         self.feed_dealings(add);
         self.feed_campaign(add);

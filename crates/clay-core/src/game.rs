@@ -104,6 +104,8 @@ pub enum Act {
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
     Damage { city: u32, pieces: i64 },
+    /// Pieces were knocked out of the wall around a city.
+    Hole { city: u32, pieces: i64 },
     /// Which animals live around a city, for it to tame.
     Fauna { city: u32, kinds: Vec<Animal> },
     /// A tame animal handed over, or just there for trying things out.
@@ -651,6 +653,11 @@ impl World {
             Act::Damage { city, pieces } => {
                 if let Some(c) = self.living(city) {
                     self.arrived -= self.cities[c].wreck(pieces);
+                }
+            }
+            Act::Hole { city, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].hole(pieces);
                 }
             }
             Act::Donate { city, stone, wood } => {

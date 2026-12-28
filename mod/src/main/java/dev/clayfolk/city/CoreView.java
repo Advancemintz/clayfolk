@@ -101,7 +101,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
      * {@code tier} is 0 for none. {@code most} is the pieces in a whole one, then come donations waiting. A great city has
      * a second wall, and then {@code inner} is the pieces in the first.
      */
-    public record Wall(int tier, long pieces, long most, long stone, long wood, long inner) {}
+    public record Wall(int tier, long pieces, long most, long stone, long wood, long inner, long broken) {
+        public Wall(int tier, long pieces, long most, long stone, long wood, long inner) {
+            this(tier, pieces, most, stone, wood, inner, 0);
+        }
+    }
 
     /** A wall from one city to another. */
     public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
@@ -278,7 +282,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5), l(w, 6)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
     }
 
     private static List<Lent> gear(JsonArray a) {
