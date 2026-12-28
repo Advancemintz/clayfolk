@@ -16,7 +16,7 @@ public final class EnvoyTests {
     private static final long WALK = 1000, STAY = 600;
 
     private static Trip trip(int answer, boolean back, Map<Integer, Route> ways) {
-        return new Trip(3, 1, 5000, WALK, STAY, answer, back, new Vec3(10, 0, 20), new Vec3(110, 0, 20), 4, ways, List.of(7L, 8L));
+        return new Trip(Trip.What.ENVOYS, 3, 1, 6, 5000, WALK, STAY, answer, back, new Vec3(10, 0, 20), new Vec3(110, 0, 20), 4, ways, Cargo.NONE, List.of(7L, 8L));
     }
 
     @GameTest
@@ -74,24 +74,24 @@ public final class EnvoyTests {
             if (from[1] == 0) return;
             for (var e : cities.envoys().entrySet()) {
                 Trip t = e.getValue();
-                if (t.city() != from[0]) continue;
+                if (t.city() != from[0] || t.what() != Trip.What.ENVOYS) continue;
                 p.teleportTo(e.getKey().x + 1, e.getKey().y, e.getKey().z);
                 for (long who : t.party()) cities.touch(p, new Packets.Touch(t.city(), (int) (who >> 32), (int) who, true));
             }
         });
         test.succeedWhen(() -> {
             if (from[0] < 0) {
-                var seen = cities.envoys().values().stream().filter(t -> !t.ways().isEmpty()).findFirst().orElse(null);
+                var seen = cities.envoys().values().stream().filter(t -> t.what() == Trip.What.ENVOYS && !t.ways().isEmpty()).findFirst().orElse(null);
                 test.assertTrue(seen != null, "nobody has set out on a known way: " + cities.describe());
                 CoreView view = cities.seen();
-                CoreView.Envoys e = view.envoys().stream().filter(x -> x.city() == seen.city()).findFirst().orElseThrow();
+                CoreView.Envoys e = view.envoys().stream().filter(x -> x.city() == seen.city() && x.what() == Trip.What.ENVOYS).findFirst().orElseThrow();
                 test.assertTrue(seen.party().size() == 2 && view.all().get(e.to()).faction() != seen.faction(), "strange envoys " + e);
                 var c = view.cities().get(e.city());
                 test.assertTrue(c == null || c.soldiers().stream().filter(s -> s.job() == Soldier.ENVOY).count() == 2, "not counted at home");
                 from[0] = seen.city();
                 from[1] = 1;
             }
-            test.assertTrue(cities.envoys().values().stream().noneMatch(t -> t.city() == from[0]), "still walking");
+            test.assertTrue(cities.envoys().values().stream().noneMatch(t -> t.city() == from[0] && t.what() == Trip.What.ENVOYS), "still walking");
             Steps.leave(p); // nobody can lay a street under their feet
         });
     }

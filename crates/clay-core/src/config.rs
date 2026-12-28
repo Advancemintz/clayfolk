@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     factions: Vec<Faction>,
 });
@@ -240,6 +240,42 @@ impl Default for Diplomacy {
     }
 }
 
+// Caravans and robbers. This section may be left out of the file too.
+section!(TradeCfg {
+    min_people: i64, party: usize, reach: i64, wait_days: u64, stay_ticks: u64, load_blocks: i64, least_pieces: i64,
+    per_block: [i64; 7], find_percent: i64, most_common: i64, rare_days: i64, most_rare: i64, keep_percent: i64, want_percent: i64,
+    rob_percent: i64, rob_reach: i64, rob_gap: i64, rob_party: i64, rob_party_percent: i64, rob_wait_days: u64,
+});
+
+impl Default for TradeCfg {
+    fn default() -> Self {
+        TradeCfg {
+            min_people: 15,
+            party: 3,
+            reach: 2500,      // blocks they will walk
+            wait_days: 3,     // between caravans from one city
+            stay_ticks: 400,  // at the market
+            load_blocks: 3,   // of clay, or as much of something else as that buys
+            least_pieces: 32, // not worth the walk for less
+            // What one block of clay buys: pieces of stone and wood, gunpowder,
+            // glowstone, books, gold and copper.
+            per_block: [512, 512, 4, 1, 1, 1, 1],
+            find_percent: 250, // pieces of stone or wood each day, per 100 people
+            most_common: 2048, // of it in store
+            rare_days: 6,      // to come across something rare, on average
+            most_rare: 8,
+            keep_percent: 35,  // of a full store is not for sale
+            want_percent: 80,  // of a full store, below which they buy clay
+            rob_percent: 30,   // of raid_percent, the chance a day to look for a caravan
+            rob_reach: 800,
+            rob_gap: 60,       // from either city
+            rob_party: 6,
+            rob_party_percent: 15,
+            rob_wait_days: 5,
+        }
+    }
+}
+
 // The one great building of a great city. This section may be left out of the file too.
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
@@ -297,6 +333,7 @@ impl Config {
             (self.factions.iter().all(|f| !f.approaches.is_empty() && f.stubborn > 0), "factions need approaches and stubbornness"),
             (self.giants.patience > 0 && self.giants.trust_fades_days > 0, "giants settings must be positive"),
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
+            (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),

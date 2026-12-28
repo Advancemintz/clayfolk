@@ -97,7 +97,11 @@ public final class ClientFolk {
 
     /** Envoys on show, for tests. */
     public static List<SoldierMob> envoys() {
-        return envoys.stream().flatMap(t -> t.party().stream().map(s -> PICTURES.get(new Key(t.city(), s)))).filter(java.util.Objects::nonNull).toList();
+        return travellers(Trip.What.ENVOYS);
+    }
+
+    public static List<SoldierMob> travellers(Trip.What what) {
+        return envoys.stream().filter(t -> t.what() == what).flatMap(t -> t.party().stream().map(s -> PICTURES.get(new Key(t.city(), s)))).filter(java.util.Objects::nonNull).toList();
     }
 
     /** Everyone on show, for tests. */
@@ -164,7 +168,11 @@ public final class ClientFolk {
                     Scene.Pose p = t.pose(i, now);
                     if (p == null || TAKEN.containsKey(key)) continue;
                     boolean wet = level.isRainingAt(net.minecraft.core.BlockPos.containing(p.x(), player.getY() + 8, p.z()));
-                    if (show(level, player, t.faction(), wet, new Soldier((int) (who >> 32), (int) who, Soldier.ENVOY, -1, 0, 0, 0), key, p, now)) still.add(key);
+                    if (show(level, player, t.faction(), wet, new Soldier((int) (who >> 32), (int) who, Soldier.ENVOY, -1, 0, 0, 0), key, p, now)) {
+                        still.add(key);
+                        // On their heads, as there is too much of it for tiny hands.
+                        if (p.carry() == Scene.Carry.LOAD) hold(PICTURES.get(key), EquipmentSlot.HEAD, t.load().good().item);
+                    }
                 }
             }
         }
@@ -207,9 +215,10 @@ public final class ClientFolk {
             case TOOL -> Items.STONE_SHOVEL;
             case TORCH -> Items.TORCH;
             case SPYGLASS -> Items.SPYGLASS;
-            case FLAG -> null;
+            case SWORD -> Items.STONE_SWORD;
+            case FLAG, LOAD -> null;
         });
-        hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
+        if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.DIG || p.act() == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
         return true;

@@ -87,8 +87,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    /** Envoys from one city to another, and how long they walk each way. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
-    public record Envoys(int city, int faction, int to, long x0, long z0, long x1, long z1, long left, long walk, long stay, int answer, List<Long> party) {}
+    /** Envoys, a caravan or robbers from one city, and how long they walk each way. {@code to} is whose city it is about. {@code answer} is -1 before there is one, 0 for no and 1 for yes. */
+    public record Envoys(int city, int faction, int to, long x0, long z0, long x1, long z1, long left, long walk, long stay, Trip.What what, int answer, Cargo load, List<Long> party) {}
 
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
@@ -134,8 +134,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             List<Long> party = new ArrayList<>();
             for (JsonElement s : t.getAsJsonArray("party")) party.add(Soldier.key(i(s.getAsJsonArray(), 0), i(s.getAsJsonArray(), 1)));
             JsonElement agreed = t.get("agreed");
+            JsonObject load = t.getAsJsonObject("load");
             envoys.add(new Envoys(t.get("city").getAsInt(), t.get("faction").getAsInt(), t.get("to").getAsInt(), l(from, 0), l(from, 1), l(end, 0), l(end, 1),
-                    t.get("left").getAsLong(), t.get("walk").getAsLong(), t.get("stay").getAsLong(), agreed.isJsonNull() ? -1 : agreed.getAsBoolean() ? 1 : 0, party));
+                    t.get("left").getAsLong(), t.get("walk").getAsLong(), t.get("stay").getAsLong(), Trip.What.valueOf(t.get("what").getAsString().toUpperCase(java.util.Locale.ROOT)), agreed.isJsonNull() ? -1 : agreed.getAsBoolean() ? 1 : 0, cargo(load), party));
         }
         List<JsonObject> news = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
@@ -198,5 +199,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     private static long l(JsonArray a, int i) {
         return a.get(i).getAsLong();
+    }
+
+    static Cargo cargo(JsonObject load) {
+        return new Cargo(Cargo.Good.of(load.get("good").getAsString()), load.get("n").getAsInt());
     }
 }

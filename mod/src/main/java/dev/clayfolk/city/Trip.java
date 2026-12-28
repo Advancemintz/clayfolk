@@ -8,15 +8,19 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Envoys on their way to a rival, talking there, or on their way home. Like a
+ * Envoys, a caravan or robbers on their way somewhere, there, or on their way home. Like a
  * {@link Scene}, it lets the server and every client work out where they are.
  *
  * @param a where the way begins, which is their own city unless {@code back}
  * @param legs how many equal parts the way is in, and {@code ways} the ones that have been looked at
- * @param answer below 0 until there is one, 0 for no and 1 for yes
+ * @param about the other city, which for robbers is the one whose caravan they are after
+ * @param answer below 0 until there is one, 0 for no and 1 for yes. For robbers, whether they got the load
  * @param party the {@link Soldier#key} of each
  */
-public record Trip(int city, int faction, long left, long walk, long stay, int answer, boolean back, Vec3 a, Vec3 b, int legs, Map<Integer, Route> ways, List<Long> party) {
+public record Trip(What what, int city, int faction, int about, long left, long walk, long stay, int answer, boolean back, Vec3 a, Vec3 b, int legs, Map<Integer, Route> ways, Cargo load, List<Long> party) {
+    /** The order matters for sending them. */
+    public enum What { ENVOYS, CARAVAN, ROBBERS }
+
     /** They stop this far from the middle of the fire, and walk this far apart. */
     private static final double SHORT = 2, APART = 0.9;
 
@@ -50,9 +54,18 @@ public record Trip(int city, int faction, long left, long walk, long stay, int a
         }
         double side = talking ? who - (party.size() - 1) / 2.0 : 0;
         Vec3 way = b.subtract(a).multiply(1, 0, 1).normalize();
-        // The first has the flag. Turned away, they put it down.
-        Scene.Carry flag = answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
-        return new Scene.Pose(p.x - way.z * side, r == null ? Double.NaN : p.y, p.z + way.x * side, talking ? Scene.Act.IDLE : Scene.Act.WALK, flag);
+        Scene.Carry has = carry(who);
+        return new Scene.Pose(p.x - way.z * side, r == null ? Double.NaN : p.y, p.z + way.x * side, talking ? Scene.Act.IDLE : Scene.Act.WALK, has);
+    }
+
+    private Scene.Carry carry(int who) {
+        return switch (what) {
+            // The first has the flag. Turned away, they put it down.
+            case ENVOYS -> answer == 0 || who > 0 ? Scene.Carry.NONE : Scene.Carry.FLAG;
+            case CARAVAN -> load.empty() ? Scene.Carry.NONE : Scene.Carry.LOAD;
+            // Someone keeps a hand free on the way home, too.
+            case ROBBERS -> load.empty() || who == 0 ? Scene.Carry.SWORD : Scene.Carry.LOAD;
+        };
     }
 
     public static byte[] write(List<Trip> trips) {
@@ -72,8 +85,12 @@ public record Trip(int city, int faction, long left, long walk, long stay, int a
     }
 
     private void write(FriendlyByteBuf buf) {
+        buf.writeByte(what.ordinal());
         buf.writeVarInt(city);
         buf.writeByte(faction);
+        buf.writeVarInt(about);
+        buf.writeByte(load.good().ordinal());
+        buf.writeVarInt(load.count());
         buf.writeLong(left);
         buf.writeVarLong(walk);
         buf.writeVarLong(stay);
@@ -94,7 +111,9 @@ public record Trip(int city, int faction, long left, long walk, long stay, int a
     }
 
     private static Trip read(FriendlyByteBuf b) {
-        int city = b.readVarInt(), faction = b.readByte();
+        What what = What.values()[Math.floorMod(b.readByte(), What.values().length)];
+        int city = b.readVarInt(), faction = b.readByte(), about = b.readVarInt();
+        Cargo load = new Cargo(Cargo.Good.values()[Math.floorMod(b.readByte(), Cargo.Good.values().length)], b.readVarInt());
         long left = b.readLong(), walk = b.readVarLong(), stay = b.readVarLong();
         int answer = b.readByte();
         boolean back = b.readBoolean();
@@ -104,6 +123,6 @@ public record Trip(int city, int faction, long left, long walk, long stay, int a
         for (int n = Math.min(b.readVarInt(), 512); n > 0; n--) ways.put(b.readVarInt(), Route.read(b));
         List<Long> party = new ArrayList<>();
         for (int n = Math.min(b.readVarInt(), 16); n > 0; n--) party.add(b.readLong());
-        return new Trip(city, faction, left, walk, stay, answer, back, from, to, legs, ways, party);
+        return new Trip(what, city, faction, about, left, walk, stay, answer, back, from, to, legs, ways, load, party);
     }
 }

@@ -207,6 +207,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
     let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;
     println!("Raids per world {:.0} ({:.0} won)", sum(|t| t.raids_sent), sum(|t| t.raids_won));
+    println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     Ok(())
 }
 
