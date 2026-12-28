@@ -1,4 +1,5 @@
 //! Lumps of clay that get up and dig, and lie down again.
+use clay_core::city::wonder::Marvel;
 use clay_core::game::Act;
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -31,6 +32,7 @@ fn world(threads: usize) -> World {
 fn a_village_wakes_one_by_itself() {
     let mut w = world(1);
     w.act(Act::Give { city: 0, pieces: 60 * BLOCK });
+    w.act(Act::Wonder { city: 0, whole: true, kind: Some(Marvel::Lighthouse) }); // for its altar
     let (mut woke, mut slept) = (0, 0);
     while w.now < 200 * DAY {
         w.run_until(w.now + 500);
@@ -72,12 +74,14 @@ fn it_finds_clay_and_costs_none() {
 fn lumps_are_the_same_on_any_number_of_threads() {
     let mut cfg = Config::parse(BALANCE).unwrap();
     cfg.mines.layers = [0, 10, 20];
-    cfg.waking.crystals = 3; // many of them
+    cfg.waking.crystals = 3;
     let run = |threads| {
         let mut w = World::new(cfg.clone(), 78, threads);
         while w.now < 200 * DAY {
             w.run_until(w.now + DAY / 2);
             assert!(balanced(&w), "clay went missing at {}", w.now);
+            // Few have a lighthouse, so some get theirs from us.
+            w.act(Act::Wake { city: (w.now / DAY * 7 % w.cities.len() as u64) as u32 });
         }
         w
     };

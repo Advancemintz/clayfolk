@@ -106,6 +106,10 @@ pub enum News {
     Shaping { city: u32, like: Option<String> },
     /// A great city began or finished its wonder.
     Wonder { city: u32, wonder: crate::city::wonder::Marvel, finished: bool },
+    /// Something was made at the altar of this wonder.
+    Crafted { city: u32, thing: crate::city::wonder::Marvel },
+    /// Raiders took these from the altars.
+    Looted { city: u32, by: u32, things: Vec<crate::city::wonder::Marvel> },
     /// An avatar fell, at home or away.
     AvatarFell { city: u32 },
     /// A golem of this kind was finished.

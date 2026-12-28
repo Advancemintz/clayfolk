@@ -177,6 +177,7 @@ impl City {
                 back.gems = (self.gems + 1) / 2;
                 self.gems -= back.gems;
                 if goal != Goal::Rule {
+                    back.things = self.loot_altar(from);
                     back.pieces = self.hand_over(dep, from);
                 }
                 if goal == Goal::Destroy {
@@ -213,7 +214,7 @@ impl City {
             for (dep, pieces) in raid.more {
                 self.send(Msg::Release { dep, pieces });
             }
-            return self.turn_out(raid.survivors, raid.loot + raid.kit.clay());
+            return self.turn_out(raid.survivors, raid.loot + altar::clay(&raid.things) + raid.kit.clay());
         }
         for _ in 0..raid.survivors {
             self.add_soldier();
@@ -223,6 +224,7 @@ impl City {
         }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
+        self.keep_things(raid.things);
         self.stock += raid.loot;
         self.unpack(&raid.kit);
         self.unsaddle(&map.cfg, raid.kit.mounts.clone());
@@ -248,7 +250,7 @@ impl City {
     /// With `terms`, it can still give in to what the attackers want.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, how: Assault) -> (Force, i64, End) {
         let Assault { attack, way, fooled, mut terms, mix, opening } = how;
-        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
+        let skill = self.trained(cfg, cfg.factions[self.faction].defense) * self.championed(cfg) / 100 * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
         let garrison = self.garrison(cfg);
         // On the march nobody is ready to fight, big or small.

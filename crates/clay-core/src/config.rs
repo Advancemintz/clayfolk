@@ -16,7 +16,7 @@ section!(Config {
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] waking: WakingCfg,
-    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
+    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
     factions: Vec<Faction>,
@@ -603,6 +603,27 @@ impl Default for Wonders {
     }
 }
 
+section!(Altars {
+    clay_blocks: i64, rare: i64, find_days: i64, days: u64, gem_haste: i64,
+    ear_percent: i64, champion_strength: i64, champion_most_percent: i64, young_percent: u64,
+});
+
+impl Default for Altars {
+    fn default() -> Self {
+        Altars {
+            clay_blocks: 4,            // in each thing made at one
+            rare: 4,                   // of the rare thing its wonder was built with
+            find_days: 3,              // to come across one, on average
+            days: 5,                   // to make it
+            gem_haste: 2,              // times as many diamonds turn up as [golems] gem_days says
+            ear_percent: 10,           // more of the people turn out, if they hear raiders early
+            champion_strength: 12,     // soldiers that one with champion's clay is worth
+            champion_most_percent: 25, // better they fight with it at most, in a small city
+            young_percent: 50,         // of the time it takes to raise someone, with a memory tablet
+        }
+    }
+}
+
 impl Wonders {
     /// Pieces of clay in a whole one.
     pub fn cost(&self) -> i64 {
@@ -653,6 +674,7 @@ impl Config {
             (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            (self.altars.clay_blocks > 0 && self.altars.rare >= 0 && self.altars.find_days > 0 && self.altars.days > 0 && self.altars.gem_haste > 0 && self.altars.young_percent > 0 && self.altars.ear_percent >= 0 && self.altars.champion_strength >= 0, "things made at an altar must cost something and take time"),
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),

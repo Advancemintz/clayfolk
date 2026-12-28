@@ -215,6 +215,8 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let kinds: Vec<String> = Marvel::ALL.iter().map(|k| format!("{:.2} {k:?}", all().flat_map(|c| c.wonders()).filter(|w| w.kind == *k).count() as f64 / n)).collect();
     println!("Wonders by kind, per world: {}. {:.2} cities have more than one, and the most is {}", kinds.join(", "),
         all().filter(|c| c.wonders().len() > 1).count() as f64 / n, all().map(|c| c.wonders().len()).max().unwrap_or(0));
+    println!("Made at altars per world: {:.2} ears, champions and tablets, and {:.2} lumps woken",
+        all().map(|c| c.totals.things).sum::<u32>() as f64 / n, all().map(|c| c.totals.woken).sum::<u32>() as f64 / n);
     let mut age: Vec<u64> = all().filter_map(|c| Some((c.great_at? - c.founded_at) / day)).collect();
     println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
     let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;

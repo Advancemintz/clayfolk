@@ -92,6 +92,8 @@ pub enum Act {
     Sink { city: u32, depth: i64 },
     /// For trying things out: a lump of clay gets up.
     Wake { city: u32 },
+    /// For trying things out: they have what is made at that altar.
+    Craft { city: u32, kind: Marvel },
     /// For trying things out: a city starts on a wonder, or has it at once. Without a kind it is up to them.
     Wonder {
         city: u32,
@@ -592,6 +594,13 @@ impl World {
                     let now = self.now;
                     self.cities[c].wind(now);
                     self.arrived += self.cities[c].grant_lump(&self.map.cfg);
+                }
+            }
+            Act::Craft { city, kind } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_thing(&self.map.cfg, kind);
                 }
             }
             Act::Sink { city, depth } => {

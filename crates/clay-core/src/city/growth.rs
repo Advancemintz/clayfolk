@@ -32,6 +32,7 @@ impl City {
         }
         self.avatar_day(cfg);
         self.wonder_day(cfg);
+        self.altar_day(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.
         if self.plan == Plan::Join {
@@ -131,6 +132,7 @@ impl City {
         self.mine = mine::Mine::default();
         self.lull();
         self.lump = waking::Lump::default();
+        self.melt_altar();
         self.quit_posts();
         self.stage = 0;
         self.districts = 0;
@@ -212,7 +214,7 @@ impl City {
         {
             self.stock -= body;
             self.births += 1;
-            self.at(self.now + cfg.work.birth_ticks, Kind::Born);
+            self.at(self.now + self.birth_ticks(cfg), Kind::Born);
         }
     }
 
@@ -340,6 +342,7 @@ impl City {
         self.quit_posts();
         self.release_all();
         self.lull();
+        self.clear_altar(); // what is done comes along
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)

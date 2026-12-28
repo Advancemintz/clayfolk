@@ -2,6 +2,7 @@
 //! climbs down the mine to where no clay person can go, and brings up clay from
 //! there for a few days. It needs no food, and then it goes back to sleep. All
 //! of its own clay is still there afterwards, so what it costs is crystals.
+//! It is made at the altar of a lighthouse.
 //! Cities old enough to have iron have mostly dug up the clay around them.
 use super::*;
 
@@ -26,14 +27,14 @@ impl City {
 
     /// Miners go for these once there is iron for the next tool.
     pub(super) fn wants_crystals(&self, cfg: &Config) -> bool {
-        self.mine.pick == mine::ORES && self.lump.clay == 0 && self.lump.crystals < cfg.waking.crystals
+        self.mine.pick == mine::ORES && self.blessed(cfg, wonder::Marvel::Lighthouse) && self.lump.clay == 0 && self.lump.crystals < cfg.waking.crystals
     }
 
     pub(super) fn go_waking(&mut self, cfg: &Config, i: usize) -> bool {
         let (c, l) = (&cfg.waking, &self.lump);
         let clay = c.clay_blocks * crate::BLOCK;
         // Out of the reserve if need be, as it comes back.
-        if c.crystals == 0 || l.clay > 0 || l.crystals < c.crystals || self.stock < c.stock_blocks * crate::BLOCK {
+        if c.crystals == 0 || !self.blessed(cfg, wonder::Marvel::Lighthouse) || l.clay > 0 || l.crystals < c.crystals || self.stock < c.stock_blocks * crate::BLOCK {
             return false;
         }
         self.lump.crystals -= c.crystals;

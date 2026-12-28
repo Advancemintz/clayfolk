@@ -1,5 +1,6 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
+pub mod altar;
 pub mod animals;
 pub mod arms;
 pub mod boxed;
@@ -175,6 +176,9 @@ pub struct RaidBack {
     more: Vec<(u32, i64)>,
     #[serde(default)]
     kit: Kit,
+    /// Off the altars there.
+    #[serde(default)]
+    things: [i64; 4],
 }
 
 #[derive(Serialize, Deserialize)]
@@ -417,6 +421,9 @@ pub struct Totals {
     /// Lumps of clay that got up.
     #[serde(default)]
     pub woken: u32,
+    /// Things made at its altars, without the lumps.
+    #[serde(default)]
+    pub things: u32,
     /// Pieces of clay in the ones that broke.
     #[serde(default)]
     pub worn: i64,
@@ -569,6 +576,8 @@ pub struct City {
     #[serde(default)]
     lump: waking::Lump,
     #[serde(default)]
+    altar: altar::Altar,
+    #[serde(default)]
     posts: Posts,
     #[serde(default)]
     supplies: Supplies,
@@ -591,7 +600,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), posts: Posts::default(),
             supplies: Supplies::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -869,7 +878,7 @@ impl City {
         l.stock += self.stock + self.campaign.as_ref().map_or(0, |c| c.kit.clay());
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
-        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay();
+        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay() + self.altar_clay();
         l.golems += self.golem_clay() + self.lump.clay;
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
@@ -885,7 +894,7 @@ impl City {
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
-                Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
+                Kind::RaidBack(r) => altar::clay(&r.things) + r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
                 k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k),
             };
         }
@@ -921,6 +930,7 @@ impl City {
         self.feed_tools(add);
         self.feed_mine(add);
         self.feed_lump(add);
+        self.feed_altar(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);

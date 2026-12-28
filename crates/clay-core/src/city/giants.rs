@@ -56,6 +56,8 @@ pub struct CityView<'a> {
     gear: &'a super::gear::Store,
     mine: &'a super::mine::Mine,
     lump: &'a super::waking::Lump,
+    /// What lies on the altars, and what they have from them.
+    altar: &'a super::altar::Altar,
     overlord: Option<u32>,
     /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
     campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
@@ -98,6 +100,7 @@ impl City {
             gear: self.gear(),
             mine: self.mine(),
             lump: self.lump(),
+            altar: self.altar(),
             overlord: self.overlord,
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
             kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),

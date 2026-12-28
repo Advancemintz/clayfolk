@@ -284,10 +284,10 @@ impl City {
         }
     }
 
-    /// What it keeps, or still looks for, to build its wonder.
+    /// What it keeps, or still looks for, to build its wonder or for an altar.
     fn for_wonder(&self, cfg: &Config, ware: Ware) -> i64 {
         let needs = self.dream.is_some_and(|k| ware.rare() == Some(k.needs()));
-        if needs { cfg.wonders.rare } else { 0 }
+        if needs { cfg.wonders.rare } else { ware.rare().map_or(0, |g| self.for_altar(cfg, g)) }
     }
 
     /// What there is more of around here: one kind of wall, and one rare thing.

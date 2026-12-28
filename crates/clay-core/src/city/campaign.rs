@@ -104,7 +104,7 @@ impl City {
     }
     /// How well its raiders fight, armed or not.
     pub(super) fn attack(&self, cfg: &Config, arms: i64, party: i64) -> i64 {
-        let skill = self.trained(cfg, cfg.factions[self.faction].attack);
+        let skill = self.trained(cfg, cfg.factions[self.faction].attack) * self.led_by_champion(cfg, party) / 100;
         let armed = (arms * 100 / (party * cfg.campaigns.arms_pieces).max(1)).min(100);
         skill * (100 + cfg.campaigns.arms_percent * armed / 100) / 100
     }
@@ -121,10 +121,10 @@ impl City {
     }
     fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
-        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100
+        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100 * self.championed(cfg) / 100
     }
     pub(super) fn defenders(&self, cfg: &Config) -> i64 {
-        (self.pop * self.rallied(cfg) + 99) / 100
+        (self.pop * (self.rallied(cfg) + self.heard_early(cfg)).min(100) + 99) / 100
     }
 
     /// Clay that winning here would be worth.
