@@ -49,14 +49,10 @@ public final class StreetClientTest extends Play {
             game.runOnClient(mc -> ClientFolk.crowd = 120);
             for (int[] time : new int[][] {{1200, 1}, {6000, 2}, {11_700, 3}, {12_350, 4}}) {
                 String name = List.of("morning", "noon", "evening", "dusk").get(time[1] - 1);
-                world.getServer().runOnServer(s -> {
-                    long now = Clayfolk.cities().clock();
-                    Clayfolk.cities().skipTo(now - Math.floorMod(now, 24_000) + (Math.floorMod(now, 24_000) > time[0] ? 24_000 : 0) + time[0]);
-                });
-                run("time set " + time[0]);
                 tp(c.getX() + 0.5, c.getY() + 9, c.getZ() + 13, 180, 42);
-                game.waitTicks(40);
                 world.getConnection().waitForChunksRender();
+                hour(time[0]);
+                game.waitTicks(40);
                 picture("streets-" + name);
                 tp(eye.getX() + 0.5, eye.getY() + 0.9, eye.getZ() + 0.5, yaw, 28);
                 game.waitTicks(20);
@@ -68,6 +64,19 @@ public final class StreetClientTest extends Play {
             crowd(c);
         }
         Clayfolk.LOG.info("Street client test passed");
+    }
+
+    /** Their clock follows the world's, but it can be some minutes ahead. */
+    private void hour(int time) {
+        run("time add " + Math.floorMod(time - clock(), 24_000L));
+        game.waitTicks(30);
+        check(clock() >= time && clock() < time + 200, "it is " + clock() + " for them and not " + time);
+        // Not while they hide from someone.
+        waitFor(3000, () -> game.computeOnClient(mc -> ClientFolk.known().entrySet().stream().noneMatch(e -> e.getKey().scene().hiddenUntil() > mc.level.getGameTime() + e.getValue())), "they came out again");
+    }
+
+    private long clock() {
+        return game.computeOnClient(mc -> Math.floorMod(mc.level.getGameTime() + ClientFolk.known().values().iterator().next(), 24_000L));
     }
 
     /** Every picture is where the server says. */
@@ -93,11 +102,7 @@ public final class StreetClientTest extends Play {
 
     /** The orders of a few people, given to 400, on this client only. */
     private void crowd(BlockPos c) {
-        world.getServer().runOnServer(s -> {
-            long now = Clayfolk.cities().clock();
-            Clayfolk.cities().skipTo(now - Math.floorMod(now, 24_000) + 24_000 + 4000);
-        });
-        run("time set 4000");
+        hour(4000);
         tp(c.getX() + 0.5, c.getY() + 9, c.getZ() + 13, 180, 42);
         game.waitTicks(60);
         double none = frame();
