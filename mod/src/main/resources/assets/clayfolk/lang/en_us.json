@@ -257,5 +257,7 @@
 	"message.clayfolk.struck": "%s has struck %s in its mine",
 	"ore.clayfolk.flint": "flint",
 	"ore.clayfolk.copper": "copper",
-	"ore.clayfolk.iron": "iron"
+	"ore.clayfolk.iron": "iron",
+	"message.clayfolk.woke": "In %s a lump of clay has opened its eyes",
+	"message.clayfolk.slept": "The waking clay of %s has gone back to sleep"
 }

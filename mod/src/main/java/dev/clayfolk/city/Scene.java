@@ -17,6 +17,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                     Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets, Vec3 mine) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
+    /** In {@code routes}, the way to the mouth of the mine. */
+    static final int MINE = 1 << 21;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
@@ -273,25 +275,26 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         if (mine == null) return new Pose(cx + hx, cy, cz + hz, Act.IDLE, Carry.PICK);
         long all = Math.max(1, s.until() - s.since());
         Vec3 home = new Vec3(cx + hx, cy, cz + hz);
-        double walk = Math.min(0.2, home.distanceTo(mine) * TICKS_PER_BLOCK / all);
+        Route way = routes.get(MINE);
+        double walk = Math.min(0.2, (way == null ? home.distanceTo(mine) : way.length() + 1) * TICKS_PER_BLOCK / all);
         if (t > walk && t < 1 - walk) return new Pose(mine.x, mine.y, mine.z, Act.HIDDEN, Carry.NONE);
         double f = Math.min(1, (t < 0.5 ? t : 1 - t) / walk);
-        Vec3 at = around.way(home.x, home.z, mine.x, mine.z, false).at(f);
-        return new Pose(at.x, Mth.lerp(f, cy, mine.y), at.z, Act.WALK, t < 0.5 ? Carry.PICK : Carry.ORE);
+        Vec3 at = Mine.along(way, new Vec3(cx, cy, cz), mine, f).add(hx * (1 - f), 0, hz * (1 - f));
+        return new Pose(at.x, at.y, at.z, Act.WALK, t < 0.5 ? Carry.PICK : Carry.ORE);
     }
 
     /** At the anvil next to it, first with the ore and then with what it turns into. */
     private Pose smithing(Soldier s, double t, double cx, double cy, double cz, double hx, double hz) {
         Tool making = Fine.SMITH - 1 - s.target() < Tool.values().length && s.target() < Fine.SMITH ? Tool.values()[Fine.SMITH - 1 - s.target()] : null;
-        Carry carry = t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
+        Carry carry = s.target() == Fine.FIRE ? t < 0.4 ? Carry.CLAY : Carry.ORE : t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
             case SHOVEL -> Carry.SHOVEL;
             case POT -> Carry.POT;
             case TROWEL -> Carry.TROWEL;
         };
         if (mine == null) return new Pose(cx + hx, cy, cz + hz, Act.BUILD, carry);
         double f = Math.min(1, Math.min(t, 1 - t) / 0.12);
-        Vec3 at = around.way(cx + hx, cz + hz, mine.x + Mine.ANVIL, mine.z + 0.35, false).at(f);
-        return new Pose(at.x, Mth.lerp(f, cy, mine.y), at.z, f >= 1 ? Act.BUILD : Act.WALK, carry);
+        Vec3 at = Mine.along(routes.get(MINE), new Vec3(cx, cy, cz), mine, f).add(hx * (1 - f) + Mine.ANVIL * f, 0, hz * (1 - f) + 0.35 * f);
+        return new Pose(at.x, at.y, at.z, f >= 1 ? Act.BUILD : Act.WALK, carry);
     }
 
     private Pose rest(Soldier s, Home home, long now, double cx, double cy, double cz, double hx, double hz) {

@@ -79,6 +79,8 @@ pub enum Act {
     },
     /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
     Sink { city: u32, depth: i64 },
+    /// For trying things out: a lump of clay gets up.
+    Wake { city: u32 },
     /// For trying things out: a city starts on its wonder, or has it at once.
     Wonder { city: u32, whole: bool },
     /// Somebody broke this much clay out of the wonder and it is gone.
@@ -513,6 +515,13 @@ impl World {
                 if let Some(c) = self.living(city) {
                     self.cities[c].hand_back(gear, player);
                     self.deliver(); // they are standing there waiting
+                }
+            }
+            Act::Wake { city } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_lump(&self.map.cfg);
                 }
             }
             Act::Sink { city, depth } => {

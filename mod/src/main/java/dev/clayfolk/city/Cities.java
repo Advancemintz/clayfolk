@@ -99,6 +99,7 @@ public final class Cities {
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
     private final Mine mines = new Mine();
+    private final Waker wakers = new Waker();
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
     private final Wonders wonders = new Wonders(this);
@@ -154,6 +155,7 @@ public final class Cities {
         wonders.forget();
         rack.clear();
         mines.clear();
+        wakers.clear();
         loans.clear();
         brigade.clear();
         highest.clear();
@@ -338,6 +340,7 @@ public final class Cities {
                 if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
                 wonders.show(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
@@ -732,8 +735,10 @@ public final class Cities {
         }
         CoreView.March m = c.march();
         Around around = walls.around(level, longWalls(), s);
+        Map<Integer, Route> routes = new HashMap<>(s.routes);
+        if (mines.way(s.city) != null) routes.put(Scene.MINE, mines.way(s.city));
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
-        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, routes,
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city));
     }
 
@@ -764,6 +769,7 @@ public final class Cities {
         if (kind.equals("fell") || kind.equals("moved")) {
             rack.forget(id);
             mines.forget(id);
+            wakers.forget(id);
         }
         remember(kind, n);
         if (kind.equals("shut_in")) {
@@ -802,6 +808,7 @@ public final class Cities {
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
+            case "woke", "slept" -> near(s, 96, Component.translatable("message.clayfolk." + kind, s.name()));
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
@@ -1702,6 +1709,24 @@ public final class Cities {
         if (at == null) return false;
         cityAct("sink", siteAt(at).city, "depth", 300);
         return true;
+    }
+
+    /** For trying things out: the nearest camp has a lump of clay that gets up. */
+    public boolean wake(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        cityAct("wake", siteAt(at).city);
+        return true;
+    }
+
+    /** Where the lump of a city is, for tests. */
+    Vec3 lump(int city) {
+        return wakers.at(city);
+    }
+
+    /** The way there from the fire, for tests. */
+    Route mineWay(int city) {
+        return mines.way(city);
     }
 
     /** Where the mouth of a city's mine is, for tests. */

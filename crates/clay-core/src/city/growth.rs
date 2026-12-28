@@ -52,6 +52,7 @@ impl City {
         self.trade_day(cfg);
         self.post_day(cfg);
         self.posts_day(map);
+        self.lump_day(&map.cfg);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.
@@ -125,6 +126,8 @@ impl City {
         self.post = Post::default();
         self.gear = gear::Store::default();
         self.mine = mine::Mine::default();
+        self.lull();
+        self.lump = waking::Lump::default();
         self.quit_posts();
         self.stage = 0;
         self.districts = 0;
@@ -331,6 +334,7 @@ impl City {
         self.call_off_war();
         self.quit_posts();
         self.release_all();
+        self.lull();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
