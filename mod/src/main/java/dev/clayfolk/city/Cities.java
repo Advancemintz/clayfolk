@@ -849,7 +849,7 @@ public final class Cities {
 
     /** Someone who fights for show, on this spot. */
     dev.clayfolk.folk.SoldierMob fighter(Vec3 at, Site s, int ticks) {
-        return director.fighter(at, s.faction, 0, 12, s.city, ticks);
+        return director.fighter(at, s.faction, dev.clayfolk.folk.SoldierMob.Role.WARRIOR, 12, s.city, ticks);
     }
 
     /** What a city is called, whether or not it has a place in the world. */

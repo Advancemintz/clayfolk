@@ -85,7 +85,7 @@ They also wall in their cities, at their own size. A better stage brings a bette
 - **You count as strength.** Stand with a city that trusts you while an army waits, and the army steps back and may leave.
 - A city that trusts you tells you its war plans at the fire.
 
-If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders try one of four ways in, a little over half the time the gate:
+If you are near a raid on a walled city, you see it happen at the wall. Around a great city, that is the outer wall. Raiders without anything made for it try one of the first four ways in, a little over half the time the gate:
 
 | Way | What happens |
 |---|---|
@@ -93,6 +93,24 @@ If you are near a raid on a walled city, you see it happen at the wall. Around a
 | Wall | They break a hole a little way along from it |
 | Wooden horse | They leave a horse outside. If the city falls for it, it is rolled in and raiders jump out |
 | False friends | They come with flowers, or during a truce, and are let in |
+| Ladder | They climb over the wall, which stays whole. Defenders may push the ladder off |
+| Catapult | It throws stones until there is a hole |
+| Fusers | Clay people with creeper masks run at the wall and blow up |
+
+![Raiders climbing a wall](docs/images/ladder.png)
+
+**What armies bring.** Every faction has its own mix of soldiers, and a city takes more of whatever beats what it saw the other side use. Camps have only swords, settlements have bows too, and villages have everything.
+
+| Soldier | Beats |
+|---|---|
+| Swords | Shields |
+| Shields | Bows. They also stop most arrows and blasts |
+| Bows | Pikes, and fusers on their way |
+| Pikes | Giants |
+
+- Towns make a ladder and cities a catapult, but only against a good wall. You can see it standing near their fire before they leave.
+- Towers on stone walls have ballistae, which can shoot an engine to pieces. An army that loses leaves its engine behind, and the city keeps the clay.
+- Fusers take 4 clay balls and 1 gunpowder each. Mud loves them, Porcelain refuses them, and Brick's walls feel only half the blast. They never harm normal blocks. One going off beside you costs about a heart. Arrows, water, rain and cats stop them.
 
 A trick that works makes the wall useless, but leaves it standing. It works about half the time, more often for a city they had a truce with. After any trick the city trusts no gifts or visitors for 30 days, and it does not make a truce with false friends for 40.
 
@@ -201,7 +219,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk` | Shows the camps near you and how much game time the mod uses |
 | `/clayfolk goto` | Takes you to the nearest camp |
 | `/clayfolk skip <days>` | Lets days pass for the clay people only |
-| `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse) or `guests` to choose how they get in |
+| `/clayfolk raid` | Sends raiders to the nearest camp. Add `gate`, `wall`, `gift` (the horse), `guests`, `ladder`, `catapult` or `fuse` to choose how they get in |
 | `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |

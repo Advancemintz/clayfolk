@@ -15,7 +15,7 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns,
     factions: Vec<Faction>,
@@ -182,6 +182,39 @@ impl Default for Boxed {
             outnumbered_percent: 10,
             // and less if the two cities have fought lately. With a truce they always join.
             grudge_percent: 20,
+        }
+    }
+}
+
+// What armies carry. This section may be left out of the file too.
+section!(Arms {
+    usual: [[i64; 4]; 4], adapt_percent: i64, edge_percent: i64, pike_percent: i64,
+    fusers: [i64; 4], most_fusers: i64, fusers_a_day: i64, stop_percent: i64, wet_percent: i64,
+    blast_percent: i64, blast_soldiers: i64, blast_walls: [i64; 4],
+    engine_guard: i64, use_percent: i64, ladder_percent: i64, catapult_percent: i64, ballista_percent: i64,
+});
+
+impl Default for Arms {
+    fn default() -> Self {
+        Arms {
+            // Swords, bows, shields and pikes, for each faction in turn.
+            usual: [[30, 20, 40, 10], [35, 40, 15, 10], [50, 15, 10, 25], [25, 40, 25, 10]],
+            adapt_percent: 40,     // take up whatever beats the other side
+            edge_percent: 40,      // better, if everyone met the kind they beat
+            pike_percent: 50,      // better against giants, if everyone had a pike
+            fusers: [5, 5, 15, 0], // for every 100 who go to war
+            most_fusers: 8,
+            fusers_a_day: 2,
+            stop_percent: 20,      // of fusers never get there, and one more for each percent of bows
+            wet_percent: 50,       // more of them in the rain
+            blast_percent: 20,     // of the wall's help, gone with each fuser
+            blast_soldiers: 2,     // lost to each, where there is no wall
+            blast_walls: [50, 100, 100, 100], // how much of a blast each faction's walls feel
+            engine_guard: 12,      // percent that a wall helps, before it is worth an engine
+            use_percent: 80,       // of those who have one plan on using it
+            ladder_percent: 60,    // of the wall's help left with a ladder
+            catapult_percent: 45,  // and with a catapult
+            ballista_percent: 15,  // chance to shoot an engine down from a stone wall, twice that from a great one
         }
     }
 }

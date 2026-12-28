@@ -53,6 +53,10 @@ pub struct CityView<'a> {
     overlord: Option<u32>,
     /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
     campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
+    /// What it has made for that: how many carry each kind of weapon in percent, fusers, and an engine.
+    kit: Option<(super::arms::Mix, i64, Option<super::arms::Engine>)>,
+    /// The same weapons for those at home.
+    garrison: super::arms::Mix,
     /// An army at the gates: whose, what for, until when it waits, how many came, how strong they are and how strong the city is.
     demand: Option<(u32, super::campaign::Goal, u64, i64, i64, i64)>,
     status: super::status::Status,
@@ -85,6 +89,8 @@ impl City {
             gear: self.gear(),
             overlord: self.overlord,
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
+            kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),
+            garrison: self.garrison(&map.cfg),
             demand: self.demand().map(|d| (d.from, d.goal, d.until, d.party, d.might, self.might_home(&map.cfg))),
             status: self.status(&map.cfg),
             relations: &self.relations,

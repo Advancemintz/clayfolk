@@ -28,7 +28,8 @@ Version 0.8.2 on Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in 
 | Travellers do not walk through walls | **Pass** | Auto: 360 scouts and 360 moving camps of each of two sides, followed step by step past two walled cities and a long wall. Camps go round the end of a rival's wall |
 | People shut in behind a rival's wall join it or die | **Pass** | Auto: `boxed.rs` for the rules and that no clay is lost, `ShutClientTest` for real workers shut in at their pit, let out, and shut in again |
 | Gates open for the right people | **Pass** | Auto: they open for the city's own people and for guests it has let in, stay shut for rivals, and shut again. Walls from older saves get gates too |
-| Raids happen at the wall | **Pass** | Auto: all four ways in, won and lost, played until the right side is left and the horse is gone. Pictures of each were looked at |
+| Raids happen at the wall | **Pass** | Auto: every way in, won and lost, played until the right side is left and the horse or engine is gone. Ladders, catapults and fusers are new in 0.14.0. Pictures of each were looked at |
+| Weapons matter | **Pass** | Auto, new in 0.14.0: an army carrying only what beats the other side won 87% of even fights, and none the other way round. Real armies are mixed, so they differ less. Fusers broke no block |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
 | Saving and reopening keeps everything | **Pass** | Auto: core saves carry on exactly the same; the city, its patrol and opinions survive reopening the world |
 | Leaving mid-fight loses or copies nobody | **Pass** | Auto: 9 fighters out, player leaves, area unloads, player returns. Same number of people before and after |

@@ -1,5 +1,6 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
+pub mod arms;
 pub mod boxed;
 pub mod campaign;
 mod giants;
@@ -18,7 +19,8 @@ pub mod walls;
 mod war;
 pub mod wonder;
 
-use campaign::{Campaign, Demand, Goal, Kit, Reason, Report};
+use arms::{Foe, Kit, Opening, edge, reach};
+use campaign::{Campaign, Demand, Goal, Reason, Report};
 pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
@@ -316,6 +318,15 @@ pub struct Totals {
     /// Wars prepared, and how many of them were given up before they began.
     #[serde(default)]
     pub campaigns: u32,
+    /// Battles here that began with a ladder, a catapult or fusers, and engines shot down.
+    #[serde(default)]
+    pub ladders: u32,
+    #[serde(default)]
+    pub catapults: u32,
+    #[serde(default)]
+    pub wrecked: u32,
+    #[serde(default)]
+    pub fusers: u32,
     #[serde(default)]
     pub called_off: u32,
     /// Armies that left again without a fight.
@@ -458,6 +469,9 @@ pub struct City {
     /// Someone who stands by it: worth how many soldiers, and until when.
     #[serde(default)]
     backed: Option<(i64, u64)>,
+    /// What the last army here was like.
+    #[serde(default)]
+    faced: Option<Foe>,
     #[serde(default)]
     plan: Plan,
     /// Days in a row that things have looked hopeless.
@@ -508,7 +522,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
-            goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None,
+            goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), tools: Tools::default(), gear: gear::Store::default(),
             relations: Vec::new(), news: Vec::new(),
         };
