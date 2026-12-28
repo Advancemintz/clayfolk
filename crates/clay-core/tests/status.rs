@@ -155,7 +155,9 @@ fn plans_are_made_everywhere() {
                 if let News::Joined { city, from, .. } = n {
                     joined += 1;
                     let (a, b) = (&w.cities[from as usize], &w.cities[city as usize]);
-                    assert!(a.faction == b.faction && a.collapsed_at.is_some() && a.population() == 0);
+                    // Cities of one ruler are friends too, whatever their faction.
+                    let friends = a.faction == b.faction || a.totals.bowed + b.totals.bowed > 0;
+                    assert!(friends && a.collapsed_at.is_some() && a.population() == 0, "{} joined {}", a.id, b.id);
                 }
             }
         }

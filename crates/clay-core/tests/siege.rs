@@ -58,7 +58,7 @@ fn percent(n: usize, of: usize) -> usize {
 fn tricks_beat_a_wall_when_they_work() {
     for way in [Way::Gift, Way::Guests] {
         let (mut fooled, mut seen) = (Vec::new(), Vec::new());
-        for seed in 0..100 {
+        for seed in 0..300 {
             let mut w = rivals(seed, true);
             let whole = w.cities[1].wall().pieces;
             let Some((_, f, won)) = raid(&mut w, Some(way)) else { continue };

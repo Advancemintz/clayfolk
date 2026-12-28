@@ -101,7 +101,7 @@ impl Default for Campaigns {
             fear_percent: 120,        // stronger than this, some give in
             waver_percent: 75,        // of the defenders left, when they think again
             gift_percent: 25,         // of the store, from those who give in
-            sack_pieces: 64,          // that each soldier carries off from a city torn down
+            sack_pieces: 128,          // that each soldier carries off from a city torn down
             giant_units: 80,          // soldiers a player is worth, standing by a city
             tribute_days: 5,
             tribute_percent: 50,      // of what those who answer to another can spare
