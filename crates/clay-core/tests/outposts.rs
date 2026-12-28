@@ -187,6 +187,7 @@ fn rivals_go_for_outposts_by_themselves() {
 fn anyone_can_be_killed_on_the_way() {
     let mut w = two(false, |c| {
         c.posts.crew = [3; 5];
+        c.supply.most = [0; 5];
         c.factions.iter_mut().for_each(|f| (f.attack, f.defense) = (1_000_000, 1));
     });
     w.act(Act::Outpost { city: 0, ware: Ware::Clay });
@@ -256,11 +257,14 @@ fn saves_carry_on_the_same_and_old_ones_still_load() {
     let mut w = two(true, |c| {
         c.outposts.distance = 30;
         c.posts.crew = [1; 5];
+        c.supply.most = [0; 5];
+        c.supply.aid_reach = 0;
     });
     w.run_until(12 * DAY + 13_000);
     let mut old: Value = serde_json::from_slice(&w.save().unwrap()).unwrap();
     for c in old["cities"].as_array_mut().unwrap() {
         c.as_object_mut().unwrap().remove("posts");
+        c.as_object_mut().unwrap().remove("supplies");
         c["totals"].as_object_mut().unwrap().remove("posts_lost");
         // Nobody had that job either.
         for j in c["soldiers"]["job"].as_array_mut().unwrap() {

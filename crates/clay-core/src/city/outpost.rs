@@ -26,6 +26,15 @@ pub struct Outpost {
     pub clay: i64,
     /// Stone or wood waiting to be carried home. Clay waits at the pit.
     pub store: i64,
+    /// Clay to eat, brought by caravan.
+    #[serde(default)]
+    pub larder: i64,
+    /// Days that the good tools will last.
+    #[serde(default)]
+    pub tools: i64,
+    /// No caravan goes there again before this.
+    #[serde(default)]
+    pub(super) next_train: u64,
     /// Somebody lives there, or has.
     pub opened: Option<u64>,
     /// Nobody goes for it before then.
@@ -33,6 +42,9 @@ pub struct Outpost {
     /// Given up. It is forgotten once the last of them are home.
     pub closed: bool,
 }
+
+/// One of them only walks home alone with stone or wood once this many loads wait.
+const PORTER_WAITS: i64 = 6;
 
 /// Raiders on their way to an outpost, or home.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -102,7 +114,7 @@ impl Outpost {
         self.opened.is_some() && !self.closed
     }
 
-    fn walk(&self, cfg: &Config) -> u64 {
+    pub(super) fn walk(&self, cfg: &Config) -> u64 {
         (self.dist * cfg.work.ticks_per_block).max(1) as u64
     }
 }
@@ -112,7 +124,7 @@ impl City {
         &self.posts
     }
 
-    fn outpost(&mut self, id: u32) -> Option<&mut Outpost> {
+    pub(super) fn outpost(&mut self, id: u32) -> Option<&mut Outpost> {
         self.posts.list.iter_mut().find(|p| p.id == id)
     }
 
@@ -128,7 +140,7 @@ impl City {
     fn new_post(&mut self, ware: Ware, dep: Option<u32>, pos: Pos, clay: i64) -> u32 {
         let id = self.posts.next;
         self.posts.next += 1;
-        self.posts.list.push(Outpost { id, ware, dep, pos, dist: distance(self.pos, pos), clay, store: 0, opened: None, safe_until: 0, closed: false });
+        self.posts.list.push(Outpost { id, ware, dep, pos, dist: distance(self.pos, pos), clay, store: 0, larder: 0, tools: 0, next_train: 0, opened: None, safe_until: 0, closed: false });
         id
     }
 
@@ -178,6 +190,7 @@ impl City {
                 self.new_post(Ware::Clay, Some(dep), map.deposits[dep as usize].pos, clay);
             }
         }
+        self.posts.list.iter_mut().for_each(|p| p.tools = (p.tools - 1).max(0));
         self.leave_posts(cfg);
         self.consider_quarry(map);
         for k in 0..self.posts.list.len() {
@@ -250,7 +263,8 @@ impl City {
             self.day_done(cfg, i, &p);
             // When there is enough of it, one of them takes it home.
             let store = self.outpost(id).map_or(0, |p| p.store);
-            if store >= cfg.posts.carry_pieces {
+            // A caravan comes for it, unless there is far too much.
+            if store >= cfg.posts.carry_pieces * PORTER_WAITS {
                 self.outpost(id).unwrap().store -= cfg.posts.carry_pieces;
                 return self.walk_back(i, &p, cfg.posts.carry_pieces, p.walk(cfg));
             }
@@ -258,11 +272,45 @@ impl City {
         self.settle_in(cfg, i, id);
     }
 
+    /// No rival's wall is in the way.
+    pub(super) fn reachable(&self, p: &Outpost) -> bool {
+        p.dep.is_none_or(|d| self.holdings.iter().any(|h| h.active && h.dep == d && h.shut.is_none()))
+    }
+
+    /// How many more there are than usually live there.
+    pub(super) fn guards_at(&self, cfg: &Config, id: u32) -> usize {
+        self.crew(id, false).len().saturating_sub(cfg.posts.crew[self.stage] as usize)
+    }
+
+    /// Came with a caravan, and stays.
+    pub(super) fn stay_at(&mut self, cfg: &Config, i: usize, id: u32) {
+        self.soldiers.generation[i] = self.soldiers.generation[i].wrapping_add(1);
+        self.set_job(i, Job::Post);
+        self.soldiers.target[i] = id;
+        self.settle_in(cfg, i, id);
+    }
+
+    /// What is left at a pit for the next caravan, as people alone carry so little.
+    pub(super) fn for_train(&self, cfg: &Config, h: &Holding) -> i64 {
+        let kept = h.ground > 0 && h.dist > cfg.outposts.distance && self.posts.list.iter().any(|p| p.open() && p.dep == Some(h.dep));
+        if kept { cfg.supply.kept_loads * cfg.supply.party_most * cfg.supply.carry_pieces } else { 0 }
+    }
+
     fn day_done(&mut self, cfg: &Config, i: usize, p: &Outpost) {
         let morning = self.now / cfg.world.day_ticks * cfg.world.day_ticks;
         let worked = self.now.saturating_sub(self.soldiers.since[i].max(morning)).min(cfg.world.work_ticks) as i64;
         let slow = if self.hungry_days > 0 { cfg.work.hungry_slow_percent } else { 100 };
-        let done = cfg.posts.dig_pieces * worked / cfg.world.work_ticks as i64 * 100 / slow;
+        let mut done = cfg.posts.dig_pieces * worked / cfg.world.work_ticks as i64 * 100 / slow;
+        if let Some(p) = self.outpost(p.id) {
+            // What they eat there was paid for when it was sent.
+            let meal = (BALL / cfg.clay.upkeep_days).min(p.larder);
+            p.larder -= meal;
+            if p.tools > 0 {
+                done = done * cfg.supply.tool_percent / 100;
+            }
+            self.totals.upkeep += meal;
+            self.upkeep_due -= meal * cfg.clay.upkeep_days;
+        }
         match p.dep {
             Some(dep) => {
                 if let Some(h) = self.holdings.iter_mut().find(|h| h.active && h.dep == dep) {
@@ -282,7 +330,7 @@ impl City {
         self.wake(i, self.now + walk);
     }
 
-    fn bring_home(&mut self, cfg: &Config, l: Load) {
+    pub(super) fn bring_home(&mut self, cfg: &Config, l: Load) {
         if l.n == 0 {
             return;
         }
@@ -313,8 +361,9 @@ impl City {
         p.closed = true;
         let clay = std::mem::take(&mut p.clay);
         let store = std::mem::take(&mut p.store).min(cfg.posts.carry_pieces);
+        let food = std::mem::take(&mut p.larder);
         self.outposts -= clay;
-        self.stock += clay;
+        self.stock += clay + food;
         self.send_home(cfg, id);
         // One of them takes what is left.
         if store > 0 && let Some(&i) = self.crew(id, false).iter().find(|&&i| self.soldiers.load[i] == -1) {
@@ -336,6 +385,8 @@ impl City {
         if let Some(f) = self.posts.foray.take() {
             self.keep(f.trip.load);
         }
+        self.quit_supplies();
+        self.stock += self.posts.list.iter().map(|p| p.larder).sum::<i64>();
         self.posts.list.clear();
     }
 
@@ -486,10 +537,11 @@ impl City {
 
     /// The huts come down, and whoever is left runs home. Returns what the raiders take.
     fn plunder(&mut self, cfg: &Config, p: &Outpost, most: i64) -> i64 {
-        let hut = p.clay;
-        self.outposts -= hut;
+        self.outposts -= p.clay;
+        let hut = p.clay + p.larder;
         let old = self.outpost(p.id).unwrap();
-        (old.closed, old.clay) = (true, 0);
+        (old.closed, old.clay, old.larder) = (true, 0, 0);
+        self.supplies.alarm_until = self.now + cfg.supply.alarm_days * cfg.world.day_ticks;
         self.send_home(cfg, p.id);
         let Some(dep) = p.dep else {
             self.totals.ruins += hut;
@@ -537,6 +589,7 @@ impl City {
     pub(super) fn drop_loot(&mut self, i: u32) -> Option<i64> {
         match self.soldiers.job[i as usize] {
             Job::Post => Some(0), // only ever stone and wood
+            Job::Supply => Some(self.drop_supplies(i)),
             Job::Foray => {
                 let mut f = self.posts.foray.take()?;
                 let n = self.still(&f.trip, Job::Foray).len() as i64;
@@ -624,7 +677,7 @@ impl City {
     pub(super) fn feed_posts(&self, add: &mut impl FnMut(i64)) {
         add(self.posts.foray_after as i64);
         for p in &self.posts.list {
-            for v in [p.id as i64, p.ware as i64, p.pos.0, p.pos.1, p.clay, p.store, p.closed as i64] {
+            for v in [p.id as i64, p.ware as i64, p.pos.0, p.pos.1, p.clay, p.store, p.larder, p.tools, p.closed as i64] {
                 add(v);
             }
         }
