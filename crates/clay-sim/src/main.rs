@@ -218,6 +218,8 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Raids per world {:.0} ({:.0} won)", sum(|t| t.raids_sent), sum(|t| t.raids_won));
     println!("Wars per world: {:.0} prepared, {:.0} called off, {:.0} armies left without a fight, {:.0} cities gave in, {:.0} came to answer to another, {:.1} destroyed",
         sum(|t| t.campaigns), sum(|t| t.called_off), sum(|t| t.faced_down), sum(|t| t.yielded), sum(|t| t.bowed), sum(|t| t.destroyed));
+    println!("Sieges per world: {:.1} with ladders, {:.1} with a catapult, {:.1} engines shot down, {:.0} fusers",
+        sum(|t| t.ladders), sum(|t| t.catapults), sum(|t| t.wrecked), sum(|t| t.fusers));
     let ruled = all().filter(|c| c.overlord.is_some()).count();
     let mut most: Vec<u64> = worlds.iter().map(|w| w.2.cities.iter().map(|c| w.2.vassals(c.id).count()).max().unwrap_or(0) as u64).collect();
     println!("Answering to another at the end: {:.1} cities per world. The biggest ruler has {} (median)", ruled as f64 / n, median(&mut most));

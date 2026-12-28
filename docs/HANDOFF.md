@@ -403,6 +403,16 @@ The rules are in `city/campaign.rs`, the fighting in `city/war.rs`, the numbers 
 - **Rule** is one field, `overlord`. `liege()` is who a city answers to, and `friends_with` covers everyone under the same ruler.
 - Clay in weapons is part of the ledger and comes back if a war is called off.
 
+**What armies carry** is in `city/arms.rs` and `[arms]`. `Kit` is everything an army takes along, and `Kit::clay` must count all of it.
+
+- `Mix` is swords, bows, shields and pikes in percent. `BEATS` says who beats whom, `edge` turns that into skill, and `reach` is pikes against giants. A city leans towards the answer to `Foe`: what its scouts saw, or what last attacked it (`faced`).
+- `open_with` plays engines and fusers before the fight and gives an `Opening`, which goes into the news as it is.
+- In the mod, `Troops` turns a mix into soldiers, `Rig` is anything big made of wood, and `Shot` a stone or bolt in the air. `Siege.work` runs them. The outcome is always the core's.
+
+## 14f. Outposts
+
+The rules are in `city/outpost.rs` and `[posts]`, the world side in `Outposts.java`. Those who live there have `Job::Post`, raiders `Job::Foray`, and everyone away from home is covered by `AWAY`. A city finishes its wonder before it opens another district, or some wonders would never get done.
+
 ## 15. Walls
 
 **[User]** Something like a Great Wall eventually. Details are **[Proposed]**.
