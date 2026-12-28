@@ -180,7 +180,7 @@ class Brigade {
     }
 
     /** The nearest to the fire that is inside the city too. */
-    private Vec3 water(Site s, BlockPos fire) {
+    Vec3 water(Site s, BlockPos fire) {
         for (BlockPos d : AROUND) {
             BlockPos p = fire.offset(d);
             if (d.distSqr(BlockPos.ZERO) > 15 * 15) break;

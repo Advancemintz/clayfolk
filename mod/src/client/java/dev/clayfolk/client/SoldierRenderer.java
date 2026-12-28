@@ -31,6 +31,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
 
     static final class State extends HumanoidRenderState {
         int faction;
+        final Moves.Look look = new Moves.Look();
         final ItemStackRenderState bubble = new ItemStackRenderState();
     }
 
@@ -43,6 +44,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
         @Override
         public void setupAnim(State state) {
             super.setupAnim(state);
+            Moves.pose(this, state.look);
             head.xScale = head.yScale = head.zScale = 1.3f;
         }
     }
@@ -73,6 +75,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
     public void extractRenderState(SoldierMob mob, State state, float partial) {
         super.extractRenderState(mob, state, partial);
         state.faction = mob.getFaction();
+        Moves.extract(mob, state.look, partial);
         itemModelResolver.updateForNonLiving(state.bubble, mob.getBubble(), ItemDisplayContext.GUI, mob);
     }
 
