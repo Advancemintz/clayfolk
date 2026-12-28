@@ -46,6 +46,8 @@ impl City {
             }
             self.consider_wall(cfg);
         }
+        self.campaign_day(map);
+        self.pay_tribute(cfg);
         self.consider_truce(cfg);
         self.trade_day(cfg);
         self.post_day(cfg);
@@ -112,6 +114,9 @@ impl City {
 
     /// Nobody lives here any more.
     pub(super) fn end(&mut self) {
+        self.stand_down();
+        self.demand = None;
+        self.send(Msg::Free);
         self.collapsed_at = Some(self.now);
         self.bound_for = None;
         self.mission = None;
@@ -318,6 +323,7 @@ impl City {
             }
         }
         self.call_off();
+        self.call_off_war();
         self.release_all();
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept

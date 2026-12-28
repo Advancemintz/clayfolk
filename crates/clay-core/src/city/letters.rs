@@ -74,7 +74,7 @@ pub(crate) fn subject(world: &crate::World, from: u32, peace: bool) -> Option<(u
     let a = &cities[from as usize];
     let near = |b: &City| distance(a.pos, b.pos) <= l.reach;
     if peace && let Some(b) = a.wants_peace(&world.map.cfg).map(|b| &cities[b as usize])
-        && b.collapsed_at.is_none() && !b.marching && near(b)
+        && b.collapsed_at.is_none() && !b.marching && !a.friends_with(b) && near(b)
     {
         return Some((b.id, Topic::Peace));
     }

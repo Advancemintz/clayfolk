@@ -38,7 +38,7 @@ impl Golem {
         self.clay / 2
     }
     /// How many soldiers it is worth in its present state.
-    fn units(&self, cfg: &Config) -> i64 {
+    pub(super) fn units(&self, cfg: &Config) -> i64 {
         let (max, strength) = (cfg.golems.health[self.kind], cfg.golems.strength[self.kind]);
         ((self.health * strength + max - 1) / max).max(1)
     }
@@ -244,16 +244,16 @@ impl City {
         }
     }
 
-    fn fit_to_march(&self, cfg: &Config, g: &Golem) -> bool {
+    pub(super) fn fit_to_march(&self, cfg: &Config, g: &Golem) -> bool {
         g.engaged <= self.now && g.health * 2 >= cfg.golems.health[g.kind]
     }
 
-    /// Villages and up pick quarrels with neighbours no bigger than themselves.
-    /// Nobody pays for a golem to keep the peace, so a city with one to spare
-    /// does so more often and takes on anyone. Some factions are worse than others.
+    /// Villages and up look for a reason to go to war. Nobody pays for a golem
+    /// to keep the peace, so a city with one to spare looks more often. Some
+    /// factions are worse than others.
     pub(super) fn consider_war(&mut self, cfg: &Config) {
         let w = &cfg.war;
-        let ready = self.stage >= VILLAGE && self.pop >= w.min_population && self.war_target.is_none()
+        let ready = self.stage >= VILLAGE && self.pop >= w.min_population && self.war_target.is_none() && self.campaign.is_none()
             && self.away == 0 && self.hungry_days == 0 && self.now >= self.raid_ready_at;
         if !ready {
             return;
@@ -262,7 +262,7 @@ impl City {
         let percent = w.quarrel_percent + if golem { cfg.golems.war_percent } else { 0 };
         if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent {
             let reach = w.quarrel_reach.max(self.reach(cfg));
-            self.send(Msg::Rival { reach, most: if golem { CITY } else { self.stage } });
+            self.send(Msg::Rival { reach });
         }
     }
 

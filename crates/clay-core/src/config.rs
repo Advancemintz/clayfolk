@@ -17,6 +17,7 @@ section!(Config {
     #[serde(default)] golems: Golems, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
+    #[serde(default)] campaigns: Campaigns,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -58,12 +59,56 @@ section!(Giants {
     alarm_ticks: u64, study_ticks: u64, patience: i64, trust_fades_days: i64, news_range: i64,
     befriend_trust: i64, forgive_trust: i64,
 });
+// `pride` is how hard it is to make them give in, and `goals` how often they go
+// to war for a deposit, to rule and to destroy.
 // `approaches` is what it tries on a giant, in order. `stubborn` is how many
 // failures it takes to change its mind.
 section!(Faction {
     name: String, raid_percent: i64, attack: i64, defense: i64,
     approaches: Vec<crate::opinion::Approach>, stubborn: i64,
+    #[serde(default = "pride")] pride: i64, #[serde(default = "goals")] goals: [i64; 3],
 });
+fn pride() -> i64 {
+    100
+}
+fn goals() -> [i64; 3] {
+    [40, 45, 15]
+}
+
+// Wars with a purpose. This section may be left out of the file. `days` and
+// `rules` have one entry per stage.
+section!(Campaigns {
+    days: [u64; 5], patience_days: u64, arms_pieces: i64, arms_percent: i64, courage_percent: i64,
+    prize_blocks: i64, grudge_days: u64, rules: [usize; 5], show_percent: i64, demand_ticks: u64,
+    turn_percent: i64, fear_percent: i64, waver_percent: i64, gift_percent: i64, sack_pieces: i64, giant_units: i64,
+    tribute_days: u64, tribute_percent: i64, tribute_ticks: u64,
+});
+
+impl Default for Campaigns {
+    fn default() -> Self {
+        Campaigns {
+            days: [0, 1, 3, 5, 7],    // to get ready
+            patience_days: 4,         // they wait longer if the other side looks too strong
+            arms_pieces: 4,           // for each soldier who goes
+            arms_percent: 20,         // better fighters, with all of them armed
+            courage_percent: 115,     // of the other side's strength, or they stay home
+            prize_blocks: 40,         // that a city must be worth, without a grudge
+            grudge_days: 15,
+            rules: [0, 0, 1, 2, 3],   // cities it can rule, and one more for each district
+            show_percent: 150,        // stronger than this, they need no tricks
+            demand_ticks: 1200,       // to think about it
+            turn_percent: 80,         // weaker than this, the army leaves again
+            fear_percent: 120,        // stronger than this, some give in
+            waver_percent: 75,        // of the defenders left, when they think again
+            gift_percent: 25,         // of the store, from those who give in
+            sack_pieces: 128,          // that each soldier carries off from a city torn down
+            giant_units: 80,          // soldiers a player is worth, standing by a city
+            tribute_days: 5,
+            tribute_percent: 50,      // of what those who answer to another can spare
+            tribute_ticks: 2400,      // on the road
+        }
+    }
+}
 
 // Clay giants. Each list has one entry per kind: brute, golem. The whole section
 // may be left out of the file, and then these numbers apply.
@@ -367,6 +412,8 @@ impl Config {
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
+            (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
+            ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),
             (self.clay.upkeep_days > 0, "upkeep_days must be positive"),

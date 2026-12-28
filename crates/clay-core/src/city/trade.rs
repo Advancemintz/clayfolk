@@ -515,7 +515,7 @@ impl City {
         }
         if self.now < a.trip.home_at() {
             // Not if they have made peace since.
-            if !self.truce_with(a.trip.to, self.now) {
+            if !self.truce_with(a.trip.to, self.now) && self.overlord != Some(a.trip.to) {
                 let r = Robbers { from: self.id, left, prey: a.prey, count: a.trip.party.len() as i64, attack: cfg.factions[self.faction].attack, spot: a.trip.end };
                 self.send_at(a.strike, a.trip.to, Kind::Robbers(Box::new(r)));
             }

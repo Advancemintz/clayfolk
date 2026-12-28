@@ -143,11 +143,20 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     // For each world and time: people, settled places, cities, great cities, most
     // districts, largest city, and blocks from the start to the nearest great one.
     type Look = [i64; 7];
-    let run = |seed: u64| -> Result<(Vec<Look>, World), String> {
+    let run = |seed: u64| -> Result<(Vec<Look>, World, [u64; 2]), String> {
         let mut w = World::new(cfg.clone(), seed, 1);
         let mut looks = Vec::new();
-        for d in (EVERY..=a.days).step_by(EVERY as usize) {
+        // Days lived by villages and bigger, and how many of those at war.
+        let mut war = [0, 0];
+        for d in 1..=a.days {
             w.run_until(d * day);
+            for c in w.cities.iter().filter(|c| c.stage >= 2 && c.collapsed_at.is_none()) {
+                war[0] += 1;
+                war[1] += c.at_war() as u64;
+            }
+            if d % EVERY != 0 {
+                continue;
+            }
             let live = || w.cities.iter().filter(|c| c.collapsed_at.is_none());
             let great = |c: &&clay_core::city::City| c.districts >= cfg.districts.great;
             let mid = cfg.world.size / 2;
@@ -157,17 +166,17 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
                 live().filter(great).map(|c| clay_core::world::distance((mid, mid), c.pos)).min().unwrap_or(-1)]);
         }
         check(&w)?;
-        Ok((looks, w))
+        Ok((looks, w, war))
     };
     let next = std::sync::atomic::AtomicU64::new(0);
-    let mut worlds: Vec<(u64, Vec<Look>, World)> = std::thread::scope(|s| {
+    let mut worlds: Vec<(u64, Vec<Look>, World, [u64; 2])> = std::thread::scope(|s| {
         let hands: Vec<_> = (0..a.threads).map(|_| s.spawn(|| {
             let mut mine = Vec::new();
             loop {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if i >= a.seeds { return Ok(mine); }
-                let (l, w) = run(a.seed + i)?;
-                mine.push((i, l, w));
+                let (l, w, war) = run(a.seed + i)?;
+                mine.push((i, l, w, war));
             }
         })).collect();
         hands.into_iter().map(|h| h.join().expect("a world crashed")).collect::<Result<Vec<_>, String>>()
@@ -207,6 +216,13 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
     let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;
     println!("Raids per world {:.0} ({:.0} won)", sum(|t| t.raids_sent), sum(|t| t.raids_won));
+    println!("Wars per world: {:.0} prepared, {:.0} called off, {:.0} armies left without a fight, {:.0} cities gave in, {:.0} came to answer to another, {:.1} destroyed",
+        sum(|t| t.campaigns), sum(|t| t.called_off), sum(|t| t.faced_down), sum(|t| t.yielded), sum(|t| t.bowed), sum(|t| t.destroyed));
+    let ruled = all().filter(|c| c.overlord.is_some()).count();
+    let mut most: Vec<u64> = worlds.iter().map(|w| w.2.cities.iter().map(|c| w.2.vassals(c.id).count()).max().unwrap_or(0) as u64).collect();
+    println!("Answering to another at the end: {:.1} cities per world. The biggest ruler has {} (median)", ruled as f64 / n, median(&mut most));
+    let days = |k: usize| worlds.iter().map(|w| w.3[k]).sum::<u64>() as f64;
+    println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
     Ok(())
