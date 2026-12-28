@@ -39,6 +39,11 @@ public record Piece(Block material, Shape shape) {
         return shape == Shape.CUBE && material.defaultBlockState().isSolidRender();
     }
 
+    /** As it is carried about, so that pieces stack whichever way they faced. */
+    public Piece loose() {
+        return withShape(shape.loose());
+    }
+
     public Piece withShape(Shape s) {
         return new Piece(material, s);
     }

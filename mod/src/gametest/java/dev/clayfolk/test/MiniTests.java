@@ -1,5 +1,6 @@
 package dev.clayfolk.test;
 
+import dev.clayfolk.mini.Cell;
 import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.Piece;
@@ -127,10 +128,72 @@ public final class MiniTests {
         PieceGrid random = everyCellDifferent();
         double volume = random.shape().toAabbs().stream().mapToDouble(b -> b.getXsize() * b.getYsize() * b.getZsize()).sum();
         double expected = random.pieces().stream().mapToDouble(p -> {
-            Shape s = p.shape();
-            return (s.x1 - s.x0) * (s.y1 - s.y0) * (s.z1 - s.z0) / 64.0;
+            return p.shape().boxes.stream().mapToDouble(s -> (s.x1() - s.x0()) * (s.y1() - s.y0()) * (s.z1() - s.z0()) / 64.0).sum();
         }).sum();
         test.assertTrue(Math.abs(volume - expected) < 1e-6, "shape volume " + volume + ", pieces " + expected);
+        test.succeed();
+    }
+
+    /** Shapes are saved by name and sent by place in the list. */
+    @GameTest
+    public void shapesKeepTheirPlaces(GameTestHelper test) {
+        String all = java.util.Arrays.stream(Shape.values()).map(Shape::getSerializedName).collect(java.util.stream.Collectors.joining(" "));
+        test.assertTrue(all.equals("cube slab post stair_north stair_east stair_south stair_west eave_north eave_east eave_south eave_west"
+                + " pane_north pane_east door_north door_east door_south door_west"), all);
+        test.succeed();
+    }
+
+    @GameTest
+    public void shapesTurn(GameTestHelper test) {
+        for (Shape s : Shape.values()) {
+            test.assertTrue(s.turned(4) == s && s.turned(1).turned(3) == s, s + " does not come round");
+            for (Shape.Box b : s.boxes) {
+                // North is -z and east is +x, so (x, z) goes to (1 - z, x).
+                Shape.Box want = new Shape.Box(1 - b.z1(), b.y0(), b.x0(), 1 - b.z0(), b.y1(), b.x1());
+                test.assertTrue(s.turned(1).boxes.stream().anyMatch(o -> near(o, want)), s + " turned is " + s.turned(1).boxes);
+            }
+        }
+        test.assertTrue(Shape.STAIR_NORTH.boxes.contains(new Shape.Box(0, 0, 0, 1, 1, 0.5f)), "stairs north are not high in the north");
+        test.succeed();
+    }
+
+    private static boolean near(Shape.Box a, Shape.Box b) {
+        return Math.abs(a.x0() - b.x0()) + Math.abs(a.y0() - b.y0()) + Math.abs(a.z0() - b.z0())
+                + Math.abs(a.x1() - b.x1()) + Math.abs(a.y1() - b.y1()) + Math.abs(a.z1() - b.z1()) < 1e-5;
+    }
+
+    /** Stairs rise away from whoever puts them down, and hang if put under something. */
+    @GameTest
+    public void piecesFaceWhoeverPlacesThem(GameTestHelper test) {
+        Player player = test.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos at = test.absolutePos(AT);
+        test.setBlock(AT, Blocks.STONE);
+        float[] yaws = {180, 270, 0, 90};
+        Shape[] up = {Shape.STAIR_NORTH, Shape.STAIR_EAST, Shape.STAIR_SOUTH, Shape.STAIR_WEST};
+        Shape[] under = {Shape.EAVE_NORTH, Shape.EAVE_EAST, Shape.EAVE_SOUTH, Shape.EAVE_WEST};
+        for (int i = 0; i < 4; i++) {
+            player.setYRot(yaws[i]);
+            for (Direction side : new Direction[] {Direction.UP, Direction.DOWN}) {
+                Vec3 spot = Vec3.atCenterOf(at).add(i * 0.25 - 0.375, side.getStepY() * 0.5, 0.1);
+                player.setItemInHand(InteractionHand.MAIN_HAND, PieceItem.stack(STONE.withShape(Shape.EAVE_SOUTH), 1));
+                test.assertTrue(PieceItem.piece(player.getMainHandItem()).shape() == Shape.STAIR_NORTH, "carried stairs should all be alike");
+                player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(spot, side, at, false)));
+                Cell cell = Cell.beside(test.getLevel(), new BlockHitResult(spot, side, at, false));
+                Piece got = test.getLevel().getBlockEntity(cell.block()) instanceof MiniBlockEntity m ? m.grid().get(cell.x(), cell.y(), cell.z()) : null;
+                Shape want = side == Direction.UP ? up[i] : under[i];
+                test.assertTrue(got != null && got.shape() == want, "looking " + player.getDirection() + " on " + side + " gave " + got + ", not " + want);
+            }
+        }
+        test.succeed();
+    }
+
+    /** A block of stairs should not cost much more to bump into than a block of cubes. */
+    @GameTest
+    public void rowsOfStairsAreJoined(GameTestHelper test) {
+        PieceGrid roof = PieceGrid.EMPTY;
+        for (int i = 0; i < 16; i++) roof = roof.with(i % 4, i / 4, i / 4, STONE.withShape(Shape.STAIR_SOUTH));
+        int boxes = roof.shape().toAabbs().size();
+        test.assertTrue(boxes <= 8, "four rows of stairs make " + boxes + " boxes");
         test.succeed();
     }
 
