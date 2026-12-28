@@ -304,6 +304,11 @@ public final class AvatarWork {
             arrived();
         }
 
+        @Override
+        public String toString() {
+            return want + " " + phase + ", " + broken + " broken, " + load + ", at " + m.blockPosition().toShortString() + (dig == null ? ", tree" : ", " + dig.kind + " " + dig.way.size() + " long from " + first().toShortString() + (dig.aim == null ? "" : " to " + dig.aim.toShortString()));
+        }
+
         /** The load goes into the store, or falls where it did. */
         private void end(ServerLevel level) {
             if (over) return;
@@ -452,6 +457,15 @@ public final class AvatarWork {
         Job j = new Job(m, want, need, grade, home, dig, tree);
         jobs.put(m.city, j);
         return j;
+    }
+
+    /** What this city's avatar is doing, or null. */
+    Job job(int city) {
+        return jobs.get(city);
+    }
+
+    List<Dig> digs() {
+        return digs;
     }
 
     private Dig usable(int city, Want want) {

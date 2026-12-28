@@ -146,6 +146,14 @@ final class Dig {
             if (column(next).stream().allMatch(p -> diggable(level.getBlockState(p)) && !been.contains(p.above()))) return next;
         }
         done = true;
+        StringBuilder why = new StringBuilder();
+        for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) {
+            BlockPos n = at.relative(d).above(dy);
+            why.append(d).append(dy).append(been.contains(n) ? " been" : "").append(rules.may(n) ? "" : " mayn't");
+            for (BlockPos q : column(n)) if (!diggable(level.getBlockState(q))) why.append(' ').append(level.getBlockState(q)); else if (been.contains(q.above())) why.append(" floor");
+            why.append("; ");
+        }
+        dev.clayfolk.Clayfolk.LOG.info("DBG stop at {} aim {} depth {}: {}", at, aim, depth, why);
         return null;
     }
 
