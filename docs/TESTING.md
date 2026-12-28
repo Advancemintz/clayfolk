@@ -47,7 +47,7 @@ In a profile, Clayfolk was in about 5% of the time used. The rest was Minecraft'
 
 **Asking the core for a tick** used to take up to 6 ms on an overloaded processor, because waking the simulation's thread could cost the game its turn. The simulation now looks for work itself every 5 ms, and asking took at most 0.014 ms in 20,000 tries on 2 processors shared with 4 busy programs. To measure it: `cargo test --release -p clay-ffi -- --ignored --nocapture`.
 
-The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test has not been run on it, on 0.10.0, which adds districts, or on 0.11.0, which adds avatars.
+The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked with the core, server and packaged tests, and the load test. 0.9.0 brings repairs, faster growth and more raids. The load test was run again with walls that stop rivals, gates, avatars and tree homes: a mean of 9.4 ms a tick with three cities in view and 10.7 with a war party out of each, against 7.1 with no cities near. The clay people's own part was 0.6 ms on average and 49 ms at most, for building. With three cities loading at once the slowest tick was 53 ms, mostly for planning a leg of road.
 
 ## Running them
 

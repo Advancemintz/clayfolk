@@ -1270,6 +1270,12 @@ public final class Cities {
         return best.values().stream().sorted((a, b) -> Long.compare(b.people(), a.people())).limit(n).map(b -> new BlockPos(worldX(b.x()), 0, worldZ(b.z()))).toList();
     }
 
+    /** For tests: the middle of the gate of a long wall nearest to here, or null. */
+    public Vec3 longGate(Vec3 near) {
+        return longWalls().stream().flatMap(w -> w.stretches.stream()).flatMap(s -> s.gates.stream().map(g -> Walls.middle(g, s.columns)))
+                .min(java.util.Comparator.comparingDouble(near::distanceTo)).orElse(null);
+    }
+
     /** For tests: how the walked paths turned out. */
     public String paths() {
         int n = 0, straight = 0, waiting = 0, climbs = 0, lava = 0;
