@@ -254,6 +254,24 @@ carry_days = 4        # before a letter counts as lost
 lost_weight = 2       # of the theft that is held against them, 4 trust each
 opened_percent = 50   # how far an offer of peace is believed with a broken seal
 
+# People who live at far clay, stone and wood. What the huts cost is in [outposts].
+[posts]
+crew = [1, 2, 2, 3, 4]       # who live at each, by stage
+dig_pieces = 128             # that each digs in a day
+carry_pieces = 256           # of stone or wood that one of them takes home
+quarry_near = 120            # where to look for stone or wood
+quarry_far = 280
+least_pieces = 512           # missing from the wall before it is worth it
+wait_days = 10               # before the next one for stone or wood
+raid_percent = 20            # of raid_percent, the chance a day to go for an outpost
+raid_reach = 900
+raid_party = 6
+raid_wait_days = 8
+raid_ticks = 300             # that raiders stay
+guard_percent = 140          # how well people defend their own hut
+loot_pieces = 64             # that each raider takes home
+safe_days = 8                # before anyone goes for the same people again
+
 # What armies carry. Swords beat shields, shields beat bows, bows beat pikes, and
 # pikes help against giants. Fusers are clay people with gunpowder.
 [arms]

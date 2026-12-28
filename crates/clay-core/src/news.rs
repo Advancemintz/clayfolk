@@ -50,6 +50,10 @@ pub enum News {
     OldLetter { city: u32, player: String },
     /// A letter that this player was given never arrived.
     Lost { city: u32, player: String },
+    /// People moved into a new outpost of this city.
+    Outpost { city: u32, ware: crate::city::trade::Ware, x: i64, z: i64 },
+    /// Raiders attacked an outpost of this city. `won` if they plundered it.
+    Plundered { city: u32, by: u32, won: bool, load: Load, x: i64, z: i64 },
     /// Turned a rival's envoys away.
     Refused { city: u32, from: u32 },
     /// `from` is empty when the attackers were strays. `razed` is the clay

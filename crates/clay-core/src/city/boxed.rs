@@ -44,19 +44,18 @@ impl City {
             }
         }
         let mut waiting = 0;
+        for i in self.crew_cut_off(cfg, dep) {
+            self.shut_in(cfg, i, t, 500);
+            waiting += 1;
+        }
         for &(i, generation) in out {
             let there = self.has(i, generation) && matches!(self.soldiers.job[i as usize], Job::Dig | Job::Haul | Job::Build)
                 && self.soldiers.target[i as usize] as usize == t;
             if there {
                 let i = i as usize;
-                // They finish no job until it is decided what becomes of them.
-                self.soldiers.generation[i] = self.soldiers.generation[i].wrapping_add(1);
-                self.set_job(i, Job::Shut);
-                // How far along the trip they were, in thousandths, for the game to draw them.
                 let (since, until) = (self.soldiers.since[i], self.soldiers.until[i]);
-                self.soldiers.load[i] = ((self.now.saturating_sub(since)) * 1000 / (until - since).max(1)).min(1000) as i64;
-                self.soldiers.since[i] = self.now;
-                self.soldiers.until[i] = self.now + cfg.boxed.patience_ticks;
+                let along = (self.now.saturating_sub(since) * 1000 / (until - since).max(1)).min(1000) as i64;
+                self.shut_in(cfg, i, t, along);
                 waiting += 1;
             }
         }
@@ -70,6 +69,17 @@ impl City {
         } else {
             self.lose_holding(cfg, t);
         }
+    }
+
+    /// They finish no job until it is decided what becomes of them. `along` is how far along the trip
+    /// they were, in thousandths, for the game to draw them.
+    fn shut_in(&mut self, cfg: &Config, i: usize, t: usize, along: i64) {
+        self.soldiers.generation[i] = self.soldiers.generation[i].wrapping_add(1);
+        self.set_job(i, Job::Shut);
+        self.soldiers.target[i] = t as u32;
+        self.soldiers.load[i] = along;
+        self.soldiers.since[i] = self.now;
+        self.soldiers.until[i] = self.now + cfg.boxed.patience_ticks;
     }
 
     /// They will carry nothing home from this trip.

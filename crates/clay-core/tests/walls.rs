@@ -26,6 +26,7 @@ fn rivals(seed: u64) -> World {
     cfg.predators.night_percent = [0; 5];
     cfg.predators.trip_ppm = 0;
     cfg.predators.per_100_blocks_ppm = 0;
+    cfg.tools.per_100_people = [0; 3];
     for f in &mut cfg.factions {
         (f.attack, f.defense, f.raid_percent) = (100, 100, 0);
     }
@@ -47,6 +48,7 @@ fn grown(seed: u64) -> bool {
     let mut w = world(seed);
     w.map.cfg.trade.reach = 0; // clay only
     w.map.cfg.tools.per_100_people = [0; 3]; // and all of it for homes and walls
+    w.map.cfg.posts.least_pieces = i64::MAX;
     let (mut news, mut whole) = (Vec::new(), false);
     for day in 1..=300 {
         w.run_until(day * DAY);
