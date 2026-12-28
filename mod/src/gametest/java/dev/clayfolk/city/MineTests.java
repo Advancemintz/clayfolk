@@ -80,12 +80,12 @@ public final class MineTests {
                 p.setShiftKeyDown(false);
                 step[0] = 1;
             }
-            if (step[0] == 1 && cities.mouth(s.city) != null) {
+            // They may have begun to dig by themselves, so wait for the one that was asked for.
+            if (step[0] == 1 && cities.mouth(s.city) != null && c.tools().mine().depth() >= 300) {
                 Vec3 at = cities.mouth(s.city);
                 int n = p.level().getEntitiesOfClass(Display.class, new AABB(at, at).inflate(0.2)).size();
                 test.assertTrue(n >= 9 && n <= 16, "a strange mine of " + n + " parts");
                 test.assertTrue(cities.rack(s.city) == null || cities.rack(s.city).distanceTo(at) > 1.2, "the tools lie in the mine");
-                test.assertTrue(c.tools().mine().depth() >= 300, "not deep: " + c.tools().mine());
                 step[0] = 2;
             }
             if (step[0] == 2 && c.tools().fine().get(2).whole().get(Tool.POT.ordinal()) >= had[0] + 2) {
@@ -101,6 +101,9 @@ public final class MineTests {
                     return;
                 }
             }
+            // Nobody starts work after dark. Most other tests in this camp are over by now, so let the night pass.
+            long day = cities.clock() / 24_000;
+            if (step[0] == 3 && test.getTick() == 3000 && cities.clock() % 24_000 >= 12_000) cities.skipTo((day + 1) * 24_000 + 1);
             // Nobody gave them any of copper.
             if (step[0] == 3 && c.tools().fine().get(1).whole().stream().anyMatch(n -> n > 0)) step[0] = 4;
         });
