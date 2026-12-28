@@ -41,7 +41,7 @@ final class Wildlife {
     }
 
     static boolean hunts(LivingEntity e) {
-        return e instanceof Fox || e instanceof Ocelot || e instanceof Cat c && !c.isTame();
+        return !Critter.kept(e) && (e instanceof Fox || e instanceof Ocelot || e instanceof Cat c && !c.isTame());
     }
 
     void tick(ServerLevel level) {

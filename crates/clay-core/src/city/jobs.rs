@@ -99,7 +99,7 @@ impl City {
     fn caught(&mut self, cfg: &Config, dist: i64, danger: i64) -> bool {
         let p = &cfg.predators;
         let ppm = (p.trip_ppm + p.per_100_blocks_ppm * dist / 100) * (50 + danger) / 100
-            * p.stage_percent[self.stage] / 100;
+            * p.stage_percent[self.stage] / 100 * self.guarded(cfg) / 100;
         let hit = ppm > 0 && self.rng.below(1_000_000) < ppm;
         if hit && self.eaten_today < p.max_per_day && self.pop > p.min_population {
             self.eaten_today += 1;
@@ -163,7 +163,7 @@ impl City {
         if self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
             let s = &cfg.scouting;
             let dist = s.min_distance + self.rng.below(s.max_distance * self.sight(cfg) / 100 - s.min_distance);
-            return self.start(cfg, i, Job::Scout, 0, dist, walk(dist));
+            return self.start(cfg, i, Job::Scout, 0, dist, walk(dist) * self.scout_time(cfg) / 100);
         }
 
         let nearest = |c: &City, ok: &dyn Fn(&Holding) -> bool| {
@@ -242,7 +242,7 @@ impl City {
             let h = &mut self.holdings[t];
             let load = w.dig_pieces.min(h.ground - h.dig_reserved);
             h.dig_reserved += load;
-            let ticks = walk(h.dist) + load * w.dig_ticks_per_piece * pace / 100;
+            let ticks = walk(h.dist) + load * w.dig_ticks_per_piece * pace / self.digging(cfg);
             return self.start(cfg, i, Job::Dig, t, load, ticks);
         }
 

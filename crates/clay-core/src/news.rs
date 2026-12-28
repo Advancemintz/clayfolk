@@ -1,4 +1,5 @@
 //! Things that just happened, for the game to show.
+use crate::city::animals::Animal;
 use crate::city::arms::{Engine, Mix, Opening};
 use crate::city::campaign::{Goal, Reason};
 use crate::city::{letters::Letter, trade::Load};
@@ -96,6 +97,16 @@ pub enum News {
     Bowed { city: u32, to: u32 },
     /// Clay arrived from a city that answers to this one.
     Tribute { city: u32, from: u32, pieces: i64 },
+    /// Laid out bait for an animal, to break it in.
+    Taming { city: u32, animal: Animal },
+    /// It lets them ride. `gift` if someone brought it.
+    Tamed { city: u32, animal: Animal, gift: bool },
+    /// It threw its rider, who was `hurt` too badly to mend, or a `tame` one ran away for want of food.
+    Bolted { city: u32, animal: Animal, tame: bool, hurt: bool },
+    /// The raiders of the next `Raid` on this city ride these.
+    Riding { city: u32, animals: Vec<Animal> },
+    /// Raiders took these from the stable of this city.
+    Rustled { city: u32, by: u32, animals: Vec<Animal> },
     /// Torn down for its clay.
     Destroyed { city: u32, from: u32 },
     /// A great city began on its avatar. `like` is the player it is to look like.

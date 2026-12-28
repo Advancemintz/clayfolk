@@ -229,6 +229,9 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
         sum(|t| t.truces) / 2.0, sum(|t| t.alliances) / 2.0, sum(|t| t.rescues), sum(|t| t.rescuers_fallen));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
+    let kept = |k| all().flat_map(|c| c.beasts()).filter(|b| b.kind == k).count() as f64 / n;
+    println!("Animals per world: {:.0} tamed. At home at the end: {}", sum(|t| t.tamed),
+        clay_core::city::animals::ALL.map(|k| format!("{:.1} {k:?}", kept(k))).join(", ").to_lowercase());
     println!("Tools per world {:.0} made, {:.0} pieces of clay worn away", sum(|t| t.tools), sum(|t| t.worn as u32));
     let picks = |g: usize| all().filter(|c| c.collapsed_at.is_none() && c.mine().pick >= g).count() as f64 / n;
     println!("Better tools per world: {:.0} made. {:.1} cities have flint picks, {:.1} copper and {:.1} iron", sum(|t| t.fine), picks(1), picks(2), picks(3));
