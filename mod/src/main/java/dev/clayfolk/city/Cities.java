@@ -348,7 +348,8 @@ public final class Cities {
                 if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 Builder.work(level, s, c, until);
                 pace.lap("building");
-                walls.work(level, s, c, now);
+                int holes = walls.work(level, s, c, now);
+                if (holes > 0) cityAct("hole", s.city, "pieces", holes);
                 pace.lap("walls");
                 roads.work(level, s, c.stage(), now);
                 pace.lap("streets");

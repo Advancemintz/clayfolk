@@ -82,7 +82,8 @@ public final class RepairTests {
         int k = 0;
         for (Wall.Column c : s.ring().columns) if (!c.gate() && k++ % 20 < 3) for (int y = 0; y < 3; y++) level.removeBlock(c.pos().above(y), false);
         int holed = standingAll(level, at);
-        for (int i = 0; i < s.ring().columns.size() * 5 + 10; i++) turn.run();
+        // Once around to find them all, a wait for the core, and the last of them.
+        for (int i = 0; i < s.ring().columns.size() * 5 + Walls.WAIT + 50; i++) turn.run();
         test.assertTrue(holed < whole && standingAll(level, at) == whole, whole + " pieces, " + holed + " with holes, then " + standingAll(level, at));
         test.succeed();
     }

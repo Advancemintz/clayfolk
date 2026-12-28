@@ -286,3 +286,65 @@ fn wrecked_homes_are_rebuilt() {
     w.act(Act::Damage { city: 1, pieces: 1 << 40 });
     assert!(homes(&w, 1) == 0 && balanced(&w));
 }
+
+/// Whoever knocks a hole in a wall costs its city stone, wood or clay.
+#[test]
+fn holes_are_paid_for() {
+    let holed = |give: i64, stone: i64, days: u64| {
+        let mut w = rivals(4);
+        w.act(Act::Wall { city: 0, tier: 3, to: None });
+        let (whole, clay) = (w.cities[0].wall().pieces, w.cities[0].wall().clay);
+        w.act(Act::Hole { city: 0, pieces: -5 });
+        assert_eq!(w.cities[0].wall().broken, 0);
+        w.act(Act::Hole { city: 0, pieces: 80 });
+        w.act(Act::Hole { city: 999, pieces: 80 });
+        let v = w.cities[0].wall();
+        assert_eq!((v.pieces, v.broken), (whole, 80));
+        assert!(v.clay < clay && balanced(&w), "the clay in them is gone");
+        w.act(Act::Give { city: 0, pieces: give });
+        w.act(Act::Donate { city: 0, stone, wood: 0 });
+        w.run_until(w.now + days * DAY);
+        assert!(balanced(&w));
+        let v = w.cities[0].wall();
+        (v.broken, v.stone, v.clay)
+    };
+    // Gifts first, and no more of them than it takes.
+    let (broken, stone, less) = holed(0, 80, 4);
+    assert_eq!((broken, stone), (0, 0));
+    // Without any it takes clay.
+    let (broken, _, clay) = holed(400 * BLOCK, 0, 4);
+    assert_eq!(broken, 0);
+    assert!(clay >= less + 80 / 4, "{clay} against {less}");
+    // There is no more to break than there is.
+    let mut w = rivals(4);
+    w.act(Act::Wall { city: 0, tier: 3, to: None });
+    w.act(Act::Hole { city: 0, pieces: 1 << 40 });
+    w.act(Act::Hole { city: 0, pieces: 1 << 40 });
+    let v = w.cities[0].wall();
+    assert!(v.broken == v.pieces && v.clay == 0 && balanced(&w), "{v:?}");
+    let saved = w.save().unwrap();
+    let mut b = World::load(w.map.cfg.clone(), &saved, 1).unwrap();
+    w.run_until(w.now + 6 * DAY);
+    b.run_until(b.now + 6 * DAY);
+    assert_eq!(w.fingerprint(), b.fingerprint());
+}
+
+/// A wall full of holes holds nobody back.
+#[test]
+fn holes_make_a_wall_weaker() {
+    let wins = |hole: i64| {
+        (0..100)
+            .filter(|seed| {
+                let mut w = rivals(*seed);
+                w.act(Act::Wall { city: 1, tier: 4, to: None });
+                w.act(Act::Hole { city: 1, pieces: hole });
+                w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
+                w.run_until(w.now + 3 * DAY);
+                w.news.unwrap().iter().any(|n| matches!(n, News::Raid { city: 1, won: true, .. }))
+            })
+            .count()
+    };
+    let (whole, holed) = (wins(0), wins(1 << 40));
+    println!("raiders won {whole} against a whole wall, {holed} against rubble");
+    assert!(holed > whole + 15, "{holed} against {whole}");
+}
