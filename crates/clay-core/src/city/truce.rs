@@ -6,7 +6,8 @@
 //! unless it is renewed, and a city with no clay left may break it.
 //!
 //! Envoys are soldiers who leave their work and walk there and back. Whatever
-//! was agreed is only known at home once one of them returns.
+//! was agreed is only known at home once one of them returns. If none does, the
+//! other side stops counting on it when they should have been back.
 use super::*;
 
 /// How many go, and the fewest a city needs before it can spare them.
@@ -136,6 +137,9 @@ impl City {
         let Some(mut m) = self.mission.take_if(|m| m.left == left) else { return };
         m.party.retain(|&(i, generation)| self.has(i, generation) && self.soldiers.job[i as usize] == Job::Envoy);
         if m.party.is_empty() {
+            if m.answer.is_some_and(|t| t > 0) {
+                self.lapse(m.to);
+            }
             return;
         }
         if self.now == m.left + m.walk {
@@ -150,6 +154,32 @@ impl City {
     pub(super) fn answered(&mut self, by: u32, until: u64) {
         if let Some(m) = self.mission.as_mut().filter(|m| m.to == by) {
             m.answer = Some(until);
+        } else if until > 0 {
+            self.lapse(by);
+        }
+    }
+
+    /// The city moves away while its envoys are out, and they come along.
+    pub(super) fn call_off(&mut self) {
+        if let Some(m) = self.mission.take_if(|m| m.answer.is_some_and(|t| t > 0)) {
+            self.lapse(m.to);
+        }
+        self.mission = None;
+    }
+
+    /// Nobody here heard of a truce that a rival agreed to.
+    fn lapse(&mut self, with: u32) {
+        let until = self.truces(self.now).find(|d| d.with == with).map_or(0, |d| d.until);
+        self.send_at(self.now, with, Kind::Lapsed { with: self.id, until });
+    }
+
+    pub(super) fn lapsed(&mut self, with: u32, until: u64) {
+        let now = self.now;
+        let Some(d) = self.dealings.iter_mut().find(|d| d.with == with && d.until > until.max(now)) else { return };
+        d.until = until;
+        if until <= now {
+            d.until = 0;
+            self.news.push(News::TruceOver { city: self.id, with });
         }
     }
 
@@ -209,6 +239,38 @@ impl City {
             for v in [d.with as u64, d.quarrel, d.until, d.ask_after, d.wary_until] {
                 add(v as i64);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Config, World, game::Act};
+
+    /// Whether the news is on its way to them or already with them when they leave.
+    #[test]
+    fn moving_away_ends_a_truce_nobody_heard_of() {
+        for early in [false, true] {
+            let mut cfg = Config::parse(include_str!("../../../../config/balance.toml")).unwrap();
+            cfg.world.starting_camps = 2;
+            cfg.world.camp_soldiers = 30;
+            cfg.factions.iter_mut().for_each(|f| f.raid_percent = 0);
+            let mut w = (3..).map(|seed| World::new(cfg.clone(), seed, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
+            w.act(Act::Envoys { from: 0, to: 1 });
+            w.run_until(w.now + 200);
+            let m = w.cities[0].mission.clone().unwrap();
+            let there = m.left + m.walk;
+            w.run_until(if early { there - 1 } else { there + 300 });
+            if early {
+                // They have arrived, and the city packs up in the same moment.
+                w.cities[0].wind(there);
+                w.cities[0].mission_due(m.left);
+            }
+            assert_eq!(w.cities[1].truce_with(0, w.now), !early);
+            let to = (w.cities[0].pos.0 + 200, w.cities[0].pos.1);
+            w.cities[0].depart(&w.map, to, 0);
+            w.run_until(there + 2000);
+            assert!(!w.cities[1].truce_with(0, w.now) && w.cities[0].mission.is_none());
         }
     }
 }

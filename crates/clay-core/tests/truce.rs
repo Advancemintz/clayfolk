@@ -188,6 +188,36 @@ fn one_survivor_is_enough_but_none_is_not() {
 }
 
 #[test]
+fn a_truce_nobody_heard_of_does_not_last() {
+    let mut w = rivals(0);
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    assert!(w.cities[1].truce_with(0, w.now), "they were turned away");
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(!w.cities[1].truce_with(0, w.now) && !w.cities[0].truce_with(1, w.now), "one side still believes in it");
+    // So raiders do not turn round at the gate.
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate) });
+    w.run_until(w.now + 2 * DAY);
+    assert!(raids(&w) == 1 && balanced(&w));
+}
+
+#[test]
+fn losing_the_news_of_a_renewal_leaves_the_old_truce() {
+    let mut w = rivals(0);
+    w.act(Act::Truce { a: 0, b: 1 });
+    let old = w.truces()[0].2;
+    let (left, party, walk) = send(&mut w);
+    w.run_until(left + walk + 700);
+    let until = |w: &World, c: usize| w.cities[c].truces(w.now).next().map(|d| d.until);
+    assert!(until(&w, 1) > Some(old), "it was not renewed");
+    party.iter().for_each(|p| slay(&mut w, *p));
+    w.run_until(left + 2 * walk + 1000);
+    assert!(w.now < old);
+    assert_eq!((until(&w, 0), until(&w, 1)), (Some(old), Some(old)));
+}
+
+#[test]
 fn losses_at_home_do_not_reach_the_envoys() {
     let mut w = rivals(0);
     let (_, party, _) = send(&mut w);

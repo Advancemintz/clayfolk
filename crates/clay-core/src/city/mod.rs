@@ -63,6 +63,8 @@ pub enum Kind {
     /// The envoys who left then have arrived, there or back.
     Mission { left: u64 },
     Betrayed { by: u32 },
+    /// Their envoys never brought the news home, so only what was agreed before still holds.
+    Lapsed { with: u32, until: u64 },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -465,6 +467,7 @@ impl City {
                 Kind::Truce { with, until } => self.answered(with, until),
                 Kind::Talk { to, pos } => self.set_out(&map.cfg, to, pos),
                 Kind::Mission { left } => self.mission_due(left),
+                Kind::Lapsed { with, until } => self.lapsed(with, until),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
             }
         }
