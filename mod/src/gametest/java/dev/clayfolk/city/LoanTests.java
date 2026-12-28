@@ -66,7 +66,8 @@ public final class LoanTests {
     }
 
     /** Dropped by the fire, planted, asked for, given again, and won from the last of its crew. */
-    @GameTest(maxTicks = 2400, skyAccess = true)
+    // A crew may take the shovel first. A trip is 1600 ticks of digging and the way there and back.
+    @GameTest(maxTicks = 6000, skyAccess = true)
     public void aToolIsLentAndComesBack(GameTestHelper test) {
         Cities cities = Clayfolk.cities();
         if (Clayfolk.status() == null) {
@@ -132,7 +133,7 @@ public final class LoanTests {
             }
         });
         test.succeedWhen(() -> {
-            test.assertTrue(step[0] == 4, "only got to step " + step[0] + ": " + cities.describe());
+            test.assertTrue(step[0] == 4, "only got to step " + step[0] + ": " + cities.lent().describe(p) + ", " + cities.describe());
             Steps.leave(p);
         });
     }

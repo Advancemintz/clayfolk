@@ -305,6 +305,12 @@ final class Loans {
         return best == null ? null : beside(s, best);
     }
 
+    /** Who has what, for tests. */
+    String describe(ServerPlayer p) {
+        BlockPos camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
+        return "at " + p.position() + ", camp " + (camp == null ? -1 : cities.cityAt(camp)) + ", " + all() + ", " + cities.view().cities().values().stream().map(c -> c.id() + " has " + c.tools().gear()).toList();
+    }
+
     /** For tests. */
     Vec3 plantedAt(int city, Kind kind) {
         Display d = planted.get(find(city, kind));
