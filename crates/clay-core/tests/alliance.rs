@@ -174,25 +174,27 @@ fn it_is_worth_having_allies() {
 
 #[test]
 fn nobody_comes_against_a_trick_or_a_friend() {
+    // Some look at the city and go home again.
+    let came = |w: &World| fought(w) || w.cities[1].totals.faced_down > 0;
     // Nobody saw them coming.
     let mut w = three(2, |_| {});
     w.act(Act::Ally { a: 1, b: 2 });
     attack(&mut w, None);
-    until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
+    until(&mut w, 3, came);
+    assert!(came(&w) && w.cities[2].totals.rescues == 0);
     // They have a truce with the attackers.
     let mut w = three(2, |_| {});
     w.act(Act::Ally { a: 1, b: 2 });
     w.act(Act::Truce { a: 0, b: 2 });
     attack(&mut w, Some(Goal::Rule));
-    until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
+    until(&mut w, 3, came);
+    assert!(came(&w) && w.cities[2].totals.rescues == 0);
     // Or only a truce with those who need help.
     let mut w = three(2, |_| {});
     w.act(Act::Truce { a: 1, b: 2 });
     attack(&mut w, Some(Goal::Rule));
-    until(&mut w, 3, fought);
-    assert!(fought(&w) && w.cities[2].totals.rescues == 0);
+    until(&mut w, 3, came);
+    assert!(came(&w) && w.cities[2].totals.rescues == 0);
 }
 
 /// Whoever plans a war hears of the allies first.
