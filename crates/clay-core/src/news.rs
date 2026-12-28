@@ -103,6 +103,12 @@ pub enum News {
     Yielded { city: u32, to: u32, goal: Goal, fought: bool },
     /// Answers to another city from now on.
     Bowed { city: u32, to: u32 },
+    /// Broke away from the city it answered to. `leader` is who began it.
+    Rebelled { city: u32, from: u32, cause: crate::city::empire::Cause, leader: u32 },
+    /// So many cities that answered to one that is gone answer to this one now.
+    Heir { city: u32, of: u32, cities: usize },
+    /// This city is gone, and as many that answered to it are free.
+    Freed { city: u32, cities: usize },
     /// Clay arrived from a city that answers to this one.
     Tribute { city: u32, from: u32, pieces: i64 },
     /// Laid out bait for an animal, to break it in.

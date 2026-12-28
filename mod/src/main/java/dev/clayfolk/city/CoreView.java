@@ -30,10 +30,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour) {
+                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, null, null, Kit.NONE, Stable.EMPTY, null);
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, null, null, Kit.NONE, Stable.EMPTY, null, null);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -49,6 +49,9 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** A war being prepared. {@code goal} is deposit, rule or destroy, and {@code armed} is how much of the arms is made, in percent.
      *  {@code mix} is what they carry, as in {@link Troops}, and {@code engine} is a ladder, a catapult or null. */
     public record Campaign(int target, String reason, String goal, long since, long leaves, int armed, int[] mix, int fusers, String engine) {}
+
+    /** How it feels about the city it answers to. {@code unrest} goes from 0 to 100, and {@code cause} is strain, hunger, defeat, avatar or neglect. */
+    public record Bond(int unrest, String cause) {}
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
     public record Demand(int from, String goal, long until, int party, int might, int home) {}
@@ -285,7 +288,8 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
+                o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString()));
     }
 
     private static List<Lent> gear(JsonArray a) {

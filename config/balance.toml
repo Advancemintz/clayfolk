@@ -635,3 +635,26 @@ find_days = 40                    # for a city whose golem has none to come acro
 most = 3                          # kept in store
 strength_percent = [20, 20, 5]    # more than its size says
 wet_percent = 30                  # weaker in the rain, unless its heart keeps it dry
+
+# Cities that rule others, and what makes those unhappy. Unrest goes from 0 to 100.
+[empires]
+capital = 2             # subjects that make a city one
+capital_rules = 1       # more city it can rule then
+min_days = 10           # before anyone breaks away
+easy = 1                # subjects a ruler can look after
+strain = 1              # unrest a day for each one more
+hunger = 8              # a day, while the ruler cannot keep its own people whole
+defeat = 40             # when the ruler loses a war
+no_avatar = 5           # a day, when it had an avatar and has none
+neglect = 50            # when raiders win against the subject
+calm = 1                # less of it each day
+kin = 1                 # and for those of the same faction
+awe = 3                 # and with an avatar at the ruler's side
+courage_percent = 100   # of the other side's strength, for a ruler who wants more cities or its own back
+ambition_percent = 2    # chance that a ruler who could take another city means to
+join_unrest = 60        # from here on they go along when another breaks away, and help nobody
+dare_percent = 60       # of the army their ruler could send, or they wait
+pact_days = 20          # rebels keep peace with each other
+win_back_percent = 75   # chance that the ruler marches on them
+heir_stage = 2          # of a subject that can take its ruler's place
+new_ruler = 20          # unrest to begin with

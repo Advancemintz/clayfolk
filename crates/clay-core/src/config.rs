@@ -19,7 +19,7 @@ section!(Config {
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
-    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires,
     #[serde(default)] living: Living,
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
@@ -413,6 +413,39 @@ section!(Alliances {
 // Clay a weak city offers to avoid a war. This section may be left out of the file.
 section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
 
+// Rulers and those who answer to them. This section may be left out of the file. Unrest goes from 0 to 100.
+section!(Empires {
+    capital: usize, capital_rules: usize, min_days: u64, easy: i64, strain: i64, hunger: i64, defeat: i64, no_avatar: i64, neglect: i64,
+    calm: i64, kin: i64, awe: i64, courage_percent: i64, ambition_percent: i64, join_unrest: i64, dare_percent: i64, pact_days: u64, win_back_percent: i64, heir_stage: usize, new_ruler: i64,
+});
+
+impl Default for Empires {
+    fn default() -> Self {
+        Empires {
+            capital: 2,           // subjects that make a city one
+            capital_rules: 1,     // more city it can rule then
+            min_days: 10,         // before anyone breaks away
+            easy: 1,              // subjects a ruler can look after
+            strain: 1,            // unrest a day for each one more
+            hunger: 8,            // a day, while the ruler cannot keep its own people whole
+            defeat: 40,           // when the ruler loses a war
+            no_avatar: 5,         // a day, when it had an avatar and has none
+            neglect: 50,          // when raiders win against the subject
+            calm: 1,              // less of it each day
+            kin: 1,               // and for those of the same faction
+            awe: 3,               // and with an avatar at the ruler's side
+            courage_percent: 100, // of the other side's strength, for a ruler who wants more cities or its own back
+            ambition_percent: 2,  // chance that a ruler who could take another city means to
+            join_unrest: 60,      // from here on they go along when another breaks away, and help nobody
+            dare_percent: 60,     // of the army their ruler could send, or they wait
+            pact_days: 20,        // rebels keep peace with each other
+            win_back_percent: 75, // chance that the ruler marches on them
+            heir_stage: 2,        // of a subject that can take its ruler's place
+            new_ruler: 20,        // unrest to begin with
+        }
+    }
+}
+
 impl Default for Tribute {
     fn default() -> Self {
         Tribute {
@@ -778,6 +811,7 @@ impl Config {
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
+            (self.empires.capital > 0 && self.empires.courage_percent > 0 && self.empires.calm >= 0 && (0..=100).contains(&self.empires.new_ruler) && (0..=100).contains(&self.empires.ambition_percent), "empire settings are wrong"),
             ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),

@@ -808,7 +808,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
-        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s)) return;
+        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s) || Empires.tell(this, kind, n)) return;
         if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -905,7 +905,7 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed", "lone" -> kind;
-            case "bowed", "paid" -> stage >= 2 ? kind : null;
+            case "bowed", "paid", "rebelled", "heir" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
@@ -914,7 +914,7 @@ public final class Cities {
         if (what == null) return;
         if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
         List<String> names = new ArrayList<>(List.of(name(id)));
-        for (String other : new String[] {"with", "from", "to"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
+        for (String other : new String[] {"with", "from", "to", "of"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
         Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
         save.setDirty();
     }
@@ -945,8 +945,8 @@ public final class Cities {
     }
 
     /** For something between two cities. */
-    private void both(int a, int b, Component text) {
-        for (Site s : new Site[] {site(a), site(b)}) if (s != null) near(s, 128, text);
+    void both(int a, int b, Component text) {
+        for (Site s : a == b ? new Site[] {site(a)} : new Site[] {site(a), site(b)}) if (s != null) near(s, 128, text);
     }
 
     void send(JsonObject act) {
@@ -1548,9 +1548,7 @@ public final class Cities {
         Component stable = out.size() < 2 ? Stables.line(c.stable()) : null;
         if (stable != null) out.add(stable);
         if (me != null && out.size() < 2) {
-            long rules = view.all().stream().filter(b -> b.alive() && b.id() != me.id() && b.liege() == me.id()).count();
-            if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));
-            else if (rules > 0) out.add(Component.translatable("screen.clayfolk.rules", rules));
+            for (Component line : Empires.lines(this, view, c, r != null && r.trust() >= TOLD)) if (out.size() < 2) out.add(line);
         }
         List<String> allies = allies(c.id());
         if (!allies.isEmpty() && out.size() < 2) out.add(allies.size() == 1 ? Component.translatable("screen.clayfolk.ally", allies.getFirst()) : Component.translatable("screen.clayfolk.allies", allies.size()));
@@ -1716,6 +1714,24 @@ public final class Cities {
     /** For trying things out: the same, but they become allies. */
     public boolean ally(ServerPlayer p) {
         return deal(p, "ally", "a", "b");
+    }
+
+    /** For trying things out: the nearest camp answers to a rival from now on. */
+    public boolean swear(ServerPlayer p) {
+        return deal(p, "swear", "city", "to");
+    }
+
+    /** For trying things out: the nearest city that answers to another has had enough of it. */
+    public boolean rebel(ServerPlayer p) {
+        CoreView.Brief who = view.all().stream().filter(b -> b.alive() && b.liege() != b.id())
+                .min(Comparator.comparingDouble(b -> Math.hypot(worldX(b.x()) - p.getX(), worldZ(b.z()) - p.getZ()))).orElse(null);
+        if (who == null) return false;
+        JsonObject o = act("swear");
+        o.addProperty("city", who.id());
+        o.addProperty("to", who.liege());
+        o.addProperty("unrest", 100);
+        acts.add(o);
+        return true;
     }
 
     /** For trying things out: that ally sends soldiers to the nearest camp. */
@@ -2121,6 +2137,7 @@ public final class Cities {
             if (!truces.isEmpty()) out.append(", truce with ").append(String.join(", ", truces));
             List<String> allies = allies(site.city);
             if (!allies.isEmpty()) out.append(", allied with ").append(String.join(", ", allies));
+            out.append(Empires.describe(this, view, c));
         }
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most (mostly %s)", pace.mean(), pace.slowest(), pace.blame()));
         return out.toString();
