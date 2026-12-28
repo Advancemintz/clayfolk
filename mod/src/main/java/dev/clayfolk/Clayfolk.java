@@ -3,6 +3,7 @@ package dev.clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
+import dev.clayfolk.city.Critter;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
@@ -22,6 +23,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -33,6 +35,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.feline.Ocelot;
 import net.minecraft.world.entity.animal.fox.Fox;
 import net.minecraft.world.entity.monster.Monster;
@@ -80,6 +83,8 @@ public final class Clayfolk implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(Packets.Touch.TYPE, (packet, context) -> CITIES.touch(context.player(), packet));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> player instanceof ServerPlayer p && CITIES.copy(p, hit.getBlockPos(), p.getItemInHand(hand))
                 ? InteractionResult.SUCCESS : InteractionResult.PASS);
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> player instanceof ServerPlayer p && !p.isSpectator() && entity instanceof LivingEntity e
+                && CITIES.handle(p, e, p.getItemInHand(hand)) ? InteractionResult.SUCCESS : InteractionResult.PASS);
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, entity) -> {
             if (!(player instanceof ServerPlayer p)) return;
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
@@ -89,6 +94,7 @@ public final class Clayfolk implements ModInitializer {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
+            else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
                 CITIES.hunterKilled(p, entity);
             }
@@ -109,6 +115,15 @@ public final class Clayfolk implements ModInitializer {
             }
             giants.then(Commands.literal("shape").executes(c -> CITIES.shape(c.getSource().getPosition().x, c.getSource().getPosition().z)
                     ? say(c.getSource(), "The nearest camp starts on its avatar") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            var animals = Commands.literal("animal").requires(admin);
+            var tame = Commands.literal("tame");
+            for (Critter k : Critter.values()) {
+                animals.then(Commands.literal(k.id()).executes(c -> CITIES.animal(c.getSource().getPosition().x, c.getSource().getPosition().z, k, false)
+                        ? say(c.getSource(), "The nearest camp gets a " + k.id() + " if it has room") : fail(c.getSource(), "There is no camp within 200 blocks")));
+                tame.then(Commands.literal(k.id()).executes(c -> CITIES.animal(c.getSource().getPosition().x, c.getSource().getPosition().z, k, true)
+                        ? say(c.getSource(), "The nearest camp tries to tame a " + k.id()) : fail(c.getSource(), "There is no camp within 200 blocks")));
+            }
+            animals.then(tame);
             var marvel = Commands.literal("wonder").requires(admin)
                     .executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, true)
                             ? say(c.getSource(), "The nearest camp has its wonder") : fail(c.getSource(), "There is no camp within 200 blocks"))
@@ -183,7 +198,7 @@ public final class Clayfolk implements ModInitializer {
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(outposts)
-                    .then(giants).then(marvel)
+                    .then(giants).then(animals).then(marvel)
                     .then(walls)
                     .then(streets)
                     .then(trees).then(grow)

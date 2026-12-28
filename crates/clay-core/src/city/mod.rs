@@ -1,6 +1,7 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 pub mod alliance;
+pub mod animals;
 pub mod arms;
 pub mod boxed;
 mod callup;
@@ -27,6 +28,7 @@ mod war;
 pub mod wonder;
 
 use alliance::Aid;
+use animals::Stable;
 use arms::{Foe, Kit, Opening, edge, reach};
 use campaign::{Campaign, Demand, Goal, Reason, Report};
 pub use giants::CityView;
@@ -117,6 +119,8 @@ pub enum Kind {
     Runner { left: u64 },
     /// Brought by a runner.
     Letter(Letter),
+    /// They have had long enough to break in an animal.
+    Broken,
     /// A rival's outpost to go for.
     Prowl { whose: u32, post: u32, pos: Pos },
     /// The raiders who left then are at the outpost, or home again.
@@ -421,6 +425,9 @@ pub struct Totals {
     /// From others, whoever brought them.
     #[serde(default)]
     pub letters_read: u32,
+    /// Animals broken in, not counting presents.
+    #[serde(default)]
+    pub tamed: u32,
     /// Made here.
     #[serde(default)]
     pub tools: u32,
@@ -582,6 +589,8 @@ pub struct City {
     #[serde(default)]
     post: Post,
     #[serde(default)]
+    stable: Stable,
+    #[serde(default)]
     tools: Tools,
     /// Lent by players.
     #[serde(default)]
@@ -613,7 +622,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), supplies: Supplies::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), supplies: Supplies::default(), stable: Stable::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -751,6 +760,7 @@ impl City {
                 Kind::Runner { left } => self.runner_due(left),
                 Kind::Rumor { by, rumor } => self.hear(&map.cfg, by, *rumor),
                 Kind::Letter(l) => self.read(&map.cfg, l, None, false),
+                Kind::Broken => self.broken(&map.cfg),
                 Kind::Prowl { whose, post, pos } => self.set_upon(&map.cfg, whose, post, pos),
                 Kind::Foray { left } => self.foray_due(&map.cfg, left),
                 Kind::Raiders(r) => self.beset(&map.cfg, *r),
@@ -944,6 +954,7 @@ impl City {
         self.feed_trade(add);
         self.feed_post(add);
         self.feed_rumors(add);
+        self.feed_stable(add);
         self.feed_tools(add);
         self.feed_mine(add);
         for l in self.gear.0.iter().flatten() {
