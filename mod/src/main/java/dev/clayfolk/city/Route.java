@@ -111,7 +111,12 @@ public final class Route {
         }
     }
 
-    record Pass(IntPredicate factions, LongPredicate gates, Around around) {
+    /** {@code shore} is the water and the cliffs that shut them out like a wall does. */
+    record Pass(IntPredicate factions, LongPredicate gates, Around around, LongPredicate shore) {
+        Pass(IntPredicate factions, LongPredicate gates, Around around) {
+            this(factions, gates, around, k -> false);
+        }
+
         static final Pass ANY = new Pass(f -> true, k -> true, Around.NOTHING);
 
         boolean through(Level level, int x, int y, int z) {
@@ -129,7 +134,7 @@ public final class Route {
             Vec3 p = points.get(i);
             int x = (int) Math.floor(p.x), y = (int) Math.floor(p.y), z = (int) Math.floor(p.z);
             if (Ground.loaded(level, x, z) && !Ground.clear(level, x, y, z, 1) && Ground.water(level, x, z) != y && level.getFluidState(new BlockPos(x, y, z)).isEmpty()) return false;
-            if (Ground.loaded(level, x, z) && !pass.through(level, x, y, z)) return false;
+            if (pass.shore.test(Wall.key(x, z)) || Ground.loaded(level, x, z) && !pass.through(level, x, y, z)) return false;
             // Only every other step was kept, and walls are thin.
             Vec3 q = points.get(i - 1), mid = p.lerp(q, 0.5);
             if (i > 2 && !(lets(level, pass, mid, p.y) && lets(level, pass, mid, q.y))) return false;
@@ -142,7 +147,7 @@ public final class Route {
     private static boolean lets(Level level, Pass pass, Vec3 at, double y) {
         for (double dx = -0.01; dx <= 0; dx += 0.01) for (double dz = -0.01; dz <= 0; dz += 0.01) {
             int x = (int) Math.floor(at.x + dx), z = (int) Math.floor(at.z + dz);
-            if (Ground.loaded(level, x, z) && !pass.through(level, x, (int) Math.floor(y), z)) return false;
+            if (pass.shore.test(Wall.key(x, z)) || Ground.loaded(level, x, z) && !pass.through(level, x, (int) Math.floor(y), z)) return false;
         }
         return true;
     }
@@ -334,7 +339,7 @@ public final class Route {
             if (to == null) {
                 boolean there = Ground.loaded(level, x, z);
                 if (!there) edge = true;
-                to = new Node(level, x, z, there ? walkable(level, x, z) : Ground.NONE);
+                to = new Node(level, x, z, there && !pass.shore.test(Wall.key(x, z)) ? walkable(level, x, z) : Ground.NONE);
                 if (stage != Stage.BLAME && to.height != Ground.NONE && !pass.through(level, x, to.height, z)) {
                     if (gate == null) gate = new BlockPos(x, to.height, z);
                     to = new Node(level, x, z, Ground.NONE);

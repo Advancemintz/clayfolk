@@ -23,7 +23,7 @@ public final class TravelTests {
     private long clock;
 
     /** A long wall from west to east, 40 blocks each way from {@code at}. */
-    private static LongWall wall(GameTestHelper test, Walls walls, List<LongWall> built, BlockPos at) {
+    static LongWall wall(GameTestHelper test, Walls walls, List<LongWall> built, BlockPos at) {
         ServerPlayer p = test.makeMockServerPlayerInLevel();
         p.teleportTo(at.getX(), at.getY(), at.getZ() + 20);
         var zero = Clayfolk.cities().place(0, 0);
