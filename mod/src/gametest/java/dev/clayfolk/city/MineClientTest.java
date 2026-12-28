@@ -70,7 +70,7 @@ public final class MineClientTest implements FabricClientGameTest {
                 for (Tool t : Tool.values()) Clayfolk.cities().cityAct("tools", city, "tool", t.id(), "count", 5, "grade", 3);
             });
             ToolClientTest.follow(game, world, city, "mine-iron-pot", EquipmentSlot.HEAD, Fine.IRON.item(Tool.POT), p -> p.carry() == Scene.Carry.FULL_POT);
-            ToolClientTest.follow(game, world, city, "mine-iron-trowel", EquipmentSlot.MAINHAND, Fine.IRON.item(Tool.TROWEL), p -> p.act() == Scene.Act.BUILD && p.carry() == Scene.Carry.TROWEL);
+            ToolClientTest.follow(game, world, city, "mine-iron-trowel", EquipmentSlot.MAINHAND, Fine.IRON.item(Tool.TROWEL), p -> p.act() == Scene.Act.LAY && p.carry() == Scene.Carry.TROWEL);
             await(game, world, "no tools laid out", c -> c.rack(city) != null);
             Vec3 rack = server.computeOnServer(s -> Clayfolk.cities().rack(city));
             WallClientTest.shoot(game, world, BlockPos.containing(rack), 1.5, 1.9, 2.6, Vec3.ZERO, "mine-rack");

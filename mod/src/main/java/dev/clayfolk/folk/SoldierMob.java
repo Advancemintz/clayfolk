@@ -85,6 +85,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     /** Client only: this one is a picture, moved from outside. */
     public boolean puppet;
+    /** What a picture is shown doing, whether there is something in both its hands, and whether it is its turn to talk. */
+    public dev.clayfolk.city.Scene.Act act = dev.clayfolk.city.Scene.Act.IDLE;
+    public boolean carries, speaks;
+    /** How far a picture has turned its head. */
+    public float glance;
 
     public SoldierMob(EntityType<? extends SoldierMob> type, Level level) {
         super(type, level);
@@ -336,10 +341,12 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** Goes to the post and waits there, or beats on whatever is in the way. */
     private void stand(ServerLevel level) {
         double left = distanceToSqr(post);
-        if (left > 4) {
-            if (tickCount % 10 == 0) walk(post, 1.2);
+        if (left > 4 && tickCount % 10 == 0) {
+            walk(post, 1.2);
+        } else if (left > 4 && (left > 9 || !getNavigation().isDone())) {
+            // On the way.
         } else if (left > 0.1) {
-            // Paths end in the middle of a block, often the one before. The last two blocks are on foot.
+            // Paths end in the middle of a block, often the one before. The last blocks are on foot.
             getNavigation().stop();
             getMoveControl().setWantedPosition(post.x, post.y, post.z, 0.8);
         } else {

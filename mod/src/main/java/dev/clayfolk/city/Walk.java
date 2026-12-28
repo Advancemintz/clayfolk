@@ -33,6 +33,8 @@ final class Walk {
             return;
         }
         double a = fire == null ? 0 : lane.leaves(fire.x, fire.z, Streets.NEAR), b = lane.enters(there.x, there.z, 0.7);
+        // Not across the corner of a house.
+        if (b < lane.length() && !lane.clear(lane.spot(b, 0, false), there)) b = lane.length();
         from = a;
         to = Math.max(a, b);
         out = first(lane.spot(from, 0, false));

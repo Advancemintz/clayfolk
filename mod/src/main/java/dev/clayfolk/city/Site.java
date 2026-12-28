@@ -152,6 +152,7 @@ public final class Site {
     /** What people know of the city, and when it was last drawn. */
     private Streets map;
     private long drawn;
+    final Works.Memory memory = new Works.Memory();
     /** Raiders are at the wall, so nobody works on it. */
     boolean siege;
     /** Something other than people that a gate opens for. */
