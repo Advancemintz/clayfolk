@@ -80,6 +80,22 @@ public abstract class Play implements FabricClientGameTest {
         throw new AssertionError("nobody came within reach");
     }
 
+    /** Clicks on somebody who may be walking, as a player does: a little ahead of them, and again after a miss. */
+    void touch(int button, java.util.function.BooleanSupplier done, String what) {
+        for (int tries = 0; tries < 12; tries++) {
+            SoldierMob m = approach();
+            aim(game.computeOnClient(mc -> m.position().add((m.getX() - m.xo) * 2, 0.25, (m.getZ() - m.zo) * 2)));
+            press(button);
+            for (int i = 0; i < 10; i++) {
+                if (done.getAsBoolean()) return;
+                game.waitTicks(2);
+            }
+            // A miss may have opened what is behind them.
+            game.runOnClient(mc -> mc.gui.setScreen(null));
+        }
+        throw new AssertionError("never happened: " + what);
+    }
+
     void aim(Vec3 at) {
         game.runOnClient(mc -> mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at));
         game.waitTicks(1);

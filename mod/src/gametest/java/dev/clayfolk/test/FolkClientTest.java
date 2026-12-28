@@ -77,7 +77,14 @@ public final class FolkClientTest extends Play {
             check(cities(c -> c.status().tick()) >= day, "time went backwards");
             check(Math.abs(city().people() - people) < 12, people + " people became " + city().people());
             // They may be hiding from the player who just turned up, for 400 ticks.
-            waitFor(600, () -> game.computeOnClient(mc -> ClientFolk.shown()) >= 3, "soldiers came back into view");
+            for (int i = 0; i < 40 && game.computeOnClient(mc -> ClientFolk.shown()) < 3; i++) {
+                game.waitTicks(20);
+                // On some days nearly all of them are on the road to a pit far away, so go where they are.
+                Vec3 at = i < 25 ? null : game.computeOnClient(mc -> ClientFolk.known().entrySet().stream().filter(e -> e.getKey().scene().city() == site.city).flatMap(e -> e.getKey().soldiers().stream()
+                        .map(s -> e.getKey().scene().pose(s, mc.level.getGameTime() + e.getValue()))).filter(p -> p.act() == dev.clayfolk.city.Scene.Act.WALK).findFirst().map(p -> new Vec3(p.x(), site.center.getY() + 8, p.z())).orElse(null));
+                if (at != null) tp(at.x, at.y, at.z, 180, 60);
+            }
+            check(game.computeOnClient(mc -> ClientFolk.shown()) >= 3, "soldiers did not come back into view");
             check(site.piecesUp() >= pieces, pieces + " pieces became " + site.piecesUp());
         }
         Clayfolk.LOG.info("Clay folk client test passed");
@@ -145,10 +152,7 @@ public final class FolkClientTest extends Play {
     }
 
     private void companion() {
-        SoldierMob near = approach();
-        aim(near.position().add(0, 0.25, 0));
-        press(1);
-        waitFor(60, () -> server(p -> p.getMainHandItem().is(FolkContent.COMPANION)), "a soldier was picked up");
+        touch(1, () -> server(p -> p.getMainHandItem().is(FolkContent.COMPANION)), "a soldier was picked up");
         aim(Vec3.atBottomCenterOf(center()).add(0, 2, 0));
         game.waitTicks(10);
         game.takeScreenshot("in-hand");
@@ -183,11 +187,8 @@ public final class FolkClientTest extends Play {
     }
 
     private void strike() {
-        SoldierMob near = approach();
         int before = city().people();
-        aim(near.position().add(0, 0.25, 0));
-        press(0);
-        waitFor(60, () -> server(p -> !p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+        touch(0, () -> server(p -> !p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 p.getBoundingBox().inflate(8), e -> e.getItem().is(Items.CLAY_BALL)).isEmpty() || p.getInventory().countItem(Items.CLAY_BALL) > 0), "a struck soldier left clay behind");
         game.waitTicks(25);
         check(city().people() <= before, "nobody was lost: " + before + " and " + city().people());
