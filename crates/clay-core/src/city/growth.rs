@@ -48,6 +48,7 @@ impl City {
         }
         self.campaign_day(map);
         self.pay_tribute(cfg);
+        self.homage_day();
         self.consider_truce(cfg);
         self.trade_day(cfg);
         self.post_day(cfg);

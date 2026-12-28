@@ -6,6 +6,7 @@ pub mod arms;
 pub mod boxed;
 mod callup;
 pub mod campaign;
+pub mod empire;
 mod giants;
 pub mod gear;
 pub mod goods;
@@ -142,6 +143,8 @@ pub enum Kind {
     Fought { beside: u32, by: Option<u32>, fallen: i64 },
     /// Scouts of a stronger city have been seen.
     Threat(tribute::Threat),
+    /// That city answered to this one and broke away.
+    Rebels { who: u32, dep: u32 },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -230,8 +233,10 @@ pub enum Msg {
     Scout { to: u32 },
     /// Answers to that city from now on, or to whoever it answers to.
     Bow { to: u32 },
-    /// Gone. Whoever answered to it is free.
+    /// Gone. Whoever answered to it is free, or has a new ruler.
     Free,
+    /// A new day for a city that answers to another.
+    Homage,
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
@@ -392,6 +397,12 @@ pub struct Totals {
     /// Times it came to answer to another city.
     #[serde(default)]
     pub bowed: u32,
+    /// Times it broke away from one.
+    #[serde(default)]
+    pub rebelled: u32,
+    /// Took over from a ruler that was gone.
+    #[serde(default)]
+    pub inherited: u32,
     #[serde(default)]
     pub destroyed: u32,
     /// Clay paid to whoever it answered to.
@@ -544,6 +555,11 @@ pub struct City {
     #[serde(default)]
     pub overlord: Option<u32>,
     #[serde(default)]
+    bond: empire::Bond,
+    /// When it last lost a fight away from home.
+    #[serde(default)]
+    routed_at: Option<u64>,
+    #[serde(default)]
     campaign: Option<Campaign>,
     #[serde(default)]
     demand: Option<Demand>,
@@ -613,7 +629,7 @@ impl City {
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
-            goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
+            goods: Goods::default(), wonder: None, overlord: None, bond: empire::Bond::default(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), post: Post::default(), posts: Posts::default(), aid: Aid::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), supplies: Supplies::default(), stable: Stable::default(),
             relations: Vec::new(), news: Vec::new(),
         };
@@ -764,6 +780,7 @@ impl City {
                 Kind::Helpers { from, people, until } => self.helped(from, people, until),
                 Kind::Fought { beside, by, fallen } => self.fought_beside(&map.cfg, beside, by, fallen),
                 Kind::Threat(t) => self.threatened(&map.cfg, t),
+                Kind::Rebels { who, dep } => self.win_back(&map.cfg, who, dep),
             }
         }
     }
@@ -960,6 +977,7 @@ impl City {
             add(w.finished.map_or(-1, |t| t as i64));
         }
         add(self.overlord.map_or(-1, i64::from));
+        self.feed_bond(add);
         for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.districts as i64, self.gems, self.avatar_after as i64, self.wise_until as i64] {
             add(v);
         }

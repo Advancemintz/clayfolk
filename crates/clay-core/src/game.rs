@@ -40,6 +40,8 @@ pub enum Act {
     War { from: u32, to: u32, goal: Goal, days: u64 },
     /// A player stands by a city that faces an army.
     Stand { city: u32 },
+    /// For trying things out: a city answers to another from now on, and this is how unhappy it is about that, from 0 to 100.
+    Swear { city: u32, to: u32, #[serde(default)] unrest: i64 },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
     /// For trying things out: the same, but they become allies.
@@ -412,6 +414,11 @@ impl World {
                 let until = self.now + cfg.campaigns.demand_ticks / 4;
                 if let Some(c) = self.living(city) {
                     self.cities[c].back(cfg.campaigns.giant_units, until);
+                }
+            }
+            Act::Swear { city, to, unrest } => {
+                if self.living(city).is_some() && self.living(to).is_some() {
+                    self.swear(city, to, unrest);
                 }
             }
             Act::Truce { a, b } | Act::Ally { a, b } => {

@@ -18,6 +18,10 @@ pub enum Reason {
     Riches,
     /// They have quarrelled before.
     Grudge,
+    /// They answered to this city and broke away.
+    Revolt,
+    /// They rule others already, and want more.
+    Ambition,
 }
 
 /// What they mean to do there.
@@ -77,6 +81,9 @@ pub struct Report {
 impl City {
     pub fn campaign(&self) -> Option<&Campaign> {
         self.campaign.as_ref()
+    }
+    pub(crate) fn wants_to_rule(&self) -> bool {
+        self.campaign.as_ref().is_some_and(|c| c.goal == Goal::Rule)
     }
     pub fn demand(&self) -> Option<&Demand> {
         self.demand.as_ref()
@@ -145,6 +152,9 @@ impl City {
     pub(crate) fn resents(&self, other: u32, cfg: &Config, now: u64) -> bool {
         self.quarrelled(other).is_some_and(|t| t + cfg.campaigns.grudge_days * cfg.world.day_ticks > now)
     }
+    pub(crate) fn works(&self, dep: u32) -> bool {
+        self.holdings.iter().any(|h| h.active && h.dep == dep)
+    }
     pub(crate) fn needs_clay(&self) -> bool {
         self.plan == Plan::Gather || self.active_holdings() == 0
     }
@@ -154,6 +164,9 @@ impl City {
         if self.campaign.is_some() || self.away > 0 || self.marching || self.truce_with(target, self.now) {
             return;
         }
+        if reason == Reason::Ambition && !self.rng.percent(cfg.empires.ambition_percent) {
+            return;
+        }
         let mut odds = cfg.factions[self.faction].goals;
         if !room {
             odds[Goal::Rule as usize] = 0;
@@ -161,6 +174,7 @@ impl City {
         match reason {
             Reason::Clay => odds[Goal::Deposit as usize] *= 2,
             Reason::Grudge => odds[Goal::Destroy as usize] *= 2,
+            Reason::Ambition | Reason::Revolt => odds = [0, 1, 0],
             Reason::Riches => {}
         }
         let mut n = self.rng.below(odds.iter().sum::<i64>().max(1));
@@ -207,6 +221,7 @@ impl City {
         let (cfg, c) = (&map.cfg, &map.cfg.campaigns);
         let Some(war) = &self.campaign else { return };
         let (target, leaves, seen, desperate) = (war.target, war.leaves, war.seen, war.leaves == war.since);
+        let bold = matches!(war.reason, Reason::Ambition | Reason::Revolt);
         let unfit = self.pop < cfg.war.min_population || self.marching
             || !desperate && (self.hungry_days > 0 || matches!(self.plan, Plan::Recover | Plan::Join));
         if unfit {
@@ -230,7 +245,8 @@ impl City {
             self.equip(cfg, spare - add);
         }
         if self.now >= leaves && !busy {
-            if self.might_away(cfg) * 100 >= seen * c.courage_percent {
+            let courage = if bold { cfg.empires.courage_percent } else { c.courage_percent };
+            if self.might_away(cfg) * 100 >= seen * courage {
                 return self.set_off(map);
             }
             if self.now >= leaves + c.patience_days * cfg.world.day_ticks {
@@ -343,7 +359,8 @@ impl City {
         if !(self.now / day).is_multiple_of(c.tribute_days) || self.hungry_days > 0 || self.marching {
             return;
         }
-        let pieces = (self.stock - self.reserve(cfg)).max(0) * c.tribute_percent / 100;
+        // The less they like it, the more they keep back.
+        let pieces = (self.stock - self.reserve(cfg)).max(0) * c.tribute_percent / 100 * (100 - self.bond.unrest) / 100;
         if pieces > 0 {
             self.stock -= pieces;
             self.totals.tribute += pieces;

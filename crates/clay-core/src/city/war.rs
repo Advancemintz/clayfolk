@@ -86,6 +86,11 @@ impl City {
         self.holdings.iter().filter(|h| h.active).max_by_key(|h| (h.ground + h.pile, Reverse(h.dep))).map(|h| h.dep)
     }
 
+    /// Where to go to fight for the city itself, which may have no clay left to dig.
+    pub(crate) fn way_there(&self) -> Option<u32> {
+        self.best_deposit().or_else(|| self.holdings.last().map(|h| h.dep))
+    }
+
     pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
         let Campaign { target: owner, dep, goal, mut kit, foe, .. } = war;
@@ -210,6 +215,7 @@ impl City {
     }
 
     pub(super) fn raid_back(&mut self, map: &Map, raid: RaidBack) {
+        self.hear_of_defeat(raid.survivors, raid.won);
         // Only one raid is out at a time, so everyone missing has fallen.
         self.away = 0;
         if self.collapsed_at.is_some() {
