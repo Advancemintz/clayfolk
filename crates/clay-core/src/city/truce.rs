@@ -83,6 +83,10 @@ impl City {
         self.dealing(with).quarrel = now;
     }
 
+    pub(super) fn last_quarrel(&self, with: u32) -> Option<u64> {
+        self.dealings.iter().find(|d| d.with == with && d.quarrel > 0).map(|d| d.quarrel)
+    }
+
     /// How ready they are to talk, in percent.
     fn willing(&self, cfg: &Config) -> i64 {
         let worn = matches!(self.plan, Plan::Recover | Plan::Gather | Plan::Join);
@@ -211,6 +215,9 @@ impl City {
         let renewed = self.truce_with(with, self.now);
         self.dealing(with).until = until;
         self.war_target = self.war_target.filter(|t| t.0 != with);
+        if self.campaign.as_ref().is_some_and(|c| c.target == with) {
+            self.call_off_war();
+        }
         if !renewed {
             self.dealing(with).since = self.now;
             self.totals.truces += 1;

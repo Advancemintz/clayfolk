@@ -56,7 +56,9 @@ fn walls_grow_with_the_city_and_reach_for_friends() {
     let long: Vec<_> = w.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c.id, l.to))).collect();
     assert!(!long.is_empty(), "no long walls");
     for (a, b) in &long {
-        assert_eq!(w.cities[*a as usize].faction, w.cities[*b as usize].faction);
+        // Cities of one ruler build to each other too, whatever their faction.
+        let (x, y) = (&w.cities[*a as usize], &w.cities[*b as usize]);
+        assert!(x.faction == y.faction || x.totals.bowed + y.totals.bowed > 0);
         assert!(a != b && !long.contains(&(*b, *a)), "built twice");
     }
     assert!(w.cities.iter().any(|c| c.wall().links.iter().any(|l| l.pieces >= l.total)), "none finished");

@@ -1,4 +1,5 @@
 //! The one great building of a great city.
+use clay_core::city::siege::Way;
 use clay_core::city::goods::Good;
 use clay_core::city::wonder::Marvel;
 use clay_core::game::{Act, Ask};
@@ -108,21 +109,22 @@ fn damage_is_mended() {
 
 #[test]
 fn a_bell_brings_more_defenders() {
-    let defenders = |bell: bool| {
+    let defenders = |seed: u64, bell: bool| {
         let mut cfg = Config::parse(BALANCE).unwrap();
         cfg.world.starting_camps = 2;
         cfg.world.camp_soldiers = 30;
         cfg.strays.packs_per_day = 0;
-        let mut w = World::new(cfg, 5, 1);
+        let mut w = World::new(cfg, seed, 1);
         w.news = Some(Vec::new());
         (w.cities[0].faction, w.cities[1].faction) = (0, 2);
+        w.run_until(2 * DAY); // time to find clay worth fighting over
         w.act(Act::Expand { city: 0, districts: 3 });
         w.act(Act::Expand { city: 1, districts: 0 });
         if bell {
             w.act(Act::Wonder { city: 0, whole: true });
         }
-        w.run_until(DAY);
-        w.act(Act::Raid { from: 1, to: 0, way: None });
+        w.run_until(3 * DAY);
+        w.act(Act::Raid { from: 1, to: 0, way: Some(Way::Gate) });
         let mut n = None;
         while n.is_none() && w.now < 30 * DAY {
             w.run_until(w.now + 1000);
@@ -132,9 +134,10 @@ fn a_bell_brings_more_defenders() {
             });
         }
         assert!(balanced(&w));
-        n.expect("no raid")
+        n
     };
-    let (with, without) = (defenders(true), defenders(false));
+    // Not every city has found some by then.
+    let (with, without) = (5..50).find_map(|s| Some((defenders(s, true)?, defenders(s, false)?))).expect("no raid");
     assert!(with * 10 > without * 13, "{with} against {without}");
 }
 
