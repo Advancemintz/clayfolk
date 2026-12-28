@@ -357,6 +357,7 @@ final class Siege {
         for (SoldierMob m : theirs) {
             m.post = null;
             m.batter = null;
+            m.holds = false;
         }
         for (SoldierMob m : ours) if (m.isAlive()) m.goHome();
     }
