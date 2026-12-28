@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.11.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.12.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
