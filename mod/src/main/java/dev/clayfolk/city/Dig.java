@@ -137,23 +137,18 @@ final class Dig {
         Set<BlockPos> been = new HashSet<>(way);
         int lowest = level.getMinY() + 6;
         Direction to = heading(at, depth);
-        for (int turns = 0; turns < 4; turns++, to = to.getClockWise()) {
-            int dy = aim != null ? Integer.signum(aim.getY() - at.getY()) : at.getY() > depth ? -1 : 0;
-            if (at.getY() + dy < lowest) dy = 0;
-            BlockPos next = at.relative(to).above(dy);
-            if (been.contains(next) || !rules.may(next)) continue;
-            // Nor from under its own feet.
-            if (column(next).stream().allMatch(p -> diggable(level.getBlockState(p)) && !been.contains(p.above()))) return next;
+        int want = aim != null ? Integer.signum(aim.getY() - at.getY()) : at.getY() > depth ? -1 : 0;
+        // At a dead end a step up or down may still lead round it.
+        for (int dy : new int[] {want, 0, -1, 1}) {
+            if (at.getY() + dy < lowest) continue;
+            for (int turns = 0; turns < 4; turns++, to = to.getClockWise()) {
+                BlockPos next = at.relative(to).above(dy);
+                if (been.contains(next) || !rules.may(next)) continue;
+                // Nor from under its own feet.
+                if (column(next).stream().allMatch(p -> diggable(level.getBlockState(p)) && !been.contains(p.above()))) return next;
+            }
         }
         done = true;
-        StringBuilder why = new StringBuilder();
-        for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) {
-            BlockPos n = at.relative(d).above(dy);
-            why.append(d).append(dy).append(been.contains(n) ? " been" : "").append(rules.may(n) ? "" : " mayn't");
-            for (BlockPos q : column(n)) if (!diggable(level.getBlockState(q))) why.append(' ').append(level.getBlockState(q)); else if (been.contains(q.above())) why.append(" floor");
-            why.append("; ");
-        }
-        dev.clayfolk.Clayfolk.LOG.info("DBG stop at {} aim {} depth {}: {}", at, aim, depth, why);
         return null;
     }
 
@@ -222,7 +217,7 @@ final class Dig {
 
     /** Ore a city has a use for. */
     static boolean ore(BlockState s) {
-        return s.is(BlockTags.IRON_ORES) || s.is(BlockTags.GOLD_ORES) || s.is(Blocks.DIAMOND_ORE) || s.is(Blocks.DEEPSLATE_DIAMOND_ORE) || s.is(BlockTags.COPPER_ORES);
+        return s.is(BlockTags.IRON_ORES) || s.is(BlockTags.GOLD_ORES) || s.is(Blocks.DIAMOND_ORE) || s.is(Blocks.DEEPSLATE_DIAMOND_ORE);
     }
 
     private static final Set<Block> ROCK = new HashSet<>(Arrays.asList(Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK, Blocks.POINTED_DRIPSTONE, Blocks.SMOOTH_BASALT,

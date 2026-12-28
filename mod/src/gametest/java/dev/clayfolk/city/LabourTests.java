@@ -64,7 +64,7 @@ public final class LabourTests {
         AvatarWork w = work(told);
         GolemMob m = GolemMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 1, 1))), GolemMob.Kind.AVATAR, 0, CITY, 160, 160);
         Dig dig = new Dig(CITY, Dig.Kind.QUARRY, Direction.SOUTH, test.absolutePos(new BlockPos(3, 1, 3)));
-        var job = w.start(m, AvatarWork.Want.STONE, 24, 3, m.position(), dig, null);
+        var job = w.start(m, AvatarWork.Want.STONE, 24, 3, m.position(), dig, null, List.of());
         long began = test.getTick();
         long[] dug = {0};
         test.onEachTick(() -> {
@@ -125,7 +125,7 @@ public final class LabourTests {
         List<BlockPos> tree = w.tree(test.getLevel(), test.absolutePos(new BlockPos(5, 1, 5)));
         test.assertTrue(tree != null && tree.size() == 5, "it sees " + tree);
         GolemMob m = GolemMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 1, 1))), GolemMob.Kind.AVATAR, 0, CITY, 160, 160);
-        var job = w.start(m, AvatarWork.Want.WOOD, 100, 0, m.position(), null, tree);
+        var job = w.start(m, AvatarWork.Want.WOOD, 100, 0, m.position(), null, tree, List.of());
         test.onEachTick(() -> {
             if (!job.over) job.tick(test.getLevel(), false);
         });
@@ -162,7 +162,7 @@ public final class LabourTests {
         GolemMob m = GolemMob.send(test.getLevel(), Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(3, 1, 2))), GolemMob.Kind.AVATAR, 0, CITY, 160, 160);
         Dig dig = new Dig(CITY, Dig.Kind.QUARRY, Direction.SOUTH, test.absolutePos(new BlockPos(3, 1, 3)));
         Map<String, Integer> told = new HashMap<>();
-        var job = work(told).start(m, AvatarWork.Want.STONE, 200, 3, m.position(), dig, null);
+        var job = work(told).start(m, AvatarWork.Want.STONE, 200, 3, m.position(), dig, null, List.of());
         test.onEachTick(() -> {
             if (!job.over) job.tick(test.getLevel(), false);
             if (job.broken == 6 && m.isAlive()) m.kill(test.getLevel());

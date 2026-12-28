@@ -52,12 +52,13 @@ public final class LabourClientTest implements FabricClientGameTest {
             world = w;
             game.getInput().resizeWindow(1280, 720);
             run("time set 500");
+            run("gamerule send_command_feedback false");
             Play.awaitCamps(game, w.getServer());
             run("execute as @p run clayfolk goto");
             waitFor(1500, () -> cities(x -> !x.places().isEmpty()), "a camp");
             Site site = cities(x -> x.places().getFirst());
             BlockPos c = site.center;
-            run("tp @a " + c.getX() + " " + (c.getY() + 12) + " " + c.getZ());
+            run("tp @a " + c.getX() + " " + (c.getY() + 12) + " " + c.getZ() + " 0 -90"); // the sky is quick to draw
             run("effect give @a night_vision infinite 0 true");
             run("execute at @p run clayfolk grow 3");
             run("execute at @p run clayfolk giant avatar");
@@ -66,7 +67,7 @@ public final class LabourClientTest implements FabricClientGameTest {
             String last = "";
             int broken = 0;
             boolean shown = false;
-            for (int i = 0; i < 700 && !job.over; i++) {
+            for (int i = 0; i < 700 && !job.over && job.broken < 90; i++) {
                 game.waitTicks(10);
                 String now = cities(x -> job.toString());
                 if (i % 20 == 0) Clayfolk.LOG.info("Labour {}: {}", seed, last = now);
@@ -75,12 +76,13 @@ public final class LabourClientTest implements FabricClientGameTest {
                     shown = true;
                     if (job.dig != null) look(cities(x -> List.copyOf(job.dig.way)), job.m, "labour-" + seed + "-at-work");
                     run("gamemode creative @a");
-                    run("tp @a " + c.getX() + " " + (c.getY() + 12) + " " + c.getZ());
+                    run("tp @a " + c.getX() + " " + (c.getY() + 12) + " " + c.getZ() + " 0 -90");
                 }
             }
             Clayfolk.LOG.info("Labour {}: over {} after {} blocks. {}", seed, job.over, broken, last);
             if (broken < 5) throw new AssertionError("it dug " + broken + " blocks: " + last);
-            // Three days with nobody near.
+            // Six days with nobody near, and all the clay they can store.
+            world.getServer().runOnServer(x -> Clayfolk.cities().cityAct("give", site.city, "pieces", 64 * 600));
             run("tp @a " + (c.getX() + 1500) + " 200 " + c.getZ());
             run("gamemode spectator @a");
             game.waitTicks(200);
@@ -88,12 +90,13 @@ public final class LabourClientTest implements FabricClientGameTest {
                 run("clayfolk skip 1");
                 game.waitTicks(40);
             }
-            run("tp @a " + c.getX() + " " + (c.getY() + 40) + " " + c.getZ());
+            run("tp @a " + c.getX() + " " + (c.getY() + 40) + " " + c.getZ() + " 0 -90");
             waitFor(600, () -> cities(x -> x.seen().cities().get(site.city) != null && x.seen().cities().get(site.city).labour() != null), "the city came back");
             int owed = owed(site);
             Clayfolk.LOG.info("Labour {}: owed {} of {}", seed, owed, cities(x -> x.seen().cities().get(site.city).labour()));
-            if (owed > 0) waitFor(6000, () -> owed(site) < owed, "the holes were made");
-            game.waitTicks(1200);
+            if (owed == 0) throw new AssertionError("it did nothing while the player was away");
+            waitFor(6000, () -> owed(site) < owed, "the holes were made");
+            game.waitTicks(800);
             List<BlockPos> way = cities(x -> x.labour().digs().stream().filter(d -> d.city == site.city).max(java.util.Comparator.comparingInt(d -> d.way.size())).map(d -> List.copyOf(d.way)).orElse(List.of()));
             Clayfolk.LOG.info("Labour {}: owed {} now, {} long. {}", seed, owed(site), way.size(), cities(Cities::pace).parts());
             if (way.size() > 3) look(way, null, "labour-" + seed + "-after");
@@ -121,6 +124,9 @@ public final class LabourClientTest implements FabricClientGameTest {
         run(String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f %.1f %.1f", eye.x, eye.y - 1.62, eye.z, yaw, pitch));
         game.waitTicks(20);
         world.getConnection().waitForChunksRender();
+        game.getInput().pressKey(o -> o.keyToggleGui);
+        game.waitTicks(2);
         game.takeScreenshot(name);
+        game.getInput().pressKey(o -> o.keyToggleGui);
     }
 }

@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -88,7 +89,9 @@ public final class AvatarWork {
     static final int STACKS = 36, STOW = 8;
     /** Blocks between a player and holes made afterwards, and the farthest from home it goes. */
     private static final int UNSEEN = 24, FAR = 100;
-    private static final int STUCK = 300, BATCH = 4;
+    /** Points of a road to look ahead when walking it. */
+    private static final int[] AHEAD = {14, 8, 4, 2};
+    private static final int STUCK = 400, BATCH = 4;
     private static final long NANOS = 400_000;
 
     private enum Phase { OUT, DIG, BACK, STORE }
@@ -103,6 +106,9 @@ public final class AvatarWork {
         final Dig dig;
         final List<BlockPos> logs;
         final ItemStack[] tools;
+        /** From the fire to the way in, or empty if it is right there. */
+        final List<Vec3> road;
+        private int passed = -1;
         final Map<Item, Integer> load = new HashMap<>();
         private Phase phase = Phase.OUT;
         private int at, progress, wait, stowed, stage = -1;
@@ -113,7 +119,8 @@ public final class AvatarWork {
         private int since;
         boolean over;
 
-        private Job(GolemMob m, Want want, int need, int grade, Vec3 home, Dig dig, List<BlockPos> logs) {
+        private Job(GolemMob m, Want want, int need, int grade, Vec3 home, Dig dig, List<BlockPos> logs, List<Vec3> road) {
+            this.road = road;
             this.m = m;
             this.want = want;
             this.need = need;
@@ -143,9 +150,9 @@ public final class AvatarWork {
             switch (phase) {
                 case OUT -> {
                     if (dig == null) {
-                        if (walk(level, Vec3.atBottomCenterOf(first()), 2.2)) phase = Phase.DIG;
+                        if (road(true) && walk(Vec3.atBottomCenterOf(first()), 2.2)) phase = Phase.DIG;
                     } else if (at == 0) {
-                        if (walk(level, Vec3.atBottomCenterOf(first()), 1)) at = 1;
+                        if (road(true) && walk(Vec3.atBottomCenterOf(first()), 1)) at = 1;
                     } else if (at >= dig.way.size()) {
                         phase = Phase.DIG;
                     } else if (step(dig.way.get(at))) {
@@ -156,7 +163,7 @@ public final class AvatarWork {
                 case BACK -> {
                     if (dig != null && at > 0) {
                         if (step(dig.way.get(at - 1))) at--;
-                    } else if (walk(level, home, 5)) {
+                    } else if (road(false) && walk(home, 5)) {
                         phase = Phase.STORE;
                         m.getNavigation().stop();
                     }
@@ -176,8 +183,41 @@ public final class AvatarWork {
             }
         }
 
-        /** Overland. Paths only reach so far, so long ways are walked in parts. */
-        private boolean walk(ServerLevel level, Vec3 to, double near) {
+        /** Along the road, a few blocks at a time, as paths only reach so far. True at the end of it. */
+        private boolean road(boolean out) {
+            if (road.isEmpty()) return true;
+            if (passed < 0) {
+                passed = 0;
+                for (int i = 1; i < road.size(); i++) if (road.get(i).distanceToSqr(m.position()) < road.get(passed).distanceToSqr(m.position())) passed = i;
+            }
+            int last = out ? road.size() - 1 : 0, by = out ? 1 : -1, left = Math.abs(last - passed);
+            // Houses go up on it, so it need not touch every point.
+            for (int k = Math.min(left, 40); k > 0; k--) {
+                Vec3 p = road.get(passed + k * by).subtract(m.position());
+                if (p.horizontalDistance() > 2.5 || Math.abs(p.y) > 3) continue;
+                passed += k * by;
+                left -= k;
+                arrived();
+                break;
+            }
+            if (left == 0) return true;
+            since++;
+            if (m.getNavigation().isDone() || m.tickCount % 60 == 0) {
+                // The farthest point ahead that it can walk to. Bad luck is no reason to try the same again.
+                for (int far : AHEAD) {
+                    Vec3 to = road.get(passed + Math.min(left, Math.max(1, far - since / 80)) * by);
+                    Path way = m.getNavigation().createPath(to.x, to.y, to.z, 1);
+                    if (way == null || !way.canReach()) continue;
+                    m.getNavigation().moveTo(way, 1.1);
+                    return false;
+                }
+                Vec3 to = road.get(passed + by);
+                m.getNavigation().moveTo(to.x, to.y, to.z, 1.1);
+            }
+            return false;
+        }
+
+        private boolean walk(Vec3 to, double near) {
             Vec3 way = to.subtract(m.position());
             double far = way.horizontalDistance();
             if (far < near && Math.abs(way.y) < 3) return arrived();
@@ -186,14 +226,7 @@ public final class AvatarWork {
                 // Paths end a block short.
                 m.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1);
             } else if (m.tickCount % 10 == 0 || m.getNavigation().isDone()) {
-                Vec3 goal = to;
-                if (far > 28) {
-                    double turn = since > 60 ? (since / 60 % 2 == 0 ? 0.9 : -0.9) : 0; // round whatever is in the way
-                    Vec3 p = m.position().add(way.multiply(1, 0, 1).normalize().yRot((float) turn).scale(20));
-                    int y = Ground.loaded(level, (int) Math.floor(p.x), (int) Math.floor(p.z)) ? Ground.way(level, (int) Math.floor(p.x), (int) Math.floor(p.z)) : Ground.NONE;
-                    goal = y == Ground.NONE ? p : new Vec3(p.x, y, p.z);
-                }
-                m.getNavigation().moveTo(goal.x, goal.y, goal.z, 1.1);
+                m.getNavigation().moveTo(to.x, to.y, to.z, 1.1);
             }
             return false;
         }
@@ -301,6 +334,7 @@ public final class AvatarWork {
             rest(level);
             if (phase != Phase.OUT || dig == null) at = dig == null ? 0 : dig.way.size();
             phase = Phase.BACK;
+            passed = -1;
             arrived();
         }
 
@@ -339,36 +373,77 @@ public final class AvatarWork {
         Dig found;
         /** In flat land, stone comes from below. */
         private Dig instead;
+        private boolean flat;
         List<BlockPos> tree;
+        /** How to walk there, once that is known. Then it is done. */
+        List<Vec3> road;
+        private Route.Search way;
+        boolean over;
 
         Search(Site site, Want want) {
             this.site = site;
             this.want = want;
             BlockPos c = site.center;
             for (int x = -FAR; x <= FAR; x += 4) for (int z = -FAR; z <= FAR; z += 4) if (x * x + z * z <= FAR * FAR) spots.add(c.offset(x, 0, z));
+            // Where it has been before comes first.
+            if (want != Want.WOOD) found = usable(site.city, want);
             // Trees stand anywhere in between.
             if (want == Want.WOOD) for (int x = -FAR; x <= FAR; x++) for (int z = -FAR; z <= FAR; z++) if ((x % 4 != 0 || z % 4 != 0) && x * x + z * z <= FAR * FAR) spots.add(c.offset(x, 0, z));
             spots.sort(Comparator.comparingDouble(p -> p.distSqr(c)));
         }
 
-        /** True once it has looked everywhere, or found something. */
-        boolean look(ServerLevel level) {
+        /** Until it has looked everywhere, or found something that can be walked to. */
+        void look(ServerLevel level) {
+            if (over) return;
+            if (way != null) {
+                Route r = way.look(NANOS);
+                if (r == null) return;
+                way = null;
+                if (r.found && r.steepest() <= 1) {
+                    road = List.copyOf(r.points());
+                    over = true;
+                } else {
+                    if (found != null) found.done = true;
+                    found = null;
+                    tree = null;
+                }
+                return;
+            }
+            if (found == null && tree == null) find(level);
+            if (found == null && tree == null) {
+                over = next >= spots.size();
+                return;
+            }
+            BlockPos to = found != null ? found.way.getFirst() : beside(level, tree.getFirst());
+            way = new Route.Search(level, site.center, to.getX(), to.getZ());
+        }
+
+        /** A spot next to a trunk. */
+        private BlockPos beside(ServerLevel level, BlockPos p) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos q = p.relative(d);
+                if (Ground.loaded(level, q.getX(), q.getZ()) && Ground.clear(level, q.getX(), q.getY(), q.getZ(), 2)) return q;
+            }
+            return p;
+        }
+
+        private void find(ServerLevel level) {
             long until = System.nanoTime() + NANOS;
             while (next < spots.size()) {
                 BlockPos p = spots.get(next++);
                 if (Ground.loaded(level, p.getX(), p.getZ()) && cities.sites().stream().allMatch(s -> s.ruin || s.distanceTo(p.getX(), p.getZ()) > Builder.RADIUS + KEEP)) {
                     if (want == Want.WOOD) tree = tree(level, p);
                     else found = want == Want.STONE ? quarry(level, site.city, p) : mine(level, site.city, p);
-                    if (tree != null || found != null) return true;
+                    if (tree != null || found != null) return;
                     if (want == Want.STONE && instead == null) instead = mine(level, site.city, p);
                 }
-                if (System.nanoTime() > until) return false;
+                if (System.nanoTime() > until) return;
             }
-            if (want == Want.STONE) {
+            if (want == Want.STONE && !flat) {
+                flat = true;
                 Dig old = usable(site.city, Want.IRON);
                 found = old != null ? old : instead;
             }
-            return true;
         }
     }
 
@@ -431,30 +506,24 @@ public final class AvatarWork {
             report.act("nowhere", s.city, "want", want.id()); // what there is nearby is for the others
             return false;
         }
-        Dig dig = want == Want.WOOD ? null : usable(s.city, want);
-        List<BlockPos> tree = null;
-        if (dig == null) {
-            Search q = searches.get(s.city);
-            if (q == null || q.want != want) {
-                searches.put(s.city, new Search(s, want));
-                return false;
-            }
-            if (q.found == null && q.tree == null && q.next < q.spots.size()) return false;
-            searches.remove(s.city);
-            dig = q.found;
-            tree = q.tree;
-            if (dig == null && tree == null) {
-                report.act("nowhere", s.city, "want", want.id());
-                return false;
-            }
-            if (dig != null && !digs.contains(dig)) digs.add(dig);
+        Search q = searches.get(s.city);
+        if (q == null || q.want != want) {
+            searches.put(s.city, new Search(s, want));
+            return false;
         }
-        start(m, want, l.count(), l.grade(), Vec3.atBottomCenterOf(s.center), dig, tree);
+        if (!q.over) return false;
+        searches.remove(s.city);
+        if (q.found == null && q.tree == null) {
+            report.act("nowhere", s.city, "want", want.id());
+            return false;
+        }
+        if (q.found != null && !digs.contains(q.found)) digs.add(q.found);
+        start(m, want, l.count(), l.grade(), Vec3.atBottomCenterOf(s.center), q.found, q.tree, q.road);
         return true;
     }
 
-    Job start(GolemMob m, Want want, int need, int grade, Vec3 home, Dig dig, List<BlockPos> tree) {
-        Job j = new Job(m, want, need, grade, home, dig, tree);
+    Job start(GolemMob m, Want want, int need, int grade, Vec3 home, Dig dig, List<BlockPos> tree, List<Vec3> road) {
+        Job j = new Job(m, want, need, grade, home, dig, tree, road);
         jobs.put(m.city, j);
         return j;
     }
@@ -509,7 +578,7 @@ public final class AvatarWork {
             if (!j.over) j.tick(level, time(level) > HOME || !allowed(level));
             return j.over;
         });
-        for (Search q : searches.values()) if (q.found == null && q.tree == null) q.look(level);
+        for (Search q : searches.values()) q.look(level);
         if (now % 5 == 0) for (Site s : cities.sites()) {
             CoreView.City c = cities.view().cities().get(s.city);
             if (!s.ruin && c != null && c.labour() != null && cities.loaded(s.center, 16)) settle(level, s, c.labour());
@@ -539,7 +608,8 @@ public final class AvatarWork {
             List<BlockPos> tree = null;
             if (dig == null) {
                 Search q = searches.computeIfAbsent(s.city, x -> new Search(s, want));
-                if (q.want != want || q.found == null && q.tree == null && q.next < q.spots.size()) return;
+                if (q.want != want) searches.put(s.city, new Search(s, want));
+                if (q.want != want || !q.over) return;
                 searches.remove(s.city);
                 if (q.found == null && q.tree == null) {
                     report.act("nowhere", s.city, "want", want.id());
@@ -651,6 +721,11 @@ public final class AvatarWork {
         if (Math.abs(p.getX() - spawn.getX()) <= keep && Math.abs(p.getZ() - spawn.getZ()) <= keep) return false;
         if (!level.getWorldBorder().isWithinBounds(p)) return false;
         for (Pit pit : cities.pits()) if (Math.hypot(pit.center.getX() - p.getX(), pit.center.getZ() - p.getZ()) < KEEP + 8) return false;
+        // Nor where people walk, and may lay a street one day. Deep down it does no harm.
+        for (Site s : cities.sites()) {
+            if (s.ruin || p.getY() < s.center.getY() - 12 || s.fromCenter(p.getX(), p.getZ()) > 2 * FAR) continue;
+            for (Route r : s.routes.values()) for (int dx = -5; dx <= 5; dx += 2) for (int dz = -5; dz <= 5; dz += 2) if (r.passes(p.getX() + dx, p.getZ() + dz)) return false;
+        }
         Predicate<BlockPos> ours = q -> ignored.test(q) || digs.stream().anyMatch(d -> d.left(q)) && level.getBlockState(q).is(Blocks.TORCH) && !Placed.is(level, q);
         return !pieces(level, p, 6) && !Placed.near(level, p, KEEP + 2, ours);
     }

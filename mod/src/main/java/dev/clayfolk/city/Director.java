@@ -208,7 +208,7 @@ final class Director {
                 GolemMob m = out.get(g.id());
                 if (m == null && !near && g.kind() != GolemMob.Kind.AVATAR.ordinal()) continue;
                 // Someone built on the spot where it stood: find it another.
-                if (m != null && !m.isRemoved() && !m.isFighting() && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
+                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
                     m.discard();
                     out.remove(g.id());
                     m = null;
