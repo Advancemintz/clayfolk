@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.22.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+Put `clayfolk-0.23.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
 
 If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
@@ -412,7 +412,21 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 - **Kiln parties.** Once you have beaten one of the great ones below, the Legion starts to come up: about every eight days a dozen baked soldiers and an ox with a kiln on its back come up at a seep that has a town within 600 blocks, and walk to that town. If they win, half of its people are baked and gone. Six more come for each further one you beat. You see them as people of the size of clay people. Break one and the party has one fewer. Break the ox and the rest go back down, as they have nothing left to bake anybody in. They change no block. A town that saw a kiln party is readier for a truce for ten days.
 - `/clayfolk below court` takes whoever runs the world to the Court. `/clayfolk kilnparty` brings a party up for the nearest camp at once, and `/clayfolk kilnparty kiln` gives that camp a kiln.
 
-Not there yet: the Great Kiln and the King in it, tools from an act, the other potter's tools, the Mended's mending, towns that fight over a seep, baked giants, and smiths who work rare clay. The Wire does not split blocks. Raw glaze does not come again once a pool is empty.
+Not there yet: tools from an act, the other potter's tools, the Mended's mending, towns that fight over a seep, baked giants, and smiths who work rare clay. The Wire does not split blocks. Raw glaze does not come again once a pool is empty.
+
+**The Great Kiln**, from 0.23.0.
+
+- **The Great Kiln** stands in the middle of the baked lands, about 6,000 blocks from where the world starts. `/clayfolk below great` takes whoever runs the world there. It is a round hall 41 blocks across under a cone, with a stack on top, 47 blocks high in all, and embers burn in its walls and floor. Nobody breaks its brick, its floor or its door, with any tool. Twelve of the Legion stand in hollows in the wall and sleep. Walk up to one and nothing happens.
+- **The door and the four cones.** Beside the door are four seats. Turn to a seat with a cone in your hand and it is set in: the wet cone of the Unshaped, the shard cone of Old Crazing, the ember cone of the Bottle Kiln and the white cone of the Empress. Each goes in once, in any seat. With the fourth the door is gone, for good and for everyone.
+- **When the King is broken,** his fire goes out, and with it the fire in every one of the Legion, above and below. They stand where they are and nothing wakes them. No fort is manned again and whoever is in a pen walks out of it. The fires of the drying towers go out and nobody marches on a town. Every town below hears of it. The Great Kiln goes dark, what shut its stack falls in, and daylight comes down the stack onto the floor, which cracks over the First Pool.
+- **Opening the First Pool** takes many hands and no fighting. People come in by the door and stand round the cracked floor: two whatever anyone thinks of you, and one more for every town below and city above that trusts you as a friend, up to sixteen. While you are in the hall they break the floor up from the top down, and then carry slip in until the pool is full. Two take about forty minutes, sixteen about five. You can break the cracked floor yourself as well.
+- **First clay** lies at the bottom of the pool: 21 blocks, nearly black, with small lights in it. Only a loop of kaolin gets it out. It is all there is in a world.
+- **Clay people rise from the open pool** again, one every half minute while you are there, and walk out by the door into the land.
+- **Someone of first clay** rises for you when you come to the open pool, once for each player. They are dark with lights in them, have 20 health, and are never baked. They walk up to you and hop into your hand like any companion. Set them down, crouch and turn to them, and they take up the next of sword, bow, shield and pike. They push a note into your hand that says, in their few words, what really happened below. Above, they write to you about a city on the first day, and take nobody's side.
+- **Above, after the King:** no more kiln parties come up. Clay comes back to the ground near open seeps, a little each day, so towns near one do not run out. By a seep you stand at, one block of clay wells up every minute, where you dug or where the ground is earth. About half of the strays who come up and find nobody go home again.
+- `/clayfolk below ending` makes it as if the King had been broken, for whoever runs the world.
+
+Not there yet: mending anything with gold, and with it the other way to end it. The kiln wind does not drop and no slip rain comes back. Dried land does not soak soft again. The Great Kiln cannot be seen from far off.
 
 **Rules for your world.** These are on Minecraft's own game rules screen, and work in a world that is already running. With the usual values nothing is different.
 
