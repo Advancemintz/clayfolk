@@ -124,7 +124,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     /** A wall from one city to another. */
-    public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most) {}
+    public record LongWall(int city, int faction, int to, long x0, long z0, long x1, long z1, long pieces, long most, long broken) {}
 
     /** Two rivals who have agreed not to fight until a time on the core's clock, or even are allies. {@code a} is the lower number. */
     public record Truce(int a, int b, long until, boolean ally) {
@@ -213,7 +213,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<LongWall> walls = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("long_walls")) {
             JsonArray a = e.getAsJsonArray();
-            walls.add(new LongWall(i(a, 0), i(a, 1), i(a, 2), l(a, 3), l(a, 4), l(a, 5), l(a, 6), l(a, 7), l(a, 8)));
+            walls.add(new LongWall(i(a, 0), i(a, 1), i(a, 2), l(a, 3), l(a, 4), l(a, 5), l(a, 6), l(a, 7), l(a, 8), l(a, 9)));
         }
         List<Truce> truces = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("truces")) {

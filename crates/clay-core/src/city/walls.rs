@@ -44,6 +44,9 @@ pub struct Link {
     pub end: Pos,
     pub pieces: i64,
     pub total: i64,
+    /// How many of the pieces have been knocked out and not replaced yet.
+    #[serde(default)]
+    pub broken: i64,
 }
 
 impl Wall {
@@ -59,7 +62,7 @@ impl Wall {
         self.pieces >= self.ring(w)
     }
     pub(super) fn need(&self, w: &Walls) -> i64 {
-        (self.ring(w) - self.pieces).max(0) + self.broken + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
+        (self.ring(w) - self.pieces).max(0) + self.broken + self.links.iter().map(|l| l.total - l.pieces + l.broken).sum::<i64>() - self.reserved
     }
     /// The first part of a great wall, which does not wait for a full store.
     fn starting(&self, w: &Walls) -> bool {
@@ -67,7 +70,7 @@ impl Wall {
     }
     /// Takes out the clay in that many of the pieces that are up.
     fn take_clay(&mut self, pieces: i64) -> i64 {
-        let up = self.pieces - self.broken + self.links.iter().map(|l| l.pieces).sum::<i64>();
+        let up = self.pieces - self.broken + self.links.iter().map(|l| l.pieces - l.broken).sum::<i64>();
         let clay = if up > 0 { self.clay * pieces.min(up) / up } else { 0 };
         self.clay -= clay;
         clay
@@ -110,7 +113,7 @@ impl City {
 
     pub(crate) fn link(&mut self, w: &Walls, to: u32, end: Pos) {
         let total = distance(self.pos, end) * w.link_pieces;
-        self.wall.links.push(Link { to, end, pieces: 0, total });
+        self.wall.links.push(Link { to, end, pieces: 0, total, broken: 0 });
     }
 
     /// Something to do at the wall: what to carry and how much. Donated
@@ -164,7 +167,7 @@ impl City {
         self.raise_wall(cfg, pieces);
     }
 
-    /// Holes come first, then the rest of the ring, then the long walls in order.
+    /// Holes come first, then the rest of the ring, then holes in the long walls, then the rest of those in order.
     fn raise_wall(&mut self, cfg: &Config, mut pieces: i64) {
         let mended = pieces.min(self.wall.broken);
         self.wall.broken -= mended;
@@ -175,6 +178,11 @@ impl City {
         }
         self.wall.pieces += pieces.min(gap);
         pieces -= pieces.min(gap);
+        for l in &mut self.wall.links {
+            let n = pieces.min(l.broken);
+            l.broken -= n;
+            pieces -= n;
+        }
         for l in &mut self.wall.links {
             let n = pieces.min(l.total - l.pieces);
             l.pieces += n;
@@ -223,6 +231,15 @@ impl City {
         let lost = pieces.clamp(0, self.wall.pieces - self.wall.broken);
         let clay = self.wall.take_clay(lost);
         self.wall.broken += lost;
+        clay
+    }
+
+    /// The same for its long wall to another city.
+    pub(crate) fn long_hole(&mut self, to: u32, pieces: i64) -> i64 {
+        let Some(k) = self.wall.links.iter().position(|l| l.to == to) else { return 0 };
+        let lost = pieces.clamp(0, self.wall.links[k].pieces - self.wall.links[k].broken);
+        let clay = self.wall.take_clay(lost);
+        self.wall.links[k].broken += lost;
         clay
     }
 

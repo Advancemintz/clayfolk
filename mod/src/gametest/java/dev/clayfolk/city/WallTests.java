@@ -252,7 +252,7 @@ public final class WallTests {
         Runnable grow = () -> {
             for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
-                walls.extend(level, built, List.of(new CoreView.LongWall(100_001, 1, 100_002, x - 400, z, x + 400, z, turns[0], 100)));
+                walls.extend(level, built, List.of(new CoreView.LongWall(100_001, 1, 100_002, x - 400, z, x + 400, z, turns[0], 100, 0)));
                 walls.tick();
                 times.add((System.nanoTime() - t) / 1e6);
             }

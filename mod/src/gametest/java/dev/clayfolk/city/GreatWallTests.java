@@ -151,7 +151,7 @@ public final class GreatWallTests {
     public void onlyWallsNobodyWantsAreLeft(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         var p = test.makeMockServerPlayerInLevel();
-        CoreView.LongWall link = new CoreView.LongWall(0, 0, 1, 0, 0, 1000, 0, 10, 100);
+        CoreView.LongWall link = new CoreView.LongWall(0, 0, 1, 0, 0, 1000, 0, 10, 100, 0);
         LongWall w = new LongWall(LongWall.line(link), List.of(), Map.of());
         BlockPos near = p.blockPosition(), far = near.offset(3000, 0, 0);
         test.assertTrue(!GreatWall.abandoned(level, w, view(List.of(link), brief(0, true), brief(1, true))), "still being built");

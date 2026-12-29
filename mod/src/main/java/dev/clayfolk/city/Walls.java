@@ -165,6 +165,12 @@ final class Walls {
         return null;
     }
 
+    /** Looks for holes in long walls, and fills those that were paid for. */
+    void mend(ServerLevel level, List<LongWall> built, CoreView view, LongMend.Report report) {
+        // While part of one is still going up, that part is no hole.
+        if (todo.isEmpty()) LongMend.work(level, cities, built, view.longWalls(), level.getGameTime(), report);
+    }
+
     /** Opens up long walls that nobody looks after any more, near players, and lets them crumble. */
     void leave(ServerLevel level, List<LongWall> built, CoreView view) {
         great.weather(level, built, level.getGameTime());
@@ -328,7 +334,7 @@ final class Walls {
     }
 
     /** Presents are used first: wood in the early walls, stone in the later ones. Great walls are mostly cobblestone, with the faction's own stone as trim. */
-    private static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
+    static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
         return k -> {
             Block given = s == null ? null : Builder.given(s, tier <= Wall.EARTH);
             return given != null ? given : tier == Wall.GREAT && k == 'w' ? Blocks.COBBLESTONE : folk.material(k);
