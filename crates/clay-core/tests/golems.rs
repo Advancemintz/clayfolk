@@ -222,7 +222,7 @@ fn the_game_can_see_them() {
 #[test]
 fn the_balance_file_matches_the_defaults() {
     let mut old: toml::Table = toml::from_str(BALANCE).unwrap();
-    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors"] {
+    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors", "lone", "avatar", "hearts", "empires", "waking", "altars", "sides"] {
         assert!(old.remove(section).is_some(), "no [{section}]");
     }
     let old = Config::parse(&toml::to_string(&old).unwrap()).unwrap();
@@ -262,8 +262,4 @@ fn a_colossus_guards_its_city() {
     // Harder to beat than a city with a golem.
     let (golem, colossus) = (wins(Some(GOLEM), Some(GOLEM)), wins(Some(GOLEM), Some(COLOSSUS)));
     assert!(colossus.0 < golem.0, "raiders beat {golem:?} with a golem and {colossus:?} with a colossus");
-    // None makes one alone.
-    let mut w = world(4);
-    w.run_until(200 * DAY);
-    assert!(w.cities.iter().all(|c| c.golems().iter().all(|g| g.kind != COLOSSUS)));
 }

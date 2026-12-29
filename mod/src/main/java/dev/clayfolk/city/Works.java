@@ -15,10 +15,16 @@ import net.minecraft.world.phys.Vec3;
  * @param store in front of its door, or null, and {@code water} is where it can be reached from the shore, or null
  * @param posts beside each gate, looking out
  * @param heaps by the number of the pit, from 1 to {@link #HIGHEST}. Those with nothing are left out.
+ * @param occasions days that are not like the others, today and soon
  * @param wetFrom the last time that it began to rain, and {@code wetUntil} when it stopped, or {@link #WET} while it goes on
+ * @param pit around the colossus, where those who make it stand
  */
-public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, long wetFrom, long wetUntil) {
-    static final Works NONE = new Works(null, null, List.of(), Map.of(), 0, 0);
+public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, long wetFrom, long wetUntil, List<Streets.Nook> pit) {
+    public Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, long wetFrom, long wetUntil) {
+        this(store, water, posts, heaps, occasions, wetFrom, wetUntil, List.of());
+    }
+
+    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), 0, 0);
     static final long WET = Long.MAX_VALUE;
     public static final int HIGHEST = 6;
     /** How often to look for water again, in ticks. */
@@ -51,7 +57,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         }
         Map<Integer, Integer> heaps = new HashMap<>();
         for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
-        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, m.wetFrom, m.wetUntil);
+        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), m.wetFrom, m.wetUntil, Cradle.hands(s, c.pit()));
     }
 
     /** Twice as much for each step. */
@@ -98,38 +104,49 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
             b.writeBoolean(v != null);
             if (v != null) vec(b, v);
         }
-        b.writeByte(Math.min(posts.size(), 100));
-        for (Streets.Nook n : posts.subList(0, Math.min(posts.size(), 100))) {
-            vec(b, n.at());
-            b.writeFloat(n.face());
-        }
+        nooks(b, posts);
         b.writeByte(heaps.size());
         // In order, or the same would not always look the same.
         new java.util.TreeMap<>(heaps).forEach((i, h) -> {
             b.writeVarInt(i);
             b.writeByte(h);
         });
+        Occasion.write(b, occasions);
         b.writeLong(wetFrom);
         b.writeLong(wetUntil);
+        nooks(b, pit);
+    }
+
+    private static void nooks(FriendlyByteBuf b, List<Streets.Nook> all) {
+        b.writeByte(Math.min(all.size(), 100));
+        for (Streets.Nook n : all.subList(0, Math.min(all.size(), 100))) {
+            vec(b, n.at());
+            b.writeFloat(n.face());
+        }
+    }
+
+    private static List<Streets.Nook> nooks(FriendlyByteBuf b) {
+        List<Streets.Nook> out = new ArrayList<>();
+        for (int n = b.readByte(); n > 0; n--) out.add(new Streets.Nook(vec(b), b.readFloat()));
+        return out;
     }
 
     static Works read(FriendlyByteBuf b) {
         Vec3 store = b.readBoolean() ? vec(b) : null, water = b.readBoolean() ? vec(b) : null;
-        List<Streets.Nook> posts = new ArrayList<>();
-        for (int n = b.readByte(); n > 0; n--) posts.add(new Streets.Nook(vec(b), b.readFloat()));
+        List<Streets.Nook> posts = nooks(b);
         Map<Integer, Integer> heaps = new HashMap<>();
         for (int n = b.readByte(); n > 0; n--) heaps.put(b.readVarInt(), (int) b.readByte());
-        return new Works(store, water, posts, heaps, b.readLong(), b.readLong());
+        return new Works(store, water, posts, heaps, Occasion.read(b), b.readLong(), b.readLong(), nooks(b));
     }
 
     // Exact, as everyone finds their way from these and has to end up on the same one.
-    private static void vec(FriendlyByteBuf b, Vec3 v) {
+    static void vec(FriendlyByteBuf b, Vec3 v) {
         b.writeDouble(v.x);
         b.writeDouble(v.y);
         b.writeDouble(v.z);
     }
 
-    private static Vec3 vec(FriendlyByteBuf b) {
+    static Vec3 vec(FriendlyByteBuf b) {
         return new Vec3(b.readDouble(), b.readDouble(), b.readDouble());
     }
 }

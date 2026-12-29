@@ -166,7 +166,7 @@ public final class GateTests {
         Gates.tend(level, s, List.of());
         test.assertTrue(level.getBlockState(g).isAir(), "it mended itself");
         Walls walls = new Walls(Clayfolk.cities());
-        for (int i = 0; i < s.ring().columns.size() * 5 + 10; i++) walls.work(level, s, WallTests.city(Wall.GREAT, 100), clock++);
+        for (int i = 0; i < s.ring().columns.size() * 5 + Walls.WAIT + 10; i++) walls.work(level, s, WallTests.city(Wall.GREAT, 100), clock++);
         test.assertTrue(across(level, g) == shut, "nobody mended it");
         test.succeed();
     }
@@ -249,6 +249,8 @@ public final class GateTests {
             test.assertTrue(seen[0] == won, won ? "they never got in" : "they got in though they lost");
             test.assertTrue((down > 0) == (won && !fooled && !way.equals("ladder")), down + " columns down");
             test.assertTrue((gates > 0) == (won && way.equals("gate")), gates + " gate columns down");
+            // The core has already counted these.
+            test.assertTrue(s.ring().gaps.size() == down, down + " columns down, and it knows of " + s.ring().gaps);
             test.assertTrue(seen[1] == (way.equals("gift") || n.has("engine")), "horse or engine: " + seen[1]);
             test.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, all).isEmpty(), "the horse or an engine is still there");
             test.assertTrue(!s.siege, "nobody may mend the wall");

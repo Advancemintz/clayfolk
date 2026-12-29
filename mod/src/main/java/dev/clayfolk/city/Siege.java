@@ -486,7 +486,11 @@ final class Siege {
                 if (!blown && t < BATTER + 40 && !(t >= BATTER && theirs.stream().anyMatch(m -> m.batter != null && m.distanceToSqr(m.post) < 2.5))) return true;
                 if (won || yielded) {
                     level.playSound(null, BlockPos.containing(gate), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.HOSTILE, 0.7f, 1.2f);
-                    for (int i : aim) Wall.smash(level, ring.tier, ring.columns.get(i));
+                    for (int i : aim) {
+                        Wall.smash(level, ring.tier, ring.columns.get(i));
+                        // The core has taken this off already.
+                        ring.gaps.add(i);
+                    }
                 }
                 fight(level);
             }

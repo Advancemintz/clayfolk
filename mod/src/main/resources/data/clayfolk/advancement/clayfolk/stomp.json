@@ -1,0 +1,30 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:iron_boots"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.stomp.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.stomp.description"
+		},
+		"frame": "task",
+		"hidden": true
+	},
+	"criteria": {
+		"stomp": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "stomp"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"stomp"
+		]
+	],
+	"sends_telemetry_event": false
+}

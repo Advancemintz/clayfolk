@@ -95,14 +95,26 @@ pub enum News {
     Preparing { city: u32, target: u32, reason: Reason, goal: Goal, days: u64 },
     /// Gave up on it before it began.
     CalledOff { city: u32, target: u32 },
-    /// An army with these golems stands outside and waits until then for an answer.
-    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64, arms: Mix, garrison: Mix, fusers: i64, engine: Option<Engine> },
+    /// An army with these golems stands outside and waits until then for an answer. `back` if it broke away from them before.
+    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64, arms: Mix, garrison: Mix, fusers: i64, engine: Option<Engine>, back: bool },
+    /// This player stands with the army from its old ruler.
+    InRanks { city: u32, from: u32, player: String },
     /// It left again without a fight.
     Withdrew { city: u32, from: u32 },
     /// Gave in to what the army wanted. `fought` if only after losing people.
     Yielded { city: u32, to: u32, goal: Goal, fought: bool },
     /// Answers to another city from now on.
     Bowed { city: u32, to: u32 },
+    /// Broke away from the city it answered to. `leader` is who began it.
+    Rebelled { city: u32, from: u32, cause: crate::city::empire::Cause, leader: u32 },
+    /// So many cities that answered to one that is gone answer to this one now.
+    Heir { city: u32, of: u32, cities: usize },
+    /// The wall along the border of its empire is whole. It joins so many cities and is so many blocks long.
+    GreatWall { city: u32, cities: usize, blocks: i64 },
+    /// It found out which player told `of` and whoever went along to break away.
+    Blamed { city: u32, player: String, of: u32 },
+    /// This city is gone, and as many that answered to it are free.
+    Freed { city: u32, cities: usize },
     /// Clay arrived from a city that answers to this one.
     Tribute { city: u32, from: u32, pieces: i64 },
     /// Laid out bait for an animal, to break it in.
@@ -125,12 +137,23 @@ pub enum News {
     Shaping { city: u32, like: Option<String> },
     /// A great city began or finished its wonder.
     Wonder { city: u32, wonder: crate::city::wonder::Marvel, finished: bool },
+    /// Something was made at the altar of this wonder.
+    Crafted { city: u32, thing: crate::city::wonder::Marvel },
+    /// An empire starts on its colossus, or gives it up.
+    Pit { city: u32, begun: bool },
+    /// Raiders took these from the altars.
+    Looted { city: u32, by: u32, things: Vec<crate::city::wonder::Marvel> },
     /// An avatar fell, at home or away.
     AvatarFell { city: u32 },
+    /// Its avatar went out alone, against that city.
+    Lone { city: u32, to: u32 },
     /// A golem of this kind was finished.
     Golem { city: u32, golem: usize },
     /// A wall around the city was finished, for the first time or after repairs.
     Wall { city: u32, tier: usize },
+    /// A lump of clay got up to look for more of it, or lay down again.
+    Woke { city: u32 },
+    Slept { city: u32 },
     /// Their mine has reached something new.
     Struck { city: u32, ore: crate::city::mine::Ore },
     /// A tool that a player lent them broke at last.

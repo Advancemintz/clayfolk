@@ -38,11 +38,13 @@ pub struct Aid {
 }
 
 impl World {
-    /// Allies who would come if `by` marched on that city, and how many of them.
+    /// Allies, and others of its empire, who would come if `by` marched on that city, and how many of them.
     pub(crate) fn allies(&self, of: u32, by: u32) -> impl Iterator<Item = (&City, i64)> {
         let (b, a, cfg, now) = (&self.cities[of as usize], &self.cities[by as usize], &self.map.cfg, self.now);
         b.truces(now).filter(|d| d.ally).map(|d| &self.cities[d.with as usize])
-            .filter(move |c| c.id != by && c.allied_with(of, now) && !c.friends_with(a) && !c.truce_with(by, now))
+            .filter(move |c| c.allied_with(of, now) && c.liege() != b.liege())
+            .chain(self.comrades(of))
+            .filter(move |c| c.id != by && !c.friends_with(a) && !c.truce_with(by, now))
             .filter(move |c| c.collapsed_at.is_none() && distance(c.pos, b.pos) <= cfg.alliances.reach)
             .map(move |c| (c, c.can_send(cfg))).filter(|c| c.1 > 0)
     }

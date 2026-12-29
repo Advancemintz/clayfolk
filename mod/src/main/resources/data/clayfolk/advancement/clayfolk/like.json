@@ -1,0 +1,30 @@
+{
+	"parent": "clayfolk:clayfolk/avatar",
+	"display": {
+		"icon": {
+			"id": "minecraft:player_head"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.like.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.like.description"
+		},
+		"frame": "goal",
+		"hidden": true
+	},
+	"criteria": {
+		"like": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "like"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"like"
+		]
+	],
+	"sends_telemetry_event": false
+}

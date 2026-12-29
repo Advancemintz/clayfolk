@@ -100,7 +100,7 @@ final class Repair {
 
     /** Checks one building, and returns the clay that new gaps are worth. */
     private static int look(ServerLevel level, Site site, Site.Building b, double per) {
-        if (b.wonder() || !Builder.loaded(level, b)) return 0;
+        if (b.apart() || !Builder.loaded(level, b)) return 0;
         int found = gone(level, b);
         if (found == 0 || free(b)) return 0;
         site.loose += found;
@@ -115,7 +115,7 @@ final class Repair {
         for (Site.Building b : site.buildings) if (!free(b)) gaps += b.gaps.size();
         long ready = gaps - owed;
         for (Site.Building b : site.buildings) {
-            if (b.gaps.isEmpty() || b.wonder() || ready <= 0 && !free(b) || !Builder.loaded(level, b)) continue;
+            if (b.gaps.isEmpty() || b.apart() || ready <= 0 && !free(b) || !Builder.loaded(level, b)) continue;
             // Faster if it was paid for long ago, while nobody was here to see.
             int n = ready > 400 ? 16 : ready > 60 ? 4 : 1;
             if (b.gaps.size() == b.done) Builder.footing(level, site, b);

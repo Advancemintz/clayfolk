@@ -59,11 +59,15 @@ final class CityScreen extends Screen {
             g.text(font, avatar ? Component.translatable("screen.clayfolk.avatar") : card.shaping() >= 0 ? Component.translatable("screen.clayfolk.avatar.shaping", card.shaping())
                     : Component.translatable("screen.clayfolk.avatar.gems", card.gems(), card.needed()), x + 8, y + HEIGHT - 30, INK, false);
         }
-        if (!card.wonder().isEmpty()) {
-            Component name = Component.translatable("wonder.clayfolk." + card.wonder());
-            Component wonder = card.raised() < 0 ? Component.translatable("screen.clayfolk.wonder.rare." + card.wonder(), card.rare(), card.rareNeeded())
-                    : card.whole() && card.raised() >= 100 ? name : Component.translatable("screen.clayfolk.wonder.part", name, card.raised());
-            g.text(font, wonder, x + WIDTH - 8 - font.width(wonder), y + HEIGHT - 30, INK, false);
+        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()), mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
+        if (!card.wonders().isEmpty()) {
+            Component wonder = card.wonders().getFirst();
+            int from = x + WIDTH - 8 - font.width(wonder), top = y + HEIGHT - 30;
+            g.text(font, wonder, from, top, INK, false);
+            // One line has no room for all of them.
+            if (card.wonders().size() > 2 && mouseX >= from && mouseX < x + WIDTH - 8 && mouseY >= top - 1 && mouseY < top + 9) {
+                g.setComponentTooltipForNextFrame(font, card.wonders().subList(1, card.wonders().size()), mouseX, mouseY);
+            }
         }
         int brutes = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.BRUTE.ordinal()).count();
         if (card.golems().size() > (avatar ? 1 : 0)) {
@@ -95,7 +99,12 @@ final class CityScreen extends Screen {
         // What there is to say about war matters more than how to give presents.
         for (int i = 0; i < 2; i++) {
             if (card.war().isEmpty()) g.text(font, Component.translatable("screen.clayfolk.hint." + (i + 1)), x + 8, y + 142 + i * 11, FAINT, false);
-            else if (i < card.war().size()) g.text(font, card.war().get(i), x + 8, y + 142 + i * 11, INK, false);
+            else if (i < card.war().size()) {
+                Component line = card.war().get(i);
+                g.text(font, line, x + 8, y + 142 + i * 11, INK, false);
+                boolean on = mouseX >= x + 8 && mouseX < x + 8 + font.width(line) && mouseY >= y + 141 + i * 11 && mouseY < y + 151 + i * 11;
+                if (on && line.getStyle().getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowText more) g.setTooltipForNextFrame(font, font.split(more.value(), WIDTH - 20), mouseX, mouseY);
+            }
         }
     }
 

@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/pocket",
+	"display": {
+		"icon": {
+			"id": "minecraft:orange_dye"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.colour.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.colour.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"colour": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "colour"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"colour"
+		]
+	],
+	"sends_telemetry_event": false
+}

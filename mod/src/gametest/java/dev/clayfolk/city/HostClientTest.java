@@ -74,6 +74,7 @@ public final class HostClientTest implements FabricClientGameTest {
             view(fire.add(out.scale(4)).add(0, 1, 0), mid, "army-stand", 0);
             game.waitTicks(100);
             double after = server.computeOnServer(s -> middle(host().army()).distanceTo(fire));
+            Play.found(game, server, "army", "stand");
             if (after < before + 1.5) throw new AssertionError("they do not mind: " + before + " and now " + after);
             until(300, () -> city() == null || city().demand() == null, "an answer");
             server.runCommand("gamemode spectator @a");

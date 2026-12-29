@@ -146,6 +146,11 @@ impl City {
         self.dealings.iter().find(|d| d.with == with && d.quarrel > 0).map(|d| d.quarrel)
     }
 
+    /// Rivals it has fallen out with, and has no truce with.
+    pub(super) fn quarrels(&self) -> usize {
+        self.dealings.iter().filter(|d| d.quarrel > 0 && d.until <= self.now).count()
+    }
+
     /// Whether envoys may go to them now.
     pub(super) fn may_ask(&self, with: u32) -> bool {
         let now = self.now;

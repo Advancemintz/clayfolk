@@ -1,0 +1,36 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:brick"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.giant.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.giant.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"brute": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "brute"
+			}
+		},
+		"golem": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "golem"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"brute",
+			"golem"
+		]
+	],
+	"sends_telemetry_event": false
+}

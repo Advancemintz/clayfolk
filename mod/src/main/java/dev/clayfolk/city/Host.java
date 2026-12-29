@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
@@ -41,7 +42,8 @@ final class Host {
     private final List<SoldierMob> army = new ArrayList<>(), guards = new ArrayList<>();
     private GolemMob big;
     private Rig engine;
-    private boolean wary;
+    private boolean wary, cheered;
+    private Ranks ranks;
     private long leaving, backed;
 
     private Host(Cities cities, Site s, int from, Vec3 gate, Vec3 out) {
@@ -71,6 +73,7 @@ final class Host {
         }
         if (gate == null) return null;
         Host h = new Host(cities, s, d.from(), gate, to);
+        if (d.back()) h.ranks = new Ranks();
         int ticks = (int) Math.clamp(d.until() - cities.view().now(), 0, 24_000) + 1800;
         int[] mix = Troops.mix(news, "arms");
         // They stand at the back.
@@ -86,7 +89,7 @@ final class Host {
                 case "destroy" -> Items.TNT;
                 default -> Items.CLAY;
             }));
-            if (i == 1 || i == ROW) m.setItemSlot(EquipmentSlot.HEAD, flag(faction));
+            if (i == 1 || i == ROW) m.setItemSlot(EquipmentSlot.HEAD, h.flag(faction));
             h.army.add(m);
         }
         if (h.army.isEmpty()) return null;
@@ -103,8 +106,10 @@ final class Host {
         return h;
     }
 
-    private static ItemStack flag(int faction) {
-        return new ItemStack(Items.BANNER.pick(Faction.of(faction).dye));
+    /** That of their empire, if they are part of one. */
+    private ItemStack flag(int faction) {
+        int empire = Flags.empire(cities.view(), from);
+        return empire >= 0 ? Flags.of(cities.level(), cities.view(), empire) : new ItemStack(Items.BANNER.pick(Faction.of(faction).dye));
     }
 
     private Vec3 spot(double far, double side) {
@@ -188,9 +193,17 @@ final class Host {
         CoreView.City c = cities.view().cities().get(site.city);
         boolean with = false;
         for (ServerPlayer p : level.players()) {
+            if (Sights.sees(p, gate.add(out.scale(STAND)).add(0, 1, 0), 48, false)) Found.mark(p, "army");
             if (p.isSpectator() || !p.isAlive() || site.fromCenter(p.getX(), p.getZ()) > reach || !Gates.welcome(c == null ? null : c.relations().get(p.getStringUUID()))) continue;
             with = true;
+            Found.mark(p, "stand");
             if (backed == 0) p.sendOverlayMessage(Component.translatable("message.clayfolk.stand", site.name()));
+        }
+        if (ranks != null) {
+            ranks.look(cities, level, site, spot(wary ? STAND + BACK : STAND, 0), reach, now);
+            boolean joined = c != null && c.demand() != null && c.demand().joined();
+            if (joined && !cheered) cheer(level);
+            cheered = joined;
         }
         if (with && now - backed >= BACKED) {
             backed = now;
@@ -199,6 +212,12 @@ final class Host {
         if (with == wary) return;
         wary = with;
         for (int i = 0; i < army.size(); i++) army.get(i).post = post(i);
+    }
+
+    /** They are glad of whoever has come to stand with them. */
+    void cheer(ServerLevel level) {
+        for (int i = 0; i < army.size(); i += 2) if (army.get(i).isAlive()) army.get(i).wave(level);
+        level.playSound(null, BlockPos.containing(spot(STAND, 0)), SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.HOSTILE, 2, 1.2f);
     }
 
     private static void vanish(ServerLevel level, LivingEntity m) {

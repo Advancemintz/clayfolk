@@ -7,6 +7,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.Heart;
 import dev.clayfolk.folk.Rider;
@@ -98,17 +99,25 @@ public final class Cities {
     private Pit.Opening opening;
     private final Director director = new Director(this);
     private final Post post = new Post(this);
+    private final Visitors visitors = new Visitors(this, director, post);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
+    private final Flags flags = new Flags();
+    private final Sides sides = new Sides();
     private final Mine mines = new Mine();
+    private final Waker wakers = new Waker();
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
+    private final Sights sights = new Sights(this);
     private final Wonders wonders = new Wonders(this);
+    private final Cradle cradles = new Cradle();
+    private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
+    private final Altars altars = new Altars(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
     private final Map<Integer, Integer> born = new HashMap<>();
@@ -128,6 +137,7 @@ public final class Cities {
             size = mapSize(config);
             save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
             labour = new AvatarWork(this, this::cityAct, save.digs);
+            hunts = new Hunts(this, save.grudges);
             boolean fresh = save.core.length == 0;
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
@@ -160,8 +170,13 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        cradles.forget();
+        altars.forget();
         rack.clear();
+        flags.clear();
+        sides.clear();
         mines.clear();
+        wakers.clear();
         loans.clear();
         brigade.clear();
         highest.clear();
@@ -229,6 +244,7 @@ public final class Cities {
         nowhere.clear();
         struck.clear();
         post.clear();
+        visitors.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -237,6 +253,7 @@ public final class Cities {
         envoys.clear();
         outposts.clear();
         labour.clear();
+        hunts.clear();
         raining = false;
         search = null;
         searcher = null;
@@ -335,7 +352,8 @@ public final class Cities {
                 if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 Builder.work(level, s, c, until);
                 pace.lap("building");
-                walls.work(level, s, c, now);
+                int holes = walls.work(level, s, c, now);
+                if (holes > 0) cityAct("hole", s.city, "pieces", holes);
                 pace.lap("walls");
                 roads.work(level, s, c.stage(), now);
                 pace.lap("streets");
@@ -344,11 +362,18 @@ public final class Cities {
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 Bridges.work(level, s, now);
-                if (now % 20 == 9) Builder.statue(level, s, c, view.now(), now);
-                int chipped = wonders.work(level, s, c, now);
-                if (chipped > 0) cityAct("chip", s.city, "pieces", chipped);
+                if (now % 20 == 9) Builder.statue(level, s, c, altars.any(s), view.now(), now);
+                for (CoreView.Wonder w : c.wonders()) {
+                    int chipped = wonders.work(level, s, w, now);
+                    if (chipped > 0) cityAct("chip", s.city, "pieces", chipped, "kind", w.kind().id());
+                }
+                int trodden = cradles.work(level, s, c.pit(), now);
+                if (trodden > 0) cityAct("spoil", s.city, "pieces", trodden);
                 wonders.show(level, s, c, now);
+                if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                if (now % 20 == 15) flags.show(level, s, view);
+                wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
@@ -361,12 +386,15 @@ public final class Cities {
             pace.lap("feet");
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
+            if (now % 20 == 11) visitors.think(level);
             if (now % 20 == 11) loans.think();
+            if (now % 20 == 15) sights.think(level);
             if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
             pace.lap("dealing with players");
             labour.tick(level, now);
+            hunts.tick(level, now);
             pace.lap("avatars at work");
             pace.lap("dealing with players");
             wildlife.tick(level);
@@ -404,6 +432,7 @@ public final class Cities {
     /** Lets time pass for the clay people alone. */
     public boolean skip(int days) {
         if (core == null) return false;
+        flush(); // what was asked for before happens before
         advance(days * DAY);
         return core != null;
     }
@@ -436,7 +465,7 @@ public final class Cities {
         for (CoreView.Brief b : view.all()) {
             Site s = site(b.id());
             double x = s == null ? worldX(b.x()) : s.center.getX(), z = s == null ? worldZ(b.z()) : s.center.getZ();
-            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < SENT + 40))) cities.add(b.id());
+            if (b.alive() && (guarding.contains(b.id()) || players.stream().anyMatch(p -> Math.hypot(p.getX() - x, p.getZ() - z) < (hunts.watched(b.id()) ? Hunts.REACH + 32 : SENT + 40)))) cities.add(b.id());
         }
         for (ServerPlayer p : players) {
             JsonArray spot = new JsonArray();
@@ -465,7 +494,7 @@ public final class Cities {
         if (outposts.look(level, save.outposts, view.outposts(), save.pits, players)) save.setDirty();
         pace.lap("outposts");
         walls.extend(level, save.longWalls, view.longWalls());
-        walls.leave(level, save.longWalls, view.all());
+        walls.leave(level, save.longWalls, view);
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces(), view.outposts());
         pace.lap("roads");
@@ -580,6 +609,8 @@ public final class Cities {
         for (Site s : sites()) {
             s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
             s.memory.weather(s.raining, clock);
+            Occasion begun = Occasion.think(s, clock);
+            if (begun != null && !s.ruin) near(s, 96, Component.translatable(begun.feast() ? "message.clayfolk.feast" : "message.clayfolk.quiet", s.name()));
             if (!s.ruin) ids.add(s.city);
         }
         act.add("cities", ids);
@@ -754,9 +785,19 @@ public final class Cities {
         }
         CoreView.March m = c.march();
         Around around = walls.around(level, longWalls(), s);
+        Map<Integer, Route> routes = new HashMap<>(s.routes);
+        if (mines.way(s.city) != null) routes.put(Scene.MINE, mines.way(s.city));
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
-        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
+        return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, routes,
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
+    }
+
+    /** A feast or a quiet day, if that is what this means to somebody. */
+    void occasion(String kind, JsonObject n) {
+        for (Site o : sites()) {
+            Boolean feast = o.ruin ? null : Occasion.of(kind, n, o.city);
+            if (feast != null && Occasion.plan(o.occasions, feast, clock) && !feast) cityAct("quiet", o.city, "day", clock / DAY + 1);
+        }
     }
 
     void tell(JsonObject n) {
@@ -785,9 +826,12 @@ public final class Cities {
         }
         if (kind.equals("fell") || kind.equals("moved")) {
             rack.forget(id);
+            flags.forget(id);
             mines.forget(id);
+            wakers.forget(id);
         }
         remember(kind, n);
+        occasion(kind, n);
         if (kind.equals("shut_in")) {
             int by = n.get("by").getAsInt();
             both(id, by, Component.translatable("message.clayfolk.shut_in", n.get("people").getAsInt(), name(id), name(by)));
@@ -803,7 +847,7 @@ public final class Cities {
             both(id, by, Component.translatable(n.get("camp").getAsBoolean() ? "message.clayfolk.perished.camp" : "message.clayfolk.perished", n.get("people").getAsInt(), name(id), name(by)));
             return;
         }
-        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s)) return;
+        if (Rumors.tell(this, kind, n, s == null || s.ruin ? null : s) || Empires.tell(this, kind, n)) return;
         if (post.tell(kind, n, s == null || s.ruin ? null : s) || loans.tell(kind, n) || s == null || s.ruin) return;
         switch (kind) {
             case "stage" -> {
@@ -834,12 +878,14 @@ public final class Cities {
             case "refused" -> near(s, 128, Component.translatable("message.clayfolk.refused", s.name(), name(n.get("from").getAsInt())));
             case "fell" -> near(s, 128, Component.translatable("message.clayfolk.fell", s.name()));
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
+            case "woke", "slept" -> near(s, 96, Component.translatable("message.clayfolk." + kind, s.name()));
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
-                near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
+                near(s, 128, Component.translatable("message.clayfolk.demand." + (n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString()), name(n.get("from").getAsInt()), s.name()));
                 director.demand(s, n);
             }
+            case "in_ranks" -> Ranks.told(this, n);
             case "withdrew" -> {
                 near(s, 128, Component.translatable("message.clayfolk.withdrew", name(n.get("from").getAsInt()), s.name()));
                 director.answered(id, false);
@@ -870,11 +916,21 @@ public final class Cities {
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
             case "shaping" -> {
                 ServerPlayer like = n.get("like").isJsonNull() ? null : level.getServer().getPlayerList().getPlayer(UUID.fromString(n.get("like").getAsString()));
+                if (like != null) Found.mark(like, "like");
                 near(s, 128, like == null ? Component.translatable("message.clayfolk.shaping", s.name())
                         : Component.translatable("message.clayfolk.shaping.like", s.name(), like.getDisplayName()));
             }
             case "wonder" -> near(s, 192, Component.translatable(n.get("finished").getAsBoolean() ? "message.clayfolk.wonder.done" : "message.clayfolk.wonder.begun", s.name(),
                     Component.translatable("wonder.clayfolk." + n.get("wonder").getAsString())));
+            case "lone" -> {
+                both(id, n.get("to").getAsInt(), Component.translatable("message.clayfolk.lone", s.name(), name(n.get("to").getAsInt())));
+                director.horn(s, 0.6f);
+            }
+            case "crafted" -> near(s, 128, Component.translatable("message.clayfolk.crafted", s.name(), thing(n.get("thing").getAsString())));
+            case "looted" -> {
+                for (var t : n.getAsJsonArray("things")) near(s, 192, Component.translatable("message.clayfolk.looted", name(n.get("by").getAsInt()), s.name(), thing(t.getAsString())));
+            }
+            case "pit" -> near(s, 192, Component.translatable(n.get("begun").getAsBoolean() ? "message.clayfolk.pit.begun" : "message.clayfolk.pit.left", s.name()));
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "beacon" -> {
                 int of = n.get("of").getAsInt();
@@ -887,6 +943,34 @@ public final class Cities {
         }
     }
 
+    private static Component thing(String kind) {
+        return FolkContent.thing(Marvel.named(kind)).getDefaultInstance().getHoverName();
+    }
+
+    /** A player at an altar, with this in their hand. */
+    public void altar(ServerPlayer p, dev.clayfolk.folk.AltarEntity a, ItemStack stack) {
+        if (core == null || p.level() != level || p.isSpectator()) return;
+        altars.use(p, a, stack);
+    }
+
+    /** Archers see a player off who is not welcome. */
+    void chase(Site s, ServerPlayer p) {
+        director.chase(s, p);
+    }
+
+    /** For trying things out: the nearest city has this at once. */
+    public boolean craft(double x, double z, Marvel kind) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null || core == null) return false;
+        cityAct("craft", cityAt(at), "kind", kind.id());
+        return true;
+    }
+
+    /** Where an altar of a city is, for tests. */
+    BlockPos altarOf(Site s, Marvel kind) {
+        return altars.of(s, kind);
+    }
+
     /** Writes down what will matter later: nothing about mere camps. */
     private void remember(String kind, JsonObject n) {
         int id = n.get("city").getAsInt(), stage = view.all().size() > id ? view.all().get(id).stage() : 0;
@@ -895,8 +979,10 @@ public final class Cities {
             case "district" -> n.get("great").getAsBoolean() ? "great" : null;
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
-            case "avatar_fell", "betrayed" -> kind;
-            case "bowed", "paid" -> stage >= 2 ? kind : null;
+            case "pit" -> n.get("begun").getAsBoolean() ? "pit" : null;
+            case "golem" -> n.get("golem").getAsInt() == GolemMob.Kind.COLOSSUS.ordinal() ? "colossus" : null;
+            case "avatar_fell", "betrayed", "lone" -> kind;
+            case "bowed", "paid", "rebelled", "heir", "great_wall" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;
@@ -905,8 +991,8 @@ public final class Cities {
         if (what == null) return;
         if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
         List<String> names = new ArrayList<>(List.of(name(id)));
-        for (String other : new String[] {"with", "from", "to"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
-        Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
+        for (String other : new String[] {"with", "from", "to", "of"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
+        Chronicle.add(save.chronicle, new Chronicle.Entry(day(), what, names));
         save.setDirty();
     }
 
@@ -914,15 +1000,29 @@ public final class Cities {
     public boolean copy(ServerPlayer p, BlockPos pos, ItemStack stack) {
         if (!stack.is(Items.BOOK)) return false;
         for (Site s : sites()) {
-            Site.Building b = s.ruin ? null : Wonders.of(s);
-            if (b == null || Marvel.of(b.plan) != Marvel.LIBRARY || !b.finished() || !b.covers(pos)) continue;
+            Site.Building b = s.ruin ? null : Wonders.of(s, Marvel.LIBRARY);
+            if (b == null || !b.finished() || !b.covers(pos)) continue;
             stack.consume(1, p);
             ItemStack book = Chronicle.copy(s.name(), save.chronicle);
             if (!p.getInventory().add(book)) net.minecraft.world.level.block.Block.popResource(level, p.blockPosition(), book);
             level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1, 1.2f);
+            Found.mark(p, "history");
             return true;
         }
         return false;
+    }
+
+    long day() {
+        return view.now() / DAY + 1;
+    }
+
+    /** What this player has written down about the clay people. */
+    public net.minecraft.world.item.component.WrittenBookContent notes(ServerPlayer p) {
+        return Notes.write(p);
+    }
+
+    Visitors visitors() {
+        return visitors;
     }
 
     /** Someone who fights for show, on this spot. */
@@ -936,8 +1036,8 @@ public final class Cities {
     }
 
     /** For something between two cities. */
-    private void both(int a, int b, Component text) {
-        for (Site s : new Site[] {site(a), site(b)}) if (s != null) near(s, 128, text);
+    void both(int a, int b, Component text) {
+        for (Site s : a == b ? new Site[] {site(a)} : new Site[] {site(a), site(b)}) if (s != null) near(s, 128, text);
     }
 
     void send(JsonObject act) {
@@ -971,6 +1071,7 @@ public final class Cities {
     /** Someone saw a player do something. */
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+        if (deed.equals("gift") || deed.equals("trade") || deed.equals("stomp")) Found.mark(player, deed);
     }
 
     void deed(UUID player, int city, String deed) {
@@ -1037,14 +1138,23 @@ public final class Cities {
         return true;
     }
 
-    /** For trying things out: the nearest city starts on its wonder, or has it at once. */
-    public boolean marvel(double x, double z, boolean whole) {
+    /** For trying things out: the nearest city starts on a wonder, or has it at once. Without a kind they choose. */
+    public boolean marvel(double x, double z, boolean whole, Marvel kind) {
         BlockPos at = nearestCamp(x, z, 200);
         if (at == null || core == null) return false;
         JsonObject o = act("wonder");
         o.addProperty("city", cityAt(at));
         o.addProperty("whole", whole);
+        if (kind != null) o.addProperty("kind", kind.id());
         acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: a colossus lies in a pit in the nearest city, done to this percent. */
+    public boolean pit(double x, double z, int percent) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("pit", cityAt(at), "percent", percent);
         return true;
     }
 
@@ -1160,6 +1270,8 @@ public final class Cities {
                 director.pleased(giver, s.city);
                 giver.sendOverlayMessage(Component.translatable("message.clayfolk.heart", s.name()));
             }
+        } else if (sides.give(this, s, giver, stack)) {
+            n = 1;
         } else if (rare(s, stack) > 0) {
             n = Math.min(n, rare(s, stack));
             cityAct("goods", s.city, "good", view.cities().get(s.city).treasure().kind().good, "count", n);
@@ -1211,10 +1323,10 @@ public final class Cities {
         return n;
     }
 
-    /** How many more of this a city wants for its wonder. Only big cities dream of one. */
+    /** How many more of this a city wants for its next wonder. Only big cities dream of one. */
     private int rare(Site s, ItemStack stack) {
         CoreView.City c = view.cities().get(s.city);
-        if (c == null || c.stage() < 4 || c.wonder() != null || !stack.is(c.treasure().kind().gift)) return 0;
+        if (c == null || c.treasure() == null || !stack.is(c.treasure().kind().gift)) return 0;
         return Math.max(0, c.treasure().need() - c.treasure().have());
     }
 
@@ -1317,6 +1429,10 @@ public final class Cities {
     }
 
     private boolean grab(ServerPlayer player, Soldier it, int city, int faction) {
+        if (dev.clayfolk.folk.Shrinking.small(player)) {
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.small.heavy"));
+            return false;
+        }
         if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return false;
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
@@ -1442,7 +1558,7 @@ public final class Cities {
     /** Big careless feet. Crouching is always safe, and most jump clear. */
     private void stomp() {
         for (ServerPlayer p : level.players()) {
-            if (p.isShiftKeyDown() || p.isSpectator() || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
+            if (p.isShiftKeyDown() || p.isSpectator() || dev.clayfolk.folk.Shrinking.small(p) || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
             for (Site s : sites()) {
                 if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > 80) continue;
                 for (var e : visible(s).entrySet()) {
@@ -1492,8 +1608,33 @@ public final class Cities {
                 c.wall().tier(), c.wall().most() == 0 ? 0 : (int) (c.wall().pieces() * 100 / c.wall().most()),
                 h.plan(), List.of(h.health(), h.people(), h.food(), h.supply(), h.homes(), h.safety()), truces(s.city),
                 c.gems().shaping() ? (int) (c.gems().done(view.now()) * 100) : -1, c.gems().have(), c.gems().need(),
-                c.wonder() != null || c.great() || c.treasure().have() > 0 ? c.treasure().kind().id() : "", c.wonder() == null ? -1 : c.wonder().percent(), c.wonder() != null && c.wonder().finished(),
-                c.treasure().have(), c.treasure().need(), war(c, r)));
+                wonders(c, view.now()), war(c, r)));
+    }
+
+    /** What to say about its wonders: first the news, in a few words, and then each of them. Empty if there is nothing. */
+    static List<Component> wonders(CoreView.City c, long now) {
+        List<Component> all = new ArrayList<>();
+        Component busy = null;
+        for (CoreView.Wonder w : c.wonders()) {
+            Component name = Component.translatable("wonder.clayfolk." + w.kind().id());
+            boolean whole = w.finished() && w.percent() >= 100;
+            all.add(whole ? name : Component.translatable("screen.clayfolk.wonder.part", name, w.percent()));
+            if (!whole) busy = all.getLast();
+        }
+        if (c.pit() != null) all.add(Component.translatable("screen.clayfolk.pit", c.pit().percent()));
+        CoreView.Treasure t = c.treasure();
+        if (t != null && (c.great() || t.have() > 0)) {
+            all.add(Component.translatable("screen.clayfolk.wonder.rare." + t.kind().id(), t.have(), t.need()));
+            if (busy == null) busy = all.getLast();
+        }
+        CoreView.Altar a = c.tools().altar();
+        for (Marvel m : a.have()) all.add(Component.translatable("screen.clayfolk.altar.has", FolkContent.thing(m).getDefaultInstance().getHoverName()));
+        if (a.making() != null) all.add(Component.translatable("screen.clayfolk.altar.making", FolkContent.thing(a.making()).getDefaultInstance().getHoverName(), a.percent(now)));
+        int n = c.wonders().size();
+        if (all.isEmpty()) return all;
+        all.addFirst(n < 2 ? busy == null ? all.getFirst() : busy
+                : busy == null ? Component.translatable("screen.clayfolk.wonders", n) : Component.translatable("screen.clayfolk.wonders.and", n, busy));
+        return all;
     }
 
     /** What they say about war, and whom they answer to. Only friends hear what they are up to. */
@@ -1517,9 +1658,7 @@ public final class Cities {
         Component stable = out.size() < 2 ? Stables.line(c.stable()) : null;
         if (stable != null) out.add(stable);
         if (me != null && out.size() < 2) {
-            long rules = view.all().stream().filter(b -> b.alive() && b.id() != me.id() && b.liege() == me.id()).count();
-            if (me.liege() != me.id()) out.add(Component.translatable("screen.clayfolk.liege", name(me.liege())));
-            else if (rules > 0) out.add(Component.translatable("screen.clayfolk.rules", rules));
+            for (Component line : Empires.lines(this, view, c, r != null && r.trust() >= TOLD)) if (out.size() < 2) out.add(line);
         }
         List<String> allies = allies(c.id());
         if (!allies.isEmpty() && out.size() < 2) out.add(allies.size() == 1 ? Component.translatable("screen.clayfolk.ally", allies.getFirst()) : Component.translatable("screen.clayfolk.allies", allies.size()));
@@ -1694,6 +1833,24 @@ public final class Cities {
         return deal(p, "ally", "a", "b");
     }
 
+    /** For trying things out: the nearest camp answers to a rival from now on. */
+    public boolean swear(ServerPlayer p) {
+        return deal(p, "swear", "city", "to");
+    }
+
+    /** For trying things out: the nearest city that answers to another has had enough of it. */
+    public boolean rebel(ServerPlayer p) {
+        CoreView.Brief who = view.all().stream().filter(b -> b.alive() && b.liege() != b.id())
+                .min(Comparator.comparingDouble(b -> Math.hypot(worldX(b.x()) - p.getX(), worldZ(b.z()) - p.getZ()))).orElse(null);
+        if (who == null) return false;
+        JsonObject o = act("swear");
+        o.addProperty("city", who.id());
+        o.addProperty("to", who.liege());
+        o.addProperty("unrest", 100);
+        acts.add(o);
+        return true;
+    }
+
     /** For trying things out: that ally sends soldiers to the nearest camp. */
     public boolean help(ServerPlayer p) {
         return deal(p, "rescue", "to", "from");
@@ -1829,6 +1986,19 @@ public final class Cities {
         return save.loans;
     }
 
+    Hunts hunts() {
+        return hunts;
+    }
+
+    /** Something that is kept with the world is different now. */
+    void changed() {
+        save.setDirty();
+    }
+
+    void horn(net.minecraft.world.phys.Vec3 at, float pitch) {
+        level.playSound(null, BlockPos.containing(at), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(2).value(), SoundSource.HOSTILE, 1.5f, pitch);
+    }
+
     AvatarWork labour() {
         return labour;
     }
@@ -1874,6 +2044,24 @@ public final class Cities {
         if (at == null) return false;
         cityAct("sink", siteAt(at).city, "depth", 300);
         return true;
+    }
+
+    /** For trying things out: the nearest camp has a lump of clay that gets up. */
+    public boolean wake(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        cityAct("wake", siteAt(at).city);
+        return true;
+    }
+
+    /** Where the lump of a city is, for tests. */
+    Vec3 lump(int city) {
+        return wakers.at(city);
+    }
+
+    /** The way there from the fire, for tests. */
+    Route mineWay(int city) {
+        return mines.way(city);
     }
 
     /** Where the mouth of a city's mine is, for tests. */
@@ -1932,6 +2120,11 @@ public final class Cities {
         return true;
     }
 
+    /** The flag a city flies, for tests. */
+    net.minecraft.world.entity.Display.ItemDisplay flag(int city) {
+        return flags.up(city);
+    }
+
     /** Where a city is or would be, for tests. */
     public BlockPos where(int city) {
         CoreView.Brief b = view.all().get(city);
@@ -1977,6 +2170,28 @@ public final class Cities {
         if (way != null) o.addProperty("way", way);
         acts.add(o);
         return true;
+    }
+
+    /** For trying things out: the avatar of a rival, or of a city of its own, goes for the nearest camp alone. */
+    public boolean lone(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null || nothingToFightOver(p)) return false;
+        Site s = siteAt(at);
+        CoreView.Brief target = view.all().get(s.city);
+        CoreView.Brief from = view.all().stream().filter(b -> b.alive() && b.id() != s.city)
+                .min((a, b) -> Double.compare(Math.hypot(a.x() - target.x(), a.z() - target.z()), Math.hypot(b.x() - target.x(), b.z() - target.z()))).orElse(null);
+        if (from == null) return false;
+        JsonObject o = act("lone");
+        o.addProperty("from", from.id());
+        o.addProperty("to", s.city);
+        acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: the avatar of the nearest city comes for {@code p} in half a minute, if there is one and they are hated. */
+    public boolean hunt(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), Hunts.REACH);
+        return at != null && hunts.send(siteAt(at).city, p, 600);
     }
 
     /** For trying things out: the nearest city tries this on {@code p} now. */
@@ -2062,6 +2277,7 @@ public final class Cities {
             if (!truces.isEmpty()) out.append(", truce with ").append(String.join(", ", truces));
             List<String> allies = allies(site.city);
             if (!allies.isEmpty()) out.append(", allied with ").append(String.join(", ", allies));
+            out.append(Empires.describe(this, view, c));
         }
         out.append(String.format(java.util.Locale.ROOT, "\nGame time used per tick: %.2f ms on average, %.0f ms at most (mostly %s)", pace.mean(), pace.slowest(), pace.blame()));
         return out.toString();

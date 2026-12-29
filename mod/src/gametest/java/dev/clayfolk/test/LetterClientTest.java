@@ -46,6 +46,7 @@ public final class LetterClientTest extends Play {
             deliver(l.to().city(), l.to().x(), l.to().z());
             waitFor(200, () -> relationWith(l.to().city()) > 0, "they were glad of it");
 
+            Play.found(game, world.getServer(), "letter");
             // The next one is read on the way.
             run("clayfolk skip 3");
             tp(home.getX() + 4, home.getY() + 1, home.getZ() + 4, 135, 20);
@@ -61,6 +62,7 @@ public final class LetterClientTest extends Play {
             game.setScreen(() -> null);
             game.waitTicks(5);
             check(held().opened() && held().id() == second.id(), "the seal still holds");
+            Play.found(game, world.getServer(), "nosy");
             // Which need not be to the same city.
             // They may have heard of the player before, and think well of them already.
             int glad = deliver(second.to().city(), second.to().x(), second.to().z());

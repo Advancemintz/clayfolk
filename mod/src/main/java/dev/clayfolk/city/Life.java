@@ -31,8 +31,18 @@ final class Life {
     static Pose free(Scene c, Soldier s, Scene.Home home, Vec3 base, Pose here, long now, long ready, long end) {
         if (now >= end || now < ready) return here;
         double passed = now - ready, all = end - ready;
-        Pose trade = keeper(c, s, home, base, passed, all, now);
+        long dawn = now - Math.floorMod(now, Scene.DAY);
+        Occasion today = Occasion.on(c.works().occasions(), dawn);
+        // On a quiet day nobody trades.
+        Pose trade = today != null && !today.feast() && s.index() < KEEPERS ? null : keeper(c, s, home, base, passed, all, now);
         if (trade != null) return trade;
+        if (today != null && !today.feast()) return Feast.mourn(c, today, s, home, base, now, ready, end);
+        if (today != null && end > dawn + Occasion.BEGINS) {
+            // Until then it is a day like any other, and they are back at the fire by the end of it.
+            if (now >= dawn + Occasion.BEGINS) return Feast.dance(s, home, base, here, now);
+            end = dawn + Occasion.BEGINS;
+            all = end - ready;
+        }
         int outings = Math.max(1, (int) Math.round(all / OUTING)), n = Math.min(outings - 1, (int) (passed * outings / all));
         double one = all / outings, into = passed - n * one;
         long time = Math.floorMod(ready + (long) ((n + 0.5) * one), Scene.DAY);
@@ -65,7 +75,7 @@ final class Life {
     }
 
     /** Somewhere and back, if there is time enough. {@code least} is how long it has to be worth going for. */
-    private static Pose visit(Scene c, Soldier s, Walk w, double into, double one, double least, Carry out, Carry back, Errand.Stay stay) {
+    static Pose visit(Scene c, Soldier s, Walk w, double into, double one, double least, Carry out, Carry back, Errand.Stay stay) {
         double pace = Scene.pace(s), each = Errand.ticks(w, pace);
         if (into < 0 || each * 2 + least > one) return null;
         return new Errand().go(w, false, pace, out).stay(one - each * 2, stay).go(w, true, pace, back).at(into);
@@ -141,6 +151,22 @@ final class Life {
         float face = Lane.yaw(at.table().x - spot.x, at.table().z - spot.z);
         return or(new Errand().go(w, false, pace, Carry.CLAY).stay(stay - LIFT, t -> new Pose(spot.x, spot.y, spot.z, Act.TALK, Carry.CLAY, face))
                 .stay(LIFT, spot, face, Act.LIFT, Carry.BRICK).go(w, true, pace, Carry.BRICK).at(into), here);
+    }
+
+    /** At the colossus, with clay to put on it. Two at one place stand shoulder to shoulder. */
+    static Pose shaping(Scene c, Soldier s, Scene.Home home, Vec3 base, long now) {
+        Pose here = new Pose(base.x, base.y, base.z, Act.IDLE, Carry.CLAY);
+        List<Streets.Nook> pit = c.works().pit();
+        if (pit.isEmpty()) return here;
+        Streets.Nook k = pit.get(Math.floorMod(s.index() * 7, pit.size()));
+        double yaw = Math.toRadians(k.face()), side = Math.floorMod(s.index() / pit.size(), 3) * 0.35;
+        Vec3 at = k.at().add(Math.cos(yaw) * side, 0, Math.sin(yaw) * side);
+        double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
+        if (home.off(at) > 48 || c.streets().blocked(at.x, at.z)) return here;
+        return or(visit(c, s, c.walk(s, home, base, at, at), passed, all, 200, Carry.CLAY, Carry.NONE, t -> {
+            boolean pat = (t + Math.floorMod(s.hash(41), 200)) % 200 < 150;
+            return new Pose(at.x, at.y, at.z, pat ? Act.LAY : Act.LIFT, pat ? Carry.TROWEL : Carry.CLAY, k.face());
+        }), here);
     }
 
     /** One of the few who keep a stall or a gate all day, or null. */

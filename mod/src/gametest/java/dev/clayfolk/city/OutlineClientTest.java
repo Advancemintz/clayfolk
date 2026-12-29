@@ -69,7 +69,7 @@ public final class OutlineClientTest implements FabricClientGameTest {
                 int[] got = new int[1];
                 BlockPos at = server.computeOnServer(s -> {
                     ServerLevel level = s.overworld();
-                    BlockPos p = WallTests.country(level, x, z, OutlineTests.REACH + 16);
+                    BlockPos p = WallTests.land(level, x, z, OutlineTests.REACH + 16);
                     for (int r = 0; r < 40 && p.getY() == Ground.NONE; r += 4) p = new BlockPos(x + r, Ground.top(level, x + r, z), z);
                     if (p.getY() == Ground.NONE) return null;
                     WallTests.country(level, p.getX(), z, OutlineTests.REACH + 16);

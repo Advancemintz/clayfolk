@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:bricks"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.city.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.city.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"city": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "city"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"city"
+		]
+	],
+	"sends_telemetry_event": false
+}

@@ -7,7 +7,7 @@ import java.util.Locale;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
-/** The one great building of a great city, a different one for each faction. In the core's order. */
+/** The great buildings of a great city, which picks the ones it needs. In the core's order. */
 public enum Marvel {
     /** A tower with a great copper bell, rung when the city is attacked. */
     BELL("copper", Items.COPPER_INGOT, 20, 20),

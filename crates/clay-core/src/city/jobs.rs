@@ -58,6 +58,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_built(cfg, t, load),
+            Job::Build if t == colossus::PIT => self.shaped(),
             Job::Build if let Some(g) = gear::errand(t) => self.fetched(cfg, g),
             Job::Build if let Some(w) = mine::work_at(t) => self.mine_done(cfg, w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
@@ -160,7 +161,9 @@ impl City {
         let w = &cfg.work;
         let walk = |dist: i64| 2 * dist * w.ticks_per_block;
 
-        if self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
+        // Not if they are hungry, as nobody can live on that.
+        let quiet = self.quiet_day > 0 && self.now / day == self.quiet_day && self.hungry_days == 0;
+        if !quiet && self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
             let s = &cfg.scouting;
             let dist = s.min_distance + self.rng.below(s.max_distance * self.sight(cfg) / 100 - s.min_distance);
             return self.start(cfg, i, Job::Scout, 0, dist, walk(dist) * self.scout_time(cfg) / 100);
@@ -179,6 +182,13 @@ impl City {
             return self.build_home(cfg, i, broken);
         }
         if self.muster(cfg, i, room) {
+            return;
+        }
+        if quiet {
+            self.set_job(i, Job::Rest);
+            return self.wake(i, self.now + w.idle_ticks as u64);
+        }
+        if self.go_to_pit(cfg, i) {
             return;
         }
         // New people come before new tools.

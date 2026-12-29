@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/gate",
+	"display": {
+		"icon": {
+			"id": "minecraft:poppy"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.friend.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.friend.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"friend": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "friend"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"friend"
+		]
+	],
+	"sends_telemetry_event": false
+}

@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/gift",
+	"display": {
+		"icon": {
+			"id": "minecraft:oak_fence_gate"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.gate.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.gate.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"gate": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "gate"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"gate"
+		]
+	],
+	"sends_telemetry_event": false
+}

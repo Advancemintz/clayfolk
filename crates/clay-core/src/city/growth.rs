@@ -31,9 +31,11 @@ impl City {
             self.consider_golem(cfg);
         }
         self.avatar_day(cfg);
-        self.heart_day(cfg);
         self.labour_day(map);
+        self.heart_day(cfg);
         self.wonder_day(cfg);
+        self.altar_day(cfg);
+        self.labour_in_pit(cfg);
         self.consider_claim(map);
         // Clay of their own is better, if they know where to find it.
         if self.plan == Plan::Join {
@@ -45,11 +47,13 @@ impl City {
             }
             if matches!(self.plan, Plan::Grow | Plan::Hold) {
                 self.consider_war(cfg);
+                self.lone_day(cfg);
             }
             self.consider_wall(cfg);
         }
         self.campaign_day(map);
         self.pay_tribute(cfg);
+        self.homage_day();
         self.consider_truce(cfg);
         self.trade_day(cfg);
         self.post_day(cfg);
@@ -57,6 +61,7 @@ impl City {
         self.stable_day(cfg);
         self.posts_day(map);
         self.supply_day(cfg);
+        self.lump_day(&map.cfg);
     }
 
     /// Foxes and cats visit in the dark. Marching bands are just as exposed.
@@ -132,13 +137,16 @@ impl City {
         self.open_stable();
         self.gear = gear::Store::default();
         self.mine = mine::Mine::default();
+        self.lull();
+        self.lump = waking::Lump::default();
+        self.melt_altar();
         self.quit_posts();
         self.stage = 0;
         self.districts = 0;
         self.release_all();
         self.totals.ruins += std::mem::take(&mut self.stock)
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts) + self.golem_clay() + std::mem::take(&mut self.tools).clay()
-            + self.leave_wall() + self.leave_wonder();
+            + self.leave_wall() + self.leave_wonders() + self.abandon_pit();
         self.golems.clear();
         self.moulding = None;
         self.damage = 0;
@@ -213,7 +221,7 @@ impl City {
         {
             self.stock -= body;
             self.births += 1;
-            self.at(self.now + cfg.work.birth_ticks, Kind::Born);
+            self.at(self.now + self.birth_ticks(cfg), Kind::Born);
         }
     }
 
@@ -226,7 +234,7 @@ impl City {
         // A city makes itself safe before it opens another district.
         let unsafe_yet = self.stage == CITY && !(self.wall.tier == CITY && self.wall.finished(&cfg.walls));
         // And a district would take all the clay for the wonder, so that waits too, but not forever.
-        let wonder_first = self.wonder.is_some_and(|w| w.finished.is_none() && self.now < w.since + 2 * cfg.wonders.days as u64 * cfg.world.day_ticks);
+        let wonder_first = self.wonders.iter().any(|w| w.finished.is_none() && self.now < w.since + 2 * cfg.wonders.days as u64 * cfg.world.day_ticks);
         if unsafe_yet || wonder_first || !(homes_full || store_full) {
             return self.damage;
         }
@@ -254,6 +262,7 @@ impl City {
         }
         self.news.push(News::Stage { city: self.id, stage: CITY });
         self.update_stage(cfg);
+        self.choose_wonder(cfg);
         clay + stock + people * cfg.clay.soldier_pieces
     }
 
@@ -339,10 +348,12 @@ impl City {
         self.call_off_war();
         self.quit_posts();
         self.release_all();
+        self.lull();
+        self.clear_altar(); // what is done comes along
         let kept = self.stock.min(self.pop * m.carry_pieces);
         self.totals.ruins += self.stock - kept
             + std::mem::take(&mut self.buildings) + std::mem::take(&mut self.outposts)
-            + self.leave_wall() + self.leave_wonder() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
+            + self.leave_wall() + self.leave_wonders() + self.abandon_pit() + self.moulding.take().map_or(0, |m| m.clay); // the finished ones walk along
         self.stock = kept;
         self.damage = 0;
         self.marching = true;

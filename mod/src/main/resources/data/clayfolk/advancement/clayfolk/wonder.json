@@ -1,0 +1,50 @@
+{
+	"parent": "clayfolk:clayfolk/city",
+	"display": {
+		"icon": {
+			"id": "minecraft:bell"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.wonder.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.wonder.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"wonder.bell": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.bell"
+			}
+		},
+		"wonder.lighthouse": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.lighthouse"
+			}
+		},
+		"wonder.colosseum": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.colosseum"
+			}
+		},
+		"wonder.library": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.library"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"wonder.bell",
+			"wonder.lighthouse",
+			"wonder.colosseum",
+			"wonder.library"
+		]
+	],
+	"sends_telemetry_event": false
+}

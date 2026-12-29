@@ -1,5 +1,6 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
@@ -156,8 +157,10 @@ final class Gates {
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             CoreView.Relation is = c == null ? null : c.relations().get(p.getStringUUID());
-            if (welcome(is, night, within(s, p.getX(), p.getZ()))) out.add(p.position());
-            else if (welcome(is) && level.getGameTime() % 40 == 0 && atGate(s, p.position())) p.sendOverlayMessage(Component.translatable("message.clayfolk.gate.night", s.name()));
+            if (welcome(is, night, within(s, p.getX(), p.getZ()))) {
+                out.add(p.position());
+                if (!Found.has(p, "gate") && atGate(s, p.position())) Found.mark(p, "gate");
+            } else if (welcome(is) && level.getGameTime() % 40 == 0 && atGate(s, p.position())) p.sendOverlayMessage(Component.translatable("message.clayfolk.gate.night", s.name()));
         }
         return out;
     }

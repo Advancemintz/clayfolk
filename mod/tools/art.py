@@ -62,12 +62,57 @@ for y in range(16):
         if 3<=x<=5 and y in(5,10) or 10<=x<=12 and y in(5,10) or x in(3,5,10,12) and 5<y<10 and False: c=(150,120,84)
         px[x,y]=sh(c,rnd.uniform(.95,1.05))+(255,)
 im.save(R+'textures/block/trade_mat.png')
+# The altar, and what is made there.
+def cube(a,b,**t):
+    """A box with a texture for each side, or 'all' for the rest."""
+    uv={'up':(a[0],a[2],b[0],b[2]),'down':(a[0],a[2],b[0],b[2]),'north':(a[0],16-b[1],b[0],16-a[1]),'south':(a[0],16-b[1],b[0],16-a[1]),'east':(a[2],16-b[1],b[2],16-a[1]),'west':(a[2],16-b[1],b[2],16-a[1])}
+    return {'from':list(a),'to':list(b),'faces':{s:{'texture':'#'+t.get(s,t['all']),'uv':list(v)} for s,v in uv.items()}}
+w('models/block/altar.json',{'textures':{'stone':'minecraft:block/polished_andesite','clay':'minecraft:block/clay','trim':'minecraft:block/terracotta','particle':'minecraft:block/polished_andesite'},'elements':[
+    cube((2,0,2),(14,3,14),all='stone'),cube((4,3,4),(12,10,12),all='trim'),cube((1,10,1),(15,13,15),all='stone'),cube((3,13,3),(13,13.6,13),all='clay')]
+    +[cube((x,13,z),(x+2,14.5,z+2),all='trim') for x in(1,13) for z in(1,13)]})
+w('models/block/listening_ear.json',{'textures':{'back':'minecraft:block/clay','ear':'minecraft:block/terracotta','deep':'minecraft:block/brown_terracotta','particle':'minecraft:block/clay'},
+    'display':{'gui':{'rotation':[12,160,0],'translation':[1.5,0,0],'scale':[1.1,1.1,1.1]},'fixed':{'rotation':[0,180,0],'translation':[0,0,0],'scale':[1,1,1]},'ground':{'translation':[0,2,-3],'scale':[.5]*3},
+        **{h+'person_righthand':{'rotation':r,'translation':t,'scale':[.45]*3} for h,r,t in(('third',[75,45,0],[0,2.5,0]),('first',[0,160,0],[0,3,0]))}},'elements':[
+    cube((4,2,15),(12,14,16),all='back'),cube((5,3,13),(11,13,15),all='ear'),cube((6.5,5,12.9),(10,11.5,13),all='deep'),
+    cube((5,11,12),(11,13.4,13),all='ear'),cube((4.6,5,12),(6.4,11,13),all='ear'),cube((5.6,3,12),(9,5,13),all='ear')]})
+w('models/block/waking_lump.json',{'textures':{'clay':'minecraft:block/clay','eye':'minecraft:block/magenta_concrete','gem':'minecraft:block/amethyst_block','particle':'minecraft:block/clay'},'elements':[
+    cube((3,0,3),(13,7,13),all='clay'),cube((4,7,4),(12,9,12),all='clay'),cube((5,3.5,2.7),(6.6,5.4,3),all='eye'),cube((9.4,3.5,2.7),(11,5.4,3),all='eye'),
+    cube((4,0,1.5),(6.5,1.5,3),all='clay'),cube((9.5,0,1.5),(12,1.5,3),all='clay'),cube((6,9,8),(7.5,12,9.5),all='gem'),cube((8,9,7),(9.2,11,8.2),all='gem')]})
+w('blockstates/altar.json',{'variants':{'':{'model':'clayfolk:block/altar'}}})
+w('blockstates/waking_lump.json',{'variants':{'':{'model':'clayfolk:block/waking_lump'}}})
+w('blockstates/listening_ear.json',{'variants':{'facing='+d:{'model':'clayfolk:block/listening_ear',**({'y':y} if y else {})} for d,y in(('north',0),('east',90),('south',180),('west',270))}})
+for n in('listening_ear','waking_lump'):
+    m=json.load(open(R+f'models/block/{n}.json'))
+    w(f'models/item/{n}.json',{'parent':'minecraft:block/block' if n=='waking_lump' else f'clayfolk:block/{n}',**({} if n!='waking_lump' else {'textures':m['textures'],'elements':m['elements']})})
+    w(f'items/{n}.json',{'model':{'type':'minecraft:model','model':f'clayfolk:item/{n}'}})
+def draw(name,rows,colors):
+    im=Image.new('RGBA',(16,16)); rnd=random.Random(name)
+    for y,row in enumerate(rows):
+        for x,c in enumerate(row):
+            if c in colors: im.putpixel((x,y),sh(hx(colors[c]),rnd.uniform(.95,1.05))+(255,))
+    im.save(R+f'textures/item/{name}.png')
+    w(f'models/item/{name}.json',{'parent':'minecraft:item/generated','textures':{'layer0':f'clayfolk:item/{name}'}})
+    w(f'items/{name}.json',{'model':{'type':'minecraft:model','model':f'clayfolk:item/{name}'}})
+# A pat of clay with a fist pressed into it, with flecks of gold.
+draw('champion_clay',['                ','                ','     oooooo     ','   oollllllmo   ','  ollllllllmmo  ','  ollodododlmo  ',' olllodododlmmo ',' ollloooooolgmo ',' oglldddddolmmo ',' ollldddddolmmo ',' olllodddoolgmo ','  olgloooolmmo  ','  olllllllmmmo  ','   oommgmmmoo   ','     oooooo     ','                '],
+    {'o':0x6E7684,'l':0xB4BCCB,'m':0x98A1B1,'d':0x7F8899,'g':0xF0C040})
+# A slab with lines of writing.
+draw('memory_tablet',['                ','   oooooooooo   ','  ollllllllllo  ','  olddlddddlmo  ','  ollllllllmmo  ','  oldddlddlmmo  ','  ollllllllmmo  ','  olddddlddlmo  ','  ollllllllmmo  ','  oldlddddlmmo  ','  ollllllllmmo  ','  olddddlllmmo  ','  ollllllmmmmo  ','  ommmmmmmmmmo  ','   oooooooooo   ','                '],
+    {'o':0x6B4636,'l':0xC98A62,'m':0xB27550,'d':0x5A372A})
 L=json.load(open(R+'lang/en_us.json'))
+L.update({"block.clayfolk.altar":"Clay Altar","block.clayfolk.listening_ear":"Listening Ear","block.clayfolk.waking_lump":"Waking Lump","item.clayfolk.champion_clay":"Champion's Clay","item.clayfolk.memory_tablet":"Memory Tablet",
+"message.clayfolk.altar.cold":"The altar is cold. The wonder beside it is broken, or nobody is home","message.clayfolk.altar.stranger":"%s does not trust you near its altar","message.clayfolk.altar.taken":"Someone else has something on this altar",
+"message.clayfolk.altar.wait":"%s: %s minutes to go","message.clayfolk.altar.begun":"%s: come back in 20 minutes","message.clayfolk.altar.needs":"%s: needs %s %s and %s %s","message.clayfolk.crafted":"%s has made something at its altar: %s","message.clayfolk.looted":"%s has robbed %s of this: %s",
+"message.clayfolk.ear":"The ear hears a %s  %s  %s blocks","message.clayfolk.champion":"%s is a champion now","tooltip.clayfolk.champion":"A champion","tooltip.clayfolk.champion_clay":"Hold a companion in the other hand and use it",
+"tooltip.clayfolk.tablet":"Carry it, and it keeps what you know if you fall","tooltip.clayfolk.tablet.full":"%s points of experience. Read it to learn them again","screen.clayfolk.altar.has":"From the altar: %s","screen.clayfolk.altar.making":"On the altar: %s, %s%%"})
 L.update({f'item.clayfolk.tiny_{m}_{k}':f'Tiny {m.title()} {k.title()}' for m in METAL for k in('shovel','pot','trowel','pick') if (m,k)!=('flint','pot')})
+L.update({"message.clayfolk.woke":"In %s a lump of clay has opened its eyes","message.clayfolk.slept":"The waking clay of %s has gone back to sleep"})
 L.update({"message.clayfolk.struck":"%s has struck %s in its mine","ore.clayfolk.flint":"flint","ore.clayfolk.copper":"copper","ore.clayfolk.iron":"iron"})
 L.update({
-"wonder.clayfolk.bell":"Great Bell","wonder.clayfolk.lighthouse":"Lighthouse","wonder.clayfolk.colosseum":"Colosseum","wonder.clayfolk.library":"Library","message.clayfolk.wonder.begun":"%s has begun to build a %s","message.clayfolk.wonder.done":"%s has finished its %s","screen.clayfolk.wonder.part":"%s: %s%%","screen.clayfolk.wonder.rare.bell":"Copper: %s/%s","screen.clayfolk.wonder.rare.lighthouse":"Glowstone: %s/%s","screen.clayfolk.wonder.rare.colosseum":"Gold: %s/%s","screen.clayfolk.wonder.rare.library":"Books: %s/%s","chronicle.clayfolk.title":"The Chronicle of %s\n\nWritten down by those who were there, and by some who only heard of it.","chronicle.clayfolk.day":"Day %s","chronicle.clayfolk.nothing":"Nothing has happened yet that anyone wrote down.","chronicle.clayfolk.stage.3":"%s became a town.","chronicle.clayfolk.stage.4":"%s became a city.","chronicle.clayfolk.great":"%s became a great city.","chronicle.clayfolk.wonder.bell":"%s hung its Great Bell.","chronicle.clayfolk.wonder.lighthouse":"%s lit its Lighthouse.","chronicle.clayfolk.wonder.colosseum":"%s opened its Colosseum.","chronicle.clayfolk.wonder.library":"%s opened its Library.","chronicle.clayfolk.shaping":"%s began to shape a clay person as tall as the giants.","chronicle.clayfolk.avatar_fell":"The avatar of %s fell.","chronicle.clayfolk.betrayed":"%s attacked %s, though there was peace.","chronicle.clayfolk.truce":"%s and %s made peace.","chronicle.clayfolk.raid.won":"%s was beaten by raiders from %s.","chronicle.clayfolk.raid.held":"%s held out against raiders from %s.",
-"entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","entity.clayfolk.avatar":"Clay Avatar","message.clayfolk.shoulder":"It only lets good friends of its city up","entity.clayfolk.colossus":"Clay Colossus","entity.clayfolk.clay_boulder":"Lump of Clay","screen.clayfolk.golems.colossus":"Giants: %s brutes, %s golems, colossus","message.clayfolk.shaping":"%s has begun to shape a clay person as tall as you","message.clayfolk.shaping.like":"%s has begun to shape a giant of clay. It looks a lot like %s","message.clayfolk.avatar_fell":"The avatar of %s has fallen","message.clayfolk.hunted":"The avatar of %s is coming for you","message.clayfolk.present":"The avatar of %s has something for you","screen.clayfolk.avatar":"Their avatar stands","screen.clayfolk.avatar.shaping":"Avatar: %s%% done","screen.clayfolk.avatar.gems":"Avatar: %s/%s diamonds","message.clayfolk.heart":"%s keeps it for the heart of a golem","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
+"wonder.clayfolk.bell":"Great Bell","wonder.clayfolk.lighthouse":"Lighthouse","wonder.clayfolk.colosseum":"Colosseum","wonder.clayfolk.library":"Library","message.clayfolk.wonder.begun":"%s has begun to build a %s","message.clayfolk.wonder.done":"%s has finished its %s","screen.clayfolk.wonder.part":"%s: %s%%","screen.clayfolk.wonders":"%s wonders","screen.clayfolk.wonders.and":"%s wonders, %s","screen.clayfolk.wonder.rare.bell":"Copper: %s/%s","screen.clayfolk.wonder.rare.lighthouse":"Glowstone: %s/%s","screen.clayfolk.wonder.rare.colosseum":"Gold: %s/%s","screen.clayfolk.wonder.rare.library":"Books: %s/%s","chronicle.clayfolk.title":"The Chronicle of %s\n\nWritten down by those who were there, and by some who only heard of it.","chronicle.clayfolk.day":"Day %s","chronicle.clayfolk.nothing":"Nothing has happened yet that anyone wrote down.","chronicle.clayfolk.stage.3":"%s became a town.","chronicle.clayfolk.stage.4":"%s became a city.","chronicle.clayfolk.great":"%s became a great city.","chronicle.clayfolk.wonder.bell":"%s hung its Great Bell.","chronicle.clayfolk.wonder.lighthouse":"%s lit its Lighthouse.","chronicle.clayfolk.wonder.colosseum":"%s opened its Colosseum.","chronicle.clayfolk.wonder.library":"%s opened its Library.","chronicle.clayfolk.shaping":"%s began to shape a clay person as tall as the giants.","chronicle.clayfolk.avatar_fell":"The avatar of %s fell.","chronicle.clayfolk.betrayed":"%s attacked %s, though there was peace.","chronicle.clayfolk.truce":"%s and %s made peace.","chronicle.clayfolk.raid.won":"%s was beaten by raiders from %s.","chronicle.clayfolk.raid.held":"%s held out against raiders from %s.",
+"entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","entity.clayfolk.avatar":"Clay Avatar","message.clayfolk.shaping":"%s has begun to shape a clay person as tall as you","message.clayfolk.shaping.like":"%s has begun to shape a giant of clay. It looks a lot like %s","message.clayfolk.avatar_fell":"The avatar of %s has fallen","message.clayfolk.hunted":"The avatar of %s is coming for you","message.clayfolk.present":"The avatar of %s has something for you","screen.clayfolk.avatar":"Their avatar stands","screen.clayfolk.avatar.shaping":"Avatar: %s%% done","screen.clayfolk.avatar.gems":"Avatar: %s/%s diamonds","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
+ "message.clayfolk.heart":"%s keeps it for the heart of a golem",
+"message.clayfolk.pit.begun":"The empire of %s has begun to make a colossus","message.clayfolk.pit.left":"%s has given up on its colossus","screen.clayfolk.pit":"Colossus: %s%%","chronicle.clayfolk.pit":"The empire of %s began to make a colossus.","chronicle.clayfolk.colossus":"The colossus of %s got up and walked.","message.clayfolk.shoulder":"It only lets good friends of its city up","entity.clayfolk.colossus":"Clay Colossus","entity.clayfolk.clay_boulder":"Lump of Clay","screen.clayfolk.golems.colossus":"Giants: %s brutes, %s golems, colossus",
 "wall.clayfolk.1":"stick fence","wall.clayfolk.2":"wall of earth and logs","wall.clayfolk.3":"stone wall","wall.clayfolk.4":"great wall","message.clayfolk.wall":"%s has finished its %s","screen.clayfolk.wall":"Around it: a %s","screen.clayfolk.wall.part":"Around it: a %s (%s%%)",
 "block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
@@ -100,4 +145,98 @@ L.update({
 "note.clayfolk.drive_off.1":"GO AWAY BIG","note.clayfolk.drive_off.2":"this is OUR mud","note.clayfolk.drive_off.3":"we have many arrow",
 "note.clayfolk.kill.1":"we get the knees","note.clayfolk.kill.2":"it falls. all things fall","note.clayfolk.kill.3":"tonight. bring ladder",
 "note.clayfolk.appease.1":"please have flower","note.clayfolk.appease.2":"we were wrong. you are big","note.clayfolk.appease.3":"not food. we are not food"})
+# The advancements. "what" is one of the names in Found.java, and all of them are needed if there are several.
+DATA=os.path.join(R,'../../data/clayfolk/')
+def dw(p,o):
+    os.makedirs(os.path.dirname(DATA+p),exist_ok=True); json.dump(o,open(DATA+p,'w'),indent='\t'); open(DATA+p,'a').write('\n')
+def adv(name,parent,icon,title,text,*what,frame='task',hidden=False,criteria=None,any=False):
+    c=criteria or {k:{'trigger':'clayfolk:found','conditions':{'what':k}} for k in what}
+    key='advancements.clayfolk.'+name; L[key+'.title'],L[key+'.description']=title,text
+    show={'icon':{'id':icon},'title':{'translate':key+'.title'},'description':{'translate':key+'.description'},'frame':frame}
+    if hidden: show['hidden']=True
+    if parent is None: show.update(background='minecraft:block/clay',announce_to_chat=False)
+    o={**({'parent':'clayfolk:clayfolk/'+parent} if parent else {}),'display':show,'criteria':c,'requirements':[list(c)] if any else [[k] for k in c],'sends_telemetry_event':False}
+    dw('advancement/clayfolk/'+name+'.json',o)
+def holds(items): return {'made':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':items}]}}}
+adv('root',None,'minecraft:clay_ball','Clayfolk','There is smoke, and nobody lives here','smoke','person',any=True)
+adv('person','root','clayfolk:companion','They Are Real','Get a good look at one of the clay people','person')
+adv('wave','person','minecraft:leather_boots','Smaller Than You Look','Crouch twice, quickly, and have one wave back','wave')
+adv('gift','wave','minecraft:clay','An Offering','Give something at one of their fires','gift')
+adv('trade','gift','minecraft:brown_carpet','Fair Swap','Take what lies on their mat, and leave what they ask for','trade')
+adv('gate','gift','minecraft:oak_fence_gate','Come In','Have a gate opened for you','gate')
+adv('friend','gate','minecraft:poppy','The Good Giant','Be a dear friend to a city','friend',frame='goal')
+adv('letter','gate','clayfolk:letter','Long Legs, Fast Post','Bring a letter to where it belongs, unopened','letter')
+adv('nosy','letter','minecraft:shears','It Was Sealed','Read what was not meant for you','nosy',hidden=True)
+adv('stand','gate','minecraft:shield','Big Shoulders','Stand with a city while an army waits outside it','stand',frame='goal')
+adv('pocket','person','minecraft:leather','Pocket Friend','Take one of them along',criteria=holds('clayfolk:companion'))
+adv('colour','pocket','minecraft:orange_dye','Your Own Colours','Start a camp with dyed soldiers','colour',frame='goal')
+adv('tree','person','minecraft:ladder','Upstairs','Find a home in a tree','tree')
+adv('rider','person','minecraft:saddle','Saddled Up','See one of them ride an animal','rider')
+adv('giant','person','minecraft:brick','They Made a Bigger One','Meet a giant of clay','brute','golem',any=True)
+adv('avatar','giant','minecraft:diamond','Eye to Eye','Meet one that is as tall as you','avatar')
+adv('like','avatar','minecraft:player_head','A Good Likeness','Be the one a city makes its statue of','like',hidden=True,frame='goal')
+adv('hunted','avatar','minecraft:goat_horn','They Remember','Be hunted by something that looks like you','hunted',hidden=True)
+adv('victor','avatar','minecraft:diamond_sword','Only Clay','Bring down an avatar',frame='challenge',criteria={'fell':{'trigger':'minecraft:player_killed_entity','conditions':{'entity':{'type':'minecraft:entity_properties','entity':'this','predicate':{'minecraft:entity_type':'clayfolk:avatar'}}}}})
+adv('army','person','minecraft:note_block','Tiny Drums','See an army draw up outside a city','army')
+adv('city','person','minecraft:bricks','It Has Streets','Look out over a whole city of them','city')
+W=['bell','lighthouse','colosseum','library']
+adv('wonder','city','minecraft:bell','Built by Small Hands','See a finished wonder',*['wonder.'+x for x in W],any=True)
+adv('wonders','wonder','minecraft:spyglass','The Grand Tour','See all four of the wonders',*['wonder.'+x for x in W],frame='challenge')
+adv('history','wonder','minecraft:written_book','A Small History','Have a library copy its chronicle into a book of yours','history')
+adv('altar','wonder','minecraft:amethyst_shard','Not Made by You','Hold something that is only made at an altar',criteria=holds('#clayfolk:from_altars'))
+adv('stomp','person','minecraft:iron_boots','Watch Your Feet','You felt that, and so did they','stomp',hidden=True)
+# Those that this version has.
+dw('tags/item/from_altars.json',{'values':[{'id':'clayfolk:'+x,'required':False} for x in('listening_ear','waking_lump','champion_clay','memory_tablet')]})
+# The notebook: what a player would write about what they saw. No rules, and no numbers they could not know.
+L['item.clayfolk.notebook']='Field Notebook'
+for k,v in {
+'title':'Field Notes','about':'on the small people, as far as I have seen them','nothing':'Nothing yet.\n\nBut I have heard of smoke where nobody lives. I should go and look.',
+'met':'Found on day %s, near %s, %s',
+'stage.0':'A fire, and very little around it.','stage.1':'Huts around a fire. They mean to stay.','stage.2':'A village by now. I lose count of them.','stage.3':'A town. It takes a while to walk around it.',
+'stage.4':'A whole city, no higher than my chest.','stage.5':'The greatest I know of. Somebody planned this.','stage.gone':'Cold ash, and walls falling in. Nobody lives here now.',
+'mood.unknown':'I do not think they have noticed me.','mood.avoid':'They hide when I come close.','mood.study':'They are watching me. One of them drew something.','mood.trade':'They look at my pockets a lot.',
+'mood.drive_off':'They want me gone.','mood.kill':'They mean to bring me down. I should not sleep near here.','mood.appease':'They leave me little presents. I think they are afraid.','mood.friend':'They come running when they see me. Nicely.','mood.gone':'',
+'chapter.people':'The small people','chapter.giants':'The bigger ones','chapter.animals':'Their animals','chapter.walls':'Walls','chapter.wonders':'Wonders','chapter.me':'What I did','chapter.wonder':'What I wonder',
+'smoke':'Smoke, from a fire no bigger than my hand.','person':'They are made of clay. They walk, and they carry things.','role.scout':'Some go out alone and look at everything.','role.guard':'Some walk around at the edge and look outwards.',
+'role.archer':'Some have bows. The arrows sting.','role.shield':'Some hide behind a shield as big as they are.','role.pike':'Some carry very long sticks, the pointed end first.','role.warrior':'Some have swords, and like to show them.',
+'role.fuser':'One carried something that hissed. I kept away.','role.envoy':'Some come to talk, or whatever it is they do.','city':'They have cities. Real ones, with streets.','tree':'Some live up in the trees.','army':'They stood in rows, with drums, and waited.',
+'brute':'One comes up to my waist. The others work around it.','golem':'One is far taller than I am. Its steps shake the grass.','avatar':'One is exactly as tall as I am. It looked back at me.','like':'It has my face. They made it have my face.','hunted':'It came after me. It did not get tired.',
+'rider':'They ride! They hold on with both hands.','animal.chicken':'A chicken that follows them home.','animal.rabbit':'A rabbit that waits to be told.','animal.cat':'A cat of theirs. It does as it likes.','animal.fox':'A fox that did not eat anybody.','animal.frog':'A frog, and it lets them sit on it.',
+'animal.spider':'A spider. They are braver than I am.','animal.bee':'A bee. So they can fly, a little.','animal.axolotl':'An axolotl, for the water.','animal.silverfish':'A silverfish, on their side for once.',
+'wall.1':'A fence of sticks. I can step over it.','wall.2':'A wall of earth and logs.','wall.3':'A wall of stone. It must have taken them ages.','wall.4':'A wall too high for me to jump.','wall.long':'A wall across open land, with no city behind it.','gate':'They opened a gate for me.',
+'wonder.bell':'A tower with a great bell.','wonder.lighthouse':'A lighthouse. I could find my way home by it.','wonder.colosseum':'An arena, with seats all around.','wonder.library':'A hall full of books. Tiny books.','history':'I have a copy of their history. It is mostly about each other.',
+'wave':'I crouched, and one of them waved back.','gift':'I gave them something at their fire.','trade':'I took what was on the mat and left what they wanted.','friend':'I think I have friends down there.','letter':'I carried a letter for them.','nosy':'I read a letter that was not for me. They noticed.',
+'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','stomp':'I did not look where I stepped. I am sorry.',
+'why.person':'Who made that smoke?','why.wave':'Would they be less afraid if I crouched?','why.gift':'If I held something out to their fire, would they take it?','why.trade':'Is there anything of mine that they want?','why.tree':'Why do some of them look up at the trees?',
+'why.golem':'What is all that clay for?','why.gate':'Would they ever let me in?','why.rider':'Do they walk everywhere?','why.colour':'What if I made a few myself, all in one colour?','why.avatar':'They keep looking at how tall I am. Why?','why.letter':'How does one city know about the next?',
+'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
+dw('recipe/notebook.json',{'type':'minecraft:crafting_shapeless','category':'misc','ingredients':['minecraft:book','minecraft:clay_ball'],'result':{'id':'clayfolk:notebook'}})
+dw('advancement/recipes/misc/notebook.json',{'parent':'minecraft:recipes/root','criteria':{'has_clay':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':'minecraft:clay_ball'}]}},
+ 'has_the_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipes':'clayfolk:notebook'}}},'requirements':[['has_the_recipe','has_clay']],'rewards':{'recipes':['clayfolk:notebook']}})
+w('models/item/notebook.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/notebook'}}); w('items/notebook.json',{'model':mod('notebook')})
+# a grey book with a thumb print of clay on it, and a loose page
+BOOK=['................','...oooooooooo...','..occcccccccoo..','..occcccccccop..','..occcmmmcccop..','..occmhhmmccop..','..occmhmmmccop..','..occmmmmmccop..','..occcmmmcccop..','..occcccccccop..','..ocbbcccccbop..','..occcccccccop..','..oppppppppppo..','..oeeeeeeeeeoo..','...oooooooooo...','................']
+INK={'o':hx(0x3b332c),'c':hx(0x7a5b3e),'b':hx(0x5f4630),'m':hx(0x9aa1b0),'h':hx(0xc2c8d4),'p':hx(0xefe6d0),'e':hx(0xcfc3a6)}
+i=Image.new('RGBA',(16,16))
+for y,row in enumerate(BOOK):
+    for x,ch in enumerate(row):
+        if ch!='.': i.putpixel((x,y),INK[ch]+(255,))
+i.save(R+'textures/item/notebook.png')
+L.update({'item.clayfolk.shrinking_potion':'Shrinking Potion','effect.clayfolk.shrunk':'Shrunk',
+'message.clayfolk.small.friend':'%s cheers. You are one of them now, nearly','message.clayfolk.small.curious':'%s has never seen a giant this small. They come to look','message.clayfolk.small.shy':'%s does not hide from someone this small',
+'message.clayfolk.small.fierce':'%s sees how small you are, and picks up its weapons','message.clayfolk.small.present':'%s has something for you to drink','message.clayfolk.small.heavy':'They are as big as you are now',
+'message.clayfolk.small.tight':'There is no room to grow here'})
+w('models/item/shrinking_potion.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/shrinking_potion'}}); w('items/shrinking_potion.json',{'model':mod('shrinking_potion')})
+FLASK=['................','......oooo......','......okko......','.......gg.......','......g..g......','......g..g......','.....g....g.....','....g......g....','...gccccccccg...','...gchccccccg...','...gchccmmccg...','...gcccmmmmcg...','...gccccccccg...','....gccccccg....','.....gggggg.....','................']
+FI={'o':(0x5f,0x46,0x30,255),'k':(0x9a,0x74,0x4e,255),'g':(0xb9,0xd3,0xdc,255),'c':(0x9a,0xa1,0xb0,255),'h':(0xe4,0xe9,0xf2,255),'m':(0x6d,0x74,0x86,255)}
+def draw(rows,ink,path):
+    i=Image.new('RGBA',(len(rows[0]),len(rows)))
+    for y,row in enumerate(rows):
+        for x,ch in enumerate(row):
+            if ch!='.': i.putpixel((x,y),ink[ch])
+    os.makedirs(os.path.dirname(R+path),exist_ok=True); i.save(R+path)
+draw(FLASK,FI,'textures/item/shrinking_potion.png')
+# a big outline, and a small figure in it
+MAN=['..................','......dddddd......','......d....d......','......d....d......','......dddddd......','....dd......dd....','....d........d....','....d...aa...d....','....d...aa...d....','....d..aaaa..d....','....dd.aaaa.dd....','......d.aa.d......','......d.aa.d......','......d.aa.d......','......d.aa.d......','......da..ad......','......dddddd......','..................']
+draw(MAN,{'d':(0x6d,0x74,0x86,150),'a':(0xc2,0xc8,0xd4,255)},'textures/mob_effect/shrunk.png')
 w('lang/en_us.json',L)
