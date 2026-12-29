@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:kiln_moth_ash"
+	],
+	"result": {
+		"id": "clayfolk:ash_glaze_jar"
+	}
+}

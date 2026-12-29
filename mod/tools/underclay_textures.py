@@ -461,19 +461,60 @@ def tiled(name, h, w, base, joint, on, step=4):
     return img
 
 
-for c in ('umber', 'grog'):
+def studs(img, on, step, colour):
+    """Ironclay: a stud in the middle of every other plate."""
+    h, w = on.shape
+    for y in range(step // 2, h, step):
+        for x in range(step // 2 + (y // step % 2) * step, w, step * 2):
+            if on[y, x]:
+                img[y, x] = colour
+    return img
+
+
+def lined(img, on, colour, much=0.5):
+    """Porcelain: a thin line of blue just inside the edge of every piece, as on a plate."""
+    edge = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
+    inner = on & ~edge
+    second = inner & ~(np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1))
+    return mix(img, colour, second * much)
+
+
+def glaze_over(new, img, al, step, bare):
+    """What is laid over a glazed piece and takes the colour of the glaze: the faces of the tiles. The joints, the rims,
+    the cracks and what `bare` names stay clay. `new` is the piece before it was worn: where it has grown darker, it cracked."""
+    h, w = al.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    lum, was = img.mean(axis=2), new.mean(axis=2)
+    face = (al > 0) & ~bare & (xs % step != step - 1) & (ys % step != step - 1) & (lum >= was * 0.8)
+    mid = np.median(was[face]) if face.any() else 1
+    grey = np.clip(was / mid, 0.72, 1.1) * 228
+    return np.dstack([grey, grey, grey]), face * 255.0
+
+
+# Ironclay is laid in larger plates with studs. Porcelain is all but smooth, with a blue line.
+STEP = {'umber': (3, 4), 'grog': (3, 4), 'ironclay': (4, 5), 'kaolin': (3, 4)}
+STUD, LINE = (150, 96, 84), (70, 104, 176)
+for c in ('umber', 'grog', 'ironclay', 'kaolin'):
     base, joint = PALETTE[c][1], PALETTE[c][3]
+    if c == 'kaolin':
+        joint = (204, 210, 222)
     for piece, rows in SHAPES.items():
         on = np.zeros((N, N), bool)
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 on[y + 1, x] = ch == '#'
-        img = tiled(f'{c}_{piece}', N, N, base, joint, on, 3)
+        img = tiled(f'{c}_{piece}', N, N, base, joint, on, STEP[c][0])
+        if c == 'ironclay':
+            img = studs(img, on, STEP[c][0], STUD)
+        if c == 'kaolin':
+            img = lined(img, on, LINE)
         # A dark rim, so that the piece stands out in a slot.
         rim = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
-        img = mix(img, darker(joint, 0.8), rim * 0.9)
+        img = mix(img, darker(joint, 0.8) if c != 'kaolin' else (120, 132, 156), rim * 0.9)
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            save(f'{c}_{piece}{word}', *worn_look(f'{c}_{piece}', img, on, look), kind='item')
+            shown, al = worn_look(f'{c}_{piece}', img, on, look)
+            save(f'{c}_{piece}{word}', shown, al, kind='item')
+            save(f'{c}_{piece}{word}_glaze', *glaze_over(img, shown, al, STEP[c][0], rim), kind='item')
 
     # Worn. The sheets are laid out as the game's own: a head at the top left, legs, a body and arms below.
     H, W = 32, 64
@@ -503,9 +544,19 @@ for c in ('umber', 'grog'):
     belt[27:29, 0:16] = 0.85
     for kind, on, shade in (('humanoid', outer, dark), ('humanoid_leggings', legs, belt)):
         os.makedirs(f'{OUT}/entity/equipment/{kind}', exist_ok=True)
-        img = tiled(f'{c}_{kind}', H, W, base, joint, on) * shade[:, :, None]
+        img = tiled(f'{c}_{kind}', H, W, base, joint, on, STEP[c][1])
+        if c == 'ironclay':
+            img = studs(img, on, STEP[c][1], STUD)
+        if c == 'kaolin':
+            # The darker rims of the others are blue here.
+            img = mix(img, LINE, (shade < 0.75) * 0.75)
+            img = img * np.where(shade < 0.75, 1, 0.5 + 0.5 * shade)[:, :, None]
+        else:
+            img = img * shade[:, :, None]
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            save(f'{c}{word}', *worn_look(f'{c}_{kind}', img, on, look), kind=f'entity/equipment/{kind}')
+            shown, al = worn_look(f'{c}_{kind}', img, on, look)
+            save(f'{c}{word}', shown, al, kind=f'entity/equipment/{kind}')
+            save(f'{c}{word}_glaze', *glaze_over(img, shown, al, STEP[c][1], shade < 0.75), kind=f'entity/equipment/{kind}')
 
 # The four cones that seal the Great Kiln: a thin leaning pyramid on a pat of clay, each of its own clay.
 for name, col, dot in (('wet', (126, 142, 122), (86, 104, 96)), ('shard', (190, 160, 122), (88, 70, 60)), ('ember', (232, 120, 44), (255, 214, 120)), ('white', (236, 238, 240), (176, 190, 204))):
@@ -564,6 +615,69 @@ for name, col in GLAZES.items():
         for x, y in ((6, 6), (6, 7), (7, 8), (9, 7), (10, 8), (10, 6)):
             img[y, x] = (120, 112, 100)
     save(f'{name}_glaze_jar', img, al, kind='item')
+
+# Raw glaze as it lies in a pool: thick and glossy, with slow swirls. Three colours, as RawGlazeBlock has.
+for name, col, shine in (('green', (150, 196, 150), (226, 244, 220)), ('brown', (92, 54, 30), (214, 150, 70)), ('blue', (36, 72, 172), (150, 190, 250))):
+    r = rng('glaze' + name)
+    # All but one colour, so that blocks side by side run into each other: a pool is one skin. A few points of light on it.
+    swirl = tile_noise(r, 2) + 0.5 * tile_noise(r, 4)
+    img = np.array(col, float)[None, None, :] * (1 + 0.035 * swirl[:, :, None])
+    for _ in range(4):
+        y, x = int(r.integers(N)), int(r.integers(N))
+        img[y, x] = img[y, x] * 0.6 + np.array(shine, float) * 0.4
+    save(f'raw_glaze_{name}', img)
+
+# A bottle of it: the glass bottle of the game in shape, with a pale slurry in it that has not found its colour yet.
+BOTTLE = ['', '', '.....####', '.....#cc#', '......#..#'[:10], '.....#gg#', '....#gssg#', '...#gssssg#', '...#ssssss#', '...#ssssss#', '...#ssssss#', '....#ssss#', '.....####']
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('rawbottle')
+for y, row in enumerate(BOTTLE):
+    for x, ch in enumerate(row):
+        if ch == '.':
+            continue
+        col = {'#': (70, 84, 96), 'c': (150, 110, 70), 'g': (200, 220, 230), 's': (176, 168, 150)}[ch]
+        img[y + 1, x + 1] = np.array(col) * ((1.1 if x < 6 else 0.9) if ch == 's' else 1) * (1 + 0.06 * (r.random() - 0.5))
+        al[y + 1, x + 1] = 255 if ch != 'g' else 200
+for x, y, c in ((5, 9, (120, 150, 120)), (7, 10, (70, 90, 160)), (8, 9, (110, 74, 50)), (6, 11, (120, 150, 120))):
+    img[y + 1, x + 1] = c
+save('raw_glaze_bottle', np.clip(img, 0, 255), al, 'item')
+
+# The ash of a kiln moth: a small heap, pale on top.
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('ash')
+for y in range(8, 14):
+    half = 1.2 + (y - 8) * 1.1
+    for x in range(N):
+        if abs(x - 7.5) <= half:
+            v = 0.75 + 0.5 * r.random()
+            img[y, x] = np.array((150, 152, 140)) * v * (1.15 if y < 10 else 1)
+            al[y, x] = 255
+for x in range(2, 14):
+    img[14, x] = (74, 74, 70)
+    al[14, x] = 255
+for x, y in ((4, 6), (11, 5), (9, 3)):
+    img[y, x] = (176, 176, 164)
+    al[y, x] = 255
+save('kiln_moth_ash', img, al, 'item')
+
+# The shell of a glaze beetle: a dome split down the middle, green that turns to gold where the light falls.
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+for y in range(N):
+    for x in range(N):
+        d = np.hypot((x - 7.5) / 5.6, (y - 8.5) / 4.6)
+        if d < 1 and y < 13:
+            lightv = max(0, 1 - np.hypot(x - 5, y - 6) / 7)
+            col = np.array((40, 120, 96)) * (0.7 + 0.5 * lightv) + np.array((230, 190, 70)) * lightv ** 2 * 0.8
+            if d > 0.82:
+                col = np.array((20, 52, 48))
+            if x in (7, 8) and d < 0.82:
+                col = col * 0.55
+            img[y, x] = col
+            al[y, x] = 255
+save('beetle_shell', np.clip(img, 0, 255), al, 'item')
 
 # A sheet of all of them, to look at.
 import glob, os

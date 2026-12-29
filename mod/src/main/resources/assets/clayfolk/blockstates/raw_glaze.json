@@ -1,0 +1,55 @@
+{
+	"variants": {
+		"colour=green": [
+			{
+				"model": "clayfolk:block/raw_glaze_green"
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_green",
+				"y": 90
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_green",
+				"y": 180
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_green",
+				"y": 270
+			}
+		],
+		"colour=brown": [
+			{
+				"model": "clayfolk:block/raw_glaze_brown"
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_brown",
+				"y": 90
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_brown",
+				"y": 180
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_brown",
+				"y": 270
+			}
+		],
+		"colour=blue": [
+			{
+				"model": "clayfolk:block/raw_glaze_blue"
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_blue",
+				"y": 90
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_blue",
+				"y": 180
+			},
+			{
+				"model": "clayfolk:block/raw_glaze_blue",
+				"y": 270
+			}
+		]
+	}
+}

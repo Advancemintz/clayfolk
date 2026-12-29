@@ -30,7 +30,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The bosses of the land below as mobs, and when they wake. Old Crazing lies in the {@link Lair} and wakes by itself.
- * The Bottle Kiln is only a mob here: whoever builds the Legion's forts puts it in one.
+ * The Bottle Kiln is only a mob here: whoever builds the Legion's forts puts it in one. So is the Empress of Kaolin:
+ * whoever builds her court puts her in her hall.
  */
 public final class Bosses {
     private Bosses() {}
@@ -43,8 +44,11 @@ public final class Bosses {
     public static final EntityType<OldCrazing> OLD_CRAZING = entity("old_crazing", EntityType.Builder.of(OldCrazing::new, MobCategory.MONSTER).sized(1.3f, 1.4f).eyeHeight(0.9f).clientTrackingRange(10));
     public static final EntityType<OldCrazing.Part> PART = entity("old_crazing_part", EntityType.Builder.of(OldCrazing.Part::new, MobCategory.MISC).sized(1.1f, 1.1f).eyeHeight(0.6f).noSave().noSummon().clientTrackingRange(10));
     public static final EntityType<BottleKiln> BOTTLE_KILN = entity("bottle_kiln", EntityType.Builder.of(BottleKiln::new, MobCategory.MONSTER).sized(2.0f, 3.6f).eyeHeight(1.6f).fireImmune().clientTrackingRange(10));
+    public static final EntityType<Empress> EMPRESS = entity("empress", EntityType.Builder.of(Empress::new, MobCategory.MONSTER).sized(0.7f, 2.3f).eyeHeight(1.95f).fireImmune().clientTrackingRange(10));
+    public static final EntityType<Empress.Likeness> LIKENESS = entity("empress_likeness", EntityType.Builder.of(Empress.Likeness::new, MobCategory.MISC).sized(0.7f, 2.3f).eyeHeight(1.95f).fireImmune().noSave().noSummon().clientTrackingRange(10));
     public static final Item OLD_CRAZING_EGG = UnderContent.item("old_crazing_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(OLD_CRAZING));
     public static final Item BOTTLE_KILN_EGG = UnderContent.item("bottle_kiln_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(BOTTLE_KILN));
+    public static final Item EMPRESS_EGG = UnderContent.item("empress_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(EMPRESS));
 
     private static <T extends Entity> EntityType<T> entity(String name, EntityType.Builder<T> builder) {
         ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
@@ -70,10 +74,13 @@ public final class Bosses {
         FabricDefaultAttributeRegistry.register(OLD_CRAZING, OldCrazing.attributes());
         FabricDefaultAttributeRegistry.register(PART, OldCrazing.partAttributes());
         FabricDefaultAttributeRegistry.register(BOTTLE_KILN, BottleKiln.attributes());
+        FabricDefaultAttributeRegistry.register(EMPRESS, Empress.attributes());
+        FabricDefaultAttributeRegistry.register(LIKENESS, Empress.likenessAttributes());
         ServerTickEvents.END_LEVEL_TICK.register(Bosses::tick);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(out -> {
             out.accept(OLD_CRAZING_EGG);
             out.accept(BOTTLE_KILN_EGG);
+            out.accept(EMPRESS_EGG);
         });
     }
 

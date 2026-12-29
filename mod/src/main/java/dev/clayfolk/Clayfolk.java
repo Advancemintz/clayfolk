@@ -143,6 +143,7 @@ public final class Clayfolk implements ModInitializer {
             else if (CITIES.partyFell(entity)) return;
             else if (TOWNS.herdFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if (dev.clayfolk.legion.Forts.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (dev.clayfolk.court.Court.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
                 CITIES.hunterKilled(p, entity);
             }

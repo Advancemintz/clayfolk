@@ -38,6 +38,7 @@ public final class ClayArmourItem extends Item {
      */
     @Override
     public void inventoryTick(ItemStack piece, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+        Glazed.tick(piece, level, owner, slot);
         Equippable now = piece.get(DataComponents.EQUIPPABLE);
         if (now == null) return;
         ResourceKey<EquipmentAsset> right = set.looks.get(look(piece));
@@ -49,7 +50,23 @@ public final class ClayArmourItem extends Item {
     @Override
     @SuppressWarnings("deprecation")
     public void appendHoverText(ItemStack piece, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+        Glaze glaze = Glazed.of(piece), dipped = Glazed.dipped(piece);
+        // Its glaze, in the glaze's own colour, and what that does. A dark glaze is said in a lighter shade, so that it can be read.
+        if (glaze != null) {
+            lines.accept(Component.translatable("item.clayfolk.glaze." + glaze.key).withColor(readable(glaze.color)));
+            lines.accept(Component.translatable("item.clayfolk.glazed." + glaze.key).withStyle(ChatFormatting.BLUE));
+            lines.accept(Component.translatable("item.clayfolk.glazed.pieces").withStyle(ChatFormatting.GRAY));
+        } else if (dipped != null) {
+            lines.accept(Component.translatable("item.clayfolk.glazed.dipped", Component.translatable("item.clayfolk.glaze." + dipped.key)).withStyle(ChatFormatting.GRAY));
+        }
         if (set == Armour.GROG) lines.accept(Component.translatable("item.clayfolk.grog_armour.eases").withStyle(ChatFormatting.BLUE));
+        if (set.sharp) lines.accept(Component.translatable("item.clayfolk.kaolin_armour.shards").withStyle(ChatFormatting.BLUE));
         lines.accept(Component.translatable("item.clayfolk.clay_armour.mends", Component.translatable(set.clay.ball.getDescriptionId())).withStyle(ChatFormatting.GRAY));
+    }
+
+    private static int readable(int colour) {
+        int r = colour >> 16 & 255, g = colour >> 8 & 255, b = colour & 255;
+        if (Math.max(r, Math.max(g, b)) >= 150) return colour;
+        return Math.min(255, r + 110) << 16 | Math.min(255, g + 110) << 8 | Math.min(255, b + 110);
     }
 }

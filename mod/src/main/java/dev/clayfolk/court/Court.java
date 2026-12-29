@@ -100,7 +100,18 @@ public final class Court {
         if (save.harmed) return;
         save.harmed = true;
         save.setDirty();
+        if (save.court != null) Throne.harmed(level, save.court);
         by.sendSystemMessage(Component.translatable("message.clayfolk.court_broken"));
+    }
+
+    /** Something died. True if it was the Empress. */
+    public static boolean fell(net.minecraft.world.entity.LivingEntity entity, ServerPlayer by) {
+        return Throne.fell(entity, by);
+    }
+
+    /** How it went with the Empress: 0 while she waits, 1 if she yielded, 2 if she was broken. */
+    public static int empress(ServerLevel level) {
+        return save(level).empress;
     }
 
     /**

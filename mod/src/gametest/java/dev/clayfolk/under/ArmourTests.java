@@ -27,10 +27,16 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
-/** Armour of baked tiles: as good as iron, quicker to wear, cracked to look at when worn, mended with a ball, and of grog kind to those who fall. */
+/**
+ * Armour of baked tiles: as good as iron, quicker to wear, cracked to look at when worn, mended with a ball, and of grog kind to those who fall.
+ * Of ironclay it is as good as diamond and heavy, and of porcelain light, with shards for whoever strikes it.
+ */
 public final class ArmourTests {
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final Item[] IRON = {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS};
+    private static final Item[] DIAMOND = {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS};
+    /** The two that are as iron is. */
+    private static final List<Armour.Set> PLAIN = List.of(Armour.UMBER, Armour.GROG);
 
     /** Someone who stands still, in these pieces. */
     private static Husk wearer(GameTestHelper test, BlockPos at, Armour.Set set, int pieces) {
@@ -69,7 +75,7 @@ public final class ArmourTests {
 
             for (int i = 0; i < 4; i++) {
                 ItemStack iron = new ItemStack(IRON[i]), clay = new ItemStack(set.piece(Armour.PIECES[i]));
-                test.assertTrue(clay.getMaxDamage() < iron.getMaxDamage() && clay.getMaxDamage() * 2 > iron.getMaxDamage(), clay + " lasts " + clay.getMaxDamage() + ", iron " + iron.getMaxDamage());
+                test.assertTrue(!PLAIN.contains(set) || clay.getMaxDamage() < iron.getMaxDamage() && clay.getMaxDamage() * 2 > iron.getMaxDamage(), clay + " lasts " + clay.getMaxDamage() + ", iron " + iron.getMaxDamage());
                 test.assertTrue(clay.isValidRepairItem(new ItemStack(set.clay.ball)) && !clay.isValidRepairItem(new ItemStack(Items.IRON_INGOT)), "an anvil does not mend " + clay + " with its own clay");
                 test.assertTrue(clay.is(ItemTags.ARMOR_ENCHANTABLE) && clay.is(ItemTags.DURABILITY_ENCHANTABLE), clay + " cannot be enchanted like armour");
             }
@@ -77,7 +83,8 @@ public final class ArmourTests {
         }
         // The same blow hurts the same through clay as through iron.
         List<Husk> inClay = new ArrayList<>();
-        for (Armour.Set set : Armour.ALL) inClay.add(wearer(test, new BlockPos(1, 2, 1), set, 4));
+        for (Armour.Set set : PLAIN) inClay.add(wearer(test, new BlockPos(1, 2, 1), set, 4));
+        test.assertTrue(Armour.ALL.size() == 4 && Armour.ALL.containsAll(PLAIN), "there are not four kinds of clay armour");
         Husk inIron = wearer(test, new BlockPos(3, 2, 1), Armour.UMBER, 0);
         for (int i = 0; i < 4; i++) inIron.setItemSlot(SLOTS[i], new ItemStack(IRON[i]));
         test.runAfterDelay(3, () -> {
@@ -205,6 +212,91 @@ public final class ArmourTests {
                 grog.discard();
                 test.succeed();
             });
+        });
+    }
+
+    @GameTest
+    public void ironclayGuardsLikeDiamondAndIsHeavy(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Husk bare = wearer(test, new BlockPos(1, 2, 1), Armour.IRONCLAY, 0), inClay = wearer(test, new BlockPos(3, 2, 1), Armour.IRONCLAY, 4), inDiamond = wearer(test, new BlockPos(5, 2, 1), Armour.IRONCLAY, 0),
+                two = wearer(test, new BlockPos(1, 2, 3), Armour.IRONCLAY, 2);
+        for (int i = 0; i < 4; i++) {
+            inDiamond.setItemSlot(SLOTS[i], new ItemStack(DIAMOND[i]));
+            ItemStack clay = new ItemStack(Armour.IRONCLAY.piece(Armour.PIECES[i]));
+            // It wears faster than diamond, and slower than iron.
+            test.assertTrue(clay.getMaxDamage() < new ItemStack(DIAMOND[i]).getMaxDamage() && clay.getMaxDamage() > new ItemStack(IRON[i]).getMaxDamage(), clay + " lasts " + clay.getMaxDamage());
+        }
+        test.runAfterDelay(3, () -> {
+            test.assertTrue(inClay.getAttributeValue(Attributes.ARMOR) == inDiamond.getAttributeValue(Attributes.ARMOR) && inClay.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == inDiamond.getAttributeValue(Attributes.ARMOR_TOUGHNESS)
+                    && inClay.getAttributeValue(Attributes.ARMOR) >= 20, "ironclay guards " + inClay.getAttributeValue(Attributes.ARMOR) + " and diamond " + inDiamond.getAttributeValue(Attributes.ARMOR));
+            // Heavy: a little slower for each piece, and hard to push.
+            double plain = bare.getAttributeValue(Attributes.MOVEMENT_SPEED), slow = inClay.getAttributeValue(Attributes.MOVEMENT_SPEED), half = two.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            test.assertTrue(Math.abs(slow / plain - Math.pow(1 - Armour.HEAVY, 4)) < 0.001 && Math.abs(half / plain - Math.pow(1 - Armour.HEAVY, 2)) < 0.001 && slow / plain > 0.85 && slow / plain < 0.95,
+                    "in ironclay somebody is " + slow / plain + " as fast, and in two pieces " + half / plain);
+            test.assertTrue(inDiamond.getAttributeValue(Attributes.MOVEMENT_SPEED) == plain && Math.abs(inClay.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) - 4 * Armour.FIRM) < 0.001
+                    && bare.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0, "ironclay is as firm as " + inClay.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+            for (Husk h : new Husk[] {bare, inClay}) {
+                h.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                h.knockback(1, 1, 0, level.damageSources().generic(), 1);
+            }
+            double pushed = bare.getDeltaMovement().horizontalDistance(), firm = inClay.getDeltaMovement().horizontalDistance();
+            test.assertTrue(pushed > 0.3 && Math.abs(firm / pushed - (1 - 4 * Armour.FIRM)) < 0.01, "a push moves somebody bare " + pushed + " and somebody in ironclay " + firm);
+            // The same blow hurts the same through ironclay as through diamond.
+            inDiamond.hurtServer(level, level.damageSources().generic(), 12);
+            inClay.hurtServer(level, level.damageSources().generic(), 12);
+            float diamond = inDiamond.getMaxHealth() - inDiamond.getHealth(), clay = inClay.getMaxHealth() - inClay.getHealth();
+            test.assertTrue(diamond > 1 && Math.abs(clay - diamond) < 0.01f, "a blow took " + clay + " through ironclay and " + diamond + " through diamond");
+            for (Husk h : new Husk[] {bare, inClay, inDiamond, two}) h.discard();
+            test.succeed();
+        });
+    }
+
+    @GameTest
+    public void porcelainIsLightAndItsShardsFlyAtWhoeverStrikes(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Husk bare = wearer(test, new BlockPos(1, 2, 1), Armour.PORCELAIN, 0), whole = wearer(test, new BlockPos(3, 2, 1), Armour.PORCELAIN, 4), two = wearer(test, new BlockPos(5, 2, 1), Armour.PORCELAIN, 2),
+                other = wearer(test, new BlockPos(1, 2, 3), Armour.PORCELAIN, 4), inIron = wearer(test, new BlockPos(3, 2, 3), Armour.PORCELAIN, 0), inDiamond = wearer(test, new BlockPos(5, 2, 3), Armour.PORCELAIN, 0);
+        test.setBlock(1, 1, 5, Blocks.STONE);
+        var pig = test.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(1, 2, 5));
+        for (int i = 0; i < 4; i++) {
+            inIron.setItemSlot(SLOTS[i], new ItemStack(IRON[i]));
+            inDiamond.setItemSlot(SLOTS[i], new ItemStack(DIAMOND[i]));
+            // Thin: nothing of clay wears faster.
+            ItemStack thin = new ItemStack(Armour.PORCELAIN.piece(Armour.PIECES[i]));
+            for (Armour.Set set : Armour.ALL) test.assertTrue(set == Armour.PORCELAIN || thin.getMaxDamage() < new ItemStack(set.piece(Armour.PIECES[i])).getMaxDamage(), thin + " lasts " + thin.getMaxDamage());
+        }
+        test.runAfterDelay(3, () -> {
+            double guards = whole.getAttributeValue(Attributes.ARMOR);
+            test.assertTrue(guards > inIron.getAttributeValue(Attributes.ARMOR) && guards < inDiamond.getAttributeValue(Attributes.ARMOR), "porcelain guards " + guards);
+            double plain = bare.getAttributeValue(Attributes.MOVEMENT_SPEED), fast = whole.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            test.assertTrue(Math.abs(fast / plain - Math.pow(1 + Armour.LIGHT, 4)) < 0.001 && fast / plain > 1.1 && whole.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0, "in porcelain somebody is " + fast / plain + " as fast");
+            // A blow by hand: shards for each piece. The one who was struck is hurt as by any blow.
+            float before = pig.getHealth();
+            whole.hurtServer(level, level.damageSources().mobAttack(pig), 6);
+            test.assertTrue(Math.abs(before - pig.getHealth() - 4 * Armour.SHARDS) < 0.01f && whole.getHealth() < whole.getMaxHealth(), "four pieces did " + (before - pig.getHealth()) + " to whoever struck");
+            pig.setHealth(before);
+            pig.damageCooldownTime = 0;
+            two.hurtServer(level, level.damageSources().mobAttack(pig), 6);
+            test.assertTrue(Math.abs(before - pig.getHealth() - 2 * Armour.SHARDS) < 0.01f, "two pieces did " + (before - pig.getHealth()) + " to whoever struck");
+            pig.setHealth(before);
+            pig.damageCooldownTime = 0;
+            // Nothing for somebody bare, for a blow from far off, or for one that nobody dealt.
+            bare.hurtServer(level, level.damageSources().mobAttack(pig), 6);
+            var ball = EntityTypes.SNOWBALL.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+            whole.damageCooldownTime = 0;
+            whole.hurtServer(level, level.damageSources().thrown(ball, pig), 3);
+            whole.damageCooldownTime = 0;
+            whole.hurtServer(level, level.damageSources().generic(), 3);
+            test.assertTrue(pig.getHealth() == before, "shards flew at somebody who did not strike by hand");
+            // Two in porcelain: the shards of one do not set off those of the other.
+            float mine = whole.getHealth();
+            whole.damageCooldownTime = 0;
+            other.hurtServer(level, level.damageSources().mobAttack(whole), 6);
+            float cut = mine - whole.getHealth();
+            test.assertTrue(cut > 0 && cut <= 4 * Armour.SHARDS && other.getMaxHealth() - other.getHealth() < 6, "shards set off shards: " + cut + " to the one who struck, " + (other.getMaxHealth() - other.getHealth()) + " to the other");
+            for (Husk h : new Husk[] {bare, whole, two, other, inIron, inDiamond}) h.discard();
+            pig.discard();
+            test.succeed();
         });
     }
 }

@@ -1,6 +1,8 @@
 {
 	"values": [
 		"clayfolk:umber_chestplate",
-		"clayfolk:grog_chestplate"
+		"clayfolk:grog_chestplate",
+		"clayfolk:ironclay_chestplate",
+		"clayfolk:kaolin_chestplate"
 	]
 }

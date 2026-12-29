@@ -42,7 +42,8 @@ public final class BottleKilnTests {
         return AABB.encapsulatingFullBlocks(test.absolutePos(new BlockPos(-2, 0, -2)), test.absolutePos(new BlockPos(10, 9, 10)));
     }
 
-    @GameTest(maxTicks = 400)
+    // Every step waits for what it asks. The time is long because at the start of a whole run the bottles can hang in the air a while before the world lets them fall.
+    @GameTest(maxTicks = 1200)
     public void waterPutsItsFireOutAndOnlyThenDoBlowsHarmIt(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         pen(test);
@@ -56,6 +57,8 @@ public final class BottleKilnTests {
         test.assertTrue(!kiln.hurtServer(level, level.damageSources().playerAttack(p), 50) && !kiln.hurtServer(level, level.damageSources().inFire(), 50) && !kiln.hurtServer(level, level.damageSources().lava(), 50)
                 && kiln.getHealth() == whole, "it was harmed while its fire burned");
         test.assertTrue(kiln.getTarget() == p, "it does not know who struck it");
+        // From here it stands still, so that it is where the bottles fall and where the water is put.
+        kiln.setNoAi(true);
         // A bottle of something else does nothing.
         ThrownSplashPotion other = new ThrownSplashPotion(level, kiln.getX(), kiln.getY() + 5, kiln.getZ(), PotionContents.createItemStack(Items.SPLASH_POTION, Potions.SWIFTNESS));
         level.addFreshEntity(other);

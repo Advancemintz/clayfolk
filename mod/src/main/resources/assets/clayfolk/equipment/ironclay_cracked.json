@@ -1,0 +1,22 @@
+{
+	"layers": {
+		"humanoid": [
+			{
+				"texture": "clayfolk:ironclay_cracked"
+			},
+			{
+				"texture": "clayfolk:ironclay_cracked_glaze",
+				"dyeable": {}
+			}
+		],
+		"humanoid_leggings": [
+			{
+				"texture": "clayfolk:ironclay_cracked"
+			},
+			{
+				"texture": "clayfolk:ironclay_cracked_glaze",
+				"dyeable": {}
+			}
+		]
+	}
+}

@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:beetle_shell",
+		"minecraft:gold_ingot"
+	],
+	"result": {
+		"id": "clayfolk:lustre_glaze_jar"
+	}
+}

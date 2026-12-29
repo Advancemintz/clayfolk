@@ -18,7 +18,8 @@ final class CourtSave extends SavedData {
             Court.CODEC.optionalFieldOf("court").forGetter(s -> Optional.ofNullable(s.court)),
             Codec.BOOL.optionalFieldOf("harmed", false).forGetter(s -> s.harmed),
             Codec.intRange(WAITS, FELL).optionalFieldOf("empress", WAITS).forGetter(s -> s.empress),
-            UUIDUtil.CODEC.optionalFieldOf("sworn").forGetter(s -> Optional.ofNullable(s.sworn))).apply(i, CourtSave::new));
+            UUIDUtil.CODEC.optionalFieldOf("sworn").forGetter(s -> Optional.ofNullable(s.sworn)),
+            Codec.BOOL.optionalFieldOf("throned", false).forGetter(s -> s.throned)).apply(i, CourtSave::new));
     static final SavedDataType<CourtSave> TYPE = new SavedDataType<>(MiniContent.id("court"), CourtSave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     /** The Court, once somebody has come near where it stands. There is one in a world. */
@@ -28,15 +29,18 @@ final class CourtSave extends SavedData {
     int empress;
     /** The player the Empress yielded to. */
     java.util.UUID sworn;
+    /** Whether the Empress has been put in her hall. That happens once. */
+    boolean throned;
 
     CourtSave() {
-        this(Optional.empty(), false, WAITS, Optional.empty());
+        this(Optional.empty(), false, WAITS, Optional.empty(), false);
     }
 
-    private CourtSave(Optional<Court> court, boolean harmed, int empress, Optional<java.util.UUID> sworn) {
+    private CourtSave(Optional<Court> court, boolean harmed, int empress, Optional<java.util.UUID> sworn, boolean throned) {
         this.court = court.orElse(null);
         this.harmed = harmed;
         this.empress = empress;
         this.sworn = sworn.orElse(null);
+        this.throned = throned;
     }
 }

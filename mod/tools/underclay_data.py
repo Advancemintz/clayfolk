@@ -309,22 +309,30 @@ recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 
 # ---- Armour of baked tiles ----
 PIECES = {'helmet': ('head', ['###', '# #']), 'chestplate': ('chest', ['# #', '###', '###']), 'leggings': ('leg', ['###', '# #', '# #']), 'boots': ('foot', ['# #', '# #'])}
 LOOKS = ['', '_cracked', '_crazed']
-for c in ('umber', 'grog'):
+ARMOURS = ('umber', 'grog', 'ironclay', 'kaolin')
+for c in ARMOURS:
     for look in LOOKS:
         # What is worn on the body, for each look. Leggings have a sheet of their own, as in the game.
-        put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': [{'texture': f'clayfolk:{c}{look}'}], 'humanoid_leggings': [{'texture': f'clayfolk:{c}{look}'}]}})
+        # The second layer is the glaze. It is drawn only on a piece that has a colour, in that colour.
+        worn = [{'texture': f'clayfolk:{c}{look}'}, {'texture': f'clayfolk:{c}{look}_glaze', 'dyeable': {}}]
+        put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': worn, 'humanoid_leggings': worn}})
     for piece, (where, pattern) in PIECES.items():
         name = f'{c}_{piece}'
         for look in LOOKS:
             put(f'{A}/models/item/{name}{look}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}{look}'}})
+            put(f'{A}/models/item/{name}{look}_glazed.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}{look}', 'layer1': f'clayfolk:item/{name}{look}_glaze'}})
         model = lambda look: {'type': 'minecraft:model', 'model': f'clayfolk:item/{name}{look}'}
+        # The clay keeps its own colour, and the layer over it takes the colour of the glaze.
+        glazed = lambda look: {'type': 'minecraft:model', 'model': f'clayfolk:item/{name}{look}_glazed', 'tints': [{'type': 'minecraft:constant', 'value': -1}, {'type': 'minecraft:dye', 'default': -1}]}
         # Cracked from a third worn, crazed from two thirds. ClayArmourItem.look says the same for what is worn.
-        put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': model('_cracked')}, {'threshold': 0.666, 'model': model('_crazed')}],
-                                                 'fallback': model('')}})
+        by_wear = lambda of: {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': of('_cracked')}, {'threshold': 0.666, 'model': of('_crazed')}], 'fallback': of('')}
+        # A piece that was dipped or glazed has a colour, as a dyed thing has.
+        put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:condition', 'property': 'minecraft:has_component', 'component': 'minecraft:dyed_color', 'on_true': by_wear(glazed), 'on_false': by_wear(model)}})
         recipe(name, shaped(pattern, {'#': f'clayfolk:{c}_tile'}, f'clayfolk:{name}', 1, 'equipment'), f'clayfolk:{c}_tile', 'combat')
         tag(f'{MC}/item/{where}_armor', f'clayfolk:{name}')
     tag(f'{D}/tags/item/repairs_{c}_armor', f'clayfolk:{c}_ball')
 put(f'{D}/recipe/mend_clay_armour.json', {'type': 'clayfolk:mending'})
+put(f'{D}/recipe/dip_clay_armour.json', {'type': 'clayfolk:dipping'})
 
 # ---- The soft animals ----
 BEASTS = {'slipworm': ('Slipworm', 0, 2), 'potbelly': ('Potbelly', 1, 3), 'urnback': ('Urnback', 2, 5), 'clay_pigeon': ('Clay Pigeon', 0, 1), 'marsh_hound': ('Marsh Hound', 0, 2), 'wild_lump': ('Wild Lump', 1, 3)}
@@ -353,6 +361,25 @@ put(f'{D}/loot_table/entities/sherdling.json', {'type': 'minecraft:entity', 'poo
     {'type': 'minecraft:item', 'name': 'clayfolk:grog_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 1, 'max': 2}}]}]}],
     'random_sequence': 'clayfolk:entities/sherdling'})
 flat('sherdling_spawn_egg')
+
+# ---- The Empress of Kaolin ----
+# She leaves the white cone, always, and what she was made of. If she yields she leaves nothing: she is still there.
+put(f'{D}/loot_table/entities/empress.json', {'type': 'minecraft:entity', 'pools': [
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:white_cone'}]},
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:kaolin_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 8, 'max': 16}}]}]}],
+    'random_sequence': 'clayfolk:entities/empress'})
+flat('empress_spawn_egg')
+
+# ---- The animals of the caves ----
+# The beetle leaves its shell and the moth its ash: two glazes need them. The crab leaves grog, and the jar what a jar is.
+GROTTO = {'glaze_beetle': ('Glaze Beetle', 'clayfolk:beetle_shell', 1, 1), 'kiln_moth': ('Kiln Moth', 'clayfolk:kiln_moth_ash', 1, 2), 'sherd_crab': ('Sherd Crab', 'clayfolk:grog_ball', 0, 2),
+          'lurking_jar': ('Lurking Jar', 'clayfolk:shards', 1, 3)}
+for name, (said, leaves, least, most) in GROTTO.items():
+    put(f'{D}/loot_table/entities/{name}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': leaves, 'modifier': [
+        {'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': least, 'max': most}},
+        {'type': 'minecraft:enchanted_count_increase', 'enchantment': 'minecraft:looting', 'count': {'type': 'minecraft:uniform', 'min': 0.0, 'max': 1.0}}]}]}],
+        'random_sequence': f'clayfolk:entities/{name}'})
+    flat(f'{name}_spawn_egg')
 
 # ---- Old Crazing ----
 # It leaves the shard cone, always, and a heap of what it was made of.
@@ -427,6 +454,31 @@ GLAZES = {'celadon': ('Celadon', 'Water heals'), 'tenmoku': ('Tenmoku', 'Fire do
 for g in GLAZES:
     flat(f'{g}_glaze_jar')
 
+# Raw glaze in a pool: a block that is not quite full, of three colours, and shines a little by itself.
+for colour in ('green', 'brown', 'blue'):
+    tex = f'clayfolk:block/raw_glaze_{colour}'
+    faces = {d: {'texture': '#all', 'uv': [0, 2, 16, 16]} for d in ('north', 'south', 'east', 'west')}
+    faces['up'] = {'texture': '#all', 'uv': [0, 0, 16, 16]}
+    faces['down'] = {'texture': '#all', 'uv': [0, 0, 16, 16], 'cullface': 'down'}
+    put(f'{A}/models/block/raw_glaze_{colour}.json', {'parent': 'minecraft:block/block', 'textures': {'all': tex, 'particle': tex},
+                                                      'elements': [{'from': [0, 0, 0], 'to': [16, 14, 16], 'light_emission': 9, 'faces': faces}]})
+# Each block lies turned one of four ways, so that a pool is not one picture over and over.
+put(f'{A}/blockstates/raw_glaze.json', {'variants': {f'colour={c}': [{'model': f'clayfolk:block/raw_glaze_{c}', 'y': turn} if turn else {'model': f'clayfolk:block/raw_glaze_{c}'} for turn in (0, 90, 180, 270)]
+                                                     for c in ('green', 'brown', 'blue')}})
+for n in ('raw_glaze_bottle', 'kiln_moth_ash', 'beetle_shell'):
+    flat(n)
+
+
+def mixed(of, result, count=1):
+    return {'type': 'minecraft:crafting_shapeless', 'category': 'misc', 'ingredients': of, 'result': {'id': result, 'count': count} if count > 1 else {'id': result}}
+
+
+# A bottle of raw glaze and one more thing make a jar. One heart of the sea is enough for four bottles.
+RAW = 'clayfolk:raw_glaze_bottle'
+for g, with_ in (('celadon', [RAW, RAW, RAW, RAW, 'minecraft:heart_of_the_sea']), ('tenmoku', [RAW, 'minecraft:blaze_rod']), ('cobalt', [RAW, 'minecraft:echo_shard']), ('ash', [RAW, 'clayfolk:kiln_moth_ash']),
+                 ('crackle', [RAW, 'clayfolk:shards', 'minecraft:gunpowder']), ('lustre', [RAW, 'clayfolk:beetle_shell', 'minecraft:gold_ingot'])):
+    recipe(f'{g}_glaze_jar', mixed(with_, f'clayfolk:{g}_glaze_jar', with_.count(RAW)), RAW, 'misc')
+
 # Words.
 words = {
     'item.clayfolk.wet_cone': 'Wet Cone', 'item.clayfolk.shard_cone': 'Shard Cone', 'item.clayfolk.ember_cone': 'Ember Cone', 'item.clayfolk.white_cone': 'White Cone',
@@ -461,7 +513,7 @@ for c in CLAYS:
     words[f'item.clayfolk.raw_{c}_tile'] = f'Raw {SAID[c]} Tile'
     words[f'item.clayfolk.{c}_tile'] = f'{HARD[c]} Tile'
     words[f'item.clayfolk.{c}_loop'] = f'{HARD[c]} Loop'
-for c in ('umber', 'grog'):
+for c in ARMOURS:
     for piece in PIECES:
         words[f'item.clayfolk.{c}_{piece}'] = f'{HARD[c]} {piece.capitalize()}'
 for name, (said, _, _) in BEASTS.items():
@@ -471,17 +523,41 @@ for name, (said, _, _) in dict(BAKED, sherdling=('Sherdling', 0, 0)).items():
     words[f'entity.clayfolk.{name}'] = said
     words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['entity.clayfolk.steam'] = 'Steam'
+for name, (said, _, _, _) in GROTTO.items():
+    words[f'entity.clayfolk.{name}'] = said
+    words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['entity.clayfolk.old_crazing'] = 'Old Crazing'
 words['entity.clayfolk.old_crazing_part'] = 'Old Crazing'
 words['item.clayfolk.old_crazing_spawn_egg'] = 'Old Crazing Spawn Egg'
 words['entity.clayfolk.bottle_kiln'] = 'The Bottle Kiln'
 words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
+words['entity.clayfolk.empress'] = 'The Empress of Kaolin'
+words['entity.clayfolk.empress_likeness'] = 'The Empress of Kaolin'
+words['item.clayfolk.empress_spawn_egg'] = 'Empress of Kaolin Spawn Egg'
+words['entity.clayfolk.empress.bout_1'] = '%s: first bout'
+words['entity.clayfolk.empress.bout_2'] = '%s: second bout'
+words['entity.clayfolk.empress.bout_3'] = '%s: last bout'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
+words['item.clayfolk.kaolin_armour.shards'] = 'Shards fly at whoever strikes you'
 for g, (said, does) in GLAZES.items():
     words[f'item.clayfolk.{g}_glaze_jar'] = f'Jar of {said} Glaze'
     words[f'item.clayfolk.glaze_jar.{g}'] = does
+words['block.clayfolk.raw_glaze'] = 'Raw Glaze'
+words['item.clayfolk.raw_glaze_bottle'] = 'Bottle of Raw Glaze'
+words['item.clayfolk.kiln_moth_ash'] = 'Kiln Moth Ash'
+words['item.clayfolk.beetle_shell'] = 'Beetle Shell'
 words['item.clayfolk.glaze_jar.use'] = 'Dip something baked in it, then fire it in a kiln'
+# What a glaze does on armour, a piece at a time. under/Glazed.java has the numbers.
+WORN = {'celadon': 'Heals in water and rain', 'tenmoku': 'Fire harms less, and whoever strikes you burns', 'cobalt': 'Harmed, it shouts, and those about you stand stunned',
+        'ash': 'The beasts below see you less', 'crackle': 'Blasts harm less, and some goes back', 'lustre': 'What you kill may leave its loot twice'}
+for g, (said, does) in GLAZES.items():
+    words[f'item.clayfolk.glaze.{g}'] = f'{said} Glaze'
+    words[f'item.clayfolk.glazed.{g}'] = WORN[g]
+words['item.clayfolk.glazed.dipped'] = 'Dipped in %s. Fire it in a kiln'
+words['item.clayfolk.glazed.pieces'] = 'More with each piece of the same glaze'
+# Whom somebody in ash glaze is hard to see for: the animals of the land below, soft, baked and of the caves.
+tag(f'{D}/tags/entity_type/ash_glaze_fools', *(f'clayfolk:{n}' for n in list(BEASTS) + list(BAKED) + ['sherdling'] + list(GROTTO)))
 
 for path, values in TAGS.items():
     put(path + '.json', {'values': values})

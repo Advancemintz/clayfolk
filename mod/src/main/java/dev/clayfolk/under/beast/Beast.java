@@ -19,6 +19,11 @@ public interface Beast {
         return false;
     }
 
+    /** Whether it is one of the animals of the caves. Those are counted by themselves: see {@link Beasts#GROTTO_MOST}. */
+    default boolean grotto() {
+        return false;
+    }
+
     /** The same for one that goes for people: it is not there in a peaceful world either. */
     static void vanishHostile(Mob mob) {
         if (mob.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && !((Beast) mob).kept()) mob.discard();
