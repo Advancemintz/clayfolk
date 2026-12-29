@@ -804,5 +804,10 @@
 	"tooltip.clayfolk.of_grog": "Made of grog: shrugs off blasts and falls",
 	"tooltip.clayfolk.baked": "Baked: rain is nothing to them, and nothing changes them",
 	"message.clayfolk.baked_no_clay": "Wet clay does not stick to %s, who is baked",
-	"message.clayfolk.knocked_out_baked": "%s is out cold, and will come round at dawn"
+	"message.clayfolk.knocked_out_baked": "%s is out cold, and will come round at dawn",
+	"item.clayfolk.wet_cone": "Wet Cone",
+	"item.clayfolk.shard_cone": "Shard Cone",
+	"item.clayfolk.ember_cone": "Ember Cone",
+	"item.clayfolk.white_cone": "White Cone",
+	"tooltip.clayfolk.cone": "One of four that seal the Great Kiln"
 }

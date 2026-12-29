@@ -507,6 +507,29 @@ for c in ('umber', 'grog'):
         for look, word in enumerate(('', '_cracked', '_crazed')):
             save(f'{c}{word}', *worn_look(f'{c}_{kind}', img, on, look), kind=f'entity/equipment/{kind}')
 
+# The four cones that seal the Great Kiln: a thin leaning pyramid on a pat of clay, each of its own clay.
+for name, col, dot in (('wet', (126, 142, 122), (86, 104, 96)), ('shard', (190, 160, 122), (88, 70, 60)), ('ember', (232, 120, 44), (255, 214, 120)), ('white', (236, 238, 240), (176, 190, 204))):
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    r = rng(name + 'cone')
+    for y in range(2, 13):
+        # It leans to the right as it goes down.
+        mid = 6 + (y - 2) * 0.28
+        half = 0.5 + (y - 2) * 0.24
+        for x in range(N):
+            if abs(x - mid) <= half:
+                edge = abs(x - mid) > half - 1
+                lightv = (0.74 if x > mid else 1.12) * (1 + 0.08 * (r.random() - 0.5))
+                img[y, x] = np.array(darker(col, 0.55)) if edge and x > mid else np.array(col) * lightv
+                al[y, x] = 255
+    for x in range(3, 14):
+        for y in (13, 14):
+            img[y, x] = np.array(darker(col, 0.62 if y == 14 else 0.8))
+            al[y, x] = 255
+    for (x, y) in ((6, 5), (8, 8), (7, 10), (9, 11)):
+        img[y, x] = dot
+    save(name + '_cone', np.clip(img, 0, 255), al, 'item')
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))

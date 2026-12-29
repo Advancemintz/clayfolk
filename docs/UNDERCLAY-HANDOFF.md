@@ -64,6 +64,27 @@ Each step is done when its tests pass, you have looked at pictures of it in the 
 
 Do them in this order, and do fewer well. A step that is half done is worth less than no step.
 
+## Lane B for 0.21, in order
+
+0.20.0 is out with both lanes in it. For 0.21, The Legion, the lanes are cut again. Lane A now also owns `mod/.../towns/**`, a new package `mod/.../legion/**` (the Legion's people, their forts, captives and marches, and the Mended) and `under/Cones.java`. Lane B owns the rest of `under/**` as before, `UnderGenerator.java` included. `Lands.java` stays Lane A's: read it, do not change it.
+
+Read sections 4 (who is down there, the four cones), 6, 7 and 13 of the plan first. Each step is done when its tests pass, you have looked at pictures of it in the real game, and it is committed.
+
+1. **Crazing.** The plan's one rule for fighting the baked: heat them, then hit them with cold water, and they crack. Make it one small class, `under/Crazing.java`, that any baked mob can use, yours and Lane A's:
+   - `Crazing.tick(LivingEntity mob)`, called from the mob's server tick, keeps how hot it is. Fire, lava and standing by a `Heat` block make it hot. It cools by itself in a while.
+   - Water on a hot one crazes it for some seconds: a splash or lingering water bottle, rain, standing in water, a bucket poured on its block. `Crazing.crazed(mob)` says so, on both sides, so a renderer can show cracks of light.
+   - `Crazing.harm(mob, source, damage)`, called from `hurtServer`, gives back the damage to deal: more while crazed.
+   - A soft clay person or animal is never crazed. Say in the class comment what the numbers are.
+2. **Baked animals**, as section 7 has them: crackhound, steamer, kiln ox, gargoyle. Each was a soft animal, and should look like that animal baked: the same shape, pale orange, hard edged. They live in the Kilnlands, crackhounds in the Shardwastes too. They go for players, for players' companions that walk about, and for the people of towns (`dev.clayfolk.towns.Dweller`). None can be tamed. Rain does nothing to them, and all of them use Crazing. The steamer spits steam from far off. The kiln ox is slow, is very hard to stop, and attacks only what attacks it: Lane A will hitch wagons to it later, so leave a way to tell it where to walk. The gargoyle swoops, and carries off something small if you can make that solid; if not, it only swoops.
+3. **The sherdling**, in the Shardwastes and on the Bonedry Flats: shards of someone baked, that walk and cut. Killed, it falls into a heap and gets up again after a while, unless the heap lies in water or is doused, which takes it in for good. Then it leaves shards or grog.
+4. **Where they live.** Give the dry lands their animals in `Beasts`, with limits as the wet lands have, and say in section 7 how many there can be. These are hostile, so a player must be able to sleep and to stand in a town: none is born within 48 blocks of a bed or of a town's fire (`Clayfolk.towns()` knows the towns; ask Lane A's code, do not copy it).
+5. **Old Crazing**, the boss of the Shardwastes (section 13): a serpent made of everyone who broke and was never mended. One health bar. Each part that is struck down gets up again unless it is knocked into a slip pool, which is water here. Its lair is one place per world, picked from the seed, a hollow in the Shardwastes with pools: lay it in the generator, never over anything, and give a public method that says where it is, so that the Mended can point the way. It leaves `Cones.SHARD`. It must be beatable with armour of grog, a loop, water buckets and companions of umber and grog.
+6. **The Bottle Kiln**, if 1 to 5 are solid: a kiln on legs that swallows the unbaked and spits out Legion. Put its fire out with water, then strike. Make the mob and its fight only. It leaves `Cones.EMBER`. What it spits comes from Lane A: take a `Function<ServerLevel, Mob>` through a static setter and spit nothing while there is none. Lane A puts it in a fort.
+
+Not yours in 0.21: the Legion's people, forts, captives, marches on towns, the Mended, the Unshaped and the drying towers.
+
+The same rules as before hold for shared files and for rebasing. The lists in the first table of this page are out of date where this section says otherwise.
+
 ## What every change here has to keep
 
 - **Nothing a player placed is ever replaced or broken** by anything of ours. `Placed.is` and `Placed.near` in `city/` say what is somebody's.

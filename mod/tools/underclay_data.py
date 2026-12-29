@@ -384,8 +384,14 @@ biome('kaolin_heights', 0.0, 0.4, True, '#cfd6dc', sky='#c4c8cc', fog='#e2e4e4',
 biome('great_kiln', 2.0, 0.0, False, '#a8755a', sky='#a8552e', fog='#c26a38')
 biome('glaze_grottos', 0.8, 0.4, False, SLIP)
 
+for c in ('wet', 'shard', 'ember', 'white'):
+    flat(f'{c}_cone')
+
 # Words.
 words = {
+    'item.clayfolk.wet_cone': 'Wet Cone', 'item.clayfolk.shard_cone': 'Shard Cone', 'item.clayfolk.ember_cone': 'Ember Cone', 'item.clayfolk.white_cone': 'White Cone',
+    'tooltip.clayfolk.cone': 'One of four that seal the Great Kiln',
+
     'block.clayfolk.umber': 'Umber', 'block.clayfolk.baked_umber': 'Baked Umber', 'block.clayfolk.umber_bricks': 'Umber Bricks', 'block.clayfolk.streaked_clay': 'Streaked Clay',
     'block.clayfolk.seep': 'Seep', 'block.clayfolk.crack': 'Crack', 'block.clayfolk.crack_light': 'Light from Above', 'block.clayfolk.marl': 'Marl', 'block.clayfolk.coiled_clay': 'Coiled Clay',
     'block.clayfolk.clay_reed': 'Clay Reed', 'block.clayfolk.clay_turf': 'Clay Turf', 'block.clayfolk.leatherhard': 'Leatherhard Clay', 'block.clayfolk.bonedry': 'Bone Dry Clay',
