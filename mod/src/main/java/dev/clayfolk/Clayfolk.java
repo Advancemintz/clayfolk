@@ -81,6 +81,7 @@ public final class Clayfolk implements ModInitializer {
         FolkContent.register();
         dev.clayfolk.under.UnderContent.register();
         dev.clayfolk.towns.TownContent.register();
+        dev.clayfolk.folk.CompanionItem.kiln();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();

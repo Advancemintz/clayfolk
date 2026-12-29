@@ -71,6 +71,8 @@ public final class Towns {
     private final Map<Integer, Map<String, Integer>> word = new HashMap<>();
     /** Ticks until a stall has something new, clay balls for a clay person from a potter, and how many people a sister town starts with. */
     static final int RESTOCK = 600, SHAPE = 8, SISTER = 8;
+    /** Balls of a better clay to shape a clay person in it again. */
+    static final int RESHAPE = 4;
     /** Pieces of a building that a ball of clay is worth to them, as above. */
     private static final int BALL = 16;
     /** How far from the foot of its door a sister town is asked for, on the simulation's map. */
@@ -472,28 +474,46 @@ public final class Towns {
         };
     }
 
-    /** The potter mends a clay person held out to them, and shapes a new one of their own colour for enough clay. */
+    /**
+     * The potter mends a clay person held out to them, shapes them again in a better clay if the other hand holds
+     * enough of it, and shapes a new one of the town's colour for enough clay of any kind they know. Nobody who is baked
+     * can be helped: they hold up a brick for that.
+     */
     private ItemStack potter(Dweller d, ServerPlayer p, Town t) {
-        ItemStack held = p.getMainHandItem();
+        ItemStack held = p.getMainHandItem(), other = p.getOffhandItem();
         if (held.is(FolkContent.COMPANION)) {
             Rider r = CompanionItem.rider(held);
-            if (r.health() < Rider.MAX_HEALTH) {
-                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.withHealth(Rider.MAX_HEALTH)));
-                level.playSound(null, d.blockPosition(), SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.9f, 1.2f);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, d.getX(), d.getY() + 2.1, d.getZ(), 3, 0.3, 0.2, 0.3, 0);
+            if (r.baked()) return new ItemStack(Items.BRICK);
+            int clay = clayOf(other);
+            if (clay > r.clay() && other.getCount() >= RESHAPE) {
+                other.consume(RESHAPE, p);
+                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.withClay(clay)));
+                deed(p, t.city, "trade", 1);
+            } else if (r.health() < r.most()) {
+                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.whole()));
+            } else {
+                return held.copy();
             }
+            level.playSound(null, d.blockPosition(), SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.9f, 1.2f);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, d.getX(), d.getY() + 2.1, d.getZ(), 3, 0.3, 0.2, 0.3, 0);
             return p.getMainHandItem().copy();
         }
-        if (held.is(Items.CLAY_BALL) && held.getCount() >= SHAPE) {
+        int clay = clayOf(held);
+        if (clay >= 0 && held.getCount() >= SHAPE) {
             held.consume(SHAPE, p);
             // One of nobody's city: a town below is no city above, and a clay person remembers which they came from.
-            ItemStack made = CompanionItem.stack(new Rider(Rider.nameFor(level.getRandom().nextInt(1 << 20)), d.getFaction(), -1, Rider.MAX_HEALTH));
+            ItemStack made = CompanionItem.stack(new Rider(Rider.nameFor(level.getRandom().nextInt(1 << 20)), d.getFaction(), -1, Rider.MAX_HEALTH).withClay(clay));
             p.getInventory().placeItemBackInInventory(made.copy(), net.minecraft.util.Prediction.SERVER_ONLY);
             level.playSound(null, d.blockPosition(), SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.9f, 0.9f);
             deed(p, t.city, "trade", 1);
             return made;
         }
         return new ItemStack(Items.CLAY_BALL, SHAPE);
+    }
+
+    /** Which clay a clay person can be made of this is a ball of, or -1. */
+    private static int clayOf(ItemStack balls) {
+        return balls.is(Items.CLAY_BALL) ? Rider.CLAY : balls.is(dev.clayfolk.under.Clays.UMBER.ball) ? Rider.UMBER : balls.is(dev.clayfolk.under.Clays.GROG.ball) ? Rider.GROG : -1;
     }
 
     /** What the keeper of the inn has heard, one picture for each time they are asked. */

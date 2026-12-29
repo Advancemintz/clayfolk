@@ -51,8 +51,13 @@ public final class ClaySkins {
 
     /** The texture for someone small. */
     static Identifier person(int faction, int look) {
+        return person(faction, look, 0, false);
+    }
+
+    /** The same of another clay, which shows through whatever they are stained with, and baked or not. */
+    static Identifier person(int faction, int look, int clay, boolean baked) {
         int f = Math.max(-1, faction), l = Math.floorMod(look, LOOKS);
-        return MADE.computeIfAbsent("person_" + f + "_" + l, k -> upload(body(f, l, false), f, 0));
+        return MADE.computeIfAbsent("person_" + f + "_" + l + "_" + clay + (baked ? "b" : ""), k -> upload(body(f, l, false, clay, baked), f, 0));
     }
 
     static Identifier giant(int faction, int cracks) {
@@ -91,7 +96,22 @@ public final class ClaySkins {
 
     /** A whole skin of clay, with a face pressed into it and the thumb marks of whoever made it. */
     public static int[] body(int faction, int look, boolean giant) {
+        return body(faction, look, giant, 0, false);
+    }
+
+    private static int mix(int a, int b, double much) {
+        int out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) out |= (int) Math.round((a >> shift & 255) * (1 - much) + (b >> shift & 255) * much) << shift;
+        return out;
+    }
+
+    /** Umber is red-brown and grog is grey with grit in it. Baking turns any clay towards brick and makes it hard at the edges. */
+    public static int[] body(int faction, int look, boolean giant, int clay, boolean baked) {
         int color = color(faction);
+        double much = faction < 0 ? 0.85 : 0.45;
+        if (clay == 1) color = mix(color, 0x8A4B2E, much);
+        if (clay == 2) color = mix(color, 0x857B70, much);
+        if (baked) color = mix(color, 0xB4552B, 0.35);
         float[] light = new float[SIZE * SIZE];
         RandomSource random = RandomSource.create(look * 31L + (giant ? 7 : 1));
         shape(light, HEAD);
@@ -100,6 +120,12 @@ public final class ClaySkins {
         // Not on the face, which is side 1.
         for (int side : new int[] {0, 2, 3}) thumb(light, HEAD, side, random, giant);
         face(light, random, giant);
+        if (clay == 2) {
+            // Grit: bits of old pots, some light and some dark.
+            RandomSource grit = RandomSource.create(look * 17L + 5);
+            for (int i = 0; i < light.length; i++) if (light[i] > 0 && grit.nextInt(7) == 0) light[i] *= grit.nextBoolean() ? 0.62f : 1.3f;
+        }
+        if (baked) for (int i = 0; i < light.length; i++) if (light[i] > 0) light[i] = Math.max(0.2f, 1 + (light[i] - 1) * 1.7f);
         int[] out = new int[SIZE * SIZE];
         for (int i = 0; i < out.length; i++) if (light[i] > 0) out[i] = 0xFF000000 | shade(color >> 16 & 255, light[i]) << 16 | shade(color >> 8 & 255, light[i]) << 8 | shade(color & 255, light[i]);
         return out;

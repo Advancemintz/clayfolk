@@ -37,7 +37,7 @@ public final class StainRecipe extends CustomRecipe {
         if (soldier.isEmpty() || dye == null) return ItemStack.EMPTY;
         Rider r = CompanionItem.rider(soldier);
         int faction = Faction.of(dye).ordinal();
-        if (r.city() >= 0 || r.faction() == faction) return ItemStack.EMPTY;
+        if (r.city() >= 0 || r.faction() == faction || r.baked()) return ItemStack.EMPTY;
         ItemStack out = soldier.copyWithCount(1);
         out.set(FolkContent.RIDER, r.withFaction(faction));
         return out;

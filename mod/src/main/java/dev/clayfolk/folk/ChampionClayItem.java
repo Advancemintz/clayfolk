@@ -31,7 +31,7 @@ public final class ChampionClayItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-        if (!other.is(FolkContent.COMPANION) || CompanionItem.rider(other).champion()) return InteractionResult.PASS;
+        if (!other.is(FolkContent.COMPANION) || CompanionItem.rider(other).champion() || CompanionItem.rider(other).baked()) return InteractionResult.PASS;
         if (level instanceof ServerLevel server) {
             Rider r = CompanionItem.rider(other).crowned();
             other.set(FolkContent.RIDER, r);

@@ -211,7 +211,7 @@ public class TownTests {
                 p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIRT));
                 BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(mat), Direction.UP, mat, false);
                 below.getBlockState(mat).useItemOn(p.getMainHandItem(), below, p, InteractionHand.MAIN_HAND, hit);
-                test.assertTrue(!e.done() && p.getMainHandItem().is(Items.DIRT), "the stall took dirt for its goods");
+                test.assertTrue(!e.done() && p.getMainHandItem().is(Items.DIRT), "the stall took dirt for its goods: " + e.done() + " " + p.getMainHandItem() + " for " + e.offer() + " wanting " + e.want());
                 p.setItemInHand(InteractionHand.MAIN_HAND, e.want().copy());
                 below.getBlockState(mat).useItemOn(p.getMainHandItem(), below, p, InteractionHand.MAIN_HAND, hit);
                 test.assertTrue(e.done() && p.getMainHandItem().isEmpty(), "the stall did not take what it asked for");
@@ -230,6 +230,20 @@ public class TownTests {
                 p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.withHealth(3)));
                 potter.interact(p, InteractionHand.MAIN_HAND, potter.position());
                 test.assertTrue(CompanionItem.rider(p.getMainHandItem()).health() == Rider.MAX_HEALTH, "the potter did not mend a hurt clay person");
+
+                // Shaped again in umber for four balls of it in the other hand, and whole for it. Nobody baked can be helped.
+                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.withHealth(6)));
+                p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(dev.clayfolk.under.Clays.UMBER.ball, Towns.RESHAPE + 1));
+                potter.interact(p, InteractionHand.MAIN_HAND, potter.position());
+                Rider again = CompanionItem.rider(p.getMainHandItem());
+                test.assertTrue(again.clay() == Rider.UMBER && again.health() == 15 && again.name().equals(r.name()) && p.getOffhandItem().getCount() == 1, "the potter made " + again + " of someone and four balls of umber");
+                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(again.fired().withHealth(2)));
+                potter.interact(p, InteractionHand.MAIN_HAND, potter.position());
+                test.assertTrue(CompanionItem.rider(p.getMainHandItem()).health() == 2 && potter.getBubble().is(Items.BRICK) && p.getOffhandItem().getCount() == 1, "the potter did something for someone baked");
+                p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(dev.clayfolk.under.Clays.GROG.ball, Towns.SHAPE));
+                potter.interact(p, InteractionHand.MAIN_HAND, potter.position());
+                test.assertTrue(!p.getMainHandItem().is(dev.clayfolk.under.Clays.GROG.ball) && potter.getBubble().is(FolkContent.COMPANION) && CompanionItem.rider(potter.getBubble()).clay() == Rider.GROG, "the potter made " + potter.getBubble() + " of grog");
 
                 // The inn: beds first, and then whatever there is to tell.
                 p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

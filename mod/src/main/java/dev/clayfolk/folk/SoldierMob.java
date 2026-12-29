@@ -52,6 +52,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
+    /** What they are made of, and 16 more if they have been through a kiln. */
+    private static final EntityDataAccessor<Integer> MADE_OF = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
+    private static final int BAKED = 16;
 
     public Role role = Role.STRAY;
     /** Where this one came up from below, if it did. Only where on the map counts. */
@@ -128,8 +131,10 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.name = rider.name();
         m.seep = rider.seep();
         m.owner = owner;
-        m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Rider.MAX_HEALTH);
-        m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
+        m.makeOf(rider.clay(), rider.baked());
+        m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(rider.most());
+        // Baked, they hit a little harder.
+        m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(rider.baked() ? 3 : 2);
         m.setHealth(Math.max(1, rider.health()));
         m.setCustomName(Component.literal(rider.name()));
         if (rider.champion()) m.crown();
@@ -151,6 +156,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (m == null) return null;
         m.name = rider.name();
         m.seep = rider.seep();
+        m.makeOf(rider.clay(), rider.baked());
         m.setHealth(Math.clamp(rider.health(), 1, m.getMaxHealth()));
         m.setPersistenceRequired();
         return m;
@@ -195,7 +201,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH), champion, seep);
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.most(clay())), champion, seep, clay(), baked());
     }
 
     @Override
@@ -208,9 +214,24 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         super.defineSynchedData(data);
         data.define(FACTION, -1);
         data.define(BUBBLE, ItemStack.EMPTY);
+        data.define(MADE_OF, Rider.CLAY);
     }
 
     /** -1 is unfired clay. */
+    /** Which clay they are of: see {@link Rider}. */
+    public int clay() {
+        return entityData.get(MADE_OF) & BAKED - 1;
+    }
+
+    /** Whether they have been through a kiln. Then rain is nothing to them, they are harder to hurt, and they can never change again. */
+    public boolean baked() {
+        return (entityData.get(MADE_OF) & BAKED) != 0;
+    }
+
+    private void makeOf(int clay, boolean baked) {
+        entityData.set(MADE_OF, clay | (baked ? BAKED : 0));
+    }
+
     public int getFaction() {
         return entityData.get(FACTION);
     }
@@ -309,7 +330,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
                 return;
             }
         } else if (tickCount % 20 == 0) {
-            boolean wet = level.isRainingAt(blockPosition().above());
+            boolean wet = !baked() && level.isRainingAt(blockPosition().above());
             if (wet != getItemBySlot(EquipmentSlot.HEAD).is(FolkContent.LEAF_HAT)) {
                 setItemSlot(EquipmentSlot.HEAD, wet ? new ItemStack(FolkContent.LEAF_HAT) : ItemStack.EMPTY);
             }
@@ -590,7 +611,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (held.isEmpty() && !Shrinking.small(player) && (mine || role == Role.STRAY)) {
             if (level() instanceof ServerLevel) {
                 if (role == Role.STRAY) setHealth(Rider.MAX_HEALTH);
-                player.setItemInHand(hand, CompanionItem.stack(role == Role.STRAY ? rider().withHealth(Rider.MAX_HEALTH) : rider()));
+                player.setItemInHand(hand, CompanionItem.stack(role == Role.STRAY ? rider().whole() : rider()));
                 playSound(SoundEvents.ITEM_PICKUP, 0.6f, 1.6f);
                 discard();
             }
@@ -620,7 +641,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
             return false;
         }
-        boolean hurt = super.hurtServer(level, source, champion ? damage / 2 : damage);
+        if (champion) damage /= 2;
+        if (baked()) damage *= 0.75f;
+        // Grog has the shards of the baked in it, and shrugs off blasts and falls.
+        if (clay() == Rider.GROG && (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL))) damage /= 2;
+        boolean hurt = super.hurtServer(level, source, damage);
         if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
         if (hurt && role == Role.STRAY && source.getEntity() instanceof SoldierMob m) foe = m;
         return hurt;
@@ -700,6 +725,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         out.putBoolean("counted", counted);
         out.putBoolean("waiting", waiting);
         out.putBoolean("champion", champion);
+        out.putInt("made_of", entityData.get(MADE_OF));
         out.putBoolean("pouched", pouched);
         out.putString("folk_name", name);
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
@@ -720,6 +746,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         waiting = in.getBooleanOr("waiting", false);
         // It was not saved up to 0.18.0, but how big they are was.
         champion = in.getBooleanOr("champion", role == Role.COMPANION && getAttributeBaseValue(Attributes.SCALE) > 1.2);
+        entityData.set(MADE_OF, in.getIntOr("made_of", Rider.CLAY));
         pouched = in.getBooleanOr("pouched", false);
         name = in.getStringOr("folk_name", name);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);

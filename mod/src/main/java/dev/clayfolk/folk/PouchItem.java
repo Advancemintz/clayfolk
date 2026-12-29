@@ -132,8 +132,9 @@ public final class PouchItem extends Item {
             }
             return InteractionResult.SUCCESS;
         }
-        Rider worst = all.stream().min(java.util.Comparator.comparingInt(Rider::health)).orElse(null);
-        if (other.is(Items.CLAY_BALL) && worst != null && worst.health() < Rider.MAX_HEALTH) {
+        // A ball of clay is no use to the baked.
+        Rider worst = all.stream().filter(r -> !r.baked()).min(java.util.Comparator.comparingInt(r -> r.health() - r.most())).orElse(null);
+        if (other.is(Items.CLAY_BALL) && worst != null && worst.health() < worst.most()) {
             if (!level.isClientSide()) {
                 List<Rider> next = new ArrayList<>(all);
                 next.set(all.indexOf(worst), worst.withHealth(worst.health() + BALL_HEALS));
@@ -192,8 +193,10 @@ public final class PouchItem extends Item {
     /** They get better in there as they do anywhere else. */
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
-        if (level.getGameTime() % 1200 != 0 || riders(stack).stream().allMatch(r -> r.health() == Rider.MAX_HEALTH)) return;
-        fill(stack, riders(stack).stream().map(r -> r.withHealth(r.health() + 1)).toList());
+        boolean dawn = level.getOverworldClockTime() % 24_000 < 100;
+        if (level.getGameTime() % 1200 != 0 && !dawn || riders(stack).stream().allMatch(r -> r.health() == r.most())) return;
+        boolean soft = level.getGameTime() % 1200 == 0;
+        fill(stack, riders(stack).stream().map(r -> r.baked() ? dawn ? r.whole() : r : soft ? r.withHealth(r.health() + 1) : r).toList());
     }
 
     // ---- In a chest or the inventory, much like a bundle ----

@@ -30,6 +30,10 @@ public final class Wares {
         add(2, Items.BRICK, 8, Items.APPLE, 1);
         add(3, UnderContent.UMBER_BALL, 6, Items.HONEY_BOTTLE, 1);
         add(3, Items.FLOWER_POT, 2, Items.DANDELION, 1);
+        // What only a potter with a kiln can make: a loop to dig grog with, and tiles.
+        for (int style = 0; style < 4; style++) add(style, dev.clayfolk.under.Clays.UMBER.loop, 1, Items.CLAY_BALL, 12);
+        add(0, dev.clayfolk.under.Clays.UMBER.tile, 8, Items.CARROT, 2);
+        add(2, dev.clayfolk.under.Clays.UMBER.tile, 8, Items.OAK_SAPLING, 1);
         add(3, UnderContent.UMBER_BRICK, 6, Items.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 1);
     }
 

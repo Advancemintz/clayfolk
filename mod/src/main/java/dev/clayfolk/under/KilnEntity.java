@@ -93,7 +93,7 @@ public final class KilnEntity extends BaseContainerBlockEntity implements Worldl
         return Math.min(in.getCount(), free / load.each.getCount());
     }
 
-    void tick(ServerLevel level, BlockPos pos, BlockState state) {
+    public void tick(ServerLevel level, BlockPos pos, BlockState state) {
         boolean was = burning > 0, changed = false;
         if (burning > 0) burning--;
         Load load = load(level);

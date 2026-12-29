@@ -799,5 +799,10 @@
 	"entity.clayfolk.marsh_hound": "Marsh Hound",
 	"item.clayfolk.marsh_hound_spawn_egg": "Marsh Hound Spawn Egg",
 	"entity.clayfolk.wild_lump": "Wild Lump",
-	"item.clayfolk.wild_lump_spawn_egg": "Wild Lump Spawn Egg"
+	"item.clayfolk.wild_lump_spawn_egg": "Wild Lump Spawn Egg",
+	"tooltip.clayfolk.of_umber": "Made of umber: sturdy",
+	"tooltip.clayfolk.of_grog": "Made of grog: shrugs off blasts and falls",
+	"tooltip.clayfolk.baked": "Baked: rain is nothing to them, and nothing changes them",
+	"message.clayfolk.baked_no_clay": "Wet clay does not stick to %s, who is baked",
+	"message.clayfolk.knocked_out_baked": "%s is out cold, and will come round at dawn"
 }

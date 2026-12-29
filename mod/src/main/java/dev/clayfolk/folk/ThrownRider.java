@@ -48,7 +48,9 @@ public final class ThrownRider extends ThrowableItemProjectile {
     protected void onHitEntity(EntityHitResult hit) {
         super.onHitEntity(hit);
         if (level() instanceof ServerLevel server) {
-            hit.getEntity().hurtServer(server, damageSources().thrown(this, getOwner()), DAMAGE);
+            // Someone of grog is heavier in the hand, and it tells.
+            Rider thrown = getItem().get(FolkContent.RIDER);
+            hit.getEntity().hurtServer(server, damageSources().thrown(this, getOwner()), thrown != null && thrown.clay() == Rider.GROG ? DAMAGE + 3 : DAMAGE);
             if (hit.getEntity() instanceof LivingEntity l && l.isAlive() && l != getOwner()) victim = l;
         }
     }

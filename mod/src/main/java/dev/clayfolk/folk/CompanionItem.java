@@ -42,6 +42,26 @@ public final class CompanionItem extends Item {
         return stack;
     }
 
+    /**
+     * Lets a clay person be baked in a kiln, one at a time and at the end of a full firing. Whoever is knocked out
+     * stays out of it, and nobody goes through twice.
+     */
+    public static void kiln() {
+        dev.clayfolk.under.Baking.guest(new dev.clayfolk.under.Baking.Guest() {
+            @Override
+            public boolean takes(ItemStack in) {
+                return in.is(FolkContent.COMPANION) && !rider(in).baked() && rider(in).health() > 0;
+            }
+
+            @Override
+            public ItemStack bake(ItemStack in, ServerLevel level, net.minecraft.core.BlockPos kiln) {
+                ItemStack out = in.copyWithCount(1);
+                out.set(FolkContent.RIDER, rider(in).fired());
+                return out;
+            }
+        });
+    }
+
     public static Rider rider(ItemStack stack) {
         return stack.getOrDefault(FolkContent.RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH));
     }
@@ -60,22 +80,24 @@ public final class CompanionItem extends Item {
         if (r.city() < 0 && r.faction() < 0) out.accept(Component.translatable("tooltip.clayfolk.plain").withStyle(ChatFormatting.DARK_GRAY));
         if (r.city() < 0) out.accept(Component.translatable("tooltip.clayfolk.free").withStyle(ChatFormatting.DARK_GRAY));
         if (r.champion()) out.accept(Component.translatable("tooltip.clayfolk.champion").withStyle(ChatFormatting.GOLD));
+        if (r.clay() != Rider.CLAY) out.accept(Component.translatable(r.clay() == Rider.UMBER ? "tooltip.clayfolk.of_umber" : "tooltip.clayfolk.of_grog").withStyle(ChatFormatting.GRAY));
+        if (r.baked()) out.accept(Component.translatable("tooltip.clayfolk.baked").withStyle(ChatFormatting.RED));
         if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
     }
 
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        return rider(stack).health() < Rider.MAX_HEALTH;
+        return rider(stack).health() < rider(stack).most();
     }
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(13f * rider(stack).health() / Rider.MAX_HEALTH);
+        return Math.round(13f * rider(stack).health() / rider(stack).most());
     }
 
     @Override
     public int getBarColor(ItemStack stack) {
-        return Mth.hsvToRgb(rider(stack).health() / (3f * Rider.MAX_HEALTH), 1, 1);
+        return Mth.hsvToRgb(rider(stack).health() / (3f * rider(stack).most()), 1, 1);
     }
 
     @Override
@@ -91,7 +113,9 @@ public final class CompanionItem extends Item {
     @Override
     public void onCraftedBy(ItemStack stack, Player player) {
         super.onCraftedBy(stack, player);
-        stack.set(FolkContent.RIDER, new Rider(Rider.nameFor(player.getRandom().nextInt(1000)), -1, -1, Rider.MAX_HEALTH));
+        // The recipe says which clay it was. Who it is, is new each time.
+        Rider plan = stack.get(FolkContent.RIDER);
+        stack.set(FolkContent.RIDER, new Rider(Rider.nameFor(player.getRandom().nextInt(1000)), -1, -1, Rider.MAX_HEALTH).withClay(plan == null ? Rider.CLAY : plan.clay()));
     }
 
     /** Crouching sets one that belongs to no city down, to live its own life. */
@@ -121,7 +145,12 @@ public final class CompanionItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         Rider r = rider(stack);
         ItemStack other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-        if (r.health() < Rider.MAX_HEALTH && other.is(Items.CLAY_BALL)) {
+        if (r.baked() && r.health() < r.most() && other.is(Items.CLAY_BALL)) {
+            // Wet clay does not stick to baked clay.
+            if (player instanceof ServerPlayer p) p.sendOverlayMessage(Component.translatable("message.clayfolk.baked_no_clay", r.name()));
+            return InteractionResult.FAIL;
+        }
+        if (r.health() < r.most() && other.is(Items.CLAY_BALL)) {
             if (level instanceof ServerLevel server) {
                 stack.set(FolkContent.RIDER, r.withHealth(r.health() + BALL_HEALS));
                 other.consume(1, player);
@@ -130,7 +159,7 @@ public final class CompanionItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (r.health() == 0) {
-            if (player instanceof ServerPlayer p) p.sendOverlayMessage(Component.translatable("message.clayfolk.knocked_out", r.name()));
+            if (player instanceof ServerPlayer p) p.sendOverlayMessage(Component.translatable(r.baked() ? "message.clayfolk.knocked_out_baked" : "message.clayfolk.knocked_out", r.name()));
             return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
@@ -158,7 +187,9 @@ public final class CompanionItem extends Item {
         if (!(owner instanceof ServerPlayer player)) return;
         long now = level.getGameTime();
         Rider r = rider(stack);
-        if (now % 1200 == 0 && r.health() < Rider.MAX_HEALTH) stack.set(FolkContent.RIDER, r.withHealth(r.health() + 1));
+        // Soft clay closes up by itself. Baked clay does not: whoever is baked is only whole again after a night's rest, at dawn.
+        if (!r.baked() && now % 1200 == 0 && r.health() < r.most()) stack.set(FolkContent.RIDER, r.withHealth(r.health() + 1));
+        if (r.baked() && level.getOverworldClockTime() % 24_000 < 100 && r.health() < r.most()) stack.set(FolkContent.RIDER, r.whole());
         if (r.health() == 0 || now % 30 != 0 || slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND) return;
         for (Monster m : level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(12, 6, 12), Monster::isAlive)) {
             var to = m.position().subtract(player.position());
