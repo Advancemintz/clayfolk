@@ -105,12 +105,13 @@ public final class HeartClientTest extends Play {
         tp(site.center.getX() + 0.5, site.center.getY() + 6, site.center.getZ() + 12, 180, 25);
         run("gamemode creative @a");
         run("execute at @p run clayfolk giant golem");
-        // They set it in on the next day.
+        // Only once it is there, or the days pass without it. They set the heart in on the next day.
+        waitFor(200, () -> view(site).golems().stream().anyMatch(g -> g.kind() == Kind.GOLEM.ordinal()), "the golem was made");
         run("clayfolk skip 2");
         try {
-            waitFor(1200, () -> golem(site) != null && server(p -> golem(site).heart()) == Heart.ECHO, "it beats in their golem");
+            waitFor(1200, () -> golem(site) != null, "it beats in their golem");
         } catch (AssertionError e) {
-            throw new AssertionError(e.getMessage() + ": hearts in store " + view(site).gems().hearts() + ", golems " + view(site).golems() + ", march " + view(site).march());
+            throw new AssertionError(e.getMessage() + "\nIts giants: " + view(site).golems() + ", hearts put away: " + view(site).gems().hearts(), e);
         }
         // It moves when they build on the spot where it stands, so wait until they are done.
         int[] up = {0, 0};
@@ -143,7 +144,8 @@ public final class HeartClientTest extends Play {
         return cities(x -> x.seen().cities().get(site.city));
     }
 
+    /** The one with the heart. They may have made another golem by themselves. */
     private GolemMob golem(Site site) {
-        return server(p -> p.level().getEntitiesOfClass(GolemMob.class, new AABB(site.center).inflate(24), m -> m.isAlive() && m.kind() == Kind.GOLEM && m.golem >= 0).stream().findFirst().orElse(null));
+        return server(p -> p.level().getEntitiesOfClass(GolemMob.class, new AABB(site.center).inflate(24), m -> m.isAlive() && m.heart() == Heart.ECHO && m.golem >= 0).stream().findFirst().orElse(null));
     }
 }
