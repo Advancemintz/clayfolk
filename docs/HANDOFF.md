@@ -389,6 +389,8 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 
 **Built in 0.16.0: rumors.** `city/rumors.rs`, `[rumors]` in the balance file. Truces, envoys and caravans pass on what a city knows about players and rivals, a few steps at most and sometimes the wrong way round.
 
+**Built in 0.16.0: daily life.** Java only. `Streets.java` is a map of a town with ways through it, `Life.java` is free time, `Errand.java` joins several walks into one, and `Works.java` holds where the store, water and gate posts are. Everyone's place is worked out from the time and their number on the server and on every client, and never sent. On the client, `Moves.java` has the movements and `Props.java` the heaps and stalls.
+
 **Not built:** civil wars.
 
 ## 14d. Trade, letters and wonders
