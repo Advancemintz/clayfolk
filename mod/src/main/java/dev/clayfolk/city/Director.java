@@ -109,6 +109,8 @@ final class Director {
     private final Stables stables;
     /** What the raiders ride who are about to fight in a city. */
     private final Map<Integer, List<Critter>> riding = new HashMap<>();
+    /** Giants that are out hunting. */
+    private final Set<Long> away = new HashSet<>();
     /** When each city's avatar may next go for each player. */
     private final Map<String, Long> hunts = new HashMap<>();
     /** When each city's avatar next has something for its friend. */
@@ -137,6 +139,7 @@ final class Director {
         riding.clear();
         presents.clear();
         hunts.clear();
+        away.clear();
     }
 
     // ---- Deciding, once a second ----
@@ -216,16 +219,17 @@ final class Director {
                 GolemMob m = out.get(g.id());
                 if (m == null && !near && g.kind() != GolemMob.Kind.AVATAR.ordinal()) continue;
                 // Someone built on the spot where it stood: find it another.
-                if (m != null && !m.isRemoved() && !m.isFighting() && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
+                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
                     m.discard();
                     out.remove(g.id());
                     m = null;
                 }
-                if (m == null && !gone.contains(golemKey(s.city, g.id()))) {
+                if (m == null && !gone.contains(golemKey(s.city, g.id())) && !away.contains(golemKey(s.city, g.id()))) {
                     m = raise(level, s, g);
                     if (m != null) out.put(g.id(), m);
                 } else if (m != null && !m.isRemoved() && !m.justHurt()) {
                     m.setHealth(g.health()); // mended, or hurt in a raid
+                    m.setHeart(g.heart());
                 }
             }
         }
@@ -282,6 +286,7 @@ final class Director {
 
     private GolemMob named(GolemMob m, Site s, CoreView.Golem g) {
         m.golem = g.id();
+        m.setHeart(g.heart());
         m.remains = g.remains() / 64;
         CoreView.City c = cities.view().cities().get(s.city);
         if (m.kind() == GolemMob.Kind.AVATAR && c != null) {
@@ -298,7 +303,10 @@ final class Director {
             CoreView.City c = cities.view().cities().get(city);
             if (s == null || c == null) return;
             for (GolemMob m : all.values()) {
-                if (m.kind() == GolemMob.Kind.AVATAR && m.isAlive() && !m.isRemoved() && !m.isFighting()) duty(level, s, c, m, now);
+                if (m.kind() == GolemMob.Kind.AVATAR && m.isAlive() && !m.isRemoved()) {
+                    cities.labour().seen(level, city);
+                    if (!m.isFighting()) duty(level, s, c, m, now);
+                }
             }
         });
     }
@@ -317,6 +325,7 @@ final class Director {
                 // Whatever else the city tries with this player does not hold it back.
                 String who = s.city + "/" + p.getUUID();
                 if (now < hunts.getOrDefault(who, 0L)) continue;
+                if (cities.labour().called(m)) return;
                 hunts.put(who, now + FIGHT + REST);
                 m.friend = null;
                 m.fight(List.of(p), FIGHT);
@@ -326,6 +335,7 @@ final class Director {
                 return;
             }
         }
+        if (friend != null && cities.labour().called(m)) return;
         m.friend = friend == null ? null : friend.getUUID();
         List<LivingEntity> foes = threats(level, m, friend, friend == null ? m.home : friend.position(), friend == null ? 24 : 16);
         if (!foes.isEmpty()) {
@@ -335,7 +345,7 @@ final class Director {
             m.post = friend.position();
             if (now % 100 < 20) cities.engage(m, 200); // it stays with them rather than go raiding
             present(level, s, m, friend, most, now);
-        } else if (now % 300 < 20) {
+        } else if (!cities.labour().go(level, s, c, m) && now % 300 < 20) {
             // Its rounds.
             double a = level.getRandom().nextDouble() * Math.PI * 2, r = 5 + level.getRandom().nextDouble() * (Builder.RADIUS - 5);
             double x = m.home.x + Math.cos(a) * r, z = m.home.z + Math.sin(a) * r;
@@ -364,6 +374,18 @@ final class Director {
         gift.setTarget(friend.getUUID());
         level.addFreshEntity(gift);
         friend.sendOverlayMessage(Component.translatable("message.clayfolk.present", s.name()));
+    }
+
+    /** This one is somewhere else for now, so it does not show up at home. */
+    void away(int city, int golem) {
+        away.add(golemKey(city, golem));
+        Map<Integer, GolemMob> here = golems.get(city);
+        GolemMob m = here == null ? null : here.remove(golem);
+        if (m != null) m.discard();
+    }
+
+    void back(int city, int golem) {
+        away.remove(golemKey(city, golem));
     }
 
     void fell(GolemMob m) {
@@ -612,6 +634,13 @@ final class Director {
         }
     }
 
+    /** Someone has their hands where they should not. */
+    void chase(Site s, ServerPlayer p) {
+        Contact k = contacts.get(s.city + "/" + p.getUUID());
+        if (k != null && k.mission != null && (k.mission.kind.equals("drive_off") || k.mission.kind.equals("kill"))) return;
+        if (begin(s, p, "drive_off")) horn(s, 1.6f);
+    }
+
     void died(ServerPlayer p) {
         for (Contact k : contacts.values()) if (k.mission != null && k.mission.player.equals(p.getUUID()) && k.mission.kind.equals("kill")) k.mission.died = true;
     }
@@ -735,7 +764,9 @@ final class Director {
         // The outermost wall comes first.
         // Nothing is left standing of a city that was torn down, so that is a fight in the open.
         boolean standing = s.city < 0 || s.city >= cities.view().all().size() || cities.view().all().get(s.city).alive();
-        for (Ring ring : s.siege || !standing ? List.<Ring>of() : s.walls().reversed()) {
+        // An avatar that came alone goes over or through any wall, and is among them before anyone shuts a gate.
+        boolean lone = n.get("attackers").getAsInt() == 0 && !n.getAsJsonArray("attacking_golems").isEmpty();
+        for (Ring ring : s.siege || !standing || lone ? List.<Ring>of() : s.walls().reversed()) {
             Siege siege = Siege.lay(cities, this, s, ring, from, came, trick, won, fooled, n, host, mounts);
             if (siege != null) {
                 sieges.add(siege);
@@ -744,7 +775,7 @@ final class Director {
         }
         tellRaid(s, n);
         horn(s, 1.4f);
-        int a = Math.min(6, Math.max(2, n.get("attackers").getAsInt())), d = Math.min(6, Math.max(2, n.get("defenders").getAsInt()));
+        int a = lone ? 0 : Math.min(6, Math.max(2, n.get("attackers").getAsInt())), d = Math.min(6, Math.max(2, n.get("defenders").getAsInt()));
         double way = level.getRandom().nextDouble() * Math.PI * 2;
         List<SoldierMob> theirs = new ArrayList<>(), ours = new ArrayList<>();
         if (host != null) {
@@ -771,6 +802,7 @@ final class Director {
         prey.addAll(ours);
         home.forEach(m -> m.fight(targets, 600));
         if (big != null) big.fight(prey, 600);
+        if (big != null && theirs.isEmpty()) for (SoldierMob m : ours) m.fight(big);
     }
 
     void tellRaid(Site s, JsonObject n) {

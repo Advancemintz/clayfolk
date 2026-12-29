@@ -1,9 +1,11 @@
 package dev.clayfolk;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Critter;
+import dev.clayfolk.city.Marvel;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.GolemMob;
@@ -67,6 +69,7 @@ public final class Clayfolk implements ModInitializer {
     public void onInitialize() {
         MiniContent.register();
         FolkContent.register();
+        dev.clayfolk.city.AvatarWork.register();
         Packets.register();
         Placed.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
@@ -90,7 +93,11 @@ public final class Clayfolk implements ModInitializer {
             TradeMatEntity mat = entity instanceof TradeMatEntity m ? m : null;
             boolean clay = state.is(Blocks.CLAY);
             if (state.is(Blocks.LILY_PAD)) CITIES.dug(p.level(), pos);
-            if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH)) CITIES.broken(p, pos, clay, mat);
+            if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH) || state.is(FolkContent.ALTAR)) CITIES.broken(p, pos, clay, mat);
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer p && !p.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) dev.clayfolk.folk.TabletItem.fallen(p);
+            return true;
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
@@ -124,11 +131,11 @@ public final class Clayfolk implements ModInitializer {
                         ? say(c.getSource(), "The nearest camp tries to tame a " + k.id()) : fail(c.getSource(), "There is no camp within 200 blocks")));
             }
             animals.then(tame);
-            var marvel = Commands.literal("wonder").requires(admin)
-                    .executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, true)
-                            ? say(c.getSource(), "The nearest camp has its wonder") : fail(c.getSource(), "There is no camp within 200 blocks"))
-                    .then(Commands.literal("start").executes(c -> CITIES.marvel(c.getSource().getPosition().x, c.getSource().getPosition().z, false)
-                            ? say(c.getSource(), "The nearest camp starts on its wonder") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            var marvel = marvel("wonder", true, "The nearest camp has its wonder").requires(admin)
+                    .then(marvel("start", false, "The nearest camp starts on its wonder"));
+            var craft = Commands.literal("craft").requires(admin);
+            for (Marvel m : Marvel.values()) craft.then(Commands.literal(m.id()).executes(c -> CITIES.craft(c.getSource().getPosition().x, c.getSource().getPosition().z, m)
+                    ? say(c.getSource(), "The nearest camp has what is made at that altar") : fail(c.getSource(), "There is no camp within 200 blocks")));
             var walls = Commands.literal("wall").requires(admin);
             for (String w : List.of("fence", "earth", "stone", "great", "long")) {
                 int tier = Math.min(4, List.of("fence", "earth", "stone", "great", "long").indexOf(w) + 1);
@@ -174,8 +181,16 @@ public final class Clayfolk implements ModInitializer {
                     .then(raids).then(demands).then(wars)
                     .then(Commands.literal("truce").requires(admin).executes(c -> CITIES.truce(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp makes peace with a rival") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("lone").requires(admin).executes(c -> CITIES.lone(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "An avatar is on its way to the nearest camp, all alone") : fail(c.getSource(), "There is nobody nearby to go for, or no clay pit to fight over yet")))
+                    .then(Commands.literal("hunt").requires(admin).executes(c -> CITIES.hunt(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The avatar of the nearest city comes for you at night, in half a minute") : fail(c.getSource(), "The nearest city has no avatar at home, or does not hate you")))
                     .then(Commands.literal("ally").requires(admin).executes(c -> CITIES.ally(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has an ally now") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("empire").requires(admin).executes(c -> CITIES.swear(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest camp answers to a rival now") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
+                    .then(Commands.literal("rebel").requires(admin).executes(c -> CITIES.rebel(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "The nearest city that answers to another has had enough. It breaks away within a day, if it dares") : fail(c.getSource(), "No city answers to another")))
                     .then(Commands.literal("help").requires(admin).executes(c -> CITIES.help(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "An ally sends soldiers to the nearest camp") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(Commands.literal("envoys").requires(admin).executes(c -> CITIES.envoys(c.getSource().getPlayerOrException())
@@ -193,6 +208,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has some new tools") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("mine").requires(admin).executes(c -> CITIES.mine(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has dug deeper") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("wake").requires(admin).executes(c -> CITIES.wake(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "A lump of clay gets up in the nearest camp") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("gear").requires(admin).executes(c -> CITIES.gear(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has your shovel, axe and pickaxe") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())
@@ -200,7 +217,7 @@ public final class Clayfolk implements ModInitializer {
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(outposts)
-                    .then(giants).then(animals).then(marvel)
+                    .then(giants).then(animals).then(marvel).then(craft)
                     .then(walls)
                     .then(streets)
                     .then(trees).then(grow)
@@ -268,5 +285,16 @@ public final class Clayfolk implements ModInitializer {
                 CROUCHED.put(p.getUUID(), -last - 1);
             }
         }
+    }
+
+    /** With or without the name of one of them. */
+    private static LiteralArgumentBuilder<CommandSourceStack> marvel(String word, boolean whole, String done) {
+        var out = Commands.literal(word).executes(c -> marvel(c.getSource(), whole, null, done));
+        for (Marvel m : Marvel.values()) out.then(Commands.literal(m.id()).executes(c -> marvel(c.getSource(), whole, m, done)));
+        return out;
+    }
+
+    private static int marvel(CommandSourceStack from, boolean whole, Marvel kind, String done) {
+        return CITIES.marvel(from.getPosition().x, from.getPosition().z, whole, kind) ? say(from, done) : fail(from, "There is no camp within 200 blocks");
     }
 }

@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
-use crate::city::{animals::Animal, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}};
+use crate::city::{animals::Animal, lone::Mark, arms::Kit, campaign::{Campaign, Goal, Reason}};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -35,11 +35,17 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
+    /// Sends a fresh avatar out alone, with one from nowhere if there is none.
+    Lone { from: u32, to: u32 },
     Raid { from: u32, to: u32, #[serde(default)] way: Option<Way>, #[serde(default)] goal: Option<Goal> },
     /// For trying things out: one city prepares a war on another for this many days.
     War { from: u32, to: u32, goal: Goal, days: u64 },
     /// A player stands by a city that faces an army.
     Stand { city: u32 },
+    /// For trying things out: a city answers to another from now on, and this is how unhappy it is about that, from 0 to 100.
+    Swear { city: u32, to: u32, #[serde(default)] unrest: i64 },
+    /// A player tells a city to break away from the one it answers to, or to stay with it.
+    Side { city: u32, player: String, free: bool },
     /// For trying things out: a truce between two rivals.
     Truce { a: u32, b: u32 },
     /// For trying things out: the same, but they become allies.
@@ -78,8 +84,18 @@ pub enum Act {
     Fell { city: u32, golem: u32 },
     /// For trying things out: a finished golem, clay and all.
     Mould { city: u32, kind: usize },
+    /// The avatar is at work where a player could see it, so it is not worked out here as well.
+    Toil { city: u32, ticks: i64 },
+    /// It came home with this many blocks or items.
+    Haul { city: u32, want: Want, count: i64 },
+    /// This many of the blocks it dug while nobody was near are gone from the world now.
+    Dug { city: u32, dig: Dig, blocks: i64 },
+    /// There is none of it nearby that it may take.
+    Nowhere { city: u32, want: Want },
     /// Diamonds handed over.
     Gems { city: u32, count: i64 },
+    /// Something fit for the heart of a golem, given.
+    Heart { city: u32, heart: crate::city::hearts::Heart },
     /// Something other than clay, stone and wood handed over.
     Goods { city: u32, good: Good, count: i64 },
     /// A player gives them a tool that is good for so many more blocks, or wants it back.
@@ -96,10 +112,24 @@ pub enum Act {
     },
     /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
     Sink { city: u32, depth: i64 },
-    /// For trying things out: a city starts on its wonder, or has it at once.
-    Wonder { city: u32, whole: bool },
-    /// Somebody broke this much clay out of the wonder and it is gone.
-    Chip { city: u32, pieces: i64 },
+    /// For trying things out: a lump of clay gets up.
+    Wake { city: u32 },
+    /// For trying things out: they have what is made at that altar.
+    Craft { city: u32, kind: Marvel },
+    /// For trying things out: a city starts on a wonder, or has it at once. Without a kind it is up to them.
+    Wonder {
+        city: u32,
+        whole: bool,
+        #[serde(default)]
+        kind: Option<Marvel>,
+    },
+    /// Somebody broke this much clay out of a wonder and it is gone.
+    Chip {
+        city: u32,
+        pieces: i64,
+        #[serde(default)]
+        kind: Option<Marvel>,
+    },
     /// For trying things out: a city starts on its avatar, whatever its size.
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
@@ -153,6 +183,8 @@ pub struct View<'a> {
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    /// The walls along the borders of empires: whose, and how far along they are.
+    borders: Vec<(u32, crate::city::border::Border)>,
     /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
     truces: Vec<(u32, u32, u64, bool)>,
     /// Cities whose signal fires burn.
@@ -236,6 +268,7 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+            borders: (0..self.cities.len() as u32).map(|c| (c, self.border_wall(c))).filter(|b| b.1.all > 0).collect(),
             truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
             fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
             envoys: self.cities.iter().flat_map(|c| {
@@ -383,6 +416,16 @@ impl World {
                     }
                 }
             }
+            Act::Lone { from, to } => {
+                let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
+                if a != b && let Some(dep) = self.cities[b].any_deposit() {
+                    let now = self.now;
+                    self.cities[a].wind(now);
+                    self.arrived += self.cities[a].make_ready_alone(&self.map.cfg);
+                    self.cities[a].go_alone(&self.map, Mark { to, dep });
+                    self.deliver();
+                }
+            }
             Act::Raid { from, to, way, goal } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 let now = self.now;
@@ -417,6 +460,16 @@ impl World {
                 let until = self.now + cfg.campaigns.demand_ticks / 4;
                 if let Some(c) = self.living(city) {
                     self.cities[c].back(cfg.campaigns.giant_units, until);
+                }
+            }
+            Act::Swear { city, to, unrest } => {
+                if self.living(city).is_some() && self.living(to).is_some() {
+                    self.swear(city, to, unrest);
+                }
+            }
+            Act::Side { city, player, free } => {
+                if self.living(city).is_some() {
+                    self.take_side(city, &player, free);
                 }
             }
             Act::Truce { a, b } | Act::Ally { a, b } => {
@@ -567,6 +620,26 @@ impl World {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
                 }
             }
+            Act::Toil { city, ticks } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].toil(ticks);
+                }
+            }
+            Act::Haul { city, want, count } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].hauled(&self.map.cfg, want, count);
+                }
+            }
+            Act::Dug { city, dig, blocks } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].made_good(dig, blocks);
+                }
+            }
+            Act::Nowhere { city, want } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].none_here(&self.map.cfg, want);
+                }
+            }
             Act::Fauna { city, kinds } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].fauna(kinds);
@@ -599,6 +672,11 @@ impl World {
                     self.cities[c].hoard(count.max(0));
                 }
             }
+            Act::Heart { city, heart } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].treasure_hearts(&self.map.cfg, [heart]);
+                }
+            }
             Act::Goods { city, good, count } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].goods.add(good, count);
@@ -613,6 +691,20 @@ impl World {
                 if let Some(c) = self.living(city) {
                     self.cities[c].hand_back(gear, player);
                     self.deliver(); // they are standing there waiting
+                }
+            }
+            Act::Wake { city } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_lump(&self.map.cfg);
+                }
+            }
+            Act::Craft { city, kind } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_thing(&self.map.cfg, kind);
                 }
             }
             Act::Sink { city, depth } => {
@@ -631,16 +723,16 @@ impl World {
                     }
                 }
             }
-            Act::Wonder { city, whole } => {
+            Act::Wonder { city, whole, kind } => {
                 if let Some(c) = self.living(city) {
                     let now = self.now;
                     self.cities[c].wind(now);
-                    self.arrived += self.cities[c].grant_wonder(&self.map.cfg, whole);
+                    self.arrived += self.cities[c].grant_wonder(&self.map.cfg, kind, whole);
                 }
             }
-            Act::Chip { city, pieces } => {
+            Act::Chip { city, pieces, kind } => {
                 if let Some(c) = self.living(city) {
-                    self.arrived -= self.cities[c].chip_wonder(pieces);
+                    self.arrived -= self.cities[c].chip_wonder(kind, pieces);
                 }
             }
             Act::Shape { city } => {

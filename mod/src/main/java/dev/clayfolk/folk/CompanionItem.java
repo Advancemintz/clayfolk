@@ -59,6 +59,7 @@ public final class CompanionItem extends Item {
                 : Component.translatable("tooltip.clayfolk.from", Faction.of(r.faction()).cityName(r.city()))).withStyle(ChatFormatting.GRAY));
         if (r.city() < 0 && r.faction() < 0) out.accept(Component.translatable("tooltip.clayfolk.plain").withStyle(ChatFormatting.DARK_GRAY));
         if (r.city() < 0) out.accept(Component.translatable("tooltip.clayfolk.free").withStyle(ChatFormatting.DARK_GRAY));
+        if (r.champion()) out.accept(Component.translatable("tooltip.clayfolk.champion").withStyle(ChatFormatting.GOLD));
         if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
     }
 

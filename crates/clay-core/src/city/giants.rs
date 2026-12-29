@@ -33,10 +33,17 @@ pub struct CityView<'a> {
     holdings: Vec<(usize, u32, i64, i64, i64, i64, bool)>,
     /// A camp on the move that will not get through.
     blocked: bool,
-    /// number, kind, health, full health, clay left when it falls
-    golems: Vec<(u32, usize, i64, i64, i64)>,
+    /// number, kind, health, full health, clay left when it falls, and what it has for a heart
+    golems: Vec<(u32, usize, i64, i64, i64, Option<super::hearts::Heart>)>,
+    /// Waiting for a golem.
+    hearts: &'a [super::hearts::Heart],
     /// Diamonds in store and how many an avatar takes, and the player it looks like.
     gems: (i64, i64),
+    /// What the avatar is to bring and how many, the grade of its tools, blocks of stairs down so far, and
+    /// the holes still to be made. Only if there is one at home.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[allow(clippy::type_complexity)]
+    labour: Option<(Option<(avatar::Want, i64)>, usize, i64, [i64; avatar::DIGS])>,
     likeness: Option<&'a str>,
     /// The one being shaped: kind, start, end
     moulding: Option<(usize, u64, u64)>,
@@ -44,9 +51,9 @@ pub struct CityView<'a> {
     /// pieces in the inner one, and pieces knocked out that count as up
     wall: (usize, i64, i64, i64, i64, i64, i64),
     /// kind, clay in it, clay when whole, whether it was ever finished
-    wonder: Option<(super::wonder::Marvel, i64, i64, bool)>,
-    /// What its wonder needs besides clay: what, how many it has, and how many it takes.
-    treasure: (super::goods::Good, i64, i64),
+    wonders: Vec<(super::wonder::Marvel, i64, i64, bool)>,
+    /// The wonder it would like next, what that needs besides clay, how many it has, and how many it takes.
+    treasure: Option<(super::wonder::Marvel, super::goods::Good, i64, i64)>,
     goods: &'a [i64],
     /// Animals at home, how many there is room for, and one being broken in.
     beasts: &'a [super::animals::Beast],
@@ -55,7 +62,14 @@ pub struct CityView<'a> {
     tools: &'a super::tools::Tools,
     gear: &'a super::gear::Store,
     mine: &'a super::mine::Mine,
+    lump: &'a super::waking::Lump,
+    /// What lies on the altars, and what they have from them.
+    altar: &'a super::altar::Altar,
     overlord: Option<u32>,
+    /// How it feels about that.
+    bond: Option<&'a super::empire::Bond>,
+    /// Players it has just listened to about that.
+    told_by: Vec<&'a str>,
     /// A war it prepares: on whom, why, what for, since when, when they leave, and how much of the arms is made, in percent.
     campaign: Option<(u32, super::campaign::Reason, super::campaign::Goal, u64, u64, i64)>,
     /// What it has made for that: how many carry each kind of weapon in percent, fusers, and an engine.
@@ -82,13 +96,15 @@ impl City {
                 (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
             }).collect(),
             blocked: self.block.is_some(),
-            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains())).collect(),
+            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains(), g.heart)).collect(),
+            hearts: self.hearts(),
             gems: (self.gems, map.cfg.golems.gems),
+            labour: self.avatar().map(|_| (self.avatar_wants(&map.cfg), self.mine.pick, self.labour.stairs, self.labour.owed)),
             likeness: self.likeness.as_deref(),
             moulding: self.moulding.map(|m| (m.kind, m.since, m.until)),
             wall: (self.wall.tier, self.wall.pieces, self.wall.ring(&map.cfg.walls), self.wall.stone, self.wall.wood, map.cfg.walls.pieces[self.wall.tier], self.wall.broken),
-            wonder: self.wonder().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())),
-            treasure: { let g = super::wonder::Marvel::of(self.faction).needs(); (g, self.goods.count(g), map.cfg.wonders.rare) },
+            wonders: self.wonders().iter().map(|w| (w.kind, w.clay, map.cfg.wonders.cost(), w.finished.is_some())).collect(),
+            treasure: self.dream().map(|k| (k, k.needs(), self.goods.count(k.needs()), map.cfg.wonders.rare)),
             goods: self.goods.list(),
             beasts: self.beasts(),
             stalls: self.stalls(&map.cfg),
@@ -96,7 +112,11 @@ impl City {
             tools: self.tools(),
             gear: self.gear(),
             mine: self.mine(),
+            lump: self.lump(),
+            altar: self.altar(),
             overlord: self.overlord,
+            bond: self.overlord.map(|_| self.bond()),
+            told_by: self.told_by(&map.cfg, self.now).collect(),
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
             kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),
             garrison: self.garrison(&map.cfg),

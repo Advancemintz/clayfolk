@@ -47,8 +47,10 @@ fn goes_on(seed: u64) -> bool {
     let mut w = World::load(Config::parse(BALANCE).unwrap(), &bytes, 1).unwrap();
     w.run_until(300 * DAY);
     let c = &w.cities[0];
-    assert!(balanced(&w) && c.wall().outer);
-    c.districts > 4 && c.population() > before
+    assert!(balanced(&w));
+    let grew = c.districts > 4 && c.population() > before;
+    assert!(c.wall().outer || !grew, "it grew without a second wall");
+    grew
 }
 
 /// A district adds about as much to look at however dear it was.

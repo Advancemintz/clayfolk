@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Heart;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,7 +15,10 @@ import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
-                       Set<Integer> fires) {
+                       Set<Integer> fires, Map<Integer, Border> borders) {
+    /** How far along an empire is with the wall around it: stretches between two cities that stand, and in all, and blocks. */
+    public record Border(int done, int all, long blocks) {}
+
     /** {@code liege} is the city it answers to, which may be itself. */
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
         public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
@@ -28,11 +32,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools, Stable stable) {
+                       boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
+                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond) {
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
-                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, Wonder wonder, Treasure treasure) {
-            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonder, treasure, null, null, Kit.NONE, Stable.EMPTY);
+                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure) {
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, null, null, Kit.NONE, Stable.EMPTY, null, null);
         }
 
         /** Visible pieces for each piece of clay in the buildings. */
@@ -48,6 +52,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     /** A war being prepared. {@code goal} is deposit, rule or destroy, and {@code armed} is how much of the arms is made, in percent.
      *  {@code mix} is what they carry, as in {@link Troops}, and {@code engine} is a ladder, a catapult or null. */
     public record Campaign(int target, String reason, String goal, long since, long leaves, int armed, int[] mix, int fusers, String engine) {}
+
+    /** How it feels about the city it answers to. {@code unrest} goes from 0 to 100, and {@code cause} is strain, hunger, defeat, avatar or neglect. */
+    /** {@code told} are the players it has just listened to about that. */
+    public record Bond(int unrest, String cause, java.util.Set<String> told) {
+        public Bond(int unrest, String cause) {
+            this(unrest, cause, java.util.Set.of());
+        }
+    }
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
     public record Demand(int from, String goal, long until, int party, int might, int home) {}
@@ -69,10 +81,10 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /**
      * What there is for an avatar: diamonds in store and how many it takes, whom it looks like ("" for nobody), and
-     * when shaping began and ends (0 if they are not at it).
+     * when shaping began and ends (0 if they are not at it). Also how many hearts wait for a golem.
      */
-    public record Gems(int have, int need, String like, long since, long until) {
-        public static final Gems NONE = new Gems(0, 8, "", 0, 0);
+    public record Gems(int have, int need, String like, long since, long until, int hearts) {
+        public static final Gems NONE = new Gems(0, 8, "", 0, 0, 0);
 
         public boolean shaping() {
             return until > 0;
@@ -84,18 +96,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    /** The great building of a great city, begun or finished: clay in it, and clay in a whole one. */
+    /** A great building of a great city, begun or finished: clay in it, and clay in a whole one. */
     public record Wonder(Marvel kind, long clay, long most, boolean finished) {
         public int percent() {
             return (int) (clay * 100 / Math.max(1, most));
         }
     }
 
-    /** The rare thing its wonder takes: which wonder, how many of it there are, and how many it takes. */
+    /** The rare thing its next wonder takes, or null if it has no room for one: which wonder, how many of it there are, and how many it takes. */
     public record Treasure(Marvel kind, int have, int need) {}
 
     /** A clay giant that is at home. {@code remains} is the clay pieces it leaves. */
-    public record Golem(int id, int kind, int health, int most, int remains) {}
+    public record Golem(int id, int kind, int health, int most, int remains, Heart heart) {}
 
     /**
      * {@code tier} is 0 for none. {@code most} is the pieces in a whole one, then come donations waiting. A great city has
@@ -130,11 +142,15 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
      */
     public record Outpost(int city, int faction, int id, Cargo.Good ware, int deposit, long x, long z, long clay, long most, boolean open, long waiting, List<Long> crew) {}
 
+    /** What an avatar at home is to bring, or null, and how many. {@code grade} is how good its tools are, and {@code owed} are blocks it dug
+     *  while nobody was near, in a quarry, off trees and in a mine. */
+    public record Labour(String want, int count, int grade, List<Integer> owed) {}
+
     public record Deposit(int id, long x, long z, long pieces, int owner) {}
 
     /** How many of each {@link Tool} they have, how many of those are not in use, and a {@link Lent} or null for each kind of full-size one. */
-    public record Kit(List<Integer> whole, List<Integer> idle, List<Lent> gear, List<Stock> fine, Dug mine) {
-        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0), java.util.Arrays.asList(null, null, null), List.of(), new Dug(0, List.of(0, 0, 0), 0));
+    public record Kit(List<Integer> whole, List<Integer> idle, List<Lent> gear, List<Stock> fine, Dug mine, Lump lump, Altar altar) {
+        static final Kit NONE = new Kit(List.of(0, 0, 0), List.of(0, 0, 0), java.util.Arrays.asList(null, null, null), List.of(), new Dug(0, List.of(0, 0, 0), 0), new Lump(0, 0), Altar.NONE);
 
         /** Those not in use of one kind, the best first. */
         List<Fine> laidOut(Tool t, int most) {
@@ -146,6 +162,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     /** Of flint, copper or iron: how many there are and how many are not in use, by {@link Tool}. */
     public record Stock(List<Integer> whole, List<Integer> idle) {}
+
+    /** Crystals they have, and when the lump of clay that got up goes back to sleep. 0 if there is none. */
+    public record Lump(int crystals, long until) {}
+
+    /** What lies on an altar, or null, since when and until when, and what they have already from the others. */
+    public record Altar(Marvel making, long since, long until, java.util.Set<Marvel> have) {
+        static final Altar NONE = new Altar(null, 0, 0, java.util.Set.of());
+
+        int percent(long now) {
+            return (int) Math.clamp((now - since) * 100 / Math.max(1, until - since), 0, 99);
+        }
+    }
 
     /** Their mine: trips down so far, what lies by it of flint, copper and iron, and what their picks are made of. */
     public record Dug(long depth, List<Integer> ore, int pick) {}
@@ -159,7 +187,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of(), Map.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -208,7 +236,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
         Set<Integer> fires = new HashSet<>();
         for (JsonElement e : o.getAsJsonArray("fires")) fires.add(e.getAsInt());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires);
+        Map<Integer, Border> borders = new HashMap<>();
+        for (JsonElement e : o.getAsJsonArray("borders")) {
+            JsonObject b = e.getAsJsonArray().get(1).getAsJsonObject();
+            borders.put(i(e.getAsJsonArray(), 0), new Border(b.get("done").getAsInt(), b.get("all").getAsInt(), b.get("blocks").getAsLong()));
+        }
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders);
     }
 
     private static List<Long> people(JsonArray all) {
@@ -236,7 +269,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Golem> golems = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("golems")) {
             JsonArray a = e.getAsJsonArray();
-            golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4)));
+            golems.add(new Golem(i(a, 0), i(a, 1), i(a, 2), i(a, 3), i(a, 4), a.get(5).isJsonNull() ? null : Heart.of(a.get(5).getAsString())));
         }
         JsonArray w = o.getAsJsonArray("wall");
         JsonObject d = o.getAsJsonObject("status");
@@ -252,15 +285,17 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         JsonArray making = o.get("moulding").isJsonNull() ? null : o.getAsJsonArray("moulding");
         boolean avatar = making != null && i(making, 0) == GolemMob.Kind.AVATAR.ordinal();
         JsonElement like = o.get("likeness");
-        Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0);
-        Wonder wonder = null;
-        if (!o.get("wonder").isJsonNull()) {
-            JsonArray a = o.getAsJsonArray("wonder");
-            wonder = new Wonder(Marvel.named(a.get(0).getAsString()), l(a, 1), l(a, 2), a.get(3).getAsBoolean());
+        Gems kept = new Gems(i(gems, 0), i(gems, 1), like.isJsonNull() ? "" : like.getAsString(), avatar ? l(making, 1) : 0, avatar ? l(making, 2) : 0, o.getAsJsonArray("hearts").size());
+        List<Wonder> wonders = new ArrayList<>();
+        for (JsonElement e : o.getAsJsonArray("wonders")) {
+            JsonArray a = e.getAsJsonArray();
+            wonders.add(new Wonder(Marvel.named(a.get(0).getAsString()), l(a, 1), l(a, 2), a.get(3).getAsBoolean()));
         }
-        JsonArray rare = o.getAsJsonArray("treasure");
         Treasure treasure = null;
-        for (Marvel m : Marvel.values()) if (m.good.equals(rare.get(0).getAsString())) treasure = new Treasure(m, i(rare, 1), i(rare, 2));
+        if (!o.get("treasure").isJsonNull()) {
+            JsonArray a = o.getAsJsonArray("treasure");
+            treasure = new Treasure(Marvel.named(a.get(0).getAsString()), i(a, 2), i(a, 3));
+        }
         Campaign campaign = null;
         if (!o.get("campaign").isJsonNull()) {
             JsonArray a = o.getAsJsonArray("campaign");
@@ -282,7 +317,18 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         return new City(o.get("id").getAsInt(), o.get("faction").getAsInt(), o.get("x").getAsLong(), o.get("z").getAsLong(),
                 o.get("stage").getAsInt(), o.get("districts").getAsInt(), o.get("great").getAsBoolean(), o.get("pop").getAsInt(), o.get("stock").getAsLong(), o.get("buildings").getAsLong(), o.get("damage").getAsLong(), o.get("shown").getAsLong(),
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
-                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5), l(w, 6)), status, relations, kept, wonder, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine"))), new Stable(beasts, o.get("stalls").getAsInt(), taming));
+                new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5), l(w, 6)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine")), new Lump(o.getAsJsonObject("lump").get("crystals").getAsInt(), o.getAsJsonObject("lump").get("until").getAsLong()), altar(o.getAsJsonObject("altar"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
+                o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString(),
+                        o.getAsJsonArray("told_by").asList().stream().map(com.google.gson.JsonElement::getAsString).collect(java.util.stream.Collectors.toSet())));
+    }
+
+    private static Altar altar(JsonObject o) {
+        java.util.Set<Marvel> have = java.util.EnumSet.noneOf(Marvel.class);
+        List<Integer> things = ints(o.getAsJsonArray("things"));
+        for (Marvel m : Marvel.values()) if (things.get(m.ordinal()) > 0) have.add(m);
+        if (o.get("making").isJsonNull()) return new Altar(null, 0, 0, have);
+        JsonObject m = o.getAsJsonObject("making");
+        return new Altar(Marvel.named(m.get("kind").getAsString()), m.get("since").getAsLong(), m.get("until").getAsLong(), have);
     }
 
     private static List<Lent> gear(JsonArray a) {
@@ -295,6 +341,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         List<Stock> out = new ArrayList<>();
         for (JsonElement e : a) out.add(new Stock(ints(e.getAsJsonObject().getAsJsonArray("whole")), ints(e.getAsJsonObject().getAsJsonArray("idle"))));
         return out;
+    }
+
+    private static Labour labour(JsonArray a) {
+        if (a == null) return null;
+        JsonArray w = a.get(0).isJsonNull() ? null : a.get(0).getAsJsonArray();
+        return new Labour(w == null ? null : w.get(0).getAsString(), w == null ? 0 : i(w, 1), i(a, 1), ints(a.get(3).getAsJsonArray()));
     }
 
     private static Dug dug(JsonObject o) {

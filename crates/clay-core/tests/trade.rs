@@ -226,11 +226,13 @@ fn clay_balances_in_a_busy_world() {
 fn a_city_buys_what_its_wonder_needs() {
     // So that the other one always has a use for clay.
     let mut w = two(false, |cfg| cfg.trade.want_percent = 500);
-    let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
-    let needs: Good = serde_json::from_value(v["cities"][0]["treasure"][0].clone()).unwrap();
     // Not friends, but one serves the other.
     w.cities[1].overlord = Some(0);
     w.act(Act::Expand { city: 0, districts: 0 });
+    w.act(Act::Give { city: 0, pieces: 100 * BLOCK });
+    w.run_until(w.now + 2 * DAY);
+    let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
+    let needs: Good = serde_json::from_value(v["cities"][0]["treasure"][1].clone()).unwrap();
     w.act(Act::Give { city: 0, pieces: 2000 * BLOCK });
     w.act(Act::Goods { city: 0, good: needs, count: 5 });
     w.act(Act::Goods { city: 1, good: needs, count: 60 });
@@ -238,11 +240,11 @@ fn a_city_buys_what_its_wonder_needs() {
     for _ in 0..12 * DAY / 100 {
         w.run_until(w.now + 100);
         let has = w.cities[0].goods.count(needs);
-        assert!(w.cities[0].wonder().is_some() || has >= had, "it sold what it needs");
+        assert!(!w.cities[0].wonders().is_empty() || has >= had, "it sold what it needs");
         had = has;
         assert!(balanced(&w));
     }
-    assert!(w.cities[1].goods.count(needs) < 60 && (had > 8 || w.cities[0].wonder().is_some()), "it has {had}");
+    assert!(w.cities[1].goods.count(needs) < 60 && (had > 8 || !w.cities[0].wonders().is_empty()), "it has {had}");
 }
 
 /// Those who wait behind a rival's wall do not go trading. And if a walled in

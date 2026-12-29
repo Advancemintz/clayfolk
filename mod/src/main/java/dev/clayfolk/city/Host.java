@@ -86,7 +86,7 @@ final class Host {
                 case "destroy" -> Items.TNT;
                 default -> Items.CLAY;
             }));
-            if (i == 1 || i == ROW) m.setItemSlot(EquipmentSlot.HEAD, flag(faction));
+            if (i == 1 || i == ROW) m.setItemSlot(EquipmentSlot.HEAD, h.flag(faction));
             h.army.add(m);
         }
         if (h.army.isEmpty()) return null;
@@ -103,8 +103,10 @@ final class Host {
         return h;
     }
 
-    private static ItemStack flag(int faction) {
-        return new ItemStack(Items.BANNER.pick(Faction.of(faction).dye));
+    /** That of their empire, if they are part of one. */
+    private ItemStack flag(int faction) {
+        int empire = Flags.empire(cities.view(), from);
+        return empire >= 0 ? Flags.of(cities.level(), cities.view(), empire) : new ItemStack(Items.BANNER.pick(Faction.of(faction).dye));
     }
 
     private Vec3 spot(double far, double side) {

@@ -25,6 +25,11 @@ fn city(districts: u32) -> World {
     w
 }
 
+/// They are made at the altar of a finished wonder.
+fn altar(w: &mut World) {
+    w.act(Act::Wonder { city: 0, whole: true, kind: None });
+}
+
 fn told(w: &World, what: fn(&News) -> bool) -> usize {
     w.news.as_ref().unwrap().iter().filter(|n| what(n)).count()
 }
@@ -32,6 +37,7 @@ fn told(w: &World, what: fn(&News) -> bool) -> usize {
 #[test]
 fn a_great_city_makes_one_in_time() {
     let mut w = city(3);
+    altar(&mut w);
     w.act(Act::Give { city: 0, pieces: 400 * BLOCK });
     let mut began = None;
     while w.cities[0].avatar().is_none() {
@@ -61,6 +67,7 @@ fn an_ordinary_city_never_does() {
 #[test]
 fn diamonds_and_a_friend_shape_it() {
     let mut w = city(3);
+    altar(&mut w);
     for _ in 0..5 {
         w.act(Act::Deed { city: 0, player: "ana".into(), deed: Deed::Guard, weight: 1 });
     }
@@ -78,6 +85,7 @@ fn diamonds_and_a_friend_shape_it() {
 #[test]
 fn losing_one_takes_long_to_make_up() {
     let mut w = city(3);
+    altar(&mut w);
     w.act(Act::Mould { city: 0, kind: AVATAR });
     w.act(Act::Gems { city: 0, count: 64 });
     w.run_until(DAY);

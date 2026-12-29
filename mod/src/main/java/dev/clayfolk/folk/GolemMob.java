@@ -84,6 +84,8 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(GolemMob.class, EntityDataSerializers.INT);
     /** The player an avatar looks like, or empty. */
     private static final EntityDataAccessor<String> LIKE = SynchedEntityData.defineId(GolemMob.class, EntityDataSerializers.STRING);
+    /** What beats in it, or -1. */
+    private static final EntityDataAccessor<Integer> HEART = SynchedEntityData.defineId(GolemMob.class, EntityDataSerializers.INT);
     /** How far it will chase from home, and how long it holds a grudge. An avatar goes further. */
     private static final double LEASH = 48;
     public static final double ROAM = 128;
@@ -102,8 +104,14 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     public int guestOf = -1;
     /** The player it walks with, or null. */
     public UUID friend;
+    /** At work, so it goes where that takes it. */
+    public boolean busy;
+    /** Getting through something on the way to its foe, so it does not look for a way round. */
+    public boolean digging;
     private List<? extends LivingEntity> foes = List.of();
     private int until, nextBlow, hurtAt = -1000;
+    /** Ticks until it shouts, or 0, and when it can again. */
+    int breath, nextShout;
 
     public GolemMob(EntityType<? extends GolemMob> type, Level level) {
         super(type, level);
@@ -140,6 +148,21 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         entityData.set(LIKE, player);
     }
 
+    /** Null if it has none. */
+    public Heart heart() {
+        int h = entityData.get(HEART);
+        return h < 0 ? null : Heart.values()[h];
+    }
+
+    public void setHeart(Heart heart) {
+        entityData.set(HEART, heart == null ? -1 : heart.ordinal());
+    }
+
+    @Override
+    public boolean fireImmune() {
+        return super.fireImmune() || heart() == Heart.FIRE;
+    }
+
     /** 0 while whole, up to 2 when close to breaking. */
     public int cracks() {
         float left = getHealth() / getMaxHealth();
@@ -156,6 +179,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         super.defineSynchedData(data);
         data.define(FACTION, 0);
         data.define(LIKE, "");
+        data.define(HEART, -1);
     }
 
     // ---- Walls ----
@@ -221,10 +245,12 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        if (tickCount % 10 == 0) Heart.beat(this, level);
         LivingEntity foe = foe();
         if (foe == null) {
+            breath = 0;
             if (!foes.isEmpty()) standDown();
-            if (post == null) return;
+            if (post == null || busy) return;
             if (distanceToSqr(post) <= 9) {
                 if (friend == null) return;
                 getNavigation().stop(); // near enough, and not in the way
@@ -238,8 +264,11 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
             return;
         }
         setAggressive(true);
-        getLookControl().setLookAt(foe, 30, 30);
-        if (distanceToSqr(foe) < 9 && getNavigation().isDone()) {
+        if (!digging) Heart.shout(this, level, foe);
+        if (!digging) getLookControl().setLookAt(foe, 30, 30);
+        if (digging) {
+            // Whoever sent it moves it.
+        } else if (distanceToSqr(foe) < 9 && getNavigation().isDone()) {
             // Paths end a block short. The last step is on foot.
             getMoveControl().setWantedPosition(foe.getX(), foe.getY(), foe.getZ(), 1.2);
         } else if (tickCount % 10 == 0) {
@@ -257,6 +286,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     @Override
     public boolean doHurtTarget(ServerLevel level, Entity target) {
         boolean hit = super.doHurtTarget(level, target);
+        if (hit && target instanceof LivingEntity e) Heart.struck(this, e);
         level.playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.HOSTILE, 0.8f, kind() == Kind.GOLEM ? 0.8f : 1.4f);
         return hit;
     }
@@ -275,7 +305,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
             playSound(getHurtSound(source), 0.5f, getVoicePitch());
             return false;
         }
-        boolean hurt = super.hurtServer(level, source, damage);
+        boolean hurt = super.hurtServer(level, source, Heart.felt(this, damage));
         if (!hurt || !isAlive()) return hurt;
         hurtAt = tickCount;
         if (golem >= 0) Clayfolk.cities().golemHurt(this);
@@ -299,12 +329,14 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     public void perish() {
         golem = -1;
         remains = 0;
+        setHeart(null); // whoever won has it
         kill((ServerLevel) level());
     }
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean byPlayer) {
         if (remains > 0) spawnAtLocation(level, new ItemStack(Items.CLAY, remains));
+        if (heart() != null) spawnAtLocation(level, new ItemStack(heart().item));
     }
 
     // ---- Sounds ----

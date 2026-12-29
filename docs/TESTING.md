@@ -20,6 +20,7 @@ Last updated for version 0.16.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | A great city does not slow the game | **Pass** | Auto: 38,500 pieces, 159 buildings and 5 fires took the mod 0.8 ms of each 50 ms tick once built. The slowest tick was 34 ms, while planning the second wall |
 | Avatars appear, but later and more rarely | **Pass** | Simulator, new in 0.11.0: with nobody playing, 9 of 12 worlds had one by day 400, the first typically on day 196 |
 | An avatar is shaped, guards a friend, hunts an enemy and dies cleanly | **Pass; fairness not tried by a person** | Auto, new in 0.11.0: the statue grew, stood up as a clay copy of the player, followed them, and killed a monster. Once the city hated them it came for them. A player in plain diamond armour who stood still lost 12 of 20 health in 7 seconds. Only the standard skins were looked at. For downloaded skins, only that they are kept was checked |
+| Avatars dig, fell and carry for real | **Pass** | Auto: digging time matches a player's with the same tools, nothing near what a player built is touched, and work the game has shown is not counted twice. `LabourClientTest` in the hills of seed `hills`: it walked out, dug a stair down to iron, and what it did while nobody was near was dug afterwards. Pictures were looked at |
 | Great cities build wonders | **Pass** | Simulator, new in 0.13.0: with nobody playing, about 2 finished in each world by day 400. Auto: all four were built, damaged and mended, and pictures were looked at |
 | Cities trade, and caravans can be robbed | **Pass** | Simulator, new in 0.13.0: about 290 caravans per world in 400 days, 15 of them robbed. Auto: a caravan goes there and back, and robbers fight it for the load |
 | Sixteen factions keep the balance | **Pass** | Simulator, new in 0.15.0: 120 worlds of 400 days had about 4.3 great cities, 1.1 avatars and 2.1 wonders each, and war a tenth of the time. The first four factions keep their number, so older worlds load |
@@ -89,6 +90,8 @@ CLAYFOLK_ONLY=SiegeClientTest ./gradlew runClientGameTest     # gates, and each 
 CLAYFOLK_ONLY=OutpostClientTest ./gradlew runClientGameTest   # outposts by day, at night, and raided
 CLAYFOLK_ONLY=BridgeClientTest ./gradlew runClientGameTest    # bridges between trees, and people on them
 CLAYFOLK_ONLY=SupplyClientTest ./gradlew runClientGameTest    # caravans to an outpost and to a friend
+CLAYFOLK_ONLY=LabourClientTest CLAYFOLK_SEEDS=hills ./gradlew runClientGameTest   # an avatar at work in real land
+CLAYFOLK_ONLY=OreClientTest CLAYFOLK_SEEDS=hills,clay CLAYFOLK_MINES=8 ./gradlew runClientGameTest   # how much ore an avatar really finds
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
 

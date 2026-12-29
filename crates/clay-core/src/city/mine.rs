@@ -20,7 +20,7 @@ pub const ALL: [Ore; ORES] = [Ore::Flint, Ore::Copper, Ore::Iron];
 /// ten times the grade of their pick, plus that of what they bring up.
 const DOWN: usize = callup::CALLED as usize - 1;
 /// For a smith who makes a pick. The next ones down make a shovel, a pot and a trowel. Their load is the grade.
-const SMITH: usize = DOWN - 1;
+pub(super) const SMITH: usize = DOWN - 1;
 
 /// Grades count from 1 for flint. 0 is for bare hands.
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
@@ -42,6 +42,8 @@ pub(super) enum Work {
     Down,
     Pick,
     Make(Tool),
+    /// See `waking`.
+    Wake,
 }
 
 /// What a builder is doing for the mine, if anything.
@@ -49,6 +51,7 @@ pub(super) fn work_at(target: usize) -> Option<Work> {
     match target {
         DOWN => Some(Work::Down),
         SMITH => Some(Work::Pick),
+        waking::FIRE => Some(Work::Wake),
         _ => (SMITH - TOOLS..SMITH).contains(&target).then(|| Work::Make(tools::ALL[SMITH - 1 - target])),
     }
 }
@@ -74,9 +77,11 @@ impl City {
         if self.stage < VILLAGE || c.people_per_miner == 0 || self.miners() >= (self.pop / c.people_per_miner).max(1) {
             return false;
         }
-        let here = layer(cfg, m.depth).min(m.pick + 1);
+        let mut here = layer(cfg, m.depth).min(m.pick + 1);
         let deeper = layer(cfg, m.depth + 1) <= m.pick + 1 && m.depth < c.layers[ORES - 1];
-        if !deeper && m.ore[here - 1] >= c.keep {
+        if !deeper && self.wants_crystals(cfg) && m.ore[here - 1] >= c.tool_ore {
+            here = waking::CRYSTAL;
+        } else if !deeper && m.ore[here - 1] >= c.keep {
             return false;
         }
         let ticks = c.trip_ticks * (100 - c.pick_percent * m.pick as i64) / 100;
@@ -93,6 +98,9 @@ impl City {
     /// Makes the best thing they are short of and have the means for. True if this one does.
     pub(super) fn go_smithing(&mut self, cfg: &Config, i: usize) -> bool {
         let c = &cfg.mines;
+        if self.go_waking(cfg, i) {
+            return true;
+        }
         // One anvil.
         if self.mine.ore == [0; ORES] || self.mine.picks + self.mine.making.iter().flatten().sum::<i64>() > 0 {
             return false;
@@ -122,6 +130,8 @@ impl City {
 
     pub(super) fn mine_done(&mut self, cfg: &Config, w: Work, load: i64) {
         match w {
+            Work::Wake => self.woken(cfg),
+            Work::Down if load % 10 == waking::CRYSTAL as i64 => self.lump.crystals = (self.lump.crystals + 1).min(2 * cfg.waking.crystals),
             Work::Down => {
                 let (here, before) = ((load % 10) as usize, layer(cfg, self.mine.depth));
                 self.mine.ore[here - 1] = (self.mine.ore[here - 1] + cfg.mines.find).min(2 * cfg.mines.keep);
@@ -150,6 +160,7 @@ impl City {
     pub(super) fn mine_dropped(&mut self, w: Work, load: i64) {
         let back = match w {
             Work::Down => return,
+            Work::Wake => return self.not_woken(load),
             Work::Pick => {
                 self.mine.picks -= 1;
                 self.mine.spent

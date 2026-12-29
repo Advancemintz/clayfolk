@@ -1,19 +1,24 @@
 //! One city: its soldiers, clay and plans. Runs on one thread at a time and
 //! affects others only through messages.
 pub mod alliance;
+pub mod altar;
 pub mod animals;
 pub mod arms;
+pub mod avatar;
 pub mod beacon;
 pub mod boxed;
 mod callup;
 pub mod campaign;
+pub mod empire;
 mod giants;
 pub mod gear;
 pub mod goods;
 pub mod golems;
 mod growth;
+pub mod hearts;
 mod jobs;
 pub mod letters;
+pub mod lone;
 pub mod mine;
 pub mod outpost;
 pub mod rumors;
@@ -23,6 +28,9 @@ pub mod supply;
 pub mod tools;
 pub mod trade;
 pub mod truce;
+pub mod border;
+mod sides;
+pub mod waking;
 pub mod walls;
 pub mod tribute;
 mod war;
@@ -35,7 +43,9 @@ use campaign::{Campaign, Demand, Goal, Reason, Report};
 pub use giants::CityView;
 use letters::{Letter, Post, Topic};
 use goods::Goods;
+use lone::{Lone, Mark};
 use golems::{Force, Golem, Moulding};
+use hearts::Heart;
 use outpost::{Plunder, Posts, Raiders};
 use siege::Way;
 use status::{Plan, Refugees};
@@ -70,6 +80,8 @@ pub enum Kind {
     Claimed { dep: u32, pieces: i64 },
     Contested { dep: u32, owner: u32, faction: usize, #[serde(default)] friend: bool },
     Empty { dep: u32 },
+    /// Clay an avatar took from a place that is nobody's.
+    Scooped { dep: u32, pieces: i64 },
     ShareAsk { from: u32, dep: u32 },
     ShareGive { dep: u32, pieces: i64 },
     // Boxed because they are big and rare, and every event is as big as the
@@ -103,6 +115,8 @@ pub enum Kind {
     Lapsed { with: u32, until: u64, #[serde(default)] ally: bool },
     /// Those shut in at this holding have waited long enough.
     Fate { holding: u32 },
+    /// Someone the avatar can go for alone.
+    Lone(Mark),
     /// Someone to trade with, and what for.
     Deal { to: u32, pos: Pos, offer: Offer, #[serde(default)] tolls: Vec<Toll> },
     /// The caravan that left then has arrived, there or back.
@@ -150,6 +164,8 @@ pub enum Kind {
     Fought { beside: u32, by: Option<u32>, fallen: i64 },
     /// Scouts of a stronger city have been seen.
     Threat(tribute::Threat),
+    /// That city answered to this one and broke away.
+    Rebels { who: u32, dep: u32 },
     /// Someone from that city tells them what they have heard.
     Rumor { by: u32, rumor: Box<rumors::Rumor> },
 }
@@ -177,6 +193,9 @@ pub struct Raid {
     demand: bool,
     #[serde(default)]
     kit: Kit,
+    /// An avatar on its own.
+    #[serde(default)]
+    lone: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -190,6 +209,8 @@ pub struct RaidBack {
     golems: Vec<Golem>,
     #[serde(default)]
     gems: i64,
+    #[serde(default)]
+    hearts: Vec<Heart>,
     /// They won something else than the deposit.
     #[serde(default)]
     kept: bool,
@@ -198,6 +219,11 @@ pub struct RaidBack {
     more: Vec<(u32, i64)>,
     #[serde(default)]
     kit: Kit,
+    #[serde(default)]
+    lone: bool,
+    /// Off the altars there.
+    #[serde(default)]
+    things: [i64; 4],
 }
 
 #[derive(Serialize, Deserialize)]
@@ -231,6 +257,8 @@ impl Ord for Event {
 
 pub enum Msg {
     Claim(u32),
+    /// An avatar takes this much from a place, if it is still nobody's.
+    Scoop { dep: u32, pieces: i64 },
     Release { dep: u32, pieces: i64 },
     Transfer { dep: u32, to: u32 },
     Stray { members: i64, stock: i64 },
@@ -240,8 +268,10 @@ pub enum Msg {
     Scout { to: u32 },
     /// Answers to that city from now on, or to whoever it answers to.
     Bow { to: u32 },
-    /// Gone. Whoever answered to it is free.
+    /// Gone. Whoever answered to it is free, or has a new ruler.
     Free,
+    /// A new day for a city that answers to another.
+    Homage,
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
@@ -252,6 +282,8 @@ pub enum Msg {
     Envoy { to: u32 },
     /// Boxed in by that city: whether they join its people or die. `roll` is from 0 to 99.
     Yield { by: u32, who: boxed::Caught, roll: i64 },
+    /// Looking for someone to send the avatar against.
+    Lone,
     /// Sent an army to that city, which gets there then.
     March { to: u32, lands: u64 },
     /// Looking for someone to trade with.
@@ -370,6 +402,11 @@ pub struct Totals {
     /// On either side of a fight here.
     #[serde(default)]
     pub avatars_fallen: u32,
+    /// Times one went out alone against a rival, and how often that ended the rival.
+    #[serde(default)]
+    pub lone_raids: u32,
+    #[serde(default)]
+    pub lone_won: u32,
     /// Gave up their city to live with friends.
     #[serde(default)]
     pub merged: u32,
@@ -404,6 +441,15 @@ pub struct Totals {
     /// Times it came to answer to another city.
     #[serde(default)]
     pub bowed: u32,
+    /// Times it broke away from one.
+    #[serde(default)]
+    pub rebelled: u32,
+    /// Took over from a ruler that was gone.
+    #[serde(default)]
+    pub inherited: u32,
+    /// Times the wall along the border of its empire was whole.
+    #[serde(default)]
+    pub great_walls: u32,
     #[serde(default)]
     pub destroyed: u32,
     /// Clay paid to whoever it answered to.
@@ -449,6 +495,12 @@ pub struct Totals {
     /// Those of flint, copper and iron.
     #[serde(default)]
     pub fine: u32,
+    /// Lumps of clay that got up.
+    #[serde(default)]
+    pub woken: u32,
+    /// Things made at its altars, without the lumps.
+    #[serde(default)]
+    pub things: u32,
     /// Pieces of clay in the ones that broke.
     #[serde(default)]
     pub worn: i64,
@@ -540,6 +592,9 @@ pub struct City {
     next_golem: u32,
     #[serde(default)]
     moulding: Option<Moulding>,
+    /// Kept for a golem without one.
+    #[serde(default)]
+    hearts: Vec<Heart>,
     /// Diamonds kept for an avatar.
     #[serde(default)]
     gems: i64,
@@ -553,17 +608,33 @@ pub struct City {
     #[serde(default)]
     avatar_out: bool,
     #[serde(default)]
+    lone: Lone,
+    #[serde(default)]
     pub first_avatar_at: Option<u64>,
     #[serde(default)]
     wall: Wall,
     /// Things other than clay.
     #[serde(default)]
     pub goods: Goods,
+    #[serde(default, alias = "wonder", deserialize_with = "wonder::one_or_more")]
+    wonders: Vec<Wonder>,
+    /// The one it would like next.
     #[serde(default)]
-    wonder: Option<Wonder>,
+    dream: Option<wonder::Marvel>,
     /// The city this one answers to.
     #[serde(default)]
     pub overlord: Option<u32>,
+    #[serde(default)]
+    bond: empire::Bond,
+    /// Players who spoke for or against the city it answers to.
+    #[serde(default)]
+    sides: Vec<sides::Side>,
+    /// Whether the wall along the border of its empire is whole.
+    #[serde(default)]
+    walled_in: bool,
+    /// When it last lost a fight away from home.
+    #[serde(default)]
+    routed_at: Option<u64>,
     #[serde(default)]
     campaign: Option<Campaign>,
     #[serde(default)]
@@ -613,6 +684,12 @@ pub struct City {
     #[serde(default)]
     mine: mine::Mine,
     #[serde(default)]
+    labour: avatar::Labour,
+    #[serde(default)]
+    lump: waking::Lump,
+    #[serde(default)]
+    altar: altar::Altar,
+    #[serde(default)]
     watch: Watch,
     #[serde(default)]
     posts: Posts,
@@ -637,9 +714,9 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, gems: 0, likeness: None, avatar_after: 0, avatar_out: false, first_avatar_at: None, wall: Wall::default(),
-            goods: Goods::default(), wonder: None, overlord: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), watch: Watch::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
+            goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, routed_at: None, campaign: None, demand: None, backed: None, faced: None,
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -734,6 +811,7 @@ impl City {
                 Kind::Arrive => self.arrive(&map.cfg),
                 Kind::Claimed { dep, pieces } => self.claimed(map, dep, pieces),
                 Kind::Contested { dep, owner, faction, friend } => self.contested(&map.cfg, dep, owner, friend || faction == self.faction),
+                Kind::Scooped { dep, pieces } => self.scooped(dep, pieces),
                 Kind::Empty { dep } => {
                     self.claiming = false;
                     self.move_target = None;
@@ -762,6 +840,7 @@ impl City {
                 Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
                 Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
                 Kind::Mission { left } => self.mission_due(left),
+                Kind::Lone(m) => self.go_alone(map, m),
                 Kind::Lapsed { with, until, ally } => self.lapsed(with, until, ally),
                 Kind::Betrayed { by } => self.betrayed(&map.cfg, by),
                 Kind::Fate { holding } => self.fate(holding as usize),
@@ -793,6 +872,7 @@ impl City {
                 Kind::Helpers { from, people, until } => self.helped(from, people, until),
                 Kind::Fought { beside, by, fallen } => self.fought_beside(&map.cfg, beside, by, fallen),
                 Kind::Threat(t) => self.threatened(&map.cfg, t),
+                Kind::Rebels { who, dep } => self.win_back(&map.cfg, who, dep),
             }
         }
     }
@@ -925,8 +1005,8 @@ impl City {
         l.stock += self.stock + self.campaign.as_ref().map_or(0, |c| c.kit.clay());
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
-        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder.map_or(0, |w| w.clay);
-        l.golems += self.golem_clay();
+        l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay() + self.altar_clay();
+        l.golems += self.golem_clay() + self.lump.clay;
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
@@ -937,11 +1017,11 @@ impl City {
         l.made += self.totals.made;
         for e in &self.queue {
             l.transit += match &e.0.kind {
-                Kind::Claimed { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
+                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
-                Kind::RaidBack(r) => r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
+                Kind::RaidBack(r) => altar::clay(&r.things) + r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
                 k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k) + tribute::in_transit(k),
             };
         }
@@ -961,7 +1041,9 @@ impl City {
         for g in &self.golems {
             add(g.id as i64);
             add(g.health);
+            add(g.heart.map_or(-1, |h| h as i64));
         }
+        self.hearts.iter().for_each(|h| add(*h as i64));
         add(self.moulding.map_or(0, |m| m.until as i64));
         if self.wall.tier > 0 {
             for v in [self.wall.tier as i64, self.wall.pieces, self.wall.clay, self.wall.stone, self.wall.wood] {
@@ -971,8 +1053,10 @@ impl City {
             if self.wall.broken > 0 {
                 add(self.wall.broken);
             }
+            add(self.walled_in as i64);
         }
         self.feed_dealings(add);
+        self.feed_lone(add);
         self.feed_campaign(add);
         self.feed_trade(add);
         self.feed_post(add);
@@ -981,6 +1065,9 @@ impl City {
         self.feed_tools(add);
         self.feed_watch(add);
         self.feed_mine(add);
+        self.feed_labour(add);
+        self.feed_lump(add);
+        self.feed_altar(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);
@@ -989,11 +1076,15 @@ impl City {
         self.feed_aid(add);
         self.feed_supplies(add);
         self.goods.list().iter().for_each(|n| add(*n));
-        if let Some(w) = &self.wonder {
+        add(self.dream.map_or(-1, |k| k as i64));
+        for w in &self.wonders {
+            add(w.kind as i64);
             add(w.clay);
             add(w.finished.map_or(-1, |t| t as i64));
         }
         add(self.overlord.map_or(-1, i64::from));
+        self.feed_bond(add);
+        self.feed_sides(add);
         for v in [self.plan as i64, self.failing_days, self.beaten_at.map_or(-1, |t| t as i64), self.bound_for.map_or(-1, i64::from), self.damage, self.districts as i64, self.gems, self.avatar_after as i64, self.wise_until as i64] {
             add(v);
         }

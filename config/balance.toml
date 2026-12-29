@@ -208,7 +208,7 @@ camp_gap = 90                # where they camp if they cannot move in after all
 [wonders]
 blocks = 160
 days = 20                    # to build one, with clay to spare
-rare = 16                    # of what its faction's wonder needs
+rare = 16                    # of what the rare thing that a wonder needs
 find_days = 2                # for a great city to come across one, on average
 spoil_percent = 15           # knocked down by raiders who win
 works_percent = 50           # of it must stand for it to do its work
@@ -216,6 +216,7 @@ bell_percent = 60            # of the people defend a city with a bell
 sight_percent = 150          # of how far others scout, from a lighthouse
 train_percent = 115          # of their skill, with a colosseum
 peace_percent = 30           # more ready to make peace, with a library
+more_districts = [5, 8, 11]  # that a city needs for its second, third and fourth
 
 # Caravans between cities, and robbers on the road.
 [trade]
@@ -587,6 +588,26 @@ stock_percent = 40  # of their clay, at most
 raider_pieces = 12  # for each of the others' raiders is a full price
 least_percent = 25  # of that, or they do not try
 
+# A warlike great city may send its avatar out alone, to end a rival by itself.
+[lone]
+day_percent = 30      # the chance a day, times the faction's raid_percent
+reach = 2000          # blocks it will walk
+prize_blocks = 20     # of clay it must be worth
+skill_percent = 150   # of what the same avatar does in an army
+courage_percent = 110 # of the other side's strength that it wants to have
+caught_percent = 50   # of those beaten never get home
+rest_days = 12        # before the next time
+
+# What an avatar digs, fells and carries for its city on a day without war.
+[avatar]                     # what an avatar digs and carries
+work_ticks = 10_000          # a day
+trip_ticks = 1200            # there and back, and to unload
+load_blocks = 2304           # a player's 36 stacks
+clay_reach = 2500            # blocks, for clay that is too far for the others
+stairs_blocks = [180, 320, 440] # dug on the way down to iron, gold and diamonds
+ore_per_1000 = [65, 15, 13]    # found by digging that many blocks down there
+look_again_days = 3          # for something there was none of nearby
+
 # Walls by night, signal fires and tolls.
 [living]
 warn_ticks = 3000    # before an army arrives
@@ -607,3 +628,53 @@ trust_each = 2      # for each bit of it, up to 20 bits
 trust_most = 25     # that hearsay is worth, for or against someone they never met
 calm_trust = 10     # with this much they do not hide at first sight
 warned_percent = 50 # as ready for peace, with a rival their friends warned them about
+
+# What beats in a golem: fire, echo and sea, in this order.
+[hearts]
+find_days = 40                    # for a city whose golem has none to come across one, on average
+most = 3                          # kept in store
+strength_percent = [20, 20, 5]    # more than its size says
+wet_percent = 30                  # weaker in the rain, unless its heart keeps it dry
+
+# Cities that rule others, and what makes those unhappy. Unrest goes from 0 to 100.
+[empires]
+capital = 2             # subjects that make a city one
+capital_rules = 1       # more city it can rule then
+min_days = 10           # before anyone breaks away
+easy = 1                # subjects a ruler can look after
+strain = 1              # unrest a day for each one more
+hunger = 8              # a day, while the ruler cannot keep its own people whole
+defeat = 40             # when the ruler loses a war
+no_avatar = 5           # a day, when it had an avatar and has none
+neglect = 50            # when raiders win against the subject
+calm = 1                # less of it each day
+kin = 1                 # and for those of the same faction
+awe = 3                 # and with an avatar at the ruler's side
+courage_percent = 100   # of the other side's strength, for a ruler who wants more cities or its own back
+ambition_percent = 2    # chance that a ruler who could take another city means to
+join_unrest = 60        # from here on they go along when another breaks away, and help nobody
+dare_percent = 60       # of the army their ruler could send, or they wait
+pact_days = 20          # rebels keep peace with each other
+win_back_percent = 75   # chance that the ruler marches on them
+heir_stage = 2          # of a subject that can take its ruler's place
+new_ruler = 20          # unrest to begin with
+
+# Clay that keeps digging by itself for a while.
+[waking]
+crystals = 30        # from the mine for each one, one a trip. 0 for none at all
+clay_blocks = 1      # in it, which they get back
+stock_blocks = 4     # they must have to lend it any
+days = 4             # until it goes back to sleep
+find_pieces = 32     # that it brings up in a day
+
+# What is made at the altar of a wonder.
+[altars]
+clay_blocks = 4            # in each thing made at one
+rare = 4                   # of the rare thing its wonder was built with
+find_days = 3              # to come across one, on average
+days = 5                   # to make it
+gem_haste = 3              # times as many diamonds turn up as [golems] gem_days says
+ear_percent = 10           # more of the people turn out, if they hear raiders early
+champion_strength = 12     # soldiers that one with champion's clay is worth
+champion_most_percent = 25 # better they fight with it at most, in a small city
+young_percent = 50         # of the time it takes to raise someone, with a memory tablet

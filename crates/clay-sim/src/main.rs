@@ -1,5 +1,5 @@
 //! Runs the city core without Minecraft, to test balance and speed.
-use clay_core::{Config, World, city::STAGES};
+use clay_core::{Config, World, city::{STAGES, wonder::Marvel}};
 use std::time::Instant;
 
 const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N] [--config FILE] [--stress]
@@ -208,10 +208,15 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let mut soon: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.first_avatar_at).min()).map(|t| t / day).collect();
     println!("Avatars per world: {:.2} made, {:.2} fallen, {:.2} at home at the end. First on day {} in {} of {} worlds",
         made as f64 / a.seeds as f64, fell as f64 / a.seeds as f64, standing as f64 / a.seeds as f64, median(&mut soon), soon.len(), a.seeds);
-    let mut done: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.wonder()?.finished).min()).map(|t| t / day).collect();
-    let mut took: Vec<u64> = all().filter_map(|c| c.wonder().and_then(|w| Some((w.finished? - w.since) / day))).collect();
+    let mut done: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().flat_map(|c| c.wonders()).filter_map(|w| w.finished).min()).map(|t| t / day).collect();
+    let mut took: Vec<u64> = all().flat_map(|c| c.wonders()).filter_map(|w| Some((w.finished? - w.since) / day)).collect();
     println!("Wonders standing per world: {:.2} finished, {:.2} begun. First on day {} in {} of {} worlds, built in {} days (medians)",
-        took.len() as f64 / n, all().filter(|c| c.wonder().is_some_and(|w| w.finished.is_none())).count() as f64 / n, median(&mut done), done.len(), a.seeds, median(&mut took));
+        took.len() as f64 / n, all().flat_map(|c| c.wonders()).filter(|w| w.finished.is_none()).count() as f64 / n, median(&mut done), done.len(), a.seeds, median(&mut took));
+    let kinds: Vec<String> = Marvel::ALL.iter().map(|k| format!("{:.2} {k:?}", all().flat_map(|c| c.wonders()).filter(|w| w.kind == *k).count() as f64 / n)).collect();
+    println!("Wonders by kind, per world: {}. {:.2} cities have more than one, and the most is {}", kinds.join(", "),
+        all().filter(|c| c.wonders().len() > 1).count() as f64 / n, all().map(|c| c.wonders().len()).max().unwrap_or(0));
+    println!("Made at altars per world: {:.2} ears, champions and tablets, and {:.2} lumps woken",
+        all().map(|c| c.totals.things).sum::<u32>() as f64 / n, all().map(|c| c.totals.woken).sum::<u32>() as f64 / n);
     let mut age: Vec<u64> = all().filter_map(|c| Some((c.great_at? - c.founded_at) / day)).collect();
     println!("First great city on day {}, typical age {} days, in {} of {} worlds", median(&mut first), median(&mut age), first.len(), a.seeds);
     let sum = |f: fn(&clay_core::city::Totals) -> u32| all().map(|c| f(&c.totals)).sum::<u32>() as f64 / n;
@@ -223,6 +228,10 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let ruled = all().filter(|c| c.overlord.is_some()).count();
     let mut most: Vec<u64> = worlds.iter().map(|w| w.2.cities.iter().map(|c| w.2.vassals(c.id).count()).max().unwrap_or(0) as u64).collect();
     println!("Answering to another at the end: {:.1} cities per world. The biggest ruler has {} (median)", ruled as f64 / n, median(&mut most));
+    let capitals = worlds.iter().map(|w| (0..w.2.cities.len() as u32).filter(|&c| w.2.capital(c)).count()).sum::<usize>() as f64;
+    println!("Empires per world: {:.1} at the end. {:.1} cities broke away, and {:.1} rulers were followed by one of their own", capitals / n, sum(|t| t.rebelled), sum(|t| t.inherited));
+    let borders: Vec<_> = worlds.iter().flat_map(|w| (0..w.2.cities.len() as u32).map(|c| w.2.border_wall(c))).filter(|b| b.all > 0).collect();
+    println!("Great Walls per world: {:.2} finished. At the end {} of {} stretches along the borders stand", sum(|t| t.great_walls), borders.iter().map(|b| b.done).sum::<usize>(), borders.iter().map(|b| b.all).sum::<usize>());
     let days = |k: usize| worlds.iter().map(|w| w.3[k]).sum::<u64>() as f64;
     println!("Villages and bigger are at war {:.1}% of the time", 100.0 * days(1) / days(0).max(1.0));
     println!("Truces per world {:.0}, of which {:.0} became alliances. Allies sent help {:.1} times, and {:.1} of them fell",
@@ -230,12 +239,14 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("Clay offered for peace {:.1} times per world, and taken {:.1} times", sum(|t| t.offers), sum(|t| t.bought_off));
     println!("Tolls paid per world {:.0}. Warnings by signal fire {:.0}", sum(|t| t.tolls), sum(|t| t.warnings));
     println!("Caravans per world {:.0}, of which {:.0} came home with what they wanted and {:.0} were robbed", sum(|t| t.caravans), sum(|t| t.trades), sum(|t| t.robbed));
+    println!("Avatars went out alone {:.1} times per world, and ended {:.1} places", sum(|t| t.lone_raids), sum(|t| t.lone_won));
     println!("Letters per world {:.0} sent, {:.0} read", sum(|t| t.letters), sum(|t| t.letters_read));
     let kept = |k| all().flat_map(|c| c.beasts()).filter(|b| b.kind == k).count() as f64 / n;
     println!("Animals per world: {:.0} tamed. At home at the end: {}", sum(|t| t.tamed),
         clay_core::city::animals::ALL.map(|k| format!("{:.1} {k:?}", kept(k))).join(", ").to_lowercase());
     println!("Tools per world {:.0} made, {:.0} pieces of clay worn away", sum(|t| t.tools), sum(|t| t.worn as u32));
     let picks = |g: usize| all().filter(|c| c.collapsed_at.is_none() && c.mine().pick >= g).count() as f64 / n;
+    println!("Lumps woken per world: {:.1}", sum(|t| t.woken));
     println!("Better tools per world: {:.0} made. {:.1} cities have flint picks, {:.1} copper and {:.1} iron", sum(|t| t.fine), picks(1), picks(2), picks(3));
     let posts = |clay: bool| all().filter(|c| c.collapsed_at.is_none()).flat_map(|c| &c.posts().list).filter(|p| p.open() && p.dep.is_some() == clay).count() as f64 / n;
     println!("Outposts standing per world: {:.1} for clay and {:.1} for stone or wood. {:.0} were plundered", posts(true), posts(false), sum(|t| t.posts_lost));

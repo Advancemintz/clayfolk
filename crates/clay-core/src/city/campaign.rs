@@ -18,6 +18,10 @@ pub enum Reason {
     Riches,
     /// They have quarrelled before.
     Grudge,
+    /// They answered to this city and broke away.
+    Revolt,
+    /// They rule others already, and want more.
+    Ambition,
 }
 
 /// What they mean to do there.
@@ -78,6 +82,9 @@ impl City {
     pub fn campaign(&self) -> Option<&Campaign> {
         self.campaign.as_ref()
     }
+    pub(crate) fn wants_to_rule(&self) -> bool {
+        self.campaign.as_ref().is_some_and(|c| c.goal == Goal::Rule)
+    }
     pub fn demand(&self) -> Option<&Demand> {
         self.demand.as_ref()
     }
@@ -104,7 +111,7 @@ impl City {
     }
     /// How well its raiders fight, armed or not.
     pub(super) fn attack(&self, cfg: &Config, arms: i64, party: i64) -> i64 {
-        let skill = self.trained(cfg, cfg.factions[self.faction].attack);
+        let skill = self.trained(cfg, cfg.factions[self.faction].attack) * self.led_by_champion(cfg, party) / 100;
         let armed = (arms * 100 / (party * cfg.campaigns.arms_pieces).max(1)).min(100);
         skill * (100 + cfg.campaigns.arms_percent * armed / 100) / 100
     }
@@ -117,19 +124,19 @@ impl City {
     }
     /// How strong it is at home against soldiers.
     pub(crate) fn might_home(&self, cfg: &Config) -> i64 {
-        self.might_against(cfg, &Force { soldiers: 1, golems: Vec::new() })
+        self.might_against(cfg, &Force { soldiers: 1, ..Default::default() })
     }
-    fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
+    pub(crate) fn might_against(&self, cfg: &Config, them: &Force) -> i64 {
         let units = self.defenders(cfg) + self.golems.iter().map(|g| g.units(cfg)).sum::<i64>() + self.backing(self.now);
-        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100
+        units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100 * self.championed(cfg) / 100
     }
     pub(super) fn defenders(&self, cfg: &Config) -> i64 {
-        (self.pop * self.rallied(cfg) + 99) / 100
+        (self.pop * (self.rallied(cfg) + self.heard_early(cfg)).min(100) + 99) / 100
     }
 
     /// Clay that winning here would be worth.
     pub(crate) fn prize(&self) -> i64 {
-        self.stock + self.held_clay() + self.buildings / 4 + self.wonder.map_or(0, |w| w.clay / 2) + self.gems * crate::BLOCK
+        self.stock + self.held_clay() + self.buildings / 4 + self.wonder_clay() / 2 + self.gems * crate::BLOCK
     }
 
     /// Someone strong stands by this city, and counts as so many soldiers.
@@ -145,6 +152,9 @@ impl City {
     pub(crate) fn resents(&self, other: u32, cfg: &Config, now: u64) -> bool {
         self.quarrelled(other).is_some_and(|t| t + cfg.campaigns.grudge_days * cfg.world.day_ticks > now)
     }
+    pub(crate) fn works(&self, dep: u32) -> bool {
+        self.holdings.iter().any(|h| h.active && h.dep == dep)
+    }
     pub(crate) fn needs_clay(&self) -> bool {
         self.plan == Plan::Gather || self.active_holdings() == 0
     }
@@ -154,6 +164,9 @@ impl City {
         if self.campaign.is_some() || self.away > 0 || self.marching || self.truce_with(target, self.now) {
             return;
         }
+        if reason == Reason::Ambition && !self.rng.percent(cfg.empires.ambition_percent) {
+            return;
+        }
         let mut odds = cfg.factions[self.faction].goals;
         if !room {
             odds[Goal::Rule as usize] = 0;
@@ -161,6 +174,7 @@ impl City {
         match reason {
             Reason::Clay => odds[Goal::Deposit as usize] *= 2,
             Reason::Grudge => odds[Goal::Destroy as usize] *= 2,
+            Reason::Ambition | Reason::Revolt => odds = [0, 1, 0],
             Reason::Riches => {}
         }
         let mut n = self.rng.below(odds.iter().sum::<i64>().max(1));
@@ -207,6 +221,7 @@ impl City {
         let (cfg, c) = (&map.cfg, &map.cfg.campaigns);
         let Some(war) = &self.campaign else { return };
         let (target, leaves, seen, desperate) = (war.target, war.leaves, war.seen, war.leaves == war.since);
+        let bold = matches!(war.reason, Reason::Ambition | Reason::Revolt);
         let unfit = self.pop < cfg.war.min_population || self.marching
             || !desperate && (self.hungry_days > 0 || matches!(self.plan, Plan::Recover | Plan::Join));
         if unfit {
@@ -230,7 +245,8 @@ impl City {
             self.equip(cfg, spare - add);
         }
         if self.now >= leaves && !busy {
-            if self.might_away(cfg) * 100 >= seen * c.courage_percent {
+            let courage = if bold { cfg.empires.courage_percent } else { c.courage_percent };
+            if self.might_away(cfg) * 100 >= seen * courage {
                 return self.set_off(map);
             }
             if self.now >= leaves + c.patience_days * cfg.world.day_ticks {
@@ -261,7 +277,7 @@ impl City {
     /// time for someone to do something about it.
     pub(super) fn face(&mut self, cfg: &Config, raid: Raid) {
         let until = self.now + cfg.campaigns.demand_ticks;
-        let force = Force { soldiers: raid.party, golems: raid.golems };
+        let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let (from, goal, party, might) = (raid.from, raid.goal, raid.party, force.units(cfg) * raid.attack / 100);
         self.demand = Some(Demand { from, goal, until, party, might });
         let kit = &raid.kit;
@@ -290,7 +306,7 @@ impl City {
         if !self.standing() {
             return self.defend(map, raid);
         }
-        let force = Force { soldiers: raid.party, golems: raid.golems };
+        let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let might = force.units(cfg) * raid.attack * edge(cfg, &raid.kit.mix, &self.garrison(cfg)) / 10_000;
         let press = might * 100 / self.might_against(cfg, &force).max(1);
         let raid = Raid { golems: force.golems, ..raid };
@@ -305,7 +321,7 @@ impl City {
         if raid.goal != Goal::Destroy && self.rng.percent(chance) {
             self.news.push(News::Yielded { city: self.id, to: raid.from, goal: raid.goal, fought: false });
             let Raid { from, party, dep, golems, goal, kit, .. } = raid;
-            let force = Force { soldiers: party, golems };
+            let force = Force { soldiers: party, golems, ..Default::default() };
             return self.submit(map, from, force, dep, goal, kit, 0);
         }
         self.clash(map, raid, true);
@@ -326,7 +342,7 @@ impl City {
         self.stock -= gift;
         let kept = goal == Goal::Rule;
         let pieces = if kept { self.bow(to); 0 } else { self.hand_over(dep, to) };
-        let back = RaidBack { survivors: party.soldiers, golems: party.golems, loot: gift + dropped, dep, pieces, won: true, kept, kit, ..Default::default() };
+        let back = RaidBack { survivors: party.soldiers, golems: party.golems, hearts: party.hearts, loot: gift + dropped, dep, pieces, won: true, kept, kit, ..Default::default() };
         self.send_back(map, to, back);
         self.update_stage(cfg);
     }
@@ -343,7 +359,8 @@ impl City {
         if !(self.now / day).is_multiple_of(c.tribute_days) || self.hungry_days > 0 || self.marching {
             return;
         }
-        let pieces = (self.stock - self.reserve(cfg)).max(0) * c.tribute_percent / 100;
+        // The less they like it, the more they keep back.
+        let pieces = (self.stock - self.reserve(cfg)).max(0) * c.tribute_percent / 100 * (100 - self.bond.unrest) / 100;
         if pieces > 0 {
             self.stock -= pieces;
             self.totals.tribute += pieces;

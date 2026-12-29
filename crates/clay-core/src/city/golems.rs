@@ -27,11 +27,13 @@ pub struct Golem {
     /// Busy with a player until this tick, so not free to go raiding.
     #[serde(default)]
     pub engaged: u64,
+    #[serde(default)]
+    pub heart: Option<Heart>,
 }
 
 impl Golem {
     fn new(cfg: &Config, id: u32, kind: usize) -> Self {
-        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0 }
+        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0, heart: None }
     }
     /// Clay left lying where it falls. The rest is lost.
     pub fn remains(&self) -> i64 {
@@ -54,9 +56,12 @@ pub struct Moulding {
 }
 
 /// One side of a battle.
-pub(super) struct Force {
+#[derive(Default)]
+pub(crate) struct Force {
     pub soldiers: i64,
     pub golems: Vec<Golem>,
+    /// Lying on the field, out of fallen golems.
+    pub hearts: Vec<Heart>,
 }
 
 impl Force {
@@ -82,7 +87,9 @@ impl Force {
             if at < units {
                 let (max, strength) = (cfg.golems.health[g.kind], cfg.golems.strength[g.kind]);
                 g.health -= (max + strength - 1) / strength;
-                return (false, (g.health <= 0).then(|| self.golems.remove(i)));
+                let dead = (g.health <= 0).then(|| self.golems.remove(i));
+                self.hearts.extend(dead.and_then(|g| g.heart));
+                return (false, dead);
             }
             at -= units;
         }
@@ -147,29 +154,18 @@ impl City {
     }
 
     fn may_shape_avatar(&self, cfg: &Config) -> bool {
-        self.districts >= cfg.districts.great && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
+        self.lone.to.is_none() && self.at_altar(cfg) && self.gems >= cfg.golems.gems && self.now >= self.avatar_after && !self.raising_wonder()
     }
 
     /// Once a day. A great city that wants an avatar comes across a diamond
-    /// now and then, and one that has an avatar puts it to work.
+    /// now and then.
     pub(super) fn avatar_day(&mut self, cfg: &Config) {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
-        if self.avatar().is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
-            && self.gems < g.gems && self.rng.below(g.gem_days) == 0
+        if self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
+            && self.gems < g.gems && self.rng.below((g.gem_days / cfg.altars.gem_haste).max(1)) == 0
         {
             self.gems += 1;
-        }
-        let idle = self.avatar().is_some_and(|a| a.engaged <= self.now && a.health * 2 >= g.health[AVATAR]);
-        if idle && !self.marching && self.stock < self.storage(cfg) {
-            // It carries what many soldiers would, from wherever there is most left.
-            let far = self.holdings.iter_mut().filter(|h| h.active).max_by_key(|h| h.ground - h.dig_reserved);
-            if let Some(h) = far {
-                // The diggers close the pit, so the last of it is theirs.
-                let load = (h.ground - h.dig_reserved - crate::BLOCK).min(g.avatar_haul_blocks * crate::BLOCK).max(0);
-                h.ground -= load;
-                self.stock += load;
-            }
         }
     }
 
@@ -193,7 +189,7 @@ impl City {
 
     /// Starts on an avatar at once, with everything it takes. Returns the clay it brought.
     pub(crate) fn begin_avatar(&mut self, cfg: &Config) -> i64 {
-        if self.marching || self.pop == 0 || self.moulding.is_some() {
+        if self.marching || self.pop == 0 || self.moulding.is_some() || self.lone.to.is_some() {
             return 0;
         }
         self.gems += cfg.golems.gems;

@@ -504,6 +504,31 @@ public final class Wall {
         }
     }
 
+    /** What has nothing under it any more falls too. */
+    static void settle(ServerLevel level, int tier, Column c) {
+        boolean[] held = new boolean[N * N];
+        java.util.Arrays.fill(held, true);
+        for (int up = 0; up < blocks(tier, c); up++) {
+            MiniBlockEntity m = level.getBlockEntity(c.pos.above(up)) instanceof MiniBlockEntity e ? e : null;
+            Piece[] ours = pieces(tier, c, up, k -> Blocks.CLAY), left = new Piece[PieceGrid.CELLS];
+            for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) {
+                int i = PieceGrid.index(x, y, z);
+                Piece now = m == null ? null : m.grid().get(x, y, z);
+                left[i] = ours[i] != null && !held[z * N + x] ? null : now;
+                held[z * N + x] = left[i] != null;
+            }
+            if (m == null) continue;
+            PieceGrid grid = PieceGrid.of(left);
+            if (!grid.equals(m.grid())) m.setGrid(grid);
+        }
+    }
+
+    /** Whether there is nothing left of a column. */
+    static boolean gone(ServerLevel level, int tier, Column c) {
+        for (int up = 0; up < blocks(tier, c); up++) if (level.getBlockEntity(c.pos.above(up)) instanceof MiniBlockEntity) return false;
+        return true;
+    }
+
     private static void take(ServerLevel level, int tier, Column c, IntUnaryOperator percent, RandomSource random) {
         if (c.gate()) {
             unhang(level, tier, c);

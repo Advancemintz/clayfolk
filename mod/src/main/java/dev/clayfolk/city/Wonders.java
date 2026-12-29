@@ -19,10 +19,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Puts up the great building of a great city as the core says clay goes into
- * it, and shows what it does. The core knows only how much clay is in it: when
- * raiders have won some of it falls, and when a player breaks some the core is
- * told.
+ * Puts up the great buildings of a great city as the core says clay goes into
+ * them, and shows what they do. The core knows only how much clay is in each:
+ * when raiders have won some of it falls, and when a player breaks some the core
+ * is told.
  */
 final class Wonders {
     /** Ticks between putting pieces up, looking it over, and tries to find room for it. */
@@ -34,8 +34,12 @@ final class Wonders {
     private static final int BOUT = 1800;
 
     private final Cities cities;
-    /** When each city's may be worked on, or looked for room for, again. */
-    private final Map<Integer, Long> after = new HashMap<>(), bout = new HashMap<>();
+    /** When each may be worked on, or looked for room for, again. */
+    private final Map<Which, Long> after = new HashMap<>();
+    /** The next bout in each city. */
+    private final Map<Integer, Long> bout = new HashMap<>();
+
+    private record Which(int city, Marvel kind) {}
 
     Wonders(Cities cities) {
         this.cities = cities;
@@ -46,8 +50,9 @@ final class Wonders {
         bout.clear();
     }
 
-    static Site.Building of(Site s) {
-        for (Site.Building b : s.buildings) if (Marvel.is(b.plan)) return b;
+    /** Where that one stands, or null. */
+    static Site.Building of(Site s, Marvel kind) {
+        for (Site.Building b : s.buildings) if (b.plan.equals(kind.plan())) return b;
         return null;
     }
 
@@ -57,15 +62,15 @@ final class Wonders {
     }
 
     /** Returns clay newly found missing, for the core to hear of. */
-    int work(ServerLevel level, Site s, CoreView.City c, long now) {
-        CoreView.Wonder w = c.wonder();
-        if (w == null || now % STEP != 1) return 0;
-        Site.Building b = of(s);
-        boolean ready = now >= after.getOrDefault(s.city, 0L);
+    int work(ServerLevel level, Site s, CoreView.Wonder w, long now) {
+        if (now % STEP != 1) return 0;
+        Site.Building b = of(s, w.kind());
+        Which which = new Which(s.city, w.kind());
+        boolean ready = now >= after.getOrDefault(which, 0L);
         if (b == null) {
             if (!ready) return 0;
             b = Builder.site(level, s, w.kind().plan());
-            if (b == null) after.put(s.city, now + AGAIN);
+            if (b == null) after.put(which, now + AGAIN);
             else s.buildings.add(b);
             return 0;
         }
@@ -73,7 +78,7 @@ final class Wonders {
         if (now % LOOK == 1) {
             int found = Repair.gone(level, b);
             if (found > 0) {
-                after.put(s.city, now + WAIT);
+                after.put(which, now + WAIT);
                 return Math.max(1, (int) Math.round(found * clay(w, b)));
             }
         }
@@ -115,16 +120,16 @@ final class Wonders {
         return new Vec3(b.corner.getX() + b.blueprint().blocksX(b.turns) / 2.0, b.corner.getY() + up, b.corner.getZ() + b.blueprint().blocksZ(b.turns) / 2.0);
     }
 
-    /** What a finished one does, once for each city every tick. */
+    /** What the finished ones do, once for each city every tick. */
     void show(ServerLevel level, Site s, CoreView.City c, long now) {
-        show(level, s, c, now, Math.floorMod(level.getDefaultClockTime(), 24_000L));
+        if (now % 10 != 2) return;
+        for (CoreView.Wonder w : c.wonders()) show(level, s, w, now, Math.floorMod(level.getDefaultClockTime(), 24_000L));
     }
 
     /** {@code time} is the time of day. */
-    void show(ServerLevel level, Site s, CoreView.City c, long now, long time) {
-        CoreView.Wonder w = c.wonder();
-        if (w == null || !w.finished() || now % 10 != 2) return;
-        Site.Building b = of(s);
+    void show(ServerLevel level, Site s, CoreView.Wonder w, long now, long time) {
+        if (!w.finished()) return;
+        Site.Building b = of(s, w.kind());
         if (b == null || !Builder.loaded(level, b) || b.done == 0) return;
         boolean works = w.clay() * 2 >= w.most() && b.finished();
         if (w.kind() == Marvel.LIGHTHOUSE) shine(level, b, works, now, time);
@@ -166,8 +171,8 @@ final class Wonders {
 
     /** The bell warns everyone when raiders come. */
     static void ring(ServerLevel level, Site s, CoreView.City c) {
-        if (c == null || c.wonder() == null || c.wonder().kind() != Marvel.BELL || !c.wonder().finished()) return;
-        Site.Building b = of(s);
+        if (c == null || c.wonders().stream().noneMatch(w -> w.kind() == Marvel.BELL && w.finished())) return;
+        Site.Building b = of(s, Marvel.BELL);
         if (b == null) return;
         Vec3 at = middle(b, 7);
         for (ServerPlayer p : level.players()) {
@@ -177,7 +182,7 @@ final class Wonders {
 
     /** Nobody keeps the light any more. */
     static void leave(ServerLevel level, Site s) {
-        Site.Building b = of(s);
-        if (b != null && Marvel.of(b.plan) == Marvel.LIGHTHOUSE && Builder.loaded(level, b)) shine(level, b, false, 2, 0);
+        Site.Building b = of(s, Marvel.LIGHTHOUSE);
+        if (b != null && Builder.loaded(level, b)) shine(level, b, false, 2, 0);
     }
 }

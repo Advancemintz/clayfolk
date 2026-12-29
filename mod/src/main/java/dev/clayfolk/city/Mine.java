@@ -23,8 +23,24 @@ import org.joml.Vector3f;
 final class Mine {
     /** Blocks from the mouth to the anvil. */
     static final double ANVIL = 0.75;
+    /** Ticks until they look for a better way there, and time for that at once. */
+    private static final int AGAIN = 400, SLICE_NANOS = 300_000;
 
-    private record Mouth(Vec3 at, int look, List<Display> parts) {}
+    private static final class Mouth {
+        final Vec3 at;
+        final int look;
+        final List<Display> parts;
+        /** From the fire, around houses. Null until it is found. */
+        Route way;
+        private Route.Search search;
+        private long looked = Long.MIN_VALUE;
+
+        Mouth(Vec3 at, int look, List<Display> parts) {
+            this.at = at;
+            this.look = look;
+            this.parts = parts;
+        }
+    }
 
     private final Map<Integer, Mouth> mouths = new HashMap<>();
 
@@ -41,6 +57,7 @@ final class Mine {
         int best = 0;
         for (int i = 0; i < 3; i++) if (dug.ore().get(i) > 0) best = i + 1;
         int look = best * 10 + dug.pick();
+        if (m != null) find(level, s, m);
         if (m != null && m.look == look) return;
         Vec3 at = m != null ? m.at : Rack.place(level, s, Math.PI / 2, 4, p -> free(level, p.add(1, 0, 0)));
         if (at == null) return;
@@ -58,7 +75,37 @@ final class Mine {
         block(level, parts, at, Blocks.IRON_CHAIN, -0.1, 0.1, -0.1, 0.2, 0.52, 0.2);
         if (dug.pick() > 0) block(level, parts, at, Blocks.ANVIL, ANVIL - 0.14, 0, -0.14, 0.28, 0.24, 0.28);
         if (best > 0) for (int i = 0; i < 3; i++) heap(level, parts, at, Fine.at(best), i);
-        mouths.put(s.city, new Mouth(at, look, parts));
+        Mouth made = new Mouth(at, look, parts);
+        if (m != null) {
+            made.way = m.way;
+            made.looked = m.looked;
+        }
+        mouths.put(s.city, made);
+    }
+
+    /** Looks for the way there now and then, as houses are built all the time. It is short, so this takes no time worth counting. */
+    private static void find(ServerLevel level, Site s, Mouth m) {
+        long now = level.getGameTime();
+        if (m.search == null && (m.looked == Long.MIN_VALUE || now - m.looked >= AGAIN)) m.search = new Route.Search(level, s.center, (int) Math.floor(m.at.x), (int) Math.floor(m.at.z));
+        if (m.search == null) return;
+        Route found = m.search.look(SLICE_NANOS);
+        if (found == null) return;
+        m.way = found;
+        m.looked = now;
+        m.search = null;
+    }
+
+    /** A fraction of the way from the fire to the mouth. {@code way} ends next to it, and may be null. */
+    static Vec3 along(Route way, Vec3 fire, Vec3 mouth, double f) {
+        if (way == null || way.length() == 0) return fire.lerp(mouth, f);
+        double gap = way.end().distanceTo(mouth), d = f * (way.length() + gap);
+        return d <= way.length() ? way.along(d / way.length()) : way.end().lerp(mouth, (d - way.length()) / gap);
+    }
+
+    /** Null until it is known. */
+    Route way(int city) {
+        Mouth m = mouths.get(city);
+        return m == null ? null : m.way;
     }
 
     /** Room for the anvil, on the same level. */

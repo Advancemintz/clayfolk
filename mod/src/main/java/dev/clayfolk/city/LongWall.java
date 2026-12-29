@@ -36,7 +36,7 @@ final class LongWall {
     final List<Stretch> stretches;
     /** From before there were gates, so it has gaps, and stops nobody. Each leg is looked at once more. */
     final boolean old;
-    /** Nobody looks after it any more, so its gates are gone. */
+    /** Nobody looks after it any more, so its gates are gone, and it slowly crumbles. False for all that are kept up. */
     boolean left;
 
     LongWall(List<Long> line, List<Integer> done, Map<Integer, BlockPos> posts) {
@@ -53,6 +53,10 @@ final class LongWall {
         this.left = left;
     }
 
+    static List<Long> line(CoreView.LongWall w) {
+        return List.of((long) w.city(), (long) w.to(), w.x0(), w.z0(), w.x1(), w.z1());
+    }
+
     /** The city that looks after it. */
     int owner() {
         return (int) (long) line.getFirst();
@@ -63,15 +67,16 @@ final class LongWall {
         return (int) (long) line.get(1);
     }
 
-    /** One leg from end to end. Of its columns only the gates are kept, with the side each is hung on. */
+    /** One leg from end to end. Its gates are kept with the side each is hung on. */
     static final class Stretch {
         static final Codec<Stretch> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("from").forGetter(s -> s.from),
                 BlockPos.CODEC.fieldOf("to").forGetter(s -> s.to),
                 Wall.COLUMNS.fieldOf("gates").forGetter(s -> s.columns),
                 Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x)),
-                Codec.LONG_STREAM.optionalFieldOf("shore", LongStream.empty()).forGetter(s -> s.shore.stream().mapToLong(x -> x)))
-                .apply(i, (a, b, c, h, w) -> new Stretch(a, b, c, h.boxed().toList(), w.boxed().collect(Collectors.toSet()))));
+                Codec.LONG_STREAM.optionalFieldOf("shore", LongStream.empty()).forGetter(s -> s.shore.stream().mapToLong(x -> x)),
+                Wall.COLUMNS.optionalFieldOf("wall", List.of()).forGetter(s -> s.wall))
+                .apply(i, (a, b, c, h, w, l) -> new Stretch(a, b, c, h.boxed().toList(), w.boxed().collect(Collectors.toSet()), l)));
 
         final BlockPos from, to;
         final List<Wall.Column> columns;
@@ -79,8 +84,11 @@ final class LongWall {
         final List<Ring.Gate> gates = new ArrayList<>();
         /** The water and cliffs it leaves to keep people out, by {@link Wall#key}. */
         final Set<Long> shore;
+        /** The rest of it, between the gates, for as long as anything is left. Empty for walls from older saves. */
+        final List<Wall.Column> wall;
 
-        Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges, Set<Long> shore) {
+        Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges, Set<Long> shore, List<Wall.Column> wall) {
+            this.wall = new ArrayList<>(wall);
             this.shore = Set.copyOf(shore);
             this.from = from;
             this.to = to;
@@ -97,7 +105,7 @@ final class LongWall {
         static Stretch of(List<BlockPos> path, List<Wall.Column> wall, Set<Long> shore) {
             int[] gates = IntStream.range(0, wall.size()).filter(i -> wall.get(i).gate()).toArray();
             return new Stretch(path.getFirst(), path.getLast(), IntStream.of(gates).mapToObj(wall::get).toList(),
-                    IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList(), shore);
+                    IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList(), shore, wall.stream().filter(c -> !c.gate()).toList());
         }
 
         private static boolean beside(BlockPos a, BlockPos b) {
