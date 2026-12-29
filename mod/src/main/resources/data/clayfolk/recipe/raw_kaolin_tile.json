@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"#": "clayfolk:kaolin_ball"
+	},
+	"pattern": [
+		"##"
+	],
+	"result": {
+		"id": "clayfolk:raw_kaolin_tile",
+		"count": 2
+	}
+}

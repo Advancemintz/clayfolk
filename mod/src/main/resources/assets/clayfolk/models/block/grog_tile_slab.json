@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/slab",
+	"textures": {
+		"bottom": "clayfolk:block/grog_tiles",
+		"side": "clayfolk:block/grog_tiles",
+		"top": "clayfolk:block/grog_tiles"
+	}
+}

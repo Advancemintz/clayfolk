@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"#": "clayfolk:ironclay_tiles"
+	},
+	"pattern": [
+		"###",
+		"###"
+	],
+	"result": {
+		"id": "clayfolk:ironclay_tile_wall",
+		"count": 6
+	}
+}

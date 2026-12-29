@@ -25,7 +25,7 @@ public final class UnderContent {
     public static final ResourceKey<Level> UNDERCLAY = ResourceKey.create(Registries.DIMENSION, id("underclay"));
 
     /** The first of the clays that only lie below. Soft, like clay. */
-    public static final Block UMBER = block("umber", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(0.6f).sound(BlockSoundSets.GRAVEL));
+    public static final Block UMBER = block("umber", RawClayBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).randomTicks().strength(0.6f).sound(BlockSoundSets.GRAVEL));
     /** Baked in a furnace, as clay is to terracotta. */
     public static final Block BAKED_UMBER = block("baked_umber", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).requiresCorrectToolForDrops().strength(1.25f, 4.2f).sound(BlockSoundSets.STONE));
     public static final Block UMBER_BRICKS = block("umber_bricks", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_RED).requiresCorrectToolForDrops().strength(2, 6).sound(BlockSoundSets.STONE));
@@ -51,10 +51,10 @@ public final class UnderContent {
     public static final Block BONEDRY = block("bonedry", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_WHITE).strength(0.4f).sound(BlockSoundSets.GRAVEL));
     /** Broken pots, as far as anyone can see. */
     public static final Block SHARDS = block("shards", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(0.8f).sound(BlockSoundSets.GRAVEL));
-    /** The clays of the lands further in. Each needs the loop made of the one before, and nobody has made one yet. */
-    public static final Block GROG = block("grog", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_GRAY).requiresCorrectToolForDrops().strength(1.5f, 6).sound(BlockSoundSets.GRAVEL));
-    public static final Block IRONCLAY = block("ironclay", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_RED).requiresCorrectToolForDrops().strength(2.5f, 6).sound(BlockSoundSets.PACKED_MUD));
-    public static final Block KAOLIN = block("kaolin", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).requiresCorrectToolForDrops().strength(3.5f, 6).sound(BlockSoundSets.CALCITE));
+    /** The clays of the lands further in. Soft like umber, but each only comes off in one piece under the loop made of the one before. */
+    public static final Block GROG = block("grog", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.TERRACOTTA_GRAY).requiresCorrectToolForDrops().strength(0.8f).sound(BlockSoundSets.GRAVEL));
+    public static final Block IRONCLAY = block("ironclay", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.TERRACOTTA_RED).requiresCorrectToolForDrops().strength(1.2f).sound(BlockSoundSets.PACKED_MUD));
+    public static final Block KAOLIN = block("kaolin", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.SNOW).requiresCorrectToolForDrops().strength(0.7f).sound(BlockSoundSets.CALCITE));
     /** What a crack sends down from the roof of the world to the ground. At its foot is the door. */
     public static final Block TAPROOT = block("taproot", RotatedPillarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(2, 3).sound(BlockSoundSets.WOOD));
     /** Stands in shallow slip. */
@@ -77,27 +77,26 @@ public final class UnderContent {
             for (Item i : new Item[] {UMBER_ITEM, GROG_ITEM, IRONCLAY_ITEM, KAOLIN_ITEM, STREAKED_CLAY_ITEM, SEEP_ITEM, MARL_ITEM, CLAY_TURF_ITEM, LEATHERHARD_ITEM, BONEDRY_ITEM, SHARDS_ITEM,
                     COILED_CLAY_ITEM, REED_ITEM, TAPROOT_ITEM, CRACK_ITEM}) out.accept(i);
         });
+        Clays.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> {
-            out.accept(BAKED_UMBER_ITEM);
-            out.accept(UMBER_BRICKS_ITEM);
+            for (Clays.Clay c : Clays.ALL) for (Block b : c.hard()) out.accept(b);
         });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(out -> {
-            out.accept(UMBER_BALL);
-            out.accept(UMBER_BRICK);
+            for (Clays.Clay c : Clays.ALL) for (Item i : new Item[] {c.ball, c.brick, c.rawTile, c.tile}) out.accept(i);
         });
         Travel.register();
     }
 
-    private static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
+    static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
         return Registry.register(BuiltInRegistries.BLOCK, id(name), make.apply(properties.setId(ResourceKey.create(Registries.BLOCK, id(name)))));
     }
 
-    private static Item item(String name, Function<Item.Properties, Item> make) {
+    static Item item(String name, Function<Item.Properties, Item> make) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
         return Registry.register(BuiltInRegistries.ITEM, key, make.apply(new Item.Properties().setId(key)));
     }
 
-    private static Item item(Block block) {
+    static Item item(Block block) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, BuiltInRegistries.BLOCK.getKey(block));
         return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));
     }

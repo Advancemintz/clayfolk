@@ -13,6 +13,7 @@
 		"fabric-gametest": [
 			"dev.clayfolk.test.CoreTests",
 			"dev.clayfolk.under.UnderTests",
+			"dev.clayfolk.under.ClayTests",
 			"dev.clayfolk.city.SeepTests",
 			"dev.clayfolk.test.MiniTests",
 			"dev.clayfolk.test.FolkTests",
@@ -78,6 +79,7 @@
 		],
 		"fabric-client-gametest": [
 			"dev.clayfolk.under.UnderClientTest",
+			"dev.clayfolk.under.BuildClientTest",
 			"dev.clayfolk.city.SeepClientTest",
 			"dev.clayfolk.test.MiniClientTest",
 			"dev.clayfolk.test.FolkClientTest",

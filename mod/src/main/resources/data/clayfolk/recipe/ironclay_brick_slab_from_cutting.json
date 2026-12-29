@@ -1,0 +1,8 @@
+{
+	"type": "minecraft:stonecutting",
+	"ingredient": "clayfolk:ironclay_bricks",
+	"result": {
+		"id": "clayfolk:ironclay_brick_slab",
+		"count": 2
+	}
+}

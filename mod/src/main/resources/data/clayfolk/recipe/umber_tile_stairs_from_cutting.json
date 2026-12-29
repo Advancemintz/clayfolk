@@ -1,0 +1,7 @@
+{
+	"type": "minecraft:stonecutting",
+	"ingredient": "clayfolk:umber_tiles",
+	"result": {
+		"id": "clayfolk:umber_tile_stairs"
+	}
+}

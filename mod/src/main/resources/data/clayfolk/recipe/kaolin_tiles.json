@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "building",
+	"key": {
+		"#": "clayfolk:kaolin_tile"
+	},
+	"pattern": [
+		"##",
+		"##"
+	],
+	"result": {
+		"id": "clayfolk:kaolin_tiles"
+	}
+}

@@ -1,0 +1,7 @@
+{
+	"type": "minecraft:stonecutting",
+	"ingredient": "clayfolk:grog_tiles",
+	"result": {
+		"id": "clayfolk:grog_tile_stairs"
+	}
+}

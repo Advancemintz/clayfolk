@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/inner_stairs",
+	"textures": {
+		"bottom": "clayfolk:block/ironclay_tiles",
+		"side": "clayfolk:block/ironclay_tiles",
+		"top": "clayfolk:block/ironclay_tiles"
+	}
+}
