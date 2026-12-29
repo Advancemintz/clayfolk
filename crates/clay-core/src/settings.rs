@@ -51,8 +51,8 @@ impl Settings {
     pub(crate) fn talks(&self, percent: i64) -> i64 {
         if self.fierce() { percent / 3 } else { percent }
     }
-    /// The chance in percent that strays fight. Never more than usual, or hardly any would live to start a camp
-    /// and there would be fewer wars in the end.
+    /// The chance in percent that strays fight, or that somebody robs a caravan or an outpost. Never more than usual:
+    /// hardly any strays would live to start a camp, and there would be fewer wars in the end.
     pub(crate) fn fight(&self, percent: i64) -> i64 {
         percent * self.wars.min(100) / 100
     }

@@ -449,7 +449,7 @@ impl City {
     // ---- Raids on them ----
 
     fn consider_foray(&mut self, cfg: &Config) {
-        let mood = cfg.factions[self.faction].raid_percent * cfg.posts.raid_percent / 100;
+        let mood = cfg.settings.fight(cfg.factions[self.faction].raid_percent * cfg.posts.raid_percent / 100);
         if self.at_hand() >= cfg.trade.min_people && self.away == 0 && self.posts.foray.is_none() && self.posts.foray_after <= self.now
             && !matches!(self.plan, Plan::Recover | Plan::Join) && self.rng.percent(mood)
         {

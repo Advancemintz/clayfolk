@@ -9,14 +9,16 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --days N      in-game days (default 200)
   --threads N   worker threads (default: all cores)
   --config F    balance file (default config/balance.toml)
+  --camps N     as if the world was set to this many percent of new camps
+  --wars N      the same for wars: 0 is peaceful, 300 fierce
   --great       with --seeds, how many cities grow great, and when
   --stress      time 5,000 and 10,000 active soldiers instead";
 
-struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool }
+struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, camps: i64, wars: i64 }
 
 fn args() -> Result<Args, String> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false };
+    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, camps: 100, wars: 100 };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         if k == "--stress" { a.stress = true; continue; }
@@ -30,6 +32,8 @@ fn args() -> Result<Args, String> {
             "--days" => a.days = n()?.max(1),
             "--threads" => a.threads = n()?.clamp(1, 256) as usize,
             "--config" => a.config = v,
+            "--camps" => a.camps = n()?.min(1000) as i64,
+            "--wars" => a.wars = n()?.min(1000) as i64,
             _ => return Err(format!("unknown option {k}\n\n{HELP}")),
         }
     }
@@ -296,7 +300,8 @@ fn main() {
     let go = || {
         let a = args()?;
         let text = std::fs::read_to_string(&a.config).map_err(|e| format!("cannot read {}: {e}", a.config))?;
-        let cfg = Config::parse(&text)?;
+        let mut cfg = Config::parse(&text)?;
+        (cfg.settings.camps, cfg.settings.wars) = (a.camps, a.wars);
         if a.stress { stress(&a, cfg) } else if a.great { great(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
     };
     if let Err(e) = go() {

@@ -108,11 +108,14 @@ fn peace_comes_to_a_running_world() {
         assert!(sum(&b, |t| t.raids_sent) > 0, "a world without any war");
         set(&mut b, r#","wars":0"#);
         go(&mut b, 2);
+        // Those already out to rob someone come home.
+        let stolen = sum(&b, |t| t.robbed + t.posts_lost);
         let before = sum(&b, |t| t.raids_sent + t.lone_raids + t.campaigns);
         assert!(b.cities.iter().all(|c| c.campaign().is_none()), "still getting ready");
         go(&mut a, 82);
         go(&mut b, 80);
         assert_eq!(sum(&b, |t| t.raids_sent + t.lone_raids + t.campaigns), before);
+        assert_eq!(sum(&b, |t| t.robbed + t.posts_lost), stolen, "somebody was robbed");
         quiet += sum(&a, |t| t.raids_sent) - sum(&b, |t| t.raids_sent);
         // And it can end again.
         set(&mut b, r#","wars":300"#);

@@ -339,7 +339,7 @@ impl City {
         if self.away == 0 && self.trade.caravan.is_none() && self.trade.wait_until <= self.now {
             self.send(Msg::Trade);
         }
-        let mood = cfg.factions[self.faction].raid_percent * t.rob_percent / 100;
+        let mood = cfg.settings.fight(cfg.factions[self.faction].raid_percent * t.rob_percent / 100);
         if self.away == 0 && self.trade.ambush.is_none() && self.trade.rob_after <= self.now
             && !matches!(self.plan, Plan::Recover | Plan::Join) && self.rng.percent(mood)
         {

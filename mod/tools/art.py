@@ -268,4 +268,16 @@ SOUNDS={
 w('sounds.json',{k:{'subtitle':'subtitles.clayfolk.'+k,'sounds':[{'name':'minecraft:'+n,'type':'event','volume':v,'pitch':p} for n,v,p in s]} for k,(t,s) in SOUNDS.items()})
 for k,(t,s) in SOUNDS.items(): L['subtitles.clayfolk.'+k]=t
 L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about':'How loud the voices and the work of the clay people are'})
+# What whoever runs the world can choose.
+for k,(t,d) in {
+'new_camps':('New clay camps','How many wandering clay people turn up and start camps. With none, no new camps appear by themselves. Those that players make always do, and so do the first ones of a new world.'),
+'clay_wars':('Wars between clay cities','Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Fewer of them grow great, as nobody takes another\'s clay. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.'),
+'avatar_hunts':('Avatars hunt players','Whether the avatar of a city that hates a player comes for them at night. Never in a world with peaceful cities. It still defends itself and its city.'),
+'clay_giants':('Cities shape clay giants','Brutes and golems. Without this they shape no new ones. Those that are there stay.'),
+'clay_avatars':('Cities shape avatars','Without this they shape no new ones. One that is being shaped goes back into the store. Those that are there stay.'),
+'most_camps':('Most clay cities at once','No new camps start by themselves while this many cities and camps are alive. None is ever removed.'),
+'camp_distance':('How far out new clay camps start','In blocks to each side of where the world began. Cities that are farther out stay.')}.items():
+    L['gamerule.clayfolk.'+k]=t; L['gamerule.clayfolk.'+k+'.description']=d
+L.update({'gamerule.clayfolk.new_camps.none':'None','gamerule.clayfolk.new_camps.few':'Few','gamerule.clayfolk.new_camps.usual':'Usual','gamerule.clayfolk.new_camps.many':'Many',
+'gamerule.clayfolk.clay_wars.peaceful':'Peaceful','gamerule.clayfolk.clay_wars.usual':'Usual','gamerule.clayfolk.clay_wars.fierce':'Fierce'})
 w('lang/en_us.json',L)
