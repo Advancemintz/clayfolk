@@ -882,7 +882,10 @@ public final class Cities {
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
-                near(s, 128, Component.translatable("message.clayfolk.demand." + (n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString()), name(n.get("from").getAsInt()), s.name()));
+                boolean led = n.getAsJsonArray("golems").asList().stream().anyMatch(g -> g.getAsInt() == GolemMob.Kind.COLOSSUS.ordinal());
+                String what = n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString();
+                near(s, led ? 256 : 128, Component.translatable("message.clayfolk.demand." + what, name(n.get("from").getAsInt()), s.name()));
+                if (led) near(s, 256, Component.translatable("message.clayfolk.demand.colossus"));
                 director.demand(s, n);
             }
             case "in_ranks" -> Ranks.told(this, n);

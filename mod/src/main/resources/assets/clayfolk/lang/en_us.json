@@ -180,6 +180,7 @@
 	"screen.clayfolk.wall.part": "Around it: a %s (%s%%)",
 	"message.clayfolk.crowded": "Another camp is too near for them to start their own",
 	"tooltip.clayfolk.free": "Crouch and use on the ground to set down. Four together start a camp",
+	"message.clayfolk.demand.colossus": "A colossus walks at the head of their army",
 	"message.clayfolk.pit.begun": "The empire of %s has begun to make a colossus",
 	"message.clayfolk.pit.left": "%s has given up on its colossus",
 	"screen.clayfolk.pit": "Colossus: %s%%",

@@ -94,7 +94,7 @@ impl City {
     }
 
     /// Whether nobody is out on a raid.
-    pub(crate) fn at_home(&self) -> bool {
+    pub fn at_home(&self) -> bool {
         self.away == 0
     }
 
@@ -120,7 +120,7 @@ impl City {
     pub(crate) fn might_away(&self, cfg: &Config) -> i64 {
         let party = self.party(cfg);
         let golems: i64 = self.golems.iter().filter(|g| self.fit_to_march(cfg, g)).map(|g| g.units(cfg)).sum();
-        (party + golems) * self.attack(cfg, party * cfg.campaigns.arms_pieces, party) / 100 * super::animals::mounted(cfg, self.beasts().iter(), party) / 100
+        (party + golems + self.led_by_colossus(cfg)) * self.attack(cfg, party * cfg.campaigns.arms_pieces, party) / 100 * super::animals::mounted(cfg, self.beasts().iter(), party) / 100
     }
     /// How strong it is at home against soldiers.
     pub(crate) fn might_home(&self, cfg: &Config) -> i64 {
@@ -258,10 +258,12 @@ impl City {
 
     fn set_off(&mut self, map: &Map) {
         let cfg = &map.cfg;
+        let might = self.might_away(cfg);
         let Some(war) = self.campaign.take() else { return };
         // Those who clearly have the upper hand show it. Others rely on tricks.
+        // A colossus cannot be hidden.
         let mighty = war.goal != Goal::Destroy && war.seen > 0
-            && self.might_away(cfg) * 100 >= war.seen * cfg.campaigns.show_percent;
+            && (might * 100 >= war.seen * cfg.campaigns.show_percent || self.colossus_leads(cfg, &war));
         let way = match (self.choose_way(cfg, war.target), self.armed_way(cfg, &war)) {
             (Way::Guests, _) if !mighty && self.truce_with(war.target, self.now) => Way::Guests,
             (_, Some(way)) => way,

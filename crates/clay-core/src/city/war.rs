@@ -95,6 +95,7 @@ impl City {
 
     pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
+        let lead = self.colossus_leads(cfg, &war);
         let Campaign { target: owner, dep, goal, mut kit, foe, .. } = war;
         if self.away > 0 {
             self.unpack(&kit);
@@ -109,7 +110,7 @@ impl City {
             self.break_truce(owner);
         }
         self.quarrel(owner);
-        let golems = self.march_golems(cfg);
+        let golems = self.march_golems(cfg, demand && lead);
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
             self.remove_random();
@@ -255,6 +256,9 @@ impl City {
         if (raid.lone || std::mem::take(&mut self.avatar_out)) && !raid.golems.iter().any(|g| g.kind == golems::AVATAR) {
             self.lost_avatar(&map.cfg);
         }
+        if !raid.lone {
+            self.colossus_home(&raid.golems);
+        }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
         self.treasure_hearts(&map.cfg, raid.hearts);
@@ -323,6 +327,9 @@ impl City {
             if let Some(g) = golem {
                 if ours && g.kind == golems::AVATAR {
                     self.lost_avatar(cfg);
+                }
+                if ours {
+                    self.lost_colossus(&g);
                 }
                 dropped += self.mourn(g);
             }

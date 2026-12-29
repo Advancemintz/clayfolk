@@ -211,8 +211,8 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let mut lain: Vec<u64> = worlds.iter().flat_map(|w| w.2.cities.iter().filter_map(|c| Some((w.2.now - c.pit()?.since) / day))).collect();
     let (raised, lost, pits) = all().fold((0, 0, 0), |(a, b, c), x| (a + x.totals.colossi, b + x.totals.colossi_fallen, c + x.pit().is_some() as u32));
     let with = worlds.iter().filter(|w| w.2.cities.iter().any(|c| c.totals.colossi > 0)).count();
-    println!("Colossi: {raised} raised in {with} of {} worlds, {lost} fallen, {pits} in the pit at the end, for {} days (median). Members gave {} blocks for them",
-        a.seeds, median(&mut lain), all().map(|c| c.totals.levied).sum::<i64>() / clay_core::BLOCK);
+    println!("Colossi: {raised} raised in {with} of {} worlds, {lost} fallen, {pits} in the pit at the end, for {} days (median). Members gave {} blocks for them, and they led {} armies",
+        a.seeds, median(&mut lain), all().map(|c| c.totals.levied).sum::<i64>() / clay_core::BLOCK, all().map(|c| c.totals.colossi_led).sum::<u32>());
     let mut done: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().flat_map(|c| c.wonders()).filter_map(|w| w.finished).min()).map(|t| t / day).collect();
     let mut took: Vec<u64> = all().flat_map(|c| c.wonders()).filter_map(|w| Some((w.finished? - w.since) / day)).collect();
     println!("Wonders standing per world: {:.2} finished, {:.2} begun. First on day {} in {} of {} worlds, built in {} days (medians)",
