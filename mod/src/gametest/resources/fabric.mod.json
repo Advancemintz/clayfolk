@@ -96,6 +96,7 @@
 			"dev.clayfolk.under.PeopleClientTest",
 			"dev.clayfolk.city.SisterClientTest",
 			"dev.clayfolk.legion.LegionClientTest",
+			"dev.clayfolk.legion.MarchClientTest",
 			"dev.clayfolk.test.MiniClientTest",
 			"dev.clayfolk.test.FolkClientTest",
 			"dev.clayfolk.test.WildClientTest",

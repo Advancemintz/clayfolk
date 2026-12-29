@@ -813,5 +813,8 @@
 	"entity.clayfolk.legionary": "Legionary",
 	"entity.clayfolk.captive": "Captive",
 	"message.clayfolk.freed": "Free. The %s towns will hear of this",
-	"message.clayfolk.fort_broken": "The fort is broken. The towns will hear of this"
+	"message.clayfolk.fort_broken": "The fort is broken. The towns will hear of this",
+	"message.clayfolk.tower_out": "The tower is cold. No more of the Legion will march from it",
+	"message.clayfolk.march": "A horn. The Legion is coming for the people of this town",
+	"message.clayfolk.rescued": "Free. They go home, and the town will hear of this"
 }

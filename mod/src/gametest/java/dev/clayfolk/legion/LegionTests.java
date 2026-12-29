@@ -60,6 +60,91 @@ public class LegionTests {
         test.succeed();
     }
 
+    /** Towers follow the seed too. Each stands in the Slipmarsh, low, and there is one within reach of the middle of the map. */
+    @GameTest
+    public void towersFollowTheSeed(GameTestHelper test) {
+        Lands lands = new Lands(test.getLevel().getSeed()), again = new Lands(test.getLevel().getSeed());
+        int found = 0;
+        for (int i = -8; i <= 8; i++) {
+            for (int j = -8; j <= 8; j++) {
+                BlockPos s = Towers.site(lands, i, j);
+                test.assertTrue(java.util.Objects.equals(s, Towers.site(again, i, j)), "the tower of a square moved");
+                if (s == null) continue;
+                found++;
+                test.assertTrue(lands.land(s.getX(), s.getZ()) == Lands.Land.SLIPMARSH && s.getY() >= Lands.SLIP - 1 && s.getY() <= Lands.SLIP + 3, "a tower at " + s + " in the " + lands.land(s.getX(), s.getZ()));
+            }
+        }
+        test.assertTrue(found >= 4 && found <= 120, found + " towers in 289 squares round the middle");
+        int cx = Math.floorDiv(lands.kilnX, Towers.CELL), cz = Math.floorDiv(lands.kilnZ, Towers.CELL);
+        for (int i = cx - 2; i <= cx + 2; i++) for (int j = cz - 2; j <= cz + 2; j++) test.assertTrue(Towers.site(lands, i, j) == null, "a drying tower in the dry lands");
+        test.succeed();
+    }
+
+    /**
+     * A tower is put up round what somebody placed. Its fire burns, the slip round it is dust, and it has its guards.
+     * When the fire is put out the tower is out for good, and whoever did it is told.
+     */
+    @GameTest(maxTicks = 400)
+    public void aTowerDriesTheSlipUntilItsFireIsPutOut(GameTestHelper test) {
+        ServerLevel below = Below.open(test.getLevel().getServer());
+        Lands lands = new Lands(below.getSeed());
+        BlockPos at = Towers.nearest(lands, 0, 0, 8);
+        test.assertTrue(at != null, "no tower within 8 squares of the middle");
+        load(below, at, 48, true);
+        // How much slip there was.
+        int wet = 0;
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) if (!below.getFluidState(at.offset(dx, Lands.SLIP - 1 - at.getY(), dz)).isEmpty()) wet++;
+        Tower t = Towers.found(below, at);
+        BlockPos mine = at.offset(2, 4, 1), other = at.offset(6, 1, 0);
+        for (BlockPos p : List.of(mine, other)) {
+            below.setBlock(p, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            Placed.add(below, p);
+        }
+        Towers.raise(below, t);
+        test.assertTrue(t.built() && !t.out() && t.burns(below), "the tower is not built, or its fire does not burn: " + below.getBlockState(t.fire()));
+        test.assertTrue(below.getBlockState(mine).is(Blocks.GOLD_BLOCK) && below.getBlockState(other).is(Blocks.GOLD_BLOCK), "a tower took the place of somebody's block");
+        test.assertTrue(below.getBlockState(at).is(Blocks.HAY_BLOCK) && below.getBlockState(at.offset(2, 3, 1)).is(Clays.UMBER.bricks) && below.getBlockState(at.offset(-2, 5, 1)).is(Blocks.DYED_TERRACOTTA.red()), "no wall with a red band");
+        test.assertTrue(below.getBlockState(at.offset(2, 1, 0)).isAir() && below.getBlockState(at.offset(0, 2, -2)).isAir() && below.getBlockState(at.offset(2, 3, 0)).is(Clays.UMBER.bricks), "no arch to the fire");
+        for (int dy = 2; dy <= Tower.HIGH + 3; dy++) test.assertTrue(below.getBlockState(at.above(dy)).isAir(), "the chimney is blocked " + dy + " up");
+        test.assertTrue(below.getBlockState(at.offset(3, Tower.HIGH - 1, 1)).is(Clays.UMBER.bricks), "no crown");
+        int left = 0, dust = 0;
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            for (int dy = -Tower.DOWN; dy <= 0; dy++) if (!below.getFluidState(at.offset(dx, dy, dz)).isEmpty()) left++;
+            if (below.getBlockState(at.offset(dx, 0, dz)).is(dev.clayfolk.under.UnderContent.BONEDRY)) dust++;
+        }
+        test.assertTrue(left == 0, left + " blocks of slip are left by the tower");
+        test.assertTrue(wet == 0 || dust >= wet / 2, wet + " columns were wet and " + dust + " are dust");
+
+        Towers.man(below, t);
+        ServerPlayer p = Steps.survivor(test);
+        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        p.teleportTo(below, at.getX() + 0.5, at.getY() + 1, at.getZ() + 4.5, Set.of(), 0, 0, false);
+        int[] stage = {0};
+        test.onEachTick(() -> {
+            List<Legionary> guards = Towers.guards(below, t);
+            if (stage[0] == 0) {
+                if (guards.size() < Towers.GUARDS) return;
+                test.assertTrue(guards.size() == Towers.GUARDS && guards.stream().noneMatch(l -> l.standing() || l.captain()), "the tower has " + guards.size() + " guards");
+                stage[0] = 1;
+                test.runAfterDelay(45, () -> {
+                    // Seen for two seconds, it still burns and nobody was added.
+                    test.assertTrue(!t.out() && Towers.guards(below, t).size() == Towers.GUARDS, "a tower that burns is out, or has " + Towers.guards(below, t).size() + " guards");
+                    below.setBlock(t.fire(), below.getBlockState(t.fire()).setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), Block.UPDATE_ALL);
+                    stage[0] = 2;
+                });
+                return;
+            }
+            if (stage[0] == 2) {
+                if (!t.out()) return;
+                test.assertTrue(!Towers.march(below, t, below.getGameTime()), "a march set out with no town near");
+                for (Legionary l : guards) l.discard();
+                load(below, at, 48, false);
+                Steps.leave(p);
+                test.succeed();
+            }
+        });
+    }
+
     /**
      * A fort is put up where the map says, round what somebody placed. It has its captain, its guards, its ranks who
      * stand until someone comes close, and its captives. Whoever turns to a captive frees them, opening the gate frees

@@ -38,6 +38,10 @@ public final class Captive extends PathfinderMob {
     /** Ticks someone free is still to be seen, and how far they get before they are out of sight. */
     static final int LINGERS = 600, GONE_AT = 36;
     private long fort;
+    /** For one taken on a march: who leads them off, and the town they are of. */
+    private java.util.UUID leader;
+    private int city = -1;
+    private int alone;
     /** Where they run to, once free. */
     private BlockPos away;
     private int freeFor;
@@ -92,11 +96,22 @@ public final class Captive extends PathfinderMob {
         return fort;
     }
 
+    /** Taken from a town: they walk behind the one who took them. */
+    void lead(java.util.UUID leader, int city) {
+        this.leader = leader;
+        this.city = city;
+    }
+
+    public boolean led() {
+        return leader != null;
+    }
+
     /** Lets them go. They run this way and are gone when nobody is looking, or after half a minute. */
     public void release(BlockPos away) {
         if (free()) return;
         entityData.set(FREE, true);
         this.away = away;
+        leader = null;
         if (level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.HEART, getX(), getY() + 2.1, getZ(), 4, 0.3, 0.2, 0.3, 0);
             level.playSound(null, blockPosition(), SoundEvents.DECORATED_POT_INSERT, getSoundSource(), 1, 1.3f);
@@ -105,7 +120,8 @@ public final class Captive extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (free() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        // Someone who is led off is not let go for the asking. Strike down whoever leads them.
+        if (free() || led() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (player instanceof ServerPlayer p) Forts.free(this, p);
         return InteractionResult.SUCCESS;
     }
@@ -113,6 +129,17 @@ public final class Captive extends PathfinderMob {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        if (!free() && leader != null && tickCount % 5 == 0) {
+            if (level.getEntity(leader) instanceof Legionary l && l.isAlive()) {
+                alone = 0;
+                double far = distanceTo(l);
+                if (far > 20) snapTo(l.getX(), l.getY(), l.getZ(), getYRot(), 0);
+                else if (far > 2.5) getNavigation().moveTo(l, 1.25);
+            } else if (++alone > 40) {
+                // Whoever led them is nowhere. They are gone with them.
+                discard();
+            }
+        }
         if (!free()) return;
         freeFor++;
         if (away != null && freeFor % 20 == 1) getNavigation().moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 1.2);
@@ -156,6 +183,8 @@ public final class Captive extends PathfinderMob {
         out.putInt("look", look());
         out.putBoolean("free", free());
         out.storeNullable("away", BlockPos.CODEC, away);
+        out.storeNullable("leader", net.minecraft.core.UUIDUtil.CODEC, leader);
+        out.putInt("city", city);
     }
 
     @Override
@@ -166,5 +195,7 @@ public final class Captive extends PathfinderMob {
         entityData.set(LOOK, in.getIntOr("look", 0));
         entityData.set(FREE, in.getBooleanOr("free", false));
         away = in.read("away", BlockPos.CODEC).orElse(null);
+        leader = in.read("leader", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+        city = in.getIntOr("city", -1);
     }
 }

@@ -50,8 +50,15 @@ public final class Legionary extends Monster {
     public static final int WAKES_AT = 5, WAKES = 14;
     /** How far from their fort they go. */
     public static final int POST = 40;
-    /** The fort they are of, as {@link Fort#key}, or 0 for one who is nobody's. */
+    /** The fort or tower they are of, as {@link Fort#key}, or 0 for one who is nobody's. */
     private long fort;
+    /** For one on a march: the town they were sent to, where its fire is, and where they go when they have someone. */
+    private int city = -1;
+    private BlockPos toward, away;
+    /** The game time at which a march gives up and goes back. */
+    private long until;
+    /** Whom they lead away. */
+    private java.util.UUID leads;
 
     public Legionary(EntityType<? extends Legionary> type, Level level) {
         super(type, level);
@@ -65,6 +72,10 @@ public final class Legionary extends Monster {
 
     /** Puts one of a fort's garrison into the world. */
     public static Legionary make(ServerLevel level, Vec3 at, float facing, long fort, BlockPos post, boolean captain, boolean standing) {
+        return make(level, at, facing, fort, post, POST, captain, standing);
+    }
+
+    public static Legionary make(ServerLevel level, Vec3 at, float facing, long fort, BlockPos post, int far, boolean captain, boolean standing) {
         Legionary l = LegionContent.LEGIONARY.create(level, EntitySpawnReason.EVENT);
         if (l == null) return null;
         l.snapTo(at.x, at.y, at.z, facing, 0);
@@ -73,7 +84,7 @@ public final class Legionary extends Monster {
         l.fort = fort;
         l.entityData.set(LOOK, level.getRandom().nextInt(1 << 16));
         l.entityData.set(STANDING, standing);
-        if (post != null) l.setHomeTo(post, POST);
+        if (post != null) l.setHomeTo(post, far);
         if (captain) l.promote();
         l.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(captain ? Items.IRON_AXE : Items.STONE_SWORD));
         l.setDropChance(EquipmentSlot.MAINHAND, 0);
@@ -103,13 +114,14 @@ public final class Legionary extends Monster {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1, true));
+        goalSelector.addGoal(3, new March());
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(9, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this, Legionary.class).setAlertOthers());
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
-        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Dweller.class, true));
+        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Dweller.class, false, (LivingEntity e, ServerLevel l) -> taking()));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, SoldierMob.class, true, (LivingEntity e, ServerLevel l) -> e instanceof SoldierMob m && m.role == SoldierMob.Role.COMPANION));
     }
 
@@ -128,6 +140,95 @@ public final class Legionary extends Monster {
 
     public long fort() {
         return fort;
+    }
+
+    /** Sends this one on a march: to a town's fire, to take one of its people, and back to where they came from. */
+    public void march(int city, BlockPos toward, BlockPos away, long until) {
+        this.city = city;
+        this.toward = toward;
+        this.away = away;
+        this.until = until;
+    }
+
+    /** The town they march on, or -1. */
+    public int city() {
+        return city;
+    }
+
+    public boolean leading() {
+        return leads != null;
+    }
+
+    /** Whether they are after someone to take. */
+    private boolean taking() {
+        return city >= 0 && leads == null && level().getGameTime() < until;
+    }
+
+    /** One on a march does not strike the people of a town. They take one, and lead them off. */
+    @Override
+    public boolean doHurtTarget(ServerLevel level, net.minecraft.world.entity.Entity target) {
+        if (!(target instanceof Dweller d)) return super.doHurtTarget(level, target);
+        if (taking()) {
+            Captive c = Captive.make(level, d.position(), fort, d.getFaction());
+            if (c != null) {
+                c.lead(getUUID(), city);
+                leads = c.getUUID();
+                d.discard();
+                dev.clayfolk.Clayfolk.towns().taken(city);
+                level.playSound(null, blockPosition(), SoundEvents.DECORATED_POT_INSERT_FAIL, getSoundSource(), 1, 0.5f);
+            }
+        }
+        setTarget(null);
+        return true;
+    }
+
+    /** Off the map with whoever they lead. Nobody sees it. */
+    private void gone(ServerLevel level) {
+        if (leads != null && level.getEntity(leads) instanceof Captive c) c.discard();
+        discard();
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (leads != null && level() instanceof ServerLevel level && level.getEntity(leads) instanceof Captive c) Towers.rescued(level, c, city, toward, source);
+        leads = null;
+    }
+
+    /** Walks to the town, and away again with someone or when it has taken too long. */
+    private final class March extends net.minecraft.world.entity.ai.goal.Goal {
+        March() {
+            setFlags(java.util.EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return city >= 0 && toward != null && (getTarget() == null || !getTarget().isAlive());
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            if (!(level() instanceof ServerLevel level) || (tickCount + getId()) % 10 != 0) return;
+            boolean back = leads != null || level.getGameTime() >= until;
+            BlockPos to = back ? away : toward;
+            double far = Math.sqrt(to.distToCenterSqr(getX(), to.getY() + 0.5, getZ()));
+            if (back) {
+                // Out of the town, or long overdue with nobody looking.
+                boolean unseen = level.getNearestPlayer(Legionary.this, 24) == null;
+                if (far < 4 || unseen && level.getGameTime() >= until + Towers.MARCH_LASTS) {
+                    gone(level);
+                    return;
+                }
+            } else if (far < 6) {
+                return;
+            }
+            if (getNavigation().isDone() || tickCount % 40 == 0) getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, back ? 0.9 : 1);
+        }
     }
 
     /** Wakes this one and all who stand near. */
@@ -210,6 +311,13 @@ public final class Legionary extends Monster {
         out.putInt("look", look());
         out.putBoolean("captain", captain());
         out.putBoolean("standing", standing());
+        if (city >= 0) {
+            out.putInt("city", city);
+            out.putLong("until", until);
+            out.storeNullable("toward", BlockPos.CODEC, toward);
+            out.storeNullable("away", BlockPos.CODEC, away);
+            out.storeNullable("leads", net.minecraft.core.UUIDUtil.CODEC, leads);
+        }
     }
 
     @Override
@@ -219,5 +327,10 @@ public final class Legionary extends Monster {
         entityData.set(LOOK, in.getIntOr("look", 0));
         entityData.set(CAPTAIN, in.getBooleanOr("captain", false));
         entityData.set(STANDING, in.getBooleanOr("standing", false));
+        city = in.getIntOr("city", -1);
+        until = in.getLongOr("until", 0);
+        toward = in.read("toward", BlockPos.CODEC).orElse(null);
+        away = in.read("away", BlockPos.CODEC).orElse(null);
+        leads = in.read("leads", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
     }
 }

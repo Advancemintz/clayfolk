@@ -47,7 +47,7 @@ public final class Forts {
 
     private Forts() {}
 
-    private static LegionSave save(ServerLevel level) {
+    static LegionSave save(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(LegionSave.TYPE);
     }
 
@@ -107,6 +107,7 @@ public final class Forts {
         if (level.dimension() != UnderContent.UNDERCLAY || level.players().isEmpty()) return;
         LegionSave save = save(level);
         long now = level.getGameTime();
+        Towers.tick(level, save, now);
         if (now % 40 == 7 && level.getChunkSource().getGenerator() instanceof UnderGenerator g && g.lands() != null) {
             for (ServerPlayer p : level.players()) find(level, save, g.lands(), p.blockPosition());
         }
@@ -289,6 +290,8 @@ public final class Forts {
     /** Somebody of the Legion fell. If it was the captain of a fort, the fort is broken, and the towns hear of it. */
     public static boolean fell(LivingEntity fell, ServerPlayer by) {
         if (!(fell instanceof Legionary l) || !(fell.level() instanceof ServerLevel level)) return false;
+        // Whoever strikes down one who marched on a town stood guard for it.
+        if (l.city() >= 0 && by != null) Clayfolk.towns().deed(by, l.city(), "guard", 1);
         Fort f = l.fort() == 0 ? null : save(level).byKey(l.fort());
         if (f == null || !l.captain() || f.broken()) return true;
         f.broken = level.getGameTime();

@@ -134,7 +134,11 @@ public class TownTests {
      * A town of the simulation below is put into the land: a fire, a paved square, shelters, and then what the simulation
      * says it has built, with people in it. What somebody built there is left alone. It is all still there after saving.
      */
-    @GameTest(maxTicks = 4000)
+    private static List<dev.clayfolk.legion.Legionary> marchers(ServerLevel below, Town t) {
+        return below.getEntitiesOfClass(dev.clayfolk.legion.Legionary.class, new AABB(t.hearth).inflate(t.reach() + 80), l -> l.isAlive() && l.city() == t.city);
+    }
+
+    @GameTest(maxTicks = 5500)
     public void aTownGrowsAsTheSimulationSays(GameTestHelper test) {
         ServerLevel below = Below.open(test.getLevel().getServer());
         Towns towns = Clayfolk.towns();
@@ -152,6 +156,8 @@ public class TownTests {
         int city = 9000;
         Cities.Breach[] breach = {null};
         int[] before = {0};
+        dev.clayfolk.legion.Tower[] tower = {null};
+        dev.clayfolk.legion.Captive[] led = {null};
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
             if (stage[0] == -1) {
@@ -321,6 +327,57 @@ public class TownTests {
                 Town again = towns.town(b.id());
                 test.assertTrue(again != null && again.hearth.equals(t.hearth) && again.lots.size() == lots && again.built() == built, "the town was not kept");
                 test.assertTrue(towns.sister(city) == id, "the sister town was forgotten");
+                stage[0] = 60;
+                return;
+            }
+            if (stage[0] == 60) {
+                // Started again, the town knows its people again after a moment.
+                if (people.size() < 4) return;
+                // A drying tower of the Legion 200 blocks off sends a march, because someone is in town to see it.
+                tower[0] = dev.clayfolk.legion.Towers.found(below, t.hearth.offset(-200, 0, 30));
+                p.teleportTo(below, t.hearth.getX() + 2.5, t.hearth.getY() + 1, t.hearth.getZ() + 0.5, Set.of(), 0, 0, false);
+                test.assertTrue(dev.clayfolk.legion.Towers.march(below, tower[0], below.getGameTime()), "no march set out for a town of " + people.size() + " with someone in it, " + (towns.level() == below));
+                List<dev.clayfolk.legion.Legionary> party = marchers(below, t);
+                test.assertTrue(party.size() == dev.clayfolk.legion.Towers.PARTY, party.size() + " set out");
+                for (dev.clayfolk.legion.Legionary l : party) {
+                    test.assertTrue(l.city() == b.id() && !l.blockPosition().closerThan(t.hearth, t.reach()) && l.getX() < t.hearth.getX(), "one of the march starts at " + l.blockPosition() + ", and the fire is at " + t.hearth);
+                }
+                // They are after the people of the town. Whoever only watches is left alone.
+                p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                before[0] = c.relations().get(p.getStringUUID()).trust();
+                stage[0] = 7;
+                return;
+            }
+            if (stage[0] == 7) {
+                dev.clayfolk.legion.Legionary taker = marchers(below, t).stream().filter(dev.clayfolk.legion.Legionary::leading).findFirst().orElse(null);
+                if (taker == null) return;
+                List<dev.clayfolk.legion.Captive> taken = below.getEntitiesOfClass(dev.clayfolk.legion.Captive.class, new AABB(taker.blockPosition()).inflate(24), dev.clayfolk.legion.Captive::led);
+                test.assertTrue(!taken.isEmpty() && taken.getFirst().getFaction() == c.faction(), "one of the Legion leads nobody of this town");
+                led[0] = taken.stream().min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(taker))).orElseThrow();
+                // Asking does not free them. Striking down whoever leads them does.
+                led[0].interact(p, InteractionHand.MAIN_HAND, led[0].position());
+                test.assertTrue(led[0].led() && !led[0].free(), "one who was led off was let go for the asking");
+                long alone = marchers(below, t).stream().filter(dev.clayfolk.legion.Legionary::leading).count();
+                taker.hurtServer(below, below.damageSources().playerAttack(p), 500);
+                test.assertTrue(!taker.isAlive(), "one of the Legion took a blow of 500");
+                long still = below.getEntitiesOfClass(dev.clayfolk.legion.Captive.class, new AABB(t.hearth).inflate(t.reach() + 80), dev.clayfolk.legion.Captive::free).size();
+                test.assertTrue(still >= 1 && alone >= 1, "whoever was led is not free");
+                stage[0] = 8;
+                return;
+            }
+            if (stage[0] == 8) {
+                // The town heard who stood guard and who brought one of its own back.
+                if (c.relations().get(p.getStringUUID()).trust() <= before[0]) return;
+                // Whoever else leads somebody walks out of the town with them, and both are gone.
+                for (dev.clayfolk.legion.Legionary l : marchers(below, t)) if (!l.leading()) l.discard();
+                stage[0] = 9;
+                return;
+            }
+            if (stage[0] == 9) {
+                if (!marchers(below, t).isEmpty()) return;
+                test.assertTrue(below.getEntitiesOfClass(dev.clayfolk.legion.Captive.class, new AABB(t.hearth).inflate(t.reach() + 80), dev.clayfolk.legion.Captive::led).isEmpty(), "someone who was led off is left behind");
+                for (dev.clayfolk.legion.Legionary l : marchers(below, t)) l.discard();
+                for (dev.clayfolk.legion.Captive x : below.getEntitiesOfClass(dev.clayfolk.legion.Captive.class, new AABB(t.hearth).inflate(t.reach() + 80))) x.discard();
                 load(below, at[0], 128, false);
                 Steps.leave(p);
                 test.succeed();

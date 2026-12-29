@@ -272,6 +272,15 @@ public final class Clayfolk implements ModInitializer {
                                 p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
                                 return say(c.getSource(), "A fort of the Legion stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
+                            .then(Commands.literal("tower").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                boolean there = p.level() == TOWNS.level();
+                                net.minecraft.core.BlockPos to = dev.clayfolk.legion.Towers.nearest(g.lands(), there ? p.getBlockX() : 0, there ? p.getBlockZ() : 0, 8);
+                                if (to == null) return fail(c.getSource(), "There is no drying tower within 3,500 blocks of there");
+                                p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY() + 10, to.getZ() + 30.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), "A drying tower of the Legion stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
+                            }))
                             .then(Commands.literal("skip").then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
                                 int days = IntegerArgument.getInteger(c, "days");
                                 return TOWNS.skip(days) ? say(c.getSource(), days + " days pass for the towns below") : fail(c.getSource(), TOWNS.describe(c.getSource().getPlayerOrException()));

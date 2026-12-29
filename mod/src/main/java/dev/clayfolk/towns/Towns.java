@@ -507,6 +507,16 @@ public final class Towns {
         if (!any && nearest != null) deed(player, nearest.id(), "gift", weight);
     }
 
+    /** The Legion walked one of a town's people off. The town has one fewer until they are brought back. */
+    public void taken(int city) {
+        if (core != null) cityAct("borrow", city, "count", 1);
+    }
+
+    /** Someone who was taken is home again. */
+    public void home(int city) {
+        if (core != null) cityAct("join", city, "count", 1);
+    }
+
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         if (core == null) return;
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
