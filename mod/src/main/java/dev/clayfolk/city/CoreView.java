@@ -33,7 +33,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond) {
+                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond, Mould pit) {
+        public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
+                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
+                    Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond) {
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, campaign, demand, tools, stable, labour, bond, null);
+        }
+
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure) {
             this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, null, null, Kit.NONE, Stable.EMPTY, null, null);
@@ -97,6 +103,13 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         /** How far along it is, from 0 to 1. */
         public double done(long now) {
             return Math.clamp((now - since) / (double) Math.max(1, until - since), 0, 1);
+        }
+    }
+
+    /** The colossus that an empire is making: clay in it and in a whole one, days of work done and to do, and whether anyone is at it. */
+    public record Mould(long clay, long cost, int work, int days, boolean busy) {
+        public int percent() {
+            return (int) Math.min(clay * 100 / Math.max(1, cost), work * 100L / Math.max(1, days));
         }
     }
 
@@ -323,7 +336,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                 o.get("hungry").getAsInt(), o.get("known").getAsInt(), o.get("alive").getAsBoolean(), march, o.get("blocked").getAsBoolean(), soldiers, holdings, golems,
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5), l(w, 6)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine")), new Lump(o.getAsJsonObject("lump").get("crystals").getAsInt(), o.getAsJsonObject("lump").get("until").getAsLong()), altar(o.getAsJsonObject("altar"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
                 o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString(),
-                        o.getAsJsonArray("told_by").asList().stream().map(com.google.gson.JsonElement::getAsString).collect(java.util.stream.Collectors.toSet())));
+                        o.getAsJsonArray("told_by").asList().stream().map(com.google.gson.JsonElement::getAsString).collect(java.util.stream.Collectors.toSet())),
+                mould(o.get("pit")));
+    }
+
+    private static Mould mould(JsonElement e) {
+        if (e == null || e.isJsonNull()) return null;
+        JsonObject o = e.getAsJsonObject();
+        return new Mould(o.get("clay").getAsLong(), o.get("cost").getAsLong(), o.get("work").getAsInt(), o.get("days").getAsInt(), o.get("busy").getAsBoolean());
     }
 
     private static Altar altar(JsonObject o) {

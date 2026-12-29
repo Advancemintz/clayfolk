@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{animals::Animal, lone::Mark, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::COLOSSUS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -138,6 +138,10 @@ pub enum Act {
         #[serde(default)]
         kind: Option<Marvel>,
     },
+    /// Somebody broke this much clay out of the colossus that lies in the pit, and it is gone.
+    Spoil { city: u32, pieces: i64 },
+    /// For trying things out: a colossus lies in a pit there, done to this percent.
+    Pit { city: u32, percent: i64 },
     /// For trying things out: a city starts on its avatar, whatever its size.
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
@@ -643,7 +647,7 @@ impl World {
                     self.arrived -= self.cities[c].fell(&self.map.cfg, golem);
                 }
             }
-            Act::Mould { city, kind } if kind < KINDS => {
+            Act::Mould { city, kind } if kind <= COLOSSUS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
                 }
@@ -761,6 +765,18 @@ impl World {
             Act::Chip { city, pieces, kind } => {
                 if let Some(c) = self.living(city) {
                     self.arrived -= self.cities[c].chip_wonder(kind, pieces);
+                }
+            }
+            Act::Spoil { city, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].chip_pit(&self.map.cfg, pieces);
+                }
+            }
+            Act::Pit { city, percent } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_pit(&self.map.cfg, percent);
                 }
             }
             Act::Shape { city } => {

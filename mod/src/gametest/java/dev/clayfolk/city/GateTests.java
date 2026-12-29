@@ -58,6 +58,7 @@ public final class GateTests {
         List<SoldierMob> rivals = new ArrayList<>(), own = new ArrayList<>();
         List<GolemMob> giants = new ArrayList<>(), ours = new ArrayList<>();
         for (GolemMob.Kind k : GolemMob.Kind.values()) {
+            if (k == GolemMob.Kind.COLOSSUS) continue; // it steps over them, see ColossusTests
             for (int i = 0; i < 4; i++) {
                 double a = (i * 2 + 1 + k.ordinal() * 0.4) * Math.PI / 4;
                 giants.add(GolemMob.send(level, Vec3.atBottomCenterOf(at).add(new Vec3(Math.cos(a), 0, Math.sin(a)).scale(s.ring().radius + 9)), k, RIVAL, -2, 40, 40));

@@ -158,6 +158,22 @@ final class Life {
                 .stay(LIFT, spot, face, Act.LIFT, Carry.BRICK).go(w, true, pace, Carry.BRICK).at(into), here);
     }
 
+    /** At the colossus, with clay to put on it. Two at one place stand shoulder to shoulder. */
+    static Pose shaping(Scene c, Soldier s, Scene.Home home, Vec3 base, long now) {
+        Pose here = new Pose(base.x, base.y, base.z, Act.IDLE, Carry.CLAY);
+        List<Streets.Nook> pit = c.works().pit();
+        if (pit.isEmpty()) return here;
+        Streets.Nook k = pit.get(Math.floorMod(s.index() * 7, pit.size()));
+        double yaw = Math.toRadians(k.face()), side = Math.floorMod(s.index() / pit.size(), 3) * 0.35;
+        Vec3 at = k.at().add(Math.cos(yaw) * side, 0, Math.sin(yaw) * side);
+        double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
+        if (home.off(at) > 48 || c.streets().blocked(at.x, at.z)) return here;
+        return or(visit(c, s, c.walk(s, home, base, at, at), passed, all, 200, Carry.CLAY, Carry.NONE, t -> {
+            boolean pat = (t + Math.floorMod(s.hash(41), 200)) % 200 < 150;
+            return new Pose(at.x, at.y, at.z, pat ? Act.LAY : Act.LIFT, pat ? Carry.TROWEL : Carry.CLAY, k.face());
+        }), here);
+    }
+
     /** One of the few who keep a stall or a gate all day, or null. */
     private static Pose keeper(Scene c, Soldier s, Scene.Home home, Vec3 base, double passed, double all, long now) {
         int i = s.index();

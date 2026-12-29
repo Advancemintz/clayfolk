@@ -1,5 +1,5 @@
 //! Balance numbers, loaded from `config/balance.toml`.
-use crate::city::golems::KINDS;
+use crate::city::golems::{COLOSSUS, KINDS};
 use serde::Deserialize;
 
 macro_rules! section {
@@ -14,7 +14,7 @@ section!(Config {
     world: WorldCfg, stages: Stages, clay: Clay, work: Work, scouting: Scouting,
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
-    #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
+    #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] colossus: Colossus, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
     #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] waking: WakingCfg,
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
@@ -210,6 +210,27 @@ impl Default for Golems {
             avatar_rest_days: 30,   // after losing one, before they start another
             avatar_haul_blocks: 4,  // of clay it brings home on a day without war
             avatar_known_trust: 30, // liked or hated this much, a player is worth copying
+        }
+    }
+}
+
+// The greatest of clay giants. Its numbers are like those of the others, but it never
+// goes on raids. This section may be left out of the file too.
+section!(Colossus { cost_blocks: i64, health: i64, strength: i64, days: i64, crew: i64, think_days: i64, spoil_percent: i64, rest_days: u64, give_blocks: i64, hands: usize, shift_ticks: i64 });
+
+impl Default for Colossus {
+    fn default() -> Self {
+        Colossus {
+            cost_blocks: 150, health: 400,
+            strength: 60, // soldiers it is worth in a fight, at full health
+            days: 20,          // of work in the pit
+            crew: 40,          // people at home that it takes to work on it
+            think_days: 60,    // for a capital that could start on one to do so, on average
+            spoil_percent: 25, // of what lies in the pit is lost to winning raiders
+            rest_days: 60,     // after losing one, before they start another
+            give_blocks: 20,   // the most that one city adds in a day
+            hands: 20,         // who shape it at the same time
+            shift_ticks: 2000,
         }
     }
 }
@@ -837,6 +858,17 @@ impl Golems {
 }
 
 impl Config {
+    /// Pieces of clay in one of this kind.
+    pub fn golem_cost(&self, kind: usize) -> i64 {
+        if kind == COLOSSUS { self.colossus.cost_blocks * crate::BLOCK } else { self.golems.cost(kind) }
+    }
+    pub fn golem_health(&self, kind: usize) -> i64 {
+        if kind == COLOSSUS { self.colossus.health } else { self.golems.health[kind] }
+    }
+    pub fn golem_strength(&self, kind: usize) -> i64 {
+        if kind == COLOSSUS { self.colossus.strength } else { self.golems.strength[kind] }
+    }
+
     pub fn parse(text: &str) -> Result<Self, String> {
         let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
         c.check()?;
@@ -868,6 +900,7 @@ impl Config {
             (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
+            (self.colossus.cost_blocks > 0 && self.colossus.health > 0 && self.colossus.strength > 0 && self.colossus.days > 0 && self.colossus.think_days > 0 && (0..=100).contains(&self.colossus.spoil_percent), "a colossus needs a cost, health, strength and time"),
             (self.hearts.find_days > 0 && (0..100).contains(&self.hearts.wet_percent) && self.hearts.strength_percent.iter().all(|n| *n >= 0), "hearts must help, and rain must not kill"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),

@@ -355,6 +355,7 @@ impl City {
             }
             self.spoil_avatar(cfg);
             self.spoil_wonder(cfg);
+            self.spoil_pit(cfg);
             razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
             self.totals.ruins += razed;
         }

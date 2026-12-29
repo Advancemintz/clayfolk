@@ -48,7 +48,9 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         BRUTE(4, 0.4, 0.25, 0.27, 1.1, 24),
         GOLEM(12, 1.2, 0.8, 0.23, 1.6, 36),
         /** The size of a player, and about a match for one in diamond armour. */
-        AVATAR(9, 0.7, 0.6, 0.3, 1.1, 24);
+        AVATAR(9, 0.7, 0.6, 0.3, 1.1, 24),
+        /** Eight blocks tall. How it walks and fights is in {@link Colossus}. */
+        COLOSSUS(18, 0, 1, 0.16, 1.1, 0);
 
         final double damage, knockback, footing, speed, step;
         final int rest;
@@ -71,6 +73,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
                 case BRUTE -> FolkContent.BRUTE;
                 case GOLEM -> FolkContent.GOLEM;
                 case AVATAR -> FolkContent.AVATAR;
+                case COLOSSUS -> FolkContent.COLOSSUS;
             };
         }
 
@@ -112,9 +115,16 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     private int until, nextBlow, hurtAt = -1000;
     /** Ticks until it shouts, or 0, and when it can again. */
     int breath, nextShout;
+    private final Colossus colossus;
 
     public GolemMob(EntityType<? extends GolemMob> type, Level level) {
         super(type, level);
+        colossus = type == FolkContent.COLOSSUS ? new Colossus(this) : null;
+    }
+
+    /** Null for all others. */
+    public Colossus colossus() {
+        return colossus;
     }
 
     /** Puts one in the world. Null if there is no room for it. */
@@ -122,7 +132,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         GolemMob m = kind.type().create(level, EntitySpawnReason.MOB_SUMMONED);
         if (m == null) return null;
         m.snapTo(at.x, Ground.feet(level, at.x, at.z, at.y), at.z, level.getRandom().nextFloat() * 360, 0);
-        if (!level.noCollision(m)) return null;
+        if (kind == Kind.COLOSSUS ? !Colossus.room(level, m.position()) : !level.noCollision(m)) return null;
         m.city = city;
         m.entityData.set(FACTION, faction);
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(most);
@@ -133,7 +143,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     }
 
     public Kind kind() {
-        return getType() == FolkContent.BRUTE ? Kind.BRUTE : getType() == FolkContent.AVATAR ? Kind.AVATAR : Kind.GOLEM;
+        return getType() == FolkContent.BRUTE ? Kind.BRUTE : getType() == FolkContent.AVATAR ? Kind.AVATAR : getType() == FolkContent.COLOSSUS ? Kind.COLOSSUS : Kind.GOLEM;
     }
 
     public int getFaction() {
@@ -209,6 +219,27 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         return super.maxUpStep();
     }
 
+    @Override
+    public void travel(Vec3 input) {
+        if (colossus == null) super.travel(input);
+        else if (level() instanceof ServerLevel level) colossus.walk(level);
+    }
+
+    @Override
+    public boolean isPushable() {
+        return colossus == null && super.isPushable();
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (colossus != null && (id == Colossus.STOMP || id == Colossus.HURL)) {
+            colossus.act = id;
+            colossus.actAt = tickCount;
+        } else {
+            super.handleEntityEvent(id);
+        }
+    }
+
     // ---- Fighting ----
 
     /** Goes for each of these in turn, for this many ticks at most. */
@@ -233,6 +264,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         return tickCount - hurtAt < 100;
     }
 
+    List<? extends LivingEntity> foes() {
+        return foes;
+    }
+
     private LivingEntity foe() {
         if (tickCount > until) return null;
         for (LivingEntity e : foes) {
@@ -250,6 +285,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         if (foe == null) {
             breath = 0;
             if (!foes.isEmpty()) standDown();
+            if (colossus != null) {
+                colossus.think(level, null);
+                return;
+            }
             if (post == null || busy) return;
             if (distanceToSqr(post) <= 9) {
                 if (friend == null) return;
@@ -265,6 +304,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         }
         setAggressive(true);
         if (!digging) Heart.shout(this, level, foe);
+        if (colossus != null) {
+            colossus.think(level, foe);
+            return;
+        }
         if (!digging) getLookControl().setLookAt(foe, 30, 30);
         if (digging) {
             // Whoever sent it moves it.
@@ -325,6 +368,15 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         super.die(source);
     }
 
+    @Override
+    protected void tickDeath() {
+        if (colossus == null || deathTime >= Colossus.GONE - 1) {
+            super.tickDeath();
+            return;
+        }
+        if (++deathTime == Colossus.FALLS && level() instanceof ServerLevel level) colossus.crash(level);
+    }
+
     /** Dies where the simulation says it did. The clay is already accounted for. */
     public void perish() {
         golem = -1;
@@ -335,7 +387,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean byPlayer) {
-        if (remains > 0) spawnAtLocation(level, new ItemStack(Items.CLAY, remains));
+        for (int left = remains; left > 0; left -= 64) spawnAtLocation(level, new ItemStack(Items.CLAY, Math.min(left, 64)));
         if (heart() != null) spawnAtLocation(level, new ItemStack(heart().item));
     }
 
@@ -347,6 +399,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
             case BRUTE -> 0.9f;
             case GOLEM -> 0.5f;
             case AVATAR -> 0.7f;
+            case COLOSSUS -> 0.3f;
         };
     }
 
