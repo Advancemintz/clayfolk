@@ -11,7 +11,8 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --config F    balance file (default config/balance.toml)
   --camps N     as if the world was set to this many percent of new camps
   --wars N      the same for wars: 0 is peaceful, 300 fierce
-  --acts N      as if a player had beaten this many bosses below, from 0 to 4: the Legion comes up from the first on
+  --acts N      as if a player had beaten this many bosses below, from 0 to 5: the Legion comes up from the first on,
+                and with the fifth, the King, it stays below and clay comes back near seeps
   --great       with --seeds, how many cities grow great, and when
   --below       the world below, with the numbers that [below] in the balance file lays over the others
   --stress      time 5,000 and 10,000 active soldiers instead";
@@ -37,7 +38,7 @@ fn args() -> Result<Args, String> {
             "--config" => a.config = v,
             "--camps" => a.camps = n()?.min(1000) as i64,
             "--wars" => a.wars = n()?.min(1000) as i64,
-            "--acts" => a.acts = n()?.min(4) as i64,
+            "--acts" => a.acts = n()?.min(5) as i64,
             _ => return Err(format!("unknown option {k}\n\n{HELP}")),
         }
     }
@@ -113,6 +114,7 @@ fn single(a: &Args, cfg: Config) -> Result<(), String> {
     let k = w.strays.legion.totals;
     println!("Kilns: {} cities have one, with {} umber between all cities", w.cities.iter().filter(|c| c.kiln.is_some()).count(),
         w.cities.iter().map(|c| c.goods.count(clay_core::city::goods::Good::Umber)).sum::<i64>());
+    println!("After the King: {} blocks of clay came back near seeps, {} strays went home", t.refilled / 64, t.home);
     println!("Kiln parties: {} came up with {} soldiers, {} took nobody, {} people were baked, {} of the Legion fell", k.parties, k.soldiers, k.broken, k.baked, k.fell);
     let l = w.ledger();
     let b = |p: i64| p / 64;

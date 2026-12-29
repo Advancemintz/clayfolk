@@ -69,13 +69,18 @@ public final class InterpreterTests {
         CoreView.City poor = city(1, pink, 0, 20, 100, null, null);
         test.assertTrue(said(Interpreters.theirs(war, 0, poor, KIND, false)).equals(List.of("they.clay.foe", "beside.foe.fierce", "they.you.like")), "of a rival " + Interpreters.theirs(war, 0, poor, KIND, false));
         test.assertTrue(said(Interpreters.theirs(war, 0, city(2, brown, 0, 20, 100, null, null), null, true)).equals(List.of("hello.rider", "they.clay.friend", "beside.friend.fierce")), "of a friend");
+        // Someone of first clay is from nowhere and takes no side.
+        test.assertTrue(said(Interpreters.theirs(war, Interpreters.FIRST, poor, KIND, true)).equals(List.of("hello.first", "they.clay.first", "they.you.like")), "of first clay " + Interpreters.theirs(war, Interpreters.FIRST, poor, KIND, true));
+        test.assertTrue(said(Interpreters.theirs(war, Interpreters.FIRST, fine, null, false)).equals(List.of("they.fine.first")), "of first clay, of a city that does not know the player");
         test.succeed();
     }
 
     @GameTest
     public void everythingTheySayHasWords(GameTestHelper test) {
-        Set<String> all = new HashSet<>(List.of("hello", "hello.rider"));
-        for (String m : List.of("army", "hungry", "clay", "broken", "war", "fine")) all.addAll(List.of("we." + m, "they." + m + ".friend", "they." + m + ".foe"));
+        Set<String> all = new HashSet<>(List.of("hello", "hello.rider", "hello.first"));
+        for (String m : List.of("army", "hungry", "clay", "broken", "war", "fine")) all.addAll(List.of("we." + m, "they." + m + ".friend", "they." + m + ".foe", "they." + m + ".first"));
+        // What someone of first clay writes as they rise.
+        for (int n = 1; n <= 8; n++) all.add("story." + n);
         for (String t : List.of("unknown", "feeder", "disaster", "guardian", "thief", "weather")) all.add("you." + t);
         for (String t : List.of("hate", "like", "wonder")) all.add("they.you." + t);
         for (Interpreters.Side s : Interpreters.Side.values()) for (Interpreters.Voice v : Interpreters.Voice.values()) all.addAll(List.of(s.id() + "." + v.id(), "beside." + s.id() + "." + v.id()));

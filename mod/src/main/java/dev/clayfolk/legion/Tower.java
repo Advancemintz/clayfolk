@@ -69,7 +69,7 @@ public final class Tower {
     }
 
     /** Whether the fire burns as it was lit. Only asked of a tower that stands in loaded land. */
-    boolean burns(BlockGetter level) {
+    public boolean burns(BlockGetter level) {
         return Heat.is(level.getBlockState(fire()));
     }
 

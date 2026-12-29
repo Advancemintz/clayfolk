@@ -54,7 +54,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
     /** What they are made of, 16 more if they have been through a kiln, their glaze times 256, and 4096 more while that is only dipped. */
     private static final EntityDataAccessor<Integer> MADE_OF = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
-    private static final int BAKED = 16, GLAZE = 256, DIPPED = 4096;
+    private static final int BAKED = 16, GLAZE = 256, DIPPED = 4096, ARMS = 8192;
     /** Seconds that what a tenmoku glaze strikes burns, how far a cobalt shout carries, how long it stuns and ticks between two, and what a celadon glaze waits between two mendings in water. */
     public static final int TENMOKU_BURNS = 4, SHOUT_REACH = 6, SHOUT_STUNS = 60, SHOUT_EVERY = 300, CELADON_EVERY = 40;
     /** How far someone of kaolin shoots, and what their arrow does. */
@@ -138,6 +138,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.seep = rider.seep();
         m.owner = owner;
         m.makeOf(rider.clay(), rider.baked(), rider.glaze());
+        m.entityData.set(MADE_OF, m.entityData.get(MADE_OF) | rider.arms() * ARMS);
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(rider.most());
         // Baked, they hit a little harder. Someone of ironclay hits twice as hard as anyone.
         m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue((rider.baked() ? 3 : 2) * (rider.clay() == Rider.IRONCLAY ? 2 : 1));
@@ -147,7 +148,39 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.gait();
         // Someone of kaolin fights from far off.
         if (rider.clay() == Rider.KAOLIN) m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        // Someone of first clay fights with whatever they were last asked for.
+        if (rider.clay() == Rider.FIRST) m.arm();
         return m;
+    }
+
+    /** What someone of first clay has taken up: see {@link Rider#SWORD}. Nothing to anyone else. */
+    public int arms() {
+        return entityData.get(MADE_OF) / ARMS & 3;
+    }
+
+    private boolean first(int arms) {
+        return role == Role.COMPANION && clay() == Rider.FIRST && arms() == arms;
+    }
+
+    /** Puts into the hands of someone of first clay what they have taken up. A sword hits hardest, and a pike reaches furthest. */
+    private void arm() {
+        int arms = arms();
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(arms == Rider.BOW ? Items.BOW : arms == Rider.PIKE ? Items.IRON_SPEAR : arms == Rider.SHIELD ? Items.STONE_SWORD : Items.IRON_SWORD));
+        setItemSlot(EquipmentSlot.OFFHAND, arms == Rider.SHIELD ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY);
+        setDropChance(EquipmentSlot.MAINHAND, 0);
+        setDropChance(EquipmentSlot.OFFHAND, 0);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(arms == Rider.SWORD ? 5 : arms == Rider.PIKE ? 4 : 3);
+    }
+
+    /** Asked by whoever they walk with, someone of first clay takes up the next thing: sword, bow, shield, pike, and round again. */
+    public boolean rearm(ServerPlayer asked) {
+        if (role != Role.COMPANION || clay() != Rider.FIRST) return false;
+        int next = (arms() + 1) % (Rider.PIKE + 1);
+        entityData.set(MADE_OF, entityData.get(MADE_OF) & ~(3 * ARMS) | next * ARMS);
+        arm();
+        playSound(SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.6f, 1.4f);
+        if (asked != null) asked.sendOverlayMessage(Component.translatable("message.clayfolk.arms." + next, name == null ? getDisplayName() : Component.literal(name)));
+        return true;
     }
 
     /** Ironclay is heavy and kaolin is light. */
@@ -218,7 +251,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.most(clay(), baked())), champion, seep, clay(), baked(), glaze());
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.most(clay(), baked())), champion, seep, clay(), baked(), glaze(), arms());
     }
 
     @Override
@@ -549,16 +582,16 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         // A pike reaches further. Whoever rides leans down past the animal, and so do those who fight a rider.
         double between = foe.getBbWidth() / 2 + (getVehicle() == null ? 0 : getVehicle().getBbWidth() / 2) + (foe.getVehicle() == null ? 0 : foe.getVehicle().getBbWidth() / 2);
-        if (d < (role == Role.PIKE ? 1.1 : 0.7) + between && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
+        if (d < (role == Role.PIKE || first(Rider.PIKE) ? 1.1 : 0.7) + between && Math.abs(foe.getY() - getY()) < 1.5 && tickCount >= nextBlow) {
             nextBlow = tickCount + 20;
             swingForAttack(InteractionHand.MAIN_HAND);
             doHurtTarget(level, foe);
         }
     }
 
-    /** A companion of kaolin, who fights with a bow whatever else they are. */
+    /** A companion of kaolin, who fights with a bow whatever else they are, or one of first clay who has taken one up. */
     private boolean bowman() {
-        return role == Role.COMPANION && clay() == Rider.KAOLIN;
+        return role == Role.COMPANION && clay() == Rider.KAOLIN || first(Rider.BOW);
     }
 
     private void shoot(ServerLevel level) {
@@ -709,6 +742,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         boolean mine = role == Role.COMPANION && player.getUUID().equals(owner);
+        // Crouch and ask: someone of first clay takes up something else.
+        if (mine && clay() == Rider.FIRST && player.isShiftKeyDown()) {
+            if (player instanceof ServerPlayer p) rearm(p);
+            return InteractionResult.SUCCESS;
+        }
         if (held.isEmpty() && !Shrinking.small(player) && (mine || role == Role.STRAY)) {
             if (level() instanceof ServerLevel) {
                 if (role == Role.STRAY) setHealth(Rider.MAX_HEALTH);
@@ -738,7 +776,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (source.getEntity() instanceof SoldierMob other && other.role != Role.STRAY && other.city == city && city >= 0) return false;
         if (source.getEntity() instanceof GolemMob g && g.city == city && city >= 0) return false;
         if (role == Role.COMPANION && source.getEntity() instanceof Player p && p.getUUID().equals(owner)) return false;
-        if (role == Role.SHIELD && source.getEntity() != null && (source.getDirectEntity() instanceof TinyArrow || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) && random.nextInt(4) > 0) {
+        if ((role == Role.SHIELD || first(Rider.SHIELD)) && source.getEntity() != null && (source.getDirectEntity() instanceof TinyArrow || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) && random.nextInt(4) > 0) {
             level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
             return false;
         }

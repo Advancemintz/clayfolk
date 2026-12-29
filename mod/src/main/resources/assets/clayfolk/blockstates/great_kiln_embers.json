@@ -1,0 +1,10 @@
+{
+	"variants": {
+		"lit=true": {
+			"model": "clayfolk:block/great_kiln_embers"
+		},
+		"lit=false": {
+			"model": "clayfolk:block/great_kiln_embers_out"
+		}
+	}
+}

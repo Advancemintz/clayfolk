@@ -672,7 +672,18 @@ impl Default for MineCfg {
 section!(Doors {
     spacing: i64, first_within: i64, stray_range: i64, stray_percent: i64,
     breach_stage: usize, breach_trips: i64, umber_find: i64, umber_keep: i64,
+    #[serde(default = "refill")] refill: i64, #[serde(default = "refill_range")] refill_range: i64, #[serde(default = "home_percent")] home_percent: i64,
 });
+
+fn refill() -> i64 {
+    32
+}
+fn refill_range() -> i64 {
+    300
+}
+fn home_percent() -> i64 {
+    50
+}
 
 impl Default for Doors {
     fn default() -> Self {
@@ -685,6 +696,9 @@ impl Default for Doors {
             breach_trips: 900,  // below iron, until it breaks through
             umber_find: 1,      // brought up each time after that
             umber_keep: 32,     // before they stop
+            refill: refill(),             // pieces a day that come back into each deposit near an open seep, once the King is broken. 0 for none
+            refill_range: refill_range(), // how near
+            home_percent: home_percent(), // of strays who find nothing, then, that go home again
         }
     }
 }

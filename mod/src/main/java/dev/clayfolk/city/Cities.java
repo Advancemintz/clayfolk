@@ -381,6 +381,13 @@ public final class Cities {
         return core == null ? List.of() : save.seeps.stream().map(Seeps.Laid::crack).toList();
     }
 
+    /** What every city that is near enough to a player to be known here thinks of each player it knows. Dead cities think nothing. */
+    public Map<Integer, Map<String, CoreView.Relation>> relations() {
+        Map<Integer, Map<String, CoreView.Relation>> out = new HashMap<>();
+        if (view != null) view.cities().forEach((id, c) -> out.put(id, c.alive() ? c.relations() : Map.of()));
+        return out;
+    }
+
     /** How far each player it knows is trusted by a city, or null while nobody is near enough for that to be known here. */
     public Map<String, Integer> trusts(int city) {
         CoreView.City c = view == null ? null : view.cities().get(city);
@@ -504,6 +511,7 @@ public final class Cities {
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 40 == 31) seeps.think(level, save.seeps, view.seeps());
+            if (now % Seeps.WELLS_UP == 173 && WorldRules.acts.applyAsInt(level.getServer()) >= 5) seeps.wellUp(level, save.seeps);
             if (now % 20 == 9) parties.think(level, view.parties());
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();

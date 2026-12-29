@@ -62,6 +62,10 @@ public final class Legionary extends Monster {
     private java.util.UUID leads;
     /** Where one of a kiln party walks. */
     private BlockPos goes;
+    /** One who stands in the wall of the King's hall sleeps deeper: nobody coming near wakes them, only his call. */
+    private boolean deep;
+    /** Where the King's fire is out. There the Legion stands where it is, for good. Whoever keeps how the world ended says so. */
+    public static java.util.function.Predicate<ServerLevel> out = level -> false;
 
     public Legionary(EntityType<? extends Legionary> type, Level level) {
         super(type, level);
@@ -301,9 +305,28 @@ public final class Legionary extends Monster {
         }
     }
 
+    /** Lets this one stand until {@link #rouse} is called, whoever comes near. */
+    public void sleepDeep() {
+        deep = true;
+        entityData.set(STANDING, true);
+    }
+
+    public boolean deep() {
+        return deep;
+    }
+
+    /** The King calls: this one steps out of the wall, and no other with it. */
+    public void rouse() {
+        if (level() instanceof ServerLevel level && out.test(level)) return;
+        deep = false;
+        if (!standing()) return;
+        entityData.set(STANDING, false);
+        level().playSound(null, blockPosition(), SoundEvents.DECORATED_POT_INSERT_FAIL, getSoundSource(), 1, 0.6f);
+    }
+
     /** Wakes this one and all who stand near. */
     public void wake() {
-        if (!standing()) return;
+        if (!standing() || deep || level() instanceof ServerLevel here && out.test(here)) return;
         entityData.set(STANDING, false);
         if (level() instanceof ServerLevel level) {
             level.playSound(null, blockPosition(), SoundEvents.DECORATED_POT_INSERT_FAIL, getSoundSource(), 1, 0.6f);
@@ -319,7 +342,13 @@ public final class Legionary extends Monster {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (standing() && level() instanceof ServerLevel level && (tickCount + getId()) % 10 == 0) {
+        if (!standing() && level() instanceof ServerLevel level && (tickCount + getId()) % 20 == 0 && out.test(level)) {
+            // The fire is out of them. They stand as they are.
+            entityData.set(STANDING, true);
+            setTarget(null);
+            getNavigation().stop();
+        }
+        if (standing() && !deep && level() instanceof ServerLevel level && (tickCount + getId()) % 10 == 0) {
             Player near = level.getNearestPlayer(getX(), getY(), getZ(), WAKES_AT, e -> e instanceof Player p && !p.isCreative() && !p.isSpectator());
             if (near != null) wake();
         }
@@ -336,7 +365,9 @@ public final class Legionary extends Monster {
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         float harm = dev.clayfolk.under.Crazing.harm(this, source, damage);
         boolean hurt = harm > 0 && super.hurtServer(level, source, harm);
-        if (hurt) wake();
+        // A blow wakes even one who sleeps deep.
+        if (hurt && deep) rouse();
+        else if (hurt) wake();
         return hurt;
     }
 
@@ -389,6 +420,7 @@ public final class Legionary extends Monster {
         out.putInt("look", look());
         out.putBoolean("captain", captain());
         out.putBoolean("standing", standing());
+        if (deep) out.putBoolean("deep", true);
         if (city >= 0) {
             out.putInt("city", city);
             out.putLong("until", until);
@@ -405,6 +437,7 @@ public final class Legionary extends Monster {
         entityData.set(LOOK, in.getIntOr("look", 0));
         entityData.set(CAPTAIN, in.getBooleanOr("captain", false));
         entityData.set(STANDING, in.getBooleanOr("standing", false));
+        deep = in.getBooleanOr("deep", false);
         city = in.getIntOr("city", -1);
         until = in.getLongOr("until", 0);
         toward = in.read("toward", BlockPos.CODEC).orElse(null);

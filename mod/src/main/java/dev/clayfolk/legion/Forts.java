@@ -180,12 +180,18 @@ public final class Forts {
         if (now % 40 == 7 && level.getChunkSource().getGenerator() instanceof UnderGenerator g && g.lands() != null) {
             for (ServerPlayer p : level.players()) find(level, save, g.lands(), p.blockPosition());
         }
+        // With the King broken no fort is manned again, and whoever is still in a pen is let out of it.
+        boolean out = Legionary.out.test(level);
         for (Fort f : save.forts) {
             if (!f.built()) {
                 if (near(level, f, NEAR) && build(level, f, PACE)) save.setDirty();
                 continue;
             }
             if (now % 20 != 3) continue;
+            if (out) {
+                if (near(level, f, WAKE)) for (Captive c : held(level, f)) free(level, f, c, null);
+                continue;
+            }
             if (f.broken() && now - f.broken >= REFILL && !near(level, f, NEAR)) {
                 f.broken = -1;
                 f.garrisoned = false;

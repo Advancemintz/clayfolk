@@ -95,13 +95,16 @@ public final class Towers {
         if (now % 40 == 11 && level.getChunkSource().getGenerator() instanceof UnderGenerator g && g.lands() != null) {
             for (ServerPlayer p : level.players()) find(level, save, g.lands(), p.blockPosition(), now);
         }
+        // With the King broken the fire of every tower goes out, and nobody marches from one again.
+        boolean ended = Legionary.out.test(level);
         for (Tower t : save.towers) {
             if (!t.built()) {
                 if (near(level, t.at, NEAR) && build(level, t, PACE)) save.setDirty();
             } else if (now % 20 == 5 && near(level, t.at, WAKE) && Ground.loaded(level, t.at.getX(), t.at.getZ())) {
+                if (ended && !t.out()) quench(level, save, t, now);
                 watch(level, save, t, now);
             }
-            if (now % 100 == 37 && !t.out() && now >= (t.marched < 0 ? t.found + MARCH_FIRST : t.marched + MARCH_EVERY) && march(level, t, now)) save.setDirty();
+            if (now % 100 == 37 && !ended && !t.out() && now >= (t.marched < 0 ? t.found + MARCH_FIRST : t.marched + MARCH_EVERY) && march(level, t, now)) save.setDirty();
         }
     }
 
@@ -214,6 +217,16 @@ public final class Towers {
     }
 
     /** Looks at a tower somebody is near: whether its fire still burns, and whether it has its guards. */
+    /** The fire of a tower goes out by itself. Nobody did it, so nobody is thanked for it. */
+    private static void quench(ServerLevel level, LegionSave save, Tower t, long now) {
+        if (t.burns(level)) {
+            level.setBlock(t.fire(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            level.playSound(null, t.at, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 2, 0.6f);
+        }
+        t.out = now;
+        save.setDirty();
+    }
+
     private static void watch(ServerLevel level, LegionSave save, Tower t, long now) {
         lair(level, save, t, now);
         if (t.out()) return;

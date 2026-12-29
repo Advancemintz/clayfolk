@@ -48,14 +48,14 @@ impl World {
     /// How long the Legion waits between parties, or nothing if it does not come up at all.
     fn legion_wait(&self) -> Option<u64> {
         let (l, s) = (&self.map.cfg.legion, &self.map.cfg.settings);
-        (s.acts > 0 && s.kiln_parties > 0 && !s.peaceful() && l.every_days > 0).then(|| l.every_days * self.map.cfg.world.day_ticks * 100 / s.kiln_parties as u64)
+        (s.acts > 0 && !s.ended() && s.kiln_parties > 0 && !s.peaceful() && l.every_days > 0).then(|| l.every_days * self.map.cfg.world.day_ticks * 100 / s.kiln_parties as u64)
     }
 
     /// Moves every party once, and lets a new one come up when it is time. Called as often as strays move.
     pub(crate) fn step_legion(&mut self) {
         let s = &self.map.cfg.settings;
-        if s.kiln_parties <= 0 || s.peaceful() {
-            // The Legion is told to stay below. Whoever was on the way goes back down.
+        if s.kiln_parties <= 0 || s.peaceful() || s.ended() {
+            // The Legion is told to stay below, or its fire is out. Whoever was on the way is gone from up here.
             let body = self.map.cfg.clay.soldier_pieces;
             for p in std::mem::take(&mut self.strays.legion.parties) {
                 self.strays.used += p.soldiers * body;

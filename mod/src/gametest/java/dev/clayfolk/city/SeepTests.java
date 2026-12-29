@@ -156,4 +156,45 @@ public final class SeepTests {
         letGo(level, THERE);
         test.succeed();
     }
+
+    /**
+     * With the King below broken, clay wells up by a seep: earth level with it turns to clay, and a hollow that was
+     * dug fills up to the level of the seep and no higher. Stone stays stone, what somebody placed stays theirs,
+     * and nothing further than three blocks from the seep changes.
+     */
+    @GameTest
+    public void clayWellsUpByASeepAfterTheKing(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos seep = new BlockPos(30_800, 200, -30_000);
+        for (int cx = seep.getX() - 16 >> 4; cx <= seep.getX() + 16 >> 4; cx++) for (int cz = seep.getZ() - 16 >> 4; cz <= seep.getZ() + 16 >> 4; cz++) level.getChunk(cx, cz);
+        for (BlockPos p : BlockPos.betweenClosed(seep.offset(-6, -4, -6), seep.offset(6, 0, 6))) level.setBlock(p, (p.getY() == seep.getY() ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(seep, UnderContent.SEEP.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos stone = seep.offset(1, 0, 0), mine = seep.offset(0, 0, 2), hollow = seep.offset(-2, 0, 0);
+        level.setBlock(stone, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Placed.add(level, mine);
+        // A hollow two deep, down to the stone.
+        level.setBlock(hollow, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(hollow.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        test.assertTrue(Seeps.WELLS == 3 && Seeps.WELLS_UP >= 600, "clay wells up too fast or too far");
+        BlockPos first = Seeps.wellUp(level, seep, net.minecraft.util.RandomSource.create(5));
+        test.assertTrue(first != null && level.getBlockState(first).is(Blocks.CLAY), "no clay wells up by a seep");
+        net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(6);
+        for (int k = 0; k < 600; k++) Seeps.wellUp(level, seep, random);
+        int clay = 0;
+        for (BlockPos p : BlockPos.betweenClosed(seep.offset(-6, -4, -6), seep.offset(6, 3, 6))) {
+            BlockState now = level.getBlockState(p);
+            int dx = p.getX() - seep.getX(), dz = p.getZ() - seep.getZ();
+            if (now.is(Blocks.CLAY)) {
+                clay++;
+                test.assertTrue(dx * dx + dz * dz <= 10 && p.getY() <= seep.getY() && !p.equals(mine) && !p.equals(stone), "clay welled up where it should not, at " + dx + ", " + (p.getY() - seep.getY()) + ", " + dz);
+            } else if (p.getY() > seep.getY()) {
+                test.assertTrue(now.isAir(), "something stands on the ground at " + dx + ", " + dz);
+            }
+        }
+        // Every place within reach but the seep, the stone and what was somebody's, and the hollow two deep.
+        test.assertTrue(clay == 36 - 2 + 1 && level.getBlockState(hollow).is(Blocks.CLAY) && level.getBlockState(hollow.below()).is(Blocks.CLAY), clay + " blocks of clay, and the hollow is " + level.getBlockState(hollow));
+        test.assertTrue(level.getBlockState(seep).is(UnderContent.SEEP) && level.getBlockState(stone).is(Blocks.STONE) && level.getBlockState(mine).is(Blocks.DIRT) && Seeps.wellUp(level, seep, random) == null, "the seep, the stone or somebody's block changed, or clay still wells up when all is clay");
+        for (BlockPos p : BlockPos.betweenClosed(seep.offset(-6, -4, -6), seep.offset(6, 0, 6))) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        test.succeed();
+    }
 }
