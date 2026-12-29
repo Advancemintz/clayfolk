@@ -522,5 +522,18 @@
 	"message.clayfolk.small.fierce": "%s sees how small you are, and picks up its weapons",
 	"message.clayfolk.small.present": "%s has something for you to drink",
 	"message.clayfolk.small.heavy": "They are as big as you are now",
-	"message.clayfolk.small.tight": "There is no room to grow here"
+	"message.clayfolk.small.tight": "There is no room to grow here",
+	"subtitles.clayfolk.voice.talk": "Clay people talk",
+	"subtitles.clayfolk.voice.greet": "Clay person greets",
+	"subtitles.clayfolk.voice.afraid": "Clay person squeaks",
+	"subtitles.clayfolk.voice.dance": "Clay people sing",
+	"subtitles.clayfolk.voice.mourn": "Clay person sighs",
+	"subtitles.clayfolk.work.hammer": "Tiny hammers tap",
+	"subtitles.clayfolk.work.dig": "Tiny shovels dig",
+	"subtitles.clayfolk.work.sweep": "Tiny broom sweeps",
+	"subtitles.clayfolk.market.murmur": "Tiny market bustles",
+	"subtitles.clayfolk.giant.step": "Clay giant walks",
+	"subtitles.clayfolk.wonder.toll": "Great bell tolls",
+	"options.clayfolk.voices": "Clay People",
+	"options.clayfolk.voices.about": "How loud the voices and the work of the clay people are"
 }
