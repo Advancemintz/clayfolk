@@ -117,6 +117,7 @@ public final class Cities {
     private final Wonders wonders = new Wonders(this);
     private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
+    private Interpreters interpreters = new Interpreters(this, new ArrayList<>());
     private final Altars altars = new Altars(this);
     /** The highest stage already written down, for each city. */
     private final Map<Integer, Integer> highest = new HashMap<>();
@@ -139,6 +140,7 @@ public final class Cities {
             save = SaveGuard.read(level);
             labour = new AvatarWork(this, this::cityAct, save.digs);
             hunts = new Hunts(this, save.grudges);
+            interpreters = new Interpreters(this, save.interpreters);
             boolean fresh = save.core.length == 0;
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
@@ -386,6 +388,7 @@ public final class Cities {
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
             if (now % 20 == 11) visitors.think(level);
+            if (now % 20 == 11) interpreters.think();
             if (now % 20 == 11) loans.think();
             if (now % 20 == 15) sights.think(level);
             if (now % 10 == 3) brigade.think();
@@ -1961,6 +1964,21 @@ public final class Cities {
         if (at == null) return false;
         entrust(siteAt(at).city, p, true);
         return true;
+    }
+
+    /** One of them walks over to a player with this. */
+    void hand(ServerPlayer p, Site s, ItemStack what) {
+        post.bring(p, s, what);
+    }
+
+    Interpreters interpreters() {
+        return interpreters;
+    }
+
+    /** For trying things out: the nearest camp writes the player a note, whatever it thinks of them. */
+    public boolean note(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 200);
+        return at != null && interpreters.write(p, siteAt(at));
     }
 
     List<Loans.Loan> loans() {

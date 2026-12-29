@@ -269,3 +269,11 @@ w('sounds.json',{k:{'subtitle':'subtitles.clayfolk.'+k,'sounds':[{'name':'minecr
 for k,(t,s) in SOUNDS.items(): L['subtitles.clayfolk.'+k]=t
 L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about':'How loud the voices and the work of the clay people are'})
 w('lang/en_us.json',L)
+# a scrap torn off something, with a few crooked words on it
+NOTE=["................","...oooooo.......","..oppppppoooo...","..opiippippppo..","..oppppppppppo..","..opiiipiippo...","..oppppppppppo..","..opipiiippppo..","..oppppppppppo..","..opiipiipippo..","..opppppppppo...","..oopppppppo....","....opopppo.....",".....o.ooo......","................","................"]
+n=Image.new('RGBA',(16,16),(0,0,0,0))
+for y,r in enumerate(NOTE):
+    for x,c in enumerate(r):
+        if c!='.': n.putpixel((x,y),{'o':(140,112,74),'p':(240,228,200),'i':(74,58,50)}[c]+(255,))
+n.save(R+'textures/item/note.png')
+w('models/item/note.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/note'}}); w('items/note.json',{'model':mod('note')})

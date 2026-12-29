@@ -19,7 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class KeepSaveClientTest implements FabricClientGameTest {
     /** Ones that a version doesn't know do nothing. Add whatever is new and saved. */
     private static final String[] BUILD = {"giant golem", "giant brute", "wonder start", "wonder", "streets gravel", "streets stone", "tree hollow", "tree ladder", "tree stairs", "tree string", "tree lookout", "tree bridge",
-            "wall fence", "grow 3", "wall great", "truce", "ally", "empire", "outpost", "outpost stone", "caravan", "envoys", "supply", "letter", "tools", "gear", "mine", "animal cat", "animal tame cat", "animal rabbit",
+            "wall fence", "grow 3", "wall great", "truce", "ally", "empire", "outpost", "outpost stone", "caravan", "envoys", "supply", "letter", "note", "tools", "gear", "mine", "animal cat", "animal tame cat", "animal rabbit",
             "wall long", "giant shape", "giant avatar", "runner"};
     /** Things that should be going on when the world is closed. */
     private static final String[] BUSY = {"war", "wall long", "letter", "giant shape", "tree bridge", "caravan"};
