@@ -38,7 +38,7 @@ final class Sights {
             for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(RIDER), Entity::isAlive)) {
                 if (!sees(p, m.getEyePosition(), m.getVehicle() == null ? PERSON : RIDER, true)) continue;
                 Found.mark(p, "person");
-                if (m.role != SoldierMob.Role.STRAY && m.role != SoldierMob.Role.COMPANION) Found.mark(p, "role." + m.role.name().toLowerCase(Locale.ROOT));
+                if (m.role != SoldierMob.Role.STRAY && m.role != SoldierMob.Role.COMPANION && m.role != SoldierMob.Role.FOLK) Found.mark(p, "role." + m.role.name().toLowerCase(Locale.ROOT));
                 if (m.getVehicle() != null && !(m.getVehicle() instanceof GolemMob)) Found.mark(p, "rider");
             }
             for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(PERSON), Critter::kept)) {

@@ -62,6 +62,7 @@ public final class ClientFolk {
     private ClientFolk() {}
 
     private static List<Soldier> people(City c, long now) {
+        if (dev.clayfolk.city.Bodies.crowd > 0) return dev.clayfolk.city.Bodies.people(c.soldiers, now);
         if (crowd <= c.soldiers.size()) return c.soldiers;
         List<Soldier> all = new java.util.ArrayList<>(c.soldiers);
         for (int i = all.size(); i < crowd; i++) {
@@ -165,6 +166,7 @@ public final class ClientFolk {
     private static void remove(Key key) {
         SoldierMob m = PICTURES.remove(key);
         if (m == null) return;
+        if (!m.puppet) return; // the server says when that one is gone
         BY_ID.remove(m.getId());
         if (shownIn != null) shownIn.removeEntity(m.getId(), Entity.RemovalReason.DISCARDED);
     }
@@ -187,6 +189,8 @@ public final class ClientFolk {
         for (Trip t : envoys) for (long who : t.party()) if (PICTURES.get(new Key(t.city(), who)) instanceof SoldierMob m) passing.add(m);
         passing.addAll(level.getEntitiesOfClass(dev.clayfolk.folk.GolemMob.class, player.getBoundingBox().inflate(48), g -> g.kind() == dev.clayfolk.folk.GolemMob.Kind.AVATAR));
         Moves.passing(passing);
+        REAL.clear();
+        for (Entity e : level.entitiesForRendering()) if (e instanceof SoldierMob m && !m.puppet && m.person() >= 0) REAL.put(new Key(m.personOf(), m.person()), m);
         Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
         Map<Scene, Long> times = new java.util.IdentityHashMap<>();
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
@@ -226,11 +230,35 @@ public final class ClientFolk {
         Props.tick(level, player, level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of(), times::get);
     }
 
+    /** Everyone who is really there, see {@link dev.clayfolk.city.Bodies}. Nobody needs a picture of them. */
+    private static final Map<Key, SoldierMob> REAL = new HashMap<>();
+
+    /** How many are really there, for tests. */
+    public static int real() {
+        return REAL.size();
+    }
+
     private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {
         if (p.act() == Scene.Act.HIDDEN || Math.hypot(p.x() - player.getX(), p.z() - player.getZ()) > SHOWN) return false;
         int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
         if (!Ground.loaded(level, x, z)) return false;
+        SoldierMob real = REAL.get(key);
+        if (real != null) {
+            // Where they are is up to the server. What they are doing there shows once they have arrived.
+            boolean there = Math.hypot(real.getX() - p.x(), real.getZ() - p.z()) < 0.6;
+            real.turned = there ? p.face() : Float.NaN;
+            dress(real, raining, s, p, there ? p.act() : Scene.Act.WALK, now);
+            if (PICTURES.get(key) != real) {
+                remove(key);
+                PICTURES.put(key, real);
+            }
+            return true;
+        }
         SoldierMob m = PICTURES.get(key);
+        if (m != null && !m.puppet) {
+            PICTURES.remove(key);
+            m = null;
+        }
         double hint = p.y();
         if (Double.isNaN(hint)) hint = m != null && Math.abs(m.getX() - p.x()) + Math.abs(m.getZ() - p.z()) < 2 ? m.getY() : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         double y = p.act().aloft() ? hint : Ground.feet(level, p.x(), p.z(), hint);
@@ -257,7 +285,13 @@ public final class ClientFolk {
         boolean stands = !Float.isNaN(p.face());
         m.pose(at.x, at.y, at.z, !stands);
         if (stands) m.face(p.face(), 0.4f);
-        m.act = p.act();
+        dress(m, raining, s, p, p.act(), now);
+        return true;
+    }
+
+    /** What they do and have in their hands and on their heads. */
+    private static void dress(SoldierMob m, boolean raining, Soldier s, Scene.Pose p, Scene.Act act, long now) {
+        m.act = act;
         m.carries = p.carry() == Scene.Carry.CLAY || p.carry() == Scene.Carry.BRICK || p.carry() == Scene.Carry.ORE;
         Moves.look(m);
         hold(m, EquipmentSlot.MAINHAND, switch (p.carry()) {
@@ -275,14 +309,13 @@ public final class ClientFolk {
         });
         if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, dev.clayfolk.city.Fine.shown(p.carry(), s), p.carry() == Scene.Carry.FULL_POT);
         else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
-        boolean busy = p.act() == Scene.Act.BUILD;
+        boolean busy = act == Scene.Act.BUILD;
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) {
             m.swingForAttack(InteractionHand.MAIN_HAND);
             Murmur.hammer(m);
-        } else if (p.act() == Scene.Act.LAY && Math.floorMod(now + s.hash(13), 14) == 0) {
+        } else if (act == Scene.Act.LAY && Math.floorMod(now + s.hash(13), 14) == 0) {
             Murmur.hammer(m); // a brick is knocked into place
         }
-        return true;
     }
 
     /** Around a tree rather than through its trunk. */

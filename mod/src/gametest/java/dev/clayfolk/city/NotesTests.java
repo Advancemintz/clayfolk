@@ -47,7 +47,7 @@ public final class NotesTests {
         for (Notes.Question q : Notes.QUESTIONS) all.add("why." + q.until());
         for (Critter k : Critter.values()) all.add("animal." + k.id());
         for (Marvel m : Marvel.values()) all.add("wonder." + m.id());
-        for (SoldierMob.Role r : SoldierMob.Role.values()) if (r != SoldierMob.Role.STRAY && r != SoldierMob.Role.COMPANION) all.add("role." + r.name().toLowerCase(java.util.Locale.ROOT));
+        for (SoldierMob.Role r : SoldierMob.Role.values()) if (r != SoldierMob.Role.STRAY && r != SoldierMob.Role.COMPANION && r != SoldierMob.Role.FOLK) all.add("role." + r.name().toLowerCase(java.util.Locale.ROOT));
         for (String s : all) test.assertTrue(Language.getInstance().has("notebook.clayfolk." + s), "no words for " + s);
         // What an advancement is for can be read about too.
         List<String> known = Notes.CHAPTERS.stream().flatMap(c -> c.about().stream()).toList();

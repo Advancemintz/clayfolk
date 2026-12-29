@@ -48,7 +48,9 @@ import net.minecraft.world.phys.Vec3;
  * companions.
  */
 public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker {
-    public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD, SHIELD, PIKE, FUSER }
+    public enum Role { STRAY, COMPANION, SCOUT, ENVOY, WARRIOR, ARCHER, GUARD, SHIELD, PIKE, FUSER,
+        /** Somebody of a city who goes about their day, see {@link dev.clayfolk.city.Bodies}. */
+        FOLK }
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
@@ -84,6 +86,23 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private boolean champion;
     private static final double CHAMPION_BLOW = 6, CHAMPION_BIGGER = 1.35;
     private String name = "Pip";
+
+    /** Which person of their city this is, as in {@link dev.clayfolk.city.Soldier#key}, for {@link Role#FOLK}. */
+    private static final EntityDataAccessor<Long> PERSON = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> CITY = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
+    /** For those who walk by {@link Feet} instead of the game's own way, or null. */
+    private Feet feet;
+    /** Ticks left to the game's own way of moving, after a blow or a fall. */
+    private int loose;
+    /** In a {@link Crowd}. */
+    boolean crowded;
+    /** The army they are in, or 0. Two of them fight on sight. */
+    private int army;
+    /** Someone there was no way to, and until when they are left alone. */
+    private int unreachable = -1, forget;
+    /** Around something that is in the way. */
+    private final java.util.ArrayDeque<Vec3> detour = new java.util.ArrayDeque<>();
+    private final double[] apart = new double[2];
 
     /** Client only: this one is a picture, moved from outside. */
     public boolean puppet;
@@ -202,6 +221,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         super.defineSynchedData(data);
         data.define(FACTION, -1);
         data.define(BUBBLE, ItemStack.EMPTY);
+        data.define(PERSON, -1L);
+        data.define(CITY, -1);
     }
 
     /** -1 is unfired clay. */
@@ -244,8 +265,107 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     @Override
     public void tick() {
-        if (puppet) baseTick();
-        else super.tick();
+        if (puppet) {
+            baseTick();
+        } else if (level() instanceof ServerLevel level) {
+            // All of it is only needed now and then by someone who just walks about.
+            if (feet == null || !calm() || (tickCount + getId()) % WHOLE == 0) {
+                super.tick();
+                if (loose > 0 && onGround()) loose--;
+            } else {
+                customServerAiStep(level);
+                if (feet != null && !isRemoved()) feet.step();
+                if (damageCooldownTime > 0) damageCooldownTime--;
+            }
+        } else if (getRole() == Role.FOLK) {
+            baseTick();
+            calculateEntityAnimation(false);
+            if (Float.isNaN(turned)) face(getYRot(), 0.5f);
+            else face(turned, 0.4f);
+        } else {
+            super.tick();
+        }
+    }
+
+    /** Every so many ticks someone on {@link Feet} notices water, fire and what they have in their hands. */
+    private static final int WHOLE = 10;
+    /** Client only: the way somebody looks who stands there, or NaN. */
+    public float turned = Float.NaN;
+
+    /** On both sides. */
+    public Role getRole() {
+        return person() >= 0 ? Role.FOLK : role;
+    }
+
+    public long person() {
+        return entityData.get(PERSON);
+    }
+
+    public int personOf() {
+        return entityData.get(CITY);
+    }
+
+    /** From now on they walk by the short rules for crowds. */
+    public Feet feet() {
+        if (feet == null) feet = new Feet(this);
+        return feet;
+    }
+
+    /** Makes this a person of a city, who is there as long as somebody might see them and is never saved. */
+    public void person(int city, long key) {
+        this.city = city;
+        role = Role.FOLK;
+        entityData.set(PERSON, key);
+        entityData.set(CITY, city);
+        feet();
+    }
+
+    /** Joins a fight on this side. They look for enemies by themselves. */
+    public void enlist(int army) {
+        this.army = army;
+        post = position(); // nobody loses the others for good
+        feet();
+        Crowd.of(level()).add(this);
+    }
+
+    boolean against(SoldierMob o) {
+        return army != 0 && o.army != 0 && army != o.army;
+    }
+
+    boolean gaveUpOn(SoldierMob o) {
+        return o.getId() == unreachable && tickCount < forget;
+    }
+
+    /** Left to the game's own way of moving for a moment. */
+    void loose() {
+        loose = 5;
+    }
+
+    /** Nothing has just happened to them that the short rules know nothing about. */
+    private boolean calm() {
+        Vec3 v = getDeltaMovement();
+        return loose <= 0 && hurtTime <= 0 && getRemainingFireTicks() <= 0 && (isInWater() || v.y < 0.05 && v.x * v.x + v.z * v.z < 1e-3) && !isPassenger() && !isVehicle() && !isDeadOrDying()
+                && getActiveEffects().isEmpty();
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (feet == null || level().isClientSide() || !calm()) {
+            super.travel(input);
+            return;
+        }
+        setDeltaMovement(Vec3.ZERO);
+        feet.step();
+    }
+
+    @Override
+    protected void pushEntities() {
+        if (feet == null && getRole() != Role.FOLK) super.pushEntities();
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return role != Role.FOLK && super.shouldBeSaved();
     }
 
     /** Puts a picture in its place for this tick. */
@@ -302,7 +422,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
                 fizzle(level);
                 return;
             }
-        } else if (tickCount % 20 == 0) {
+        } else if (role != Role.FOLK && tickCount % 20 == 0) {
             boolean wet = level.isRainingAt(blockPosition().above());
             if (wet != getItemBySlot(EquipmentSlot.HEAD).is(FolkContent.LEAF_HAT)) {
                 setItemSlot(EquipmentSlot.HEAD, wet ? new ItemStack(FolkContent.LEAF_HAT) : ItemStack.EMPTY);
@@ -310,7 +430,12 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         if (getVehicle() instanceof GolemMob g && !g.isFighting()) stopRiding();
         if (foe != null && (!foe.isAlive() || foe.level() != level || distanceToSqr(foe) > 60 * 60)) foe = null;
+        if (army != 0) {
+            fray(level);
+            return;
+        }
         switch (role) {
+            case FOLK -> {} // see Bodies
             case STRAY -> stray(level);
             case COMPANION -> companion(level);
             default -> duty(level);
@@ -438,13 +563,107 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
     }
 
+    /** Blocks a tick, for those who run at someone, and how far off an archer wants to be. */
+    private static final double RUN = 0.17, FAR = 11, NEAR = 5, HEARD = 48;
+    /** Ticks without getting any nearer before they look for a way around, and how long they leave someone alone they cannot get at. */
+    private static final int BLOCKED = 25, LEAVE = 200;
+    /** For how many ticks an archer gives way to those who come too near. */
+    private static final int BACKS = 60;
+    private int backed, arrows = 12;
+
+    /** One of many in a fight: at the nearest enemy, whoever that is. Archers stay back and shoot. */
+    private void fray(ServerLevel level) {
+        Crowd crowd = Crowd.of(level);
+        setAggressive(true);
+        if (foe == null || (tickCount + getId()) % 10 == 0) {
+            SoldierMob o = crowd.foe(this, HEARD);
+            if (o != foe) detour.clear();
+            foe = o;
+        }
+        crowd.apart(this, apart);
+        if (apart[0] != 0 || apart[1] != 0) {
+            double most = Math.max(1, Math.hypot(apart[0], apart[1]));
+            feet.nudge(apart[0] / most * 0.07, apart[1] / most * 0.07);
+        }
+        if (foe == null) {
+            if (post == null) feet.stop();
+            else feet.to(post, RUN);
+            return;
+        }
+        double d = distanceTo(foe), reach = (role == Role.PIKE ? 1.1 : 0.7) + foe.getBbWidth() / 2;
+        boolean archer = role == Role.ARCHER && arrows > 0; // without any left they have to go nearer
+        if (follow(RUN)) {
+            if (d < reach) detour.clear();
+        } else if (archer) {
+            if ((tickCount + getId()) % 5 == 0) {
+                if (d > FAR || !hasLineOfSight(foe)) feet.to(foe.position(), RUN);
+                else if (d < NEAR && backed < BACKS) feet.to(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(3)), RUN * 0.8);
+                else feet.stop();
+                // Nobody backs away for ever. After that they stand their ground, and hit back with whatever they hold.
+                if (d < NEAR) backed = Math.min(backed + 5, BACKS);
+                else if (d > FAR) backed = 0;
+            }
+        } else if (d > reach * 0.8 || Math.abs(foe.getY() - getY()) > 1) {
+            feet.to(foe.position(), RUN);
+        } else {
+            feet.stop();
+        }
+        if (feet.stuck() > BLOCKED && detour.isEmpty() && crowd.search(level.getGameTime())) around();
+        if (!feet.going()) {
+            float yaw = (float) Math.toDegrees(Math.atan2(getX() - foe.getX(), foe.getZ() - getZ()));
+            setYRot(yaw);
+            setYHeadRot(yaw);
+        }
+        if (tickCount < nextBlow) return;
+        if (archer && (d >= reach || backed < BACKS)) {
+            if (d >= 16 || !hasLineOfSight(foe)) return;
+            nextBlow = tickCount + 35 + random.nextInt(15);
+            arrows--;
+            shoot(level);
+        } else if (d < reach && Math.abs(foe.getY() - getY()) < 1.5) {
+            nextBlow = tickCount + 18 + random.nextInt(5);
+            swingForAttack(InteractionHand.MAIN_HAND);
+            doHurtTarget(level, foe);
+        }
+    }
+
+    /** Looks for a way there that is not straight, with the game's own path finding. False if there is none. */
+    public boolean detour(BlockPos to) {
+        detour.clear();
+        setOnGround(true);
+        var way = getNavigation().createPath(to, 1);
+        getNavigation().stop();
+        feet.stop();
+        if (way == null || !way.canReach()) return false;
+        for (int i = 1; i < way.getNodeCount(); i++) detour.add(Vec3.atBottomCenterOf(way.getNodePos(i)));
+        return true;
+    }
+
+    /** Goes on along the last {@link #detour}. False once it is over. */
+    public boolean follow(double speed) {
+        while (!detour.isEmpty() && Math.hypot(detour.peek().x - getX(), detour.peek().z - getZ()) < 0.35) detour.poll();
+        if (feet.stuck() > BLOCKED) detour.clear();
+        if (detour.isEmpty()) return false;
+        feet.to(detour.peek(), speed);
+        return true;
+    }
+
+    /** To the enemy some other way, or leaves that one alone for a while. */
+    private void around() {
+        if (!detour(foe.blockPosition())) {
+            unreachable = foe.getId();
+            forget = tickCount + LEAVE;
+            foe = null;
+        }
+    }
+
     private void shoot(ServerLevel level) {
         double miss = warning ? 1.3 : 0;
         double side = random.nextBoolean() ? miss : -miss;
         double dx = foe.getX() - getX(), dz = foe.getZ() - getZ(), flat = Math.max(0.1, Math.hypot(dx, dz));
         double dy = warning ? foe.getY() - getEyeY() : foe.getY(0.6) - getEyeY();
         // An arrow drops with the square of the way. Down here they come close enough for that not to matter.
-        double lift = getVehicle() instanceof GolemMob ? Math.max(flat * 0.12, flat * flat * 0.0143) : flat * 0.12;
+        double lift = army != 0 || getVehicle() instanceof GolemMob ? Math.max(flat * 0.12, flat * flat * 0.0143) : flat * 0.12;
         Vec3 aim = new Vec3(dx - dz / flat * side, dy + lift, dz + dx / flat * side);
         Projectile.spawnProjectile(new TinyArrow(level, this), level, new ItemStack(Items.ARROW), a -> a.shoot(aim.x, aim.y, aim.z, 1.1f, 3));
         swingForAttack(InteractionHand.MAIN_HAND);
@@ -584,6 +803,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             }
             return InteractionResult.SUCCESS;
         }
+        if (held.isEmpty() && getRole() == Role.FOLK) {
+            return player instanceof ServerPlayer p && !Clayfolk.cities().take(p, this) ? InteractionResult.PASS : InteractionResult.SUCCESS;
+        }
         if (held.is(Items.CLAY_BALL) && player instanceof ServerPlayer p) {
             if (role == Role.COMPANION && getHealth() < getMaxHealth()) {
                 heal(5);
@@ -603,6 +825,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (source.getEntity() instanceof SoldierMob other && other.role != Role.STRAY && other.city == city && city >= 0) return false;
         if (source.getEntity() instanceof GolemMob g && g.city == city && city >= 0) return false;
+        if (source.getEntity() instanceof SoldierMob other && army != 0 && other.army == army) return false;
         if (role == Role.COMPANION && source.getEntity() instanceof Player p && p.getUUID().equals(owner)) return false;
         if (role == Role.SHIELD && source.getEntity() != null && (source.getDirectEntity() instanceof TinyArrow || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) && random.nextInt(4) > 0) {
             level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
@@ -617,7 +840,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     @Override
     public void die(DamageSource source) {
         if (level() instanceof ServerLevel level) {
-            crumble(level, position());
+            if (role == Role.FOLK) Clayfolk.cities().fell(this);
+            else crumble(level, position());
             if (role == Role.COMPANION) {
                 // Never lost for good: it needs new clay.
                 var drop = spawnAtLocation(level, CompanionItem.stack(rider().withHealth(0)));

@@ -94,6 +94,18 @@ loom.runs {
 	}
 }
 
+// The same with everyone of a city of 600 as a real mob, and then with battles. CLAYFOLK_REAL=battles for those alone.
+loom.runs {
+	gameTestReal {
+		inherit gameTest
+		name = "Game Test Real"
+		def what = System.getenv("CLAYFOLK_REAL") ?: "people"
+		runDir "build/run/gameTestReal-$what"
+		vmArgs "-Dclayfolk.real=$what", "-Dfabric-api.gametest.filter=clayfolk-test:real_tests_*", "-XX:ActiveProcessorCount=2", "-Xmx2G"
+		if (System.getenv("CLAYFOLK_JFR")) vmArg "-XX:StartFlightRecording=filename=" + System.getenv("CLAYFOLK_JFR") + ",settings=profile"
+	}
+}
+
 // A dedicated server and two real clients at the same camp, as three processes.
 loom.runs {
 	def duo = { run, dir ->

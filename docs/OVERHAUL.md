@@ -138,7 +138,31 @@ The owner gets a playable build after each step from step 2 on. Duplicated code 
 
 ## 12. Progress
 
-- Step 1: under way.
+- Step 1: **done, and it works.** Off by default behind the game rule `clayfolk:real_people`. The battles only run in tests so far.
+
+Measured on two processors and 2 GB. A tick may take 50 ms.
+
+| | Mean | 99% under |
+|---|---|---|
+| A town of 190, all pictures | 3.9 ms | 9.9 ms |
+| 632 real people out, about 550 of them walking | 8.8 ms | 16.9 ms |
+| The same, and 300 more in a battle | 10.9 ms | 20.6 ms |
+| The same, and 600 more in a battle | 13.8 ms | 28.6 ms (slowest 84) |
+| For comparison, before: 600 of the old mobs walking | 32.6 ms | 96.9 ms |
+
+- Client: some 525 on show cost the same as real mobs as they do as pictures, 26.9 ms a frame against 26.4 (drawn without a graphics card, in a tiny window, so this is only good for comparing). The client's own tick went from 3.6 to 4.9 ms. Not yet tried on a computer with a graphics card.
+- Real land (seeds `hills` and `river`): at any moment at most 4% were more than two blocks from where they meant to be.
+- Battles: 30 against 30 and 150 against 150, on open ground, over hills and through a thick wood. All of them ended, the longest after 35 seconds, and with equal weapons neither side is better off (20 won against 22).
+
+How: `Feet` walks by looking only at the ground under the next step, `Bodies` gives everyone near a player a body and sends it where `Scene` says, and `Crowd` lets fighters find each other. After a blow or a fall the game's own physics take over for a moment.
+
+Left for later steps:
+
+- The core still says who works where, and what comes of it. The bodies only follow (step 5).
+- Where the core sends people up a cliff, they climb it slowly. In a river with steep banks some get trapped and are put back on their way after 30 seconds, 5 times in a run of about two minutes. Real work needs routes that can be walked (step 5).
+- A battle against someone behind a wall that cannot be passed does not end by itself: they give up on that one for ten seconds and try again (step 6).
+- Archers have 12 arrows, made from nothing for now (step 6).
+- One blow with a stone sword kills, so battles are short (step 10).
 
 ---
 

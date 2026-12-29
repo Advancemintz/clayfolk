@@ -29,8 +29,8 @@ final class Moves {
     private Moves() {}
 
     static void extract(SoldierMob mob, Look look, float partial) {
-        look.act = mob.puppet ? mob.act : Act.IDLE;
-        look.hands = mob.puppet && mob.carries;
+        look.act = mob.puppet || mob.person() >= 0 ? mob.act : Act.IDLE;
+        look.hands = (mob.puppet || mob.person() >= 0) && mob.carries;
         look.beat = mob.tickCount + partial + (mob.getId() & 63) * 5;
         look.speaks = mob.speaks;
     }

@@ -72,6 +72,9 @@ public final class WorldRules {
     public static final GameRule<Integer> MOST_CAMPS = GameRuleBuilder.forInteger(MOST).range(0, MOST).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("most_camps"));
     public static final GameRule<Integer> CAMP_DISTANCE = GameRuleBuilder.forInteger(FAR).range(200, FAR).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("camp_distance"));
 
+    /** Being tried out: everyone near a player is a real mob, see {@link Bodies}. */
+    public static final GameRule<Boolean> REAL = GameRuleBuilder.forBoolean(false).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("real_people"));
+
     private static final String USUAL = act().toString();
     /** What the core knows. It starts without any. */
     private String told = USUAL;

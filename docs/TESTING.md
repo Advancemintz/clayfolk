@@ -96,6 +96,9 @@ CLAYFOLK_ONLY=LabourClientTest CLAYFOLK_SEEDS=hills ./gradlew runClientGameTest 
 CLAYFOLK_ONLY=OreClientTest CLAYFOLK_SEEDS=hills,clay CLAYFOLK_MINES=8 ./gradlew runClientGameTest   # how much ore an avatar really finds
 CLAYFOLK_ONLY=VisualsClientTest ./gradlew runClientGameTest   # the pictures
 ./gradlew runGameTestLoad                                     # server load
+./gradlew runGameTestReal                                     # server load with 600 people as real mobs
+CLAYFOLK_REAL=battles ./gradlew runGameTestReal               # whether battles between real mobs end, and are fair
+CLAYFOLK_ONLY=RealClientTest CLAYFOLK_SEEDS=hills,river ./gradlew runClientGameTest   # the same people on the client, in real land
 
 # Two players: start both at about the same time.
 CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=host ./gradlew runClientGameTest

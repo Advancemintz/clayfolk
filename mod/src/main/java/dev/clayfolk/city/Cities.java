@@ -105,6 +105,7 @@ public final class Cities {
     private final Post post = new Post(this);
     private final Visitors visitors = new Visitors(this, director, post);
     private final Escort escort = new Escort();
+    private final Bodies bodies = new Bodies(this);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
@@ -260,6 +261,7 @@ public final class Cities {
         post.clear();
         visitors.clear();
         escort.clear();
+        bodies.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -421,6 +423,8 @@ public final class Cities {
             pace.lap("long walls");
             gates.tick(level);
             pace.lap("gates");
+            bodies.tick(level, now);
+            pace.lap("bodies");
             roads.tick(level, save.roads);
             pace.lap("roads");
         } catch (IllegalStateException e) {
@@ -1476,6 +1480,34 @@ public final class Cities {
         }
     }
 
+    public Bodies bodies() {
+        return bodies;
+    }
+
+    /** Gone since the core was last asked, though it is still on the list. */
+    boolean struck(Soldier it) {
+        return struck.contains(it.key());
+    }
+
+    private Soldier soldier(int city, long key) {
+        CoreView.City c = view.cities().get(city);
+        return c == null ? null : c.soldiers().stream().filter(x -> x.key() == key).findFirst().orElse(null);
+    }
+
+    /** The body of one of their people was killed, by whatever it was. */
+    public void fell(SoldierMob m) {
+        Soldier it = core == null ? null : soldier(m.city, m.person());
+        if (it != null) slay(m.city, it, m.position());
+    }
+
+    /** A player picks up one of their people. */
+    public boolean take(ServerPlayer player, SoldierMob m) {
+        Soldier it = core == null ? null : soldier(m.city, m.person());
+        if (it == null || !grab(player, it, m.city, m.getFaction())) return false;
+        m.discard();
+        return true;
+    }
+
     private boolean grab(ServerPlayer player, Soldier it, int city, int faction) {
         if (dev.clayfolk.folk.Shrinking.small(player)) {
             player.sendOverlayMessage(Component.translatable("message.clayfolk.small.heavy"));
@@ -1557,7 +1589,7 @@ public final class Cities {
         return place(p, s.center.getY());
     }
 
-    private Vec3 place(Scene.Pose p, double level0) {
+    Vec3 place(Scene.Pose p, double level0) {
         if (p == null || p.act() == Scene.Act.HIDDEN) return null;
         int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
         if (!Ground.loaded(level, x, z)) return null;
