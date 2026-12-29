@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonParser;
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.test.Steps;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -114,6 +115,17 @@ public final class EmpireTests {
         });
     }
 
+    @GameTest
+    public void aBorderIsClosed(GameTestHelper test) {
+        CoreView.Brief[] all = {brief(0, 0, true), brief(1, 0, true), brief(2, 2, true)};
+        for (int done = 0; done <= 4; done++) {
+            CoreView v = new CoreView(0, List.of(all), java.util.Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Set.of(), java.util.Map.of(0, new CoreView.Border(done, 4, 100)));
+            test.assertTrue(Empires.closed(v, 0) == (done == 4) && Empires.closed(v, 1) == (done == 4), done + " of 4 stretches");
+            test.assertTrue(!Empires.closed(v, 2) && !Empires.closed(v, 7) && !Empires.closed(v, -1), "a wall that is not theirs");
+        }
+        test.succeed();
+    }
+
     private static CoreView view(CoreView.Brief... all) {
         return new CoreView(0, List.of(all), java.util.Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Set.of(), java.util.Map.of());
     }
@@ -133,8 +145,11 @@ public final class EmpireTests {
         ServerPlayer p = Steps.survivor(test);
         Steps.visit(test, p);
         int[] us = {-1}, step = {0};
+        boolean[] seen = {false};
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
+            if (us[0] >= 0 && cities.flag(us[0]) != null) p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, cities.flag(us[0]).position().add(0, 1, 0));
+            seen[0] |= Found.has(p, "empire");
             if (step[0] == 0 && cities.swear(p)) {
                 us[0] = cities.cityAt(cities.nearestCamp(p.getX(), p.getZ(), 1000));
                 step[0] = 1;
@@ -160,9 +175,11 @@ public final class EmpireTests {
                 BlockPos fire = cities.site(us[0]).center;
                 test.assertTrue(cities.offer(p, fire, flags) && flags.getCount() == 1, "they did not take it");
                 test.assertTrue(!cities.offer(p, fire, flags) && flags.getCount() == 1, "they took another");
+                test.assertTrue(Found.has(p, "side"), "nobody took note of the banner");
                 step[0] = 5;
             }
-            if (step[0] == 5 && cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().told().contains(p.getStringUUID())) {
+            // Once they are free the flag comes down, so not before it was seen.
+            if (step[0] == 5 && seen[0] && cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().told().contains(p.getStringUUID())) {
                 int liege = cities.seen().all().get(us[0]).liege();
                 test.assertTrue(cities.rebel(p), "nobody to rebel");
                 tell(cities, "{\"kind\":\"blamed\",\"city\":" + liege + ",\"player\":\"" + p.getStringUUID() + "\",\"of\":" + us[0] + "}");
@@ -176,6 +193,7 @@ public final class EmpireTests {
             if (step[0] == 2 && (cities.seen().all().get(us[0]).liege() == us[0] || cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().unrest() == 100)) step[0] = 3;
         });
         test.succeedWhen(() -> {
+            test.assertTrue(seen[0], "they never saw the flag, at step " + step[0] + ". " + (us[0] < 0 ? "No camp" : cities.flag(us[0]) == null ? "It is not up" : "It is at " + cities.flag(us[0]).position() + ", and they are at " + p.position()) + ". " + cities.describe());
             test.assertTrue(step[0] == 3, "only got to step " + step[0] + ": " + cities.describe());
             Steps.leave(p);
         });

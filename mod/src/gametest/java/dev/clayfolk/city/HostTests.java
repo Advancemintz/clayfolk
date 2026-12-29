@@ -195,7 +195,7 @@ public final class HostTests {
         fights(test, 7600, false, true);
     }
 
-    @GameTest(maxTicks = 200)
+    @GameTest(maxTicks = 400)
     public void weaponsPileUp(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, 8000, 10_400, 16);

@@ -415,7 +415,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        playSound(SoundEvents.IRON_GOLEM_STEP, kind() == Kind.GOLEM ? 0.8f : 0.3f, kind() == Kind.GOLEM ? 0.7f : 1.3f);
+        playSound(Voices.STEP, kind() == Kind.GOLEM ? 1.4f : 0.3f, kind() == Kind.GOLEM ? 0.7f : 1.3f);
     }
 
     @Override

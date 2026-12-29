@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 
 /** Where a city really stands in the world, and how much of it is built. */
@@ -95,6 +96,16 @@ public final class Site {
         }
     }
 
+    /** Blocks from a mod that is gone are left out. */
+    private static final Codec<Map<Block, Integer>> GIFTS = Codec.unboundedMap(Codec.STRING, Codec.INT).xmap(names -> {
+        Map<Block, Integer> out = new HashMap<>();
+        names.forEach((name, n) -> Optional.ofNullable(Identifier.tryParse(name)).flatMap(BuiltInRegistries.BLOCK::getOptional).ifPresent(b -> out.put(b, n)));
+        return out;
+    }, blocks -> {
+        Map<String, Integer> out = new HashMap<>();
+        blocks.forEach((b, n) -> out.put(BuiltInRegistries.BLOCK.getKey(b).toString(), n));
+        return out;
+    });
     static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("city").forGetter(s -> s.city),
             Codec.INT.fieldOf("faction").forGetter(s -> s.faction),
@@ -105,7 +116,7 @@ public final class Site {
             Codec.INT.fieldOf("planned").forGetter(s -> s.planned),
             Codec.BOOL.fieldOf("ruin").forGetter(s -> s.ruin),
             Codec.STRING.optionalFieldOf("mural", "").forGetter(s -> s.mural),
-            Codec.unboundedMap(BuiltInRegistries.BLOCK.byNameCodec(), Codec.INT).fieldOf("donated").forGetter(s -> s.donated),
+            GIFTS.fieldOf("donated").forGetter(s -> s.donated),
             Codec.STRING.listOf().fieldOf("volunteers").forGetter(s -> List.copyOf(s.volunteers)),
             Ring.CODEC.listOf().optionalFieldOf("rings", List.of()).forGetter(s -> s.rings),
             Road.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(s -> s.streets),

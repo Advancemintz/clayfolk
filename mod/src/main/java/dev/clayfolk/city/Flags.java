@@ -59,7 +59,9 @@ final class Flags {
             p = null;
         }
         if (p != null || empire < 0) return;
-        Vec3 at = Rack.place(level, s, Math.PI / 2, 2);
+        // In a big town everything near the fire is paved, so it stands where the streets leave room.
+        Vec3 at = null;
+        for (int from = 2; from < 24 && at == null; from += 7) at = Rack.place(level, s, Math.PI / 2, from);
         if (at == null) return;
         Display.ItemDisplay d = new Display.ItemDisplay(EntityTypes.ITEM_DISPLAY, level) {
             @Override
@@ -87,7 +89,7 @@ final class Flags {
         List.copyOf(poles.keySet()).forEach(this::forget);
     }
 
-    /** The flag that is up, for tests. Null if there is none. */
+    /** The flag that is up. Null if there is none. */
     Display.ItemDisplay up(int city) {
         return poles.containsKey(city) ? (Display.ItemDisplay) poles.get(city).up : null;
     }
