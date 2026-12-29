@@ -137,6 +137,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 
 **A potion that makes you small.** Dear friends of a town are sometimes brought one. For five minutes you are as small as they are, and can walk their streets and go in at their doors. Curious ones come to look at you. Those who hate you see their chance.
 
+**What you hear.** Small voices when they talk, greet you, are afraid, dance or mourn, hammers and shovels at work, a market's murmur, and the bell of the wonder at dawn and after work. A few at a time, so a great city is a murmur. The slider "Clay People" under Music & Sounds makes them quieter or silent, for you only.
+
+**Something new to see.** The day after a wonder is finished, or something is made at its altar, people come to look at it. When an avatar comes home with a load, children run beside it and haulers carry the things to the store.
+
 **Finding out.** There is an advancements tab for Clayfolk. A book and a ball of clay make a field notebook, which writes down what you have seen of them by itself.
 
 **Streets.** People keep to the right of their streets and walk around houses and each other. Everyone has a pace and a place of their own, by the fire or beside a street.
@@ -311,6 +315,8 @@ They also write to each other. A runner brings a friend news of free clay, or of
 
 ![A letter for you to carry](docs/images/letter.png)
 
+**Someone may learn to read your hands.** Once a city has known you for 8 days and trusts you with 40, somebody there watches you for 3 days. From then on they bring you a note now and then: "Giant. Bring clay. We give shiny." The notes are true, but a warlike city writes worse of its neighbours than a gentle one. A companion who has been with you for 3 days writes about other cities you visit, seen through their own city's eyes. It never gets further than a few broken words.
+
 **A city that trusts you may give you a letter to carry.** Someone walks up to you with it. It may be news, or an offer of peace for a rival.
 
 | With a letter | What happens |
@@ -322,6 +328,19 @@ They also write to each other. A runner brings a friend news of free clay, or of
 | Keep it more than 4 days | The city gives up on it and trusts you less |
 
 If a rival takes the offer, it gives you its answer to bring home. Without that there is no truce. You can also take a runner's letter by killing or catching them.
+
+**Rules for your world.** These are on Minecraft's own game rules screen, and work in a world that is already running. With the usual values nothing is different.
+
+| Game rule | Values | What it does |
+|---|---|---|
+| `clayfolk:new_camps` | `none`, `few`, `usual`, `many` | How many wandering clay people turn up. Camps you make always work |
+| `clayfolk:clay_wars` | `peaceful`, `usual`, `fierce` | Peaceful: no wars, no robberies and no avatar that hunts you |
+| `clayfolk:avatar_hunts` | `true`, `false` | Whether avatars may come for players |
+| `clayfolk:avatar_breaks_blocks` | `true`, `false` | Whether one may break what you built on the way |
+| `clayfolk:avatar_digging` | a number, 0 for none | How much avatars dig for real |
+| `clayfolk:clay_giants`, `clayfolk:clay_avatars` | `true`, `false` | Whether they make new ones. Those that live stay |
+| `clayfolk:most_camps` | 0 to 100 | No new camps while so many are alive |
+| `clayfolk:camp_distance` | 200 to 5000 | How far out new camps start, in blocks |
 
 | Command | What it does |
 |---|---|
