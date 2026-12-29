@@ -20,6 +20,8 @@ Put `clayfolk-0.17.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder o
 
 If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
+The first time a new version opens a world, it keeps a copy of the cities as the older version left them, called for example `cities.dat.before-0.18.0`. The newest three copies stay. To go back to one, close the world, open its folder, go to `dimensions/minecraft/overworld/data/clayfolk`, and rename the copy to `cities.dat` in place of the one there. That brings back only what the clay people know and remember: blocks in the world stay as they are now, so a full backup of the world is still better.
+
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
 To start a camp of your own, craft clay soldiers (a clay ball above a clay block), then crouch and right-click the ground to set four of them down close together, at least 90 blocks from any other camp. After about 20 seconds they light a fire.
