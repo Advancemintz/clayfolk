@@ -851,5 +851,20 @@
 	"item.clayfolk.bottle_kiln_spawn_egg": "Bottle Kiln Spawn Egg",
 	"message.clayfolk.kiln_out": "The Bottle Kiln is out. Nobody will be baked in it again, and every town below will hear who did it",
 	"message.clayfolk.mended_kiln": "The Bottle Kiln walks in a fort %s blocks to the %s. Bring water",
-	"message.clayfolk.mended_kiln_out": "The Bottle Kiln is out. We did not think to see it"
+	"message.clayfolk.mended_kiln_out": "The Bottle Kiln is out. We did not think to see it",
+	"tooltip.clayfolk.of_ironclay": "Made of ironclay: hits twice as hard, and walks slower",
+	"tooltip.clayfolk.of_kaolin": "Made of kaolin: fast, shoots far, and thin until baked",
+	"tooltip.clayfolk.dipped": "Dipped in %s glaze. A kiln will fire it on",
+	"tooltip.clayfolk.glazed.celadon": "Celadon glaze: water heals them",
+	"tooltip.clayfolk.glazed.tenmoku": "Tenmoku glaze: burns what they hit, and fire is nothing to them",
+	"tooltip.clayfolk.glazed.cobalt": "Cobalt glaze: a shout that stuns",
+	"tooltip.clayfolk.glazed.ash": "Ash glaze: beasts take no notice of them",
+	"tooltip.clayfolk.glazed.crackle": "Crackle glaze: half the harm from blasts, and some of every blow goes back",
+	"tooltip.clayfolk.glazed.lustre": "Lustre glaze: what they strike down leaves more",
+	"glaze.clayfolk.celadon": "celadon",
+	"glaze.clayfolk.tenmoku": "tenmoku",
+	"glaze.clayfolk.cobalt": "cobalt",
+	"glaze.clayfolk.ash": "ash",
+	"glaze.clayfolk.crackle": "crackle",
+	"glaze.clayfolk.lustre": "lustre"
 }

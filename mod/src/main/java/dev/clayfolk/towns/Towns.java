@@ -602,7 +602,8 @@ public final class Towns {
 
     /** Which clay a clay person can be made of this is a ball of, or -1. */
     private static int clayOf(ItemStack balls) {
-        return balls.is(Items.CLAY_BALL) ? Rider.CLAY : balls.is(dev.clayfolk.under.Clays.UMBER.ball) ? Rider.UMBER : balls.is(dev.clayfolk.under.Clays.GROG.ball) ? Rider.GROG : -1;
+        return balls.is(Items.CLAY_BALL) ? Rider.CLAY : balls.is(dev.clayfolk.under.Clays.UMBER.ball) ? Rider.UMBER : balls.is(dev.clayfolk.under.Clays.GROG.ball) ? Rider.GROG
+                : balls.is(dev.clayfolk.under.Clays.IRONCLAY.ball) ? Rider.IRONCLAY : balls.is(dev.clayfolk.under.Clays.KAOLIN.ball) ? Rider.KAOLIN : -1;
     }
 
     /** What the keeper of the inn has heard, one picture for each time they are asked. */

@@ -29,6 +29,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
     static final class State extends HumanoidRenderState {
         int faction, look, clay;
         boolean baked;
+        int glaze;
         final Moves.Look moves = new Moves.Look();
         final ItemStackRenderState bubble = new ItemStackRenderState();
     }
@@ -69,7 +70,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
 
     @Override
     public Identifier getTextureLocation(State state) {
-        return ClaySkins.person(state.faction, state.look, state.clay, state.baked);
+        return ClaySkins.person(state.faction, state.look, state.clay, state.baked, state.glaze);
     }
 
     @Override
@@ -78,6 +79,7 @@ final class SoldierRenderer extends HumanoidMobRenderer<SoldierMob, SoldierRende
         state.faction = mob.getFaction();
         state.clay = mob.clay();
         state.baked = mob.baked();
+        state.glaze = mob.glaze();
         // Someone with a name always looks the same, also in your hand.
         state.look = mob.getCustomName() == null ? mob.getId() : mob.getCustomName().getString().hashCode();
         Moves.extract(mob, state.moves, partial);

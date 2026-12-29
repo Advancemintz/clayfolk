@@ -1,0 +1,24 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"o": "clayfolk:ironclay_ball",
+		"#": "clayfolk:ironclay"
+	},
+	"pattern": [
+		"o",
+		"#"
+	],
+	"result": {
+		"id": "clayfolk:companion",
+		"components": {
+			"clayfolk:rider": {
+				"name": "Pip",
+				"faction": -1,
+				"city": -1,
+				"health": 15,
+				"clay": 3
+			}
+		}
+	}
+}

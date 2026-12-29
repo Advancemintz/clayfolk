@@ -56,8 +56,49 @@ public final class ClaySkins {
 
     /** The same of another clay, which shows through whatever they are stained with, and baked or not. */
     static Identifier person(int faction, int look, int clay, boolean baked) {
+        return person(faction, look, clay, baked, 0);
+    }
+
+    /**
+     * The same with a glaze: its number as {@code Rider} keeps it. Fired on, it covers them, shines, and lets a
+     * little of what they are show at the edges. Only dipped, it is a dull coat of the same colour.
+     */
+    static Identifier person(int faction, int look, int clay, boolean baked, int glaze) {
         int f = Math.max(-1, faction), l = Math.floorMod(look, LOOKS);
-        return MADE.computeIfAbsent("person_" + f + "_" + l + "_" + clay + (baked ? "b" : ""), k -> upload(body(f, l, false, clay, baked), f, 0));
+        return MADE.computeIfAbsent("person_" + f + "_" + l + "_" + clay + (baked ? "b" : "") + (glaze == 0 ? "" : "_g" + glaze), k -> upload(glazed(body(f, l, false, clay, baked), glaze, l), f, 0));
+    }
+
+    private static int[] glazed(int[] skin, int number, int look) {
+        dev.clayfolk.under.Glaze glaze = dev.clayfolk.under.Glaze.of(Math.abs(number));
+        if (glaze == null) return skin;
+        boolean fired = number > 0;
+        RandomSource random = RandomSource.create(look * 13L + number);
+        for (int i = 0; i < skin.length; i++) {
+            int c = skin[i];
+            if (c >>> 24 == 0) continue;
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            double light = (r * 0.3 + g * 0.59 + b * 0.11) / 150.0;
+            // Dipped, the coat is flat and chalky. Fired, the dark runs deeper and the light is brighter, as glass is.
+            double shade = fired ? Math.clamp(0.45 + (light - 0.6) * 1.9, 0.35, 1.7) : Math.clamp(0.8 + (light - 0.6) * 0.35, 0.7, 1.0);
+            int coat = fired ? glaze.color : mix(glaze.color, 0xB9B4A8, 0.55);
+            int over = paint(coat, shade) & 0xFFFFFF;
+            // Where the glaze ran thin, the clay shows.
+            double much = fired ? (random.nextInt(11) == 0 ? 0.45 : 0.86) : 0.7;
+            skin[i] = 0xFF000000 | mix(c & 0xFFFFFF, over, much);
+        }
+        if (fired && glaze == dev.clayfolk.under.Glaze.CRACKLE) {
+            // Fine dark cracks all over.
+            for (int n = 0; n < 60; n++) {
+                int x = random.nextInt(SIZE), y = random.nextInt(SIZE);
+                for (int step = 0; step < 5; step++) {
+                    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE || skin[y * SIZE + x] >>> 24 == 0) break;
+                    skin[y * SIZE + x] = 0xFF000000 | mix(skin[y * SIZE + x] & 0xFFFFFF, 0x4A4438, 0.6);
+                    x += random.nextInt(3) - 1;
+                    y += random.nextInt(2);
+                }
+            }
+        }
+        return skin;
     }
 
     static Identifier giant(int faction, int cracks) {
@@ -161,6 +202,9 @@ public final class ClaySkins {
         double much = faction < 0 ? 0.85 : 0.45;
         if (clay == 1) color = mix(color, 0x8A4B2E, much);
         if (clay == 2) color = mix(color, 0x857B70, much);
+        // Ironclay is dark red and heavy. Kaolin is white, whatever it is stained with.
+        if (clay == 3) color = mix(color, 0x6B2A22, much);
+        if (clay == 4) color = mix(color, 0xEEEAE0, faction < 0 ? 0.92 : 0.6);
         if (baked) color = mix(color, 0xB4552B, 0.35);
         return shaped(color, look, giant, clay, baked);
     }

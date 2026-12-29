@@ -3,6 +3,7 @@ package dev.clayfolk.folk;
 import com.mojang.serialization.JsonOps;
 import dev.clayfolk.under.Baking;
 import dev.clayfolk.under.Clays;
+import dev.clayfolk.under.Glaze;
 import dev.clayfolk.under.KilnEntity;
 import io.netty.buffer.Unpooled;
 import java.util.List;
@@ -33,13 +34,14 @@ public class ClayPeopleTests {
     @GameTest
     public void aPersonOfUmberOrGrogIsMadeLikeOneOfClay(GameTestHelper test) {
         ServerPlayer p = test.makeMockServerPlayerInLevel();
-        ItemStack[][] ways = {{new ItemStack(Items.CLAY_BALL), new ItemStack(Items.CLAY)}, {new ItemStack(Clays.UMBER.ball), new ItemStack(Clays.UMBER.raw)}, {new ItemStack(Clays.GROG.ball), new ItemStack(Clays.GROG.raw)}};
+        ItemStack[][] ways = {{new ItemStack(Items.CLAY_BALL), new ItemStack(Items.CLAY)}, {new ItemStack(Clays.UMBER.ball), new ItemStack(Clays.UMBER.raw)}, {new ItemStack(Clays.GROG.ball), new ItemStack(Clays.GROG.raw)},
+                {new ItemStack(Clays.IRONCLAY.ball), new ItemStack(Clays.IRONCLAY.raw)}, {new ItemStack(Clays.KAOLIN.ball), new ItemStack(Clays.KAOLIN.raw)}};
         for (int clay = 0; clay < ways.length; clay++) {
             ItemStack made = craft(test, 1, ways[clay]);
             test.assertTrue(made.is(FolkContent.COMPANION), "clay " + clay + " made " + made);
             made.onCraftedBy(p, 1);
             Rider r = CompanionItem.rider(made);
-            test.assertTrue(r.clay() == clay && !r.baked() && r.health() == (clay == 0 ? 10 : 15) && r.health() == r.most() && r.faction() == -1 && r.city() == -1, "clay " + clay + " made " + r);
+            test.assertTrue(r.clay() == clay && !r.baked() && r.health() == (clay == 0 ? 10 : clay == Rider.KAOLIN ? 8 : 15) && r.health() == r.most() && r.faction() == -1 && r.city() == -1, "clay " + clay + " made " + r);
         }
         test.assertTrue(craft(test, 1, new ItemStack(Clays.UMBER.ball), new ItemStack(Items.CLAY)).isEmpty(), "a ball of umber on plain clay made someone");
 
@@ -104,6 +106,95 @@ public class ClayPeopleTests {
         test.assertTrue(soft.rested(1200, 13_000).health() == 8 && soft.rested(1201, 0).health() == 7 && soft.whole().rested(1200, 0).health() == 15, "soft clay rests as " + soft.rested(1200, 13_000));
         p.discard();
         test.succeed();
+    }
+
+    /**
+     * Ironclay hits twice as hard and walks slower. Kaolin is fast, thin until it is baked, and fights with a bow from
+     * far off. A glaze goes on someone baked in two steps, dipped and then fired, once in a life, and each does its one thing.
+     */
+    @GameTest(maxTicks = 200)
+    public void ironclayKaolinAndTheSixGlazes(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Vec3 at = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 2, 2)));
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) test.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+        SoldierMob clay = SoldierMob.companion(level, at, new Rider("Pip", -1, -1, 10), null);
+        SoldierMob iron = SoldierMob.companion(level, at, new Rider("Wedge", -1, -1, 10).withClay(Rider.IRONCLAY), null);
+        SoldierMob white = SoldierMob.companion(level, at, new Rider("Glint", -1, -1, 10).withClay(Rider.KAOLIN), null);
+        SoldierMob porcelain = SoldierMob.companion(level, at, new Rider("Bisque", -1, -1, 10).withClay(Rider.KAOLIN).fired(), null);
+        test.assertTrue(iron.getMaxHealth() == 15 && iron.getAttributeValue(Attributes.ATTACK_DAMAGE) == 2 * clay.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                && iron.getAttributeValue(Attributes.MOVEMENT_SPEED) < clay.getAttributeValue(Attributes.MOVEMENT_SPEED), "someone of ironclay hits for " + iron.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        test.assertTrue(white.getMaxHealth() == 8 && porcelain.getMaxHealth() == 12 && porcelain.getHealth() == 12 && white.getAttributeValue(Attributes.MOVEMENT_SPEED) > clay.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                && white.getMainHandItem().is(Items.BOW) && iron.getMainHandItem().is(Items.STICK), "someone of kaolin has " + white.getMaxHealth() + ", baked " + porcelain.getMaxHealth() + ", and holds " + white.getMainHandItem());
+        test.assertTrue(white.rider().clay() == Rider.KAOLIN && white.rider().health() == 8 && porcelain.rider().equals(new Rider("Bisque", -1, -1, 8).withClay(Rider.KAOLIN).fired()), "picked up again, porcelain is " + porcelain.rider());
+        // Half hurt, someone of kaolin comes out of the kiln half hurt.
+        test.assertTrue(new Rider("Nib", -1, -1, 8).withClay(Rider.KAOLIN).withHealth(4).fired().health() == 6, "kaolin at 4 of 8 was baked to " + new Rider("Nib", -1, -1, 8).withClay(Rider.KAOLIN).withHealth(4).fired().health());
+
+        // A glaze: only on someone baked, dipped first, which does nothing, then fired on for good.
+        Rider soft = new Rider("Dab", 2, -1, 10), baked = soft.fired();
+        test.assertTrue(!soft.takesGlaze() && baked.takesGlaze() && baked.glazed() == null, "who takes a glaze is wrong");
+        Rider dipped = baked.dipped(Glaze.COBALT);
+        test.assertTrue(dipped.dippedIn() == Glaze.COBALT && dipped.glazed() == null && !dipped.takesGlaze() && dipped.fires() && !baked.fires() && soft.fires(), "dipped, they are " + dipped);
+        Rider glazed = dipped.fired();
+        test.assertTrue(glazed.glazed() == Glaze.COBALT && glazed.dippedIn() == null && glazed.baked() && !glazed.fires() && !glazed.takesGlaze() && glazed.health() == 10, "fired again, they are " + glazed);
+        test.assertTrue(Rider.CODEC.parse(JsonOps.INSTANCE, Rider.CODEC.encodeStart(JsonOps.INSTANCE, dipped).getOrThrow()).getOrThrow().equals(dipped)
+                && Rider.CODEC.parse(JsonOps.INSTANCE, Rider.CODEC.encodeStart(JsonOps.INSTANCE, glazed).getOrThrow()).getOrThrow().equals(glazed), "a glaze is forgotten in an item");
+        // The kiln takes the dipped one, and not the one who is only baked.
+        ItemStack held = CompanionItem.stack(dipped);
+        test.assertTrue(dev.clayfolk.under.Baking.takes(held) && !dev.clayfolk.under.Baking.takes(CompanionItem.stack(baked)) && !dev.clayfolk.under.Baking.takes(CompanionItem.stack(glazed)), "the kiln takes the wrong people");
+        // Set down and picked up, the glaze and the dip are kept, and a dip does nothing.
+        SoldierMob dull = SoldierMob.companion(level, at, baked.dipped(Glaze.TENMOKU), null);
+        test.assertTrue(dull.glazed() == null && dull.rider().dippedIn() == Glaze.TENMOKU && !dull.fireImmune(), "someone only dipped is " + dull.rider());
+
+        Rider base = new Rider("Coil", -1, -1, 10).fired();
+        SoldierMob celadon = SoldierMob.companion(level, at, base.dipped(Glaze.CELADON).fired().withHealth(4), null);
+        SoldierMob tenmoku = SoldierMob.companion(level, at, base.dipped(Glaze.TENMOKU).fired(), null);
+        SoldierMob cobalt = SoldierMob.companion(level, at, base.dipped(Glaze.COBALT).fired(), null);
+        SoldierMob ash = SoldierMob.companion(level, at, base.dipped(Glaze.ASH).fired(), null);
+        SoldierMob crackle = SoldierMob.companion(level, at, base.dipped(Glaze.CRACKLE).fired(), null);
+        SoldierMob lustre = SoldierMob.companion(level, at, base.dipped(Glaze.LUSTRE).fired(), null);
+        test.assertTrue(celadon.rider().glazed() == Glaze.CELADON && lustre.rider().glazed() == Glaze.LUSTRE && lustre.rider().baked(), "set down, a glaze is lost: " + celadon.rider());
+        // Tenmoku: fire is nothing to them, and what they hit burns.
+        test.assertTrue(tenmoku.fireImmune() && !tenmoku.hurtServer(level, level.damageSources().onFire(), 4) && tenmoku.getHealth() == 10 && !clay.fireImmune(), "fire hurt tenmoku");
+        net.minecraft.world.entity.animal.pig.Pig pig = test.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(3, 2, 3));
+        tenmoku.doHurtTarget(level, pig);
+        test.assertTrue(pig.isOnFire(), "what tenmoku hit does not burn");
+        pig.clearFire();
+        // Ash: beasts take no notice of them.
+        test.assertTrue(!ash.canBeSeenAsEnemy() && clay.canBeSeenAsEnemy(), "an ash glaze hides nobody");
+        // Crackle: half of a blast, and a quarter of every blow goes back to whoever dealt it.
+        net.minecraft.world.entity.monster.zombie.Zombie zombie = test.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(1, 2, 3));
+        zombie.setNoAi(true);
+        float before = zombie.getHealth();
+        crackle.hurtServer(level, level.damageSources().mobAttack(zombie), 8);
+        test.assertTrue(crackle.getHealth() == 4 && before - zombie.getHealth() > 0, "a blow of 8 left crackle at " + crackle.getHealth() + " and gave back " + (before - zombie.getHealth()));
+        SoldierMob blasted = SoldierMob.companion(level, at, base.dipped(Glaze.CRACKLE).fired(), null);
+        blasted.hurtServer(level, level.damageSources().explosion(null, null), 8);
+        test.assertTrue(blasted.getHealth() == 7, "a blast of 8 left crackle at " + blasted.getHealth());
+        blasted.discard();
+        // Lustre: what they strike down leaves what it leaves once more.
+        net.minecraft.world.entity.animal.cow.Cow cow = test.spawn(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(3, 2, 1));
+        Vec3 fell = cow.position();
+        cow.hurtServer(level, level.damageSources().mobAttack(lustre), 500);
+        // Cobalt: with a foe close, a shout that stuns, and then not again for a while.
+        cobalt.fight(zombie);
+        int[] stage = {0};
+        test.onEachTick(() -> {
+            test.assertTrue(test.getTick() < 190, stage[0] == 0 ? "cobalt did not shout at a foe beside them" : "in water, celadon is at " + celadon.getHealth() + " of " + celadon.getMaxHealth() + ", wet " + celadon.isInWaterOrRain());
+            if (stage[0] == 0) {
+                if (!zombie.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)) return;
+                test.assertTrue(zombie.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS) && !clay.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS), "the shout stunned the wrong ones");
+                // Celadon: water heals them.
+                level.setBlock(celadon.blockPosition(), Blocks.WATER.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+                stage[0] = 1;
+            } else if (stage[0] == 1) {
+                if (celadon.getHealth() < 6) return;
+                int leather = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(fell, fell).inflate(4), i -> i.getItem().is(Items.BEEF) || i.getItem().is(Items.LEATHER)).stream().mapToInt(i -> i.getItem().getCount()).sum();
+                // A cow leaves one to three beef. Twice over, that is two at the least.
+                test.assertTrue(leather >= 2, "struck down by lustre, a cow left " + leather);
+                for (SoldierMob m : List.of(clay, iron, white, porcelain, dull, celadon, tenmoku, cobalt, ash, crackle, lustre)) m.discard();
+                test.succeed();
+            }
+        });
     }
 
     /** Umber is sturdy, grog shrugs off blasts and falls, and whoever is baked is harder to hurt. */
