@@ -83,6 +83,7 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.towns.TownContent.register();
         dev.clayfolk.folk.CompanionItem.kiln();
         dev.clayfolk.legion.LegionContent.register();
+        dev.clayfolk.court.CourtContent.register();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();
@@ -139,8 +140,10 @@ public final class Clayfolk implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (CITIES.partyFell(entity)) return;
             else if (TOWNS.herdFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if (dev.clayfolk.legion.Forts.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (dev.clayfolk.court.Court.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
                 CITIES.hunterKilled(p, entity);
             }
@@ -281,6 +284,14 @@ public final class Clayfolk implements ModInitializer {
                                 p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
                                 return say(c.getSource(), (dev.clayfolk.legion.Forts.kilnOut(TOWNS.level()) ? "The Bottle Kiln walked in the fort at " : "The Bottle Kiln walks in the fort at ") + to.getX() + ", " + to.getY() + ", " + to.getZ());
                             }))
+                            .then(Commands.literal("court").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                net.minecraft.core.BlockPos to = dev.clayfolk.court.Court.site(g.lands());
+                                if (to == null) return fail(c.getSource(), "The Kaolin Heights of this world have no room for the Court");
+                                p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY() + 12, to.getZ() + 34.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), "The Kaolin Court stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
+                            }))
                             .then(Commands.literal("monastery").executes(c -> {
                                 ServerPlayer p = c.getSource().getPlayerOrException();
                                 if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
@@ -302,6 +313,10 @@ public final class Clayfolk implements ModInitializer {
                                 int days = IntegerArgument.getInteger(c, "days");
                                 return TOWNS.skip(days) ? say(c.getSource(), days + " days pass for the towns below") : fail(c.getSource(), TOWNS.describe(c.getSource().getPlayerOrException()));
                             }))))
+                    .then(Commands.literal("kilnparty").requires(admin).executes(c -> CITIES.kilnParty(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                            ? say(c.getSource(), "A kiln party of the Legion comes up at the nearest seep, and makes for the nearest camp") : fail(c.getSource(), "There is no camp nearby"))
+                            .then(Commands.literal("kiln").executes(c -> CITIES.kiln(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                                    ? say(c.getSource(), "The nearest camp has a kiln") : fail(c.getSource(), "There is no camp nearby"))))
                     .then(Commands.literal("seep").requires(admin).executes(c -> {
                         String where = CITIES.seep(c.getSource().getPlayerOrException());
                         return where != null ? say(c.getSource(), where) : fail(c.getSource(), "This world has no seeps. See the game rule clayfolk:new_seeps");

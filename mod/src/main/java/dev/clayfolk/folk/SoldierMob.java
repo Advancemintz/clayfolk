@@ -52,9 +52,15 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
 
     private static final EntityDataAccessor<Integer> FACTION = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
-    /** What they are made of, and 16 more if they have been through a kiln. */
+    /** What they are made of, 16 more if they have been through a kiln, their glaze times 256, and 4096 more while that is only dipped. */
     private static final EntityDataAccessor<Integer> MADE_OF = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
-    private static final int BAKED = 16;
+    private static final int BAKED = 16, GLAZE = 256, DIPPED = 4096;
+    /** Seconds that what a tenmoku glaze strikes burns, how far a cobalt shout carries, how long it stuns and ticks between two, and what a celadon glaze waits between two mendings in water. */
+    public static final int TENMOKU_BURNS = 4, SHOUT_REACH = 6, SHOUT_STUNS = 60, SHOUT_EVERY = 300, CELADON_EVERY = 40;
+    /** How far someone of kaolin shoots, and what their arrow does. */
+    public static final int KAOLIN_REACH = 24;
+    public static final float KAOLIN_ARROW = 2;
+    private int nextShout;
 
     public Role role = Role.STRAY;
     /** Where this one came up from below, if it did. Only where on the map counts. */
@@ -131,14 +137,24 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.name = rider.name();
         m.seep = rider.seep();
         m.owner = owner;
-        m.makeOf(rider.clay(), rider.baked());
+        m.makeOf(rider.clay(), rider.baked(), rider.glaze());
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(rider.most());
-        // Baked, they hit a little harder.
-        m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(rider.baked() ? 3 : 2);
+        // Baked, they hit a little harder. Someone of ironclay hits twice as hard as anyone.
+        m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue((rider.baked() ? 3 : 2) * (rider.clay() == Rider.IRONCLAY ? 2 : 1));
         m.setHealth(Math.max(1, rider.health()));
         m.setCustomName(Component.literal(rider.name()));
         if (rider.champion()) m.crown();
+        m.gait();
+        // Someone of kaolin fights from far off.
+        if (rider.clay() == Rider.KAOLIN) m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
         return m;
+    }
+
+    /** Ironclay is heavy and kaolin is light. */
+    private void gait() {
+        double pace = getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+        if (clay() == Rider.IRONCLAY) getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(pace * 0.8);
+        if (clay() == Rider.KAOLIN) getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(pace * 1.25);
     }
 
     /** Much stronger, a head taller, and half as easy to hurt. */
@@ -156,7 +172,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (m == null) return null;
         m.name = rider.name();
         m.seep = rider.seep();
-        m.makeOf(rider.clay(), rider.baked());
+        m.makeOf(rider.clay(), rider.baked(), rider.glaze());
+        m.gait();
         m.setHealth(Math.clamp(rider.health(), 1, m.getMaxHealth()));
         m.setPersistenceRequired();
         return m;
@@ -201,7 +218,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.most(clay())), champion, seep, clay(), baked());
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.most(clay(), baked())), champion, seep, clay(), baked(), glaze());
     }
 
     @Override
@@ -228,8 +245,81 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         return (entityData.get(MADE_OF) & BAKED) != 0;
     }
 
-    private void makeOf(int clay, boolean baked) {
-        entityData.set(MADE_OF, clay | (baked ? BAKED : 0));
+    /** Their glaze as {@link Rider} keeps it: its number, the same below zero while it is only dipped, and 0 for none. */
+    public int glaze() {
+        int made = entityData.get(MADE_OF), glaze = made / GLAZE & 15;
+        return (made & DIPPED) != 0 ? -glaze : glaze;
+    }
+
+    /** The glaze that is fired onto them, or null. Something they were only dipped in does nothing. */
+    public dev.clayfolk.under.Glaze glazed() {
+        return dev.clayfolk.under.Glaze.of(glaze());
+    }
+
+    private void makeOf(int clay, boolean baked, int glaze) {
+        entityData.set(MADE_OF, clay | (baked ? BAKED : 0) | Math.abs(glaze) * GLAZE | (glaze < 0 ? DIPPED : 0));
+    }
+
+    /** With a tenmoku glaze fire is nothing to them. */
+    @Override
+    public boolean fireImmune() {
+        return super.fireImmune() || glazed() == dev.clayfolk.under.Glaze.TENMOKU;
+    }
+
+    /** With an ash glaze beasts take no notice of them. */
+    @Override
+    public boolean canBeSeenAsEnemy() {
+        return super.canBeSeenAsEnemy() && glazed() != dev.clayfolk.under.Glaze.ASH;
+    }
+
+    /** With a tenmoku glaze they burn what they hit. */
+    @Override
+    public boolean doHurtTarget(ServerLevel level, net.minecraft.world.entity.Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
+        if (hit && glazed() == dev.clayfolk.under.Glaze.TENMOKU) target.igniteForSeconds(TENMOKU_BURNS);
+        return hit;
+    }
+
+    /** With a lustre glaze, what they strike down leaves what it leaves once more. */
+    @Override
+    public boolean killedEntity(ServerLevel level, LivingEntity fell, DamageSource source) {
+        boolean more = super.killedEntity(level, fell, source);
+        if (glazed() == dev.clayfolk.under.Glaze.LUSTRE && !(fell instanceof Player) && !(fell instanceof SoldierMob) && fell.getLootTable().isPresent()) {
+            var table = level.getServer().reloadableRegistries().getLootTable(fell.getLootTable().get());
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, fell)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, fell.position())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, source)
+                    .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ATTACKING_ENTITY, source.getEntity())
+                    .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity())
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+            table.getRandomItems(params, fell.getLootTableSeed(), stack -> fell.spawnAtLocation(level, stack));
+            level.sendParticles(ParticleTypes.WAX_ON, fell.getX(), fell.getY(0.5), fell.getZ(), 8, 0.3, 0.3, 0.3, 0);
+        }
+        return more;
+    }
+
+    /** What their glaze does by itself: celadon mends them in water and rain, and cobalt shouts when a fight is close. */
+    private void glazeTick(ServerLevel level) {
+        dev.clayfolk.under.Glaze glaze = glazed();
+        if (glaze == dev.clayfolk.under.Glaze.CELADON && tickCount % CELADON_EVERY == 0 && getHealth() < getMaxHealth() && isInWaterOrRain()) {
+            heal(1);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 0.3, getZ(), 2, 0.1, 0.1, 0.1, 0);
+        }
+        if (glaze == dev.clayfolk.under.Glaze.COBALT && foe != null && tickCount >= nextShout && distanceToSqr(foe) < SHOUT_REACH * SHOUT_REACH) shout(level);
+    }
+
+    /** Everyone near who is no friend stands as if struck: they hardly move, and their blows are weak. */
+    private void shout(ServerLevel level) {
+        nextShout = tickCount + SHOUT_EVERY;
+        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(SHOUT_REACH), e -> e != this && e.isAlive())) {
+            boolean friend = near instanceof Player || near instanceof SoldierMob m && (m.role == Role.COMPANION && java.util.Objects.equals(m.owner, owner) || m.city == city && city >= 0);
+            if (friend || near != foe && !(near instanceof net.minecraft.world.entity.monster.Enemy)) continue;
+            near.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, SHOUT_STUNS, 5), this);
+            near.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, SHOUT_STUNS, 1), this);
+        }
+        level.sendParticles(ParticleTypes.SONIC_BOOM, getX(), getY() + 0.4, getZ(), 1, 0, 0, 0, 0);
+        level.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.NEUTRAL, 0.5f, 1.8f);
     }
 
     public int getFaction() {
@@ -336,6 +426,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             }
         }
         if (getVehicle() instanceof GolemMob g && !g.isFighting()) stopRiding();
+        if (glaze() > 0) glazeTick(level);
         if (foe != null && (!foe.isAlive() || foe.level() != level || distanceToSqr(foe) > 60 * 60)) foe = null;
         switch (role) {
             case STRAY -> stray(level);
@@ -433,14 +524,14 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         setAggressive(true);
         getLookControl().setLookAt(foe, 30, 30);
         double d = distanceTo(foe);
-        if (role == Role.ARCHER) {
+        if (role == Role.ARCHER || bowman()) {
             if (tickCount % 10 == 0) {
                 // Or somewhere with nothing in between.
                 if (d > 11 || !hasLineOfSight(foe)) getNavigation().moveTo(foe, 1.2);
                 else if (d < 5 && !holds) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
                 else getNavigation().stop();
             }
-            if (d < (getVehicle() instanceof GolemMob ? 24 : 16) && tickCount >= nextBlow && hasLineOfSight(foe)) {
+            if (d < (getVehicle() instanceof GolemMob || bowman() ? KAOLIN_REACH : 16) && tickCount >= nextBlow && hasLineOfSight(foe)) {
                 nextBlow = tickCount + 35 + random.nextInt(15);
                 shoot(level);
             }
@@ -465,15 +556,25 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
     }
 
+    /** A companion of kaolin, who fights with a bow whatever else they are. */
+    private boolean bowman() {
+        return role == Role.COMPANION && clay() == Rider.KAOLIN;
+    }
+
     private void shoot(ServerLevel level) {
         double miss = warning ? 1.3 : 0;
         double side = random.nextBoolean() ? miss : -miss;
         double dx = foe.getX() - getX(), dz = foe.getZ() - getZ(), flat = Math.max(0.1, Math.hypot(dx, dz));
         double dy = warning ? foe.getY() - getEyeY() : foe.getY(0.6) - getEyeY();
         // An arrow drops with the square of the way. Down here they come close enough for that not to matter.
-        double lift = getVehicle() instanceof GolemMob ? Math.max(flat * 0.12, flat * flat * 0.0143) : flat * 0.12;
+        // Someone of kaolin shoots faster and further, and their arrow drops less on the way.
+        double lift = bowman() ? flat * flat * 0.0062 : getVehicle() instanceof GolemMob ? Math.max(flat * 0.12, flat * flat * 0.0143) : flat * 0.12;
         Vec3 aim = new Vec3(dx - dz / flat * side, dy + lift, dz + dx / flat * side);
-        Projectile.spawnProjectile(new TinyArrow(level, this), level, new ItemStack(Items.ARROW), a -> a.shoot(aim.x, aim.y, aim.z, 1.1f, 3));
+        TinyArrow arrow = new TinyArrow(level, this);
+        // Someone of kaolin is a companion, and shoots for a companion's worth.
+        if (bowman()) arrow.harm = KAOLIN_ARROW * (baked() ? 1.5f : 1) * (champion ? 2 : 1);
+        float speed = bowman() ? 1.6f : 1.1f;
+        Projectile.spawnProjectile(arrow, level, new ItemStack(Items.ARROW), a -> a.shoot(aim.x, aim.y, aim.z, speed, bowman() ? 1 : 3));
         swingForAttack(InteractionHand.MAIN_HAND);
         level.playSound(null, blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.NEUTRAL, 0.35f, 1.9f);
     }
@@ -643,6 +744,13 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         if (champion) damage /= 2;
         if (baked()) damage *= 0.75f;
+        dev.clayfolk.under.Glaze glaze = glazed();
+        if (glaze == dev.clayfolk.under.Glaze.TENMOKU && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false;
+        if (glaze == dev.clayfolk.under.Glaze.CRACKLE) {
+            if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) damage /= 2;
+            // Some of every blow goes back to whoever dealt it, but not what came back from another crackle.
+            if (source.getEntity() instanceof LivingEntity back && back != this && !source.is(net.minecraft.world.damagesource.DamageTypes.THORNS)) back.hurtServer(level, damageSources().thorns(this), Math.max(1, damage / 4));
+        }
         // Grog has the shards of the baked in it, and shrugs off blasts and falls.
         if (clay() == Rider.GROG && (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL))) damage /= 2;
         boolean hurt = super.hurtServer(level, source, damage);

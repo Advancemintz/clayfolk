@@ -60,6 +60,8 @@ public final class Legionary extends Monster {
     private long until;
     /** Whom they lead away. */
     private java.util.UUID leads;
+    /** Where one of a kiln party walks. */
+    private BlockPos goes;
 
     public Legionary(EntityType<? extends Legionary> type, Level level) {
         super(type, level);
@@ -91,6 +93,37 @@ public final class Legionary extends Monster {
         l.setDropChance(EquipmentSlot.MAINHAND, 0);
         l.setPersistenceRequired();
         return level.addFreshEntity(l) ? l : null;
+    }
+
+    /** As big as the clay people of the land above. */
+    public static final double SMALL = 0.27;
+
+    /**
+     * One of a kiln party in the land above: as small as the clay people there, and no stronger than their size.
+     * Whoever made it says where it goes with {@link #lead}, and takes it away again.
+     */
+    public static Legionary small(ServerLevel level, Vec3 at, float facing) {
+        Legionary l = loose(level);
+        if (l == null) return null;
+        l.snapTo(at.x, at.y, at.z, facing, 0);
+        l.setYHeadRot(facing);
+        l.setYBodyRot(facing);
+        l.getAttribute(Attributes.SCALE).setBaseValue(SMALL);
+        l.getAttribute(Attributes.MAX_HEALTH).setBaseValue(8);
+        l.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
+        l.getAttribute(Attributes.ARMOR).setBaseValue(4);
+        l.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.2);
+        l.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(10);
+        l.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
+        l.setHealth(l.getMaxHealth());
+        l.xpReward = 2;
+        l.setPersistenceRequired();
+        return level.addFreshEntity(l) ? l : null;
+    }
+
+    /** Where to walk when there is nobody to fight, or null for wherever they like. Not kept: whoever leads says it again. */
+    public void lead(BlockPos to) {
+        goes = to == null ? null : to.immutable();
     }
 
     /** One who belongs to no fort and is not in the world yet: what the Bottle Kiln spits. Left alone, they go as other monsters go. */
@@ -126,6 +159,7 @@ public final class Legionary extends Monster {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1, true));
         goalSelector.addGoal(3, new March());
+        goalSelector.addGoal(3, new Led());
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8));
@@ -207,6 +241,31 @@ public final class Legionary extends Monster {
     }
 
     /** Walks to the town, and away again with someone or when it has taken too long. */
+    /** Walking where the one who leads a kiln party said. */
+    private final class Led extends net.minecraft.world.entity.ai.goal.Goal {
+        Led() {
+            setFlags(java.util.EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return goes != null && (getTarget() == null || !getTarget().isAlive());
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            if ((tickCount + getId()) % 10 != 0) return;
+            double far = Math.sqrt(goes.distToCenterSqr(getX(), goes.getY() + 0.5, getZ()));
+            if (far < 1.5) getNavigation().stop();
+            else if (getNavigation().isDone() || tickCount % 40 == 0) getNavigation().moveTo(goes.getX() + 0.5, goes.getY(), goes.getZ() + 0.5, far > 12 ? 1.3 : 1);
+        }
+    }
+
     private final class March extends net.minecraft.world.entity.ai.goal.Goal {
         March() {
             setFlags(java.util.EnumSet.of(Flag.MOVE));

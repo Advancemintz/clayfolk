@@ -56,8 +56,49 @@ public final class ClaySkins {
 
     /** The same of another clay, which shows through whatever they are stained with, and baked or not. */
     static Identifier person(int faction, int look, int clay, boolean baked) {
+        return person(faction, look, clay, baked, 0);
+    }
+
+    /**
+     * The same with a glaze: its number as {@code Rider} keeps it. Fired on, it covers them, shines, and lets a
+     * little of what they are show at the edges. Only dipped, it is a dull coat of the same colour.
+     */
+    static Identifier person(int faction, int look, int clay, boolean baked, int glaze) {
         int f = Math.max(-1, faction), l = Math.floorMod(look, LOOKS);
-        return MADE.computeIfAbsent("person_" + f + "_" + l + "_" + clay + (baked ? "b" : ""), k -> upload(body(f, l, false, clay, baked), f, 0));
+        return MADE.computeIfAbsent("person_" + f + "_" + l + "_" + clay + (baked ? "b" : "") + (glaze == 0 ? "" : "_g" + glaze), k -> upload(glazed(body(f, l, false, clay, baked), glaze, l), f, 0));
+    }
+
+    private static int[] glazed(int[] skin, int number, int look) {
+        dev.clayfolk.under.Glaze glaze = dev.clayfolk.under.Glaze.of(Math.abs(number));
+        if (glaze == null) return skin;
+        boolean fired = number > 0;
+        RandomSource random = RandomSource.create(look * 13L + number);
+        for (int i = 0; i < skin.length; i++) {
+            int c = skin[i];
+            if (c >>> 24 == 0) continue;
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            double light = (r * 0.3 + g * 0.59 + b * 0.11) / 150.0;
+            // Dipped, the coat is flat and chalky. Fired, the dark runs deeper and the light is brighter, as glass is.
+            double shade = fired ? Math.clamp(0.45 + (light - 0.6) * 1.9, 0.35, 1.7) : Math.clamp(0.8 + (light - 0.6) * 0.35, 0.7, 1.0);
+            int coat = fired ? glaze.color : mix(glaze.color, 0xB9B4A8, 0.55);
+            int over = paint(coat, shade) & 0xFFFFFF;
+            // Where the glaze ran thin, the clay shows.
+            double much = fired ? (random.nextInt(11) == 0 ? 0.45 : 0.86) : 0.7;
+            skin[i] = 0xFF000000 | mix(c & 0xFFFFFF, over, much);
+        }
+        if (fired && glaze == dev.clayfolk.under.Glaze.CRACKLE) {
+            // Fine dark cracks all over.
+            for (int n = 0; n < 60; n++) {
+                int x = random.nextInt(SIZE), y = random.nextInt(SIZE);
+                for (int step = 0; step < 5; step++) {
+                    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE || skin[y * SIZE + x] >>> 24 == 0) break;
+                    skin[y * SIZE + x] = 0xFF000000 | mix(skin[y * SIZE + x] & 0xFFFFFF, 0x4A4438, 0.6);
+                    x += random.nextInt(3) - 1;
+                    y += random.nextInt(2);
+                }
+            }
+        }
+        return skin;
     }
 
     static Identifier giant(int faction, int cracks) {
@@ -155,12 +196,33 @@ public final class ClaySkins {
         });
     }
 
+    /** One of the Kaolin Court: white porcelain, painted with a little cobalt at the collar, the cuffs and the hem. No two wear the same sign. */
+    static Identifier courtier(int look) {
+        int l = Math.floorMod(look, LOOKS);
+        return MADE.computeIfAbsent("courtier_" + l, k -> {
+            int[] skin = shaped(0xF3F0E8, l, false, 4, false);
+            // Glazed: light where the light falls, and never dull.
+            for (int i = 0; i < skin.length; i++) if (skin[i] >>> 24 != 0) skin[i] = 0xFF000000 | mix(skin[i] & 0xFFFFFF, 0xFFFFFF, 0.3);
+            int blue = 0xFF2B4FA8, pale = 0xFF6F8FD6;
+            // Bands, each a row right round: collar and hem, both cuffs, both ankles, and the back of the head.
+            int[][] bands = {{16, 20, 24}, {16, 31, 24}, {40, 30, 16}, {32, 62, 16}, {0, 29, 16}, {16, 61, 16}, {0, 9, 8}, {16, 9, 16}};
+            for (int[] b : bands) for (int x = b[0]; x < b[0] + b[2]; x++) if (skin[b[1] * SIZE + x] >>> 24 != 0) skin[b[1] * SIZE + x] = (x + l) % 5 == 0 ? pale : blue;
+            // Their sign, on the chest: a diamond, a bar, a cross or three dots.
+            int[][][] signs = {{{3, 3}, {4, 3}, {2, 4}, {5, 4}, {3, 5}, {4, 5}, {3, 4}, {4, 4}}, {{2, 4}, {3, 4}, {4, 4}, {5, 4}}, {{3, 3}, {3, 4}, {3, 5}, {2, 4}, {4, 4}}, {{2, 4}, {4, 4}, {6, 4}}};
+            for (int[] s : signs[l % signs.length]) skin[(22 + s[1]) * SIZE + 20 + s[0]] = blue;
+            return upload(skin, 0, 0);
+        });
+    }
+
     /** Umber is red-brown and grog is grey with grit in it. Baking turns any clay towards brick and makes it hard at the edges. */
     public static int[] body(int faction, int look, boolean giant, int clay, boolean baked) {
         int color = color(faction);
         double much = faction < 0 ? 0.85 : 0.45;
         if (clay == 1) color = mix(color, 0x8A4B2E, much);
         if (clay == 2) color = mix(color, 0x857B70, much);
+        // Ironclay is dark red and heavy. Kaolin is white, whatever it is stained with.
+        if (clay == 3) color = mix(color, 0x6B2A22, much);
+        if (clay == 4) color = mix(color, 0xEEEAE0, faction < 0 ? 0.92 : 0.6);
         if (baked) color = mix(color, 0xB4552B, 0.35);
         return shaped(color, look, giant, clay, baked);
     }

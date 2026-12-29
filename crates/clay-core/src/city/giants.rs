@@ -30,6 +30,8 @@ pub struct CityView<'a> {
     hungry: i64,
     known: usize,
     alive: bool,
+    /// Whether it has built a kiln, so that what it shapes is baked.
+    kiln: bool,
     march: Option<(Pos, u64, u64)>,
     soldiers: Vec<Person>,
     /// number, deposit, x, z, ground, pile, cut off by a rival's wall
@@ -95,7 +97,7 @@ impl City {
         CityView {
             id: self.id, faction: self.faction, x: self.pos.0, z: self.pos.1, stage: self.stage, districts: self.districts, great: self.districts >= map.cfg.districts.great, pop: self.pop,
             stock: self.stock, buildings: self.buildings, damage: self.damage, shown: map.cfg.shown(self.buildings + self.damage), hungry: self.hungry_days, known: self.known.len(),
-            alive: self.collapsed_at.is_none(), march: self.march,
+            alive: self.collapsed_at.is_none(), kiln: self.kiln.is_some(), march: self.march,
             soldiers: (0..s.job.len()).filter(|&i| s.job[i] != Job::Dead)
                 .map(|i| (i as u32, s.generation[i], s.job[i] as u8, s.target[i], s.load[i], s.since[i], s.until[i], self.held(i))).collect(),
             holdings: self.holdings.iter().enumerate().filter(|(_, h)| h.active).map(|(i, h)| {

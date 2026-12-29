@@ -161,11 +161,13 @@ impl City {
     }
 
     /// How ready they are to talk, in percent.
-    fn willing(&self, cfg: &Config) -> i64 {
+    pub fn willing(&self, cfg: &Config) -> i64 {
         let worn = matches!(self.plan, Plan::Recover | Plan::Gather | Plan::Join);
         let calm = (100 - cfg.factions[self.faction].raid_percent).max(cfg.diplomacy.least_percent);
         let wise = if self.blessed(cfg, wonder::Marvel::Library) { cfg.wonders.peace_percent } else { 0 };
-        (calm + wise + if worn { cfg.diplomacy.worn_percent } else { 0 }).min(100)
+        // Old enemies stand together once they have seen what comes up out of the ground.
+        let seen = self.kiln_seen.is_some_and(|t| self.now < t + cfg.legion.truce_days * cfg.world.day_ticks);
+        (calm + wise + if worn { cfg.diplomacy.worn_percent } else { 0 } + if seen { cfg.legion.truce_percent } else { 0 }).min(100)
     }
 
     /// Once a day: lets old truces go, and may send envoys to one rival.

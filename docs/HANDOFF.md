@@ -415,6 +415,15 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 - **The Unshaped** is `legion/Unshaped.java`. It asks `Heat.is` for what is hot, as the kiln and the wild lump do.
 - **One new block**, mended shards, is drawn by `mod/tools/legion_art.py`.
 
+**Built in 0.22.0: courts and colours.** Two lanes once more.
+
+- **Kiln parties are in the core**, which the Legion below is not. `crates/clay-core/src/legion.rs` keeps them with the strays (`World.strays.legion`): a party comes up at an open seep with a town within `[legion] range`, walks `walk` blocks each time strays move, and when it arrives the town gets the event `Kind::Kiln`, fought in `city/war.rs` (`kilned`). They only come when `settings.acts` is above 0, which is how many of the four great ones below a player has beaten. The mod counts them in `court/Acts.java` and sends the number with the other settings, to the world above only (`WorldRules.tell`). The towns below never hear of it.
+- **Kilns above** are `city/kiln.rs` in the core: `City.kiln` is when it was built. A town builds one in `kiln_day` when it has `[kilns] umber`. `baked()` is what it does for soldiers, and `arms.rs` and `war.rs` ask `kiln.is_some()` for the wall and the rain.
+- **Umber is the ninth ware**, `Ware::Umber`, added at the end so that saved caravans read as before. `spare` and `lacks` in `city/trade.rs` say who sells and who buys. What a block of clay buys of it is `[kilns] umber_per_block`, copied into the trade numbers when the balance file is read.
+- **A party is shown by `city/KilnParties.java`**, and a town's kiln by `city/Kilns.java`. Neither saves anything. The soldiers are `Legionary.small`, the ox is the second lane's `KilnOx` at a third of its size, and each carries a tag with the number of its party, by which they are found again after a restart. `KilnParties.Core` is all it knows of the core, so that a test can stand in for it.
+- **The package `court`** is the Kaolin Court: `Court.java` finds the one place for it from the seed (`Court.site`) and puts it up column by column like a fort, `Courtier.java` is its people, `CourtSave.java` keeps whether one of them was harmed and what became of the Empress, as `clayfolk:court`.
+- **Clay people of ironclay and kaolin, and glazes on people.** `Rider` has `glaze` at its end: 0 for none, the glaze's number once it is fired on, and the same below zero while someone is only dipped. `DipRecipe` dips, and the kiln fires through `CompanionItem.kiln()` as it bakes. `SoldierMob` keeps clay, baked and glaze in the one synced number `made_of`.
+
 ## 14d. Trade, letters and wonders
 
 Built in 0.13.0. The rules are in the core: `city/trade.rs`, `city/letters.rs` and `city/wonder.rs`. The numbers are in `[trade]`, `[letters]` and `[wonders]` of `config/balance.toml`.

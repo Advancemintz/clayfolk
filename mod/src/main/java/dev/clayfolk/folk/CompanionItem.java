@@ -50,7 +50,7 @@ public final class CompanionItem extends Item {
         dev.clayfolk.under.Baking.guest(new dev.clayfolk.under.Baking.Guest() {
             @Override
             public boolean takes(ItemStack in) {
-                return in.is(FolkContent.COMPANION) && !rider(in).baked() && rider(in).health() > 0;
+                return in.is(FolkContent.COMPANION) && rider(in).fires();
             }
 
             @Override
@@ -61,6 +61,9 @@ public final class CompanionItem extends Item {
             }
         });
     }
+
+    /** The clays by the numbers {@link Rider} has for them, as they are spelt in ids. */
+    public static final String[] CLAYS = {"clay", "umber", "grog", "ironclay", "kaolin"};
 
     public static Rider rider(ItemStack stack) {
         return stack.getOrDefault(FolkContent.RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH));
@@ -80,8 +83,10 @@ public final class CompanionItem extends Item {
         if (r.city() < 0 && r.faction() < 0) out.accept(Component.translatable("tooltip.clayfolk.plain").withStyle(ChatFormatting.DARK_GRAY));
         if (r.city() < 0) out.accept(Component.translatable("tooltip.clayfolk.free").withStyle(ChatFormatting.DARK_GRAY));
         if (r.champion()) out.accept(Component.translatable("tooltip.clayfolk.champion").withStyle(ChatFormatting.GOLD));
-        if (r.clay() != Rider.CLAY) out.accept(Component.translatable(r.clay() == Rider.UMBER ? "tooltip.clayfolk.of_umber" : "tooltip.clayfolk.of_grog").withStyle(ChatFormatting.GRAY));
+        if (r.clay() != Rider.CLAY) out.accept(Component.translatable("tooltip.clayfolk.of_" + CLAYS[r.clay()]).withStyle(ChatFormatting.GRAY));
         if (r.baked()) out.accept(Component.translatable("tooltip.clayfolk.baked").withStyle(ChatFormatting.RED));
+        if (r.glazed() != null) out.accept(Component.translatable("tooltip.clayfolk.glazed." + r.glazed().key).withStyle(ChatFormatting.AQUA));
+        if (r.dippedIn() != null) out.accept(Component.translatable("tooltip.clayfolk.dipped", Component.translatable("glaze.clayfolk." + r.dippedIn().key)).withStyle(ChatFormatting.DARK_AQUA));
         if (r.health() == 0) out.accept(Component.translatable("tooltip.clayfolk.hurt").withStyle(ChatFormatting.RED));
     }
 

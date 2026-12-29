@@ -11,15 +11,16 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --config F    balance file (default config/balance.toml)
   --camps N     as if the world was set to this many percent of new camps
   --wars N      the same for wars: 0 is peaceful, 300 fierce
+  --acts N      as if a player had beaten this many bosses below, from 0 to 4: the Legion comes up from the first on
   --great       with --seeds, how many cities grow great, and when
   --below       the world below, with the numbers that [below] in the balance file lays over the others
   --stress      time 5,000 and 10,000 active soldiers instead";
 
-struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, below: bool, camps: i64, wars: i64 }
+struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, below: bool, camps: i64, wars: i64, acts: i64 }
 
 fn args() -> Result<Args, String> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, below: false, camps: 100, wars: 100 };
+    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, below: false, camps: 100, wars: 100, acts: 0 };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         if k == "--stress" { a.stress = true; continue; }
@@ -36,6 +37,7 @@ fn args() -> Result<Args, String> {
             "--config" => a.config = v,
             "--camps" => a.camps = n()?.min(1000) as i64,
             "--wars" => a.wars = n()?.min(1000) as i64,
+            "--acts" => a.acts = n()?.min(4) as i64,
             _ => return Err(format!("unknown option {k}\n\n{HELP}")),
         }
     }
@@ -108,6 +110,10 @@ fn single(a: &Args, cfg: Config) -> Result<(), String> {
         t.appeared, t.turned_out, sum(|t| t.joined), t.founders, t.camps, t.died,
         w.strays.bands.iter().map(|b| b.members).sum::<i64>());
     println!("  {} brawls between strays, {} attacks on cities", t.fights, t.attacks);
+    let k = w.strays.legion.totals;
+    println!("Kilns: {} cities have one, with {} umber between all cities", w.cities.iter().filter(|c| c.kiln.is_some()).count(),
+        w.cities.iter().map(|c| c.goods.count(clay_core::city::goods::Good::Umber)).sum::<i64>());
+    println!("Kiln parties: {} came up with {} soldiers, {} took nobody, {} people were baked, {} of the Legion fell", k.parties, k.soldiers, k.broken, k.baked, k.fell);
     let l = w.ledger();
     let b = |p: i64| p / 64;
     println!("\nClay in blocks: started {}, made {}, brought by strays {}", b(w.starting_clay()), b(l.made), b(l.arrived));
@@ -308,7 +314,7 @@ fn main() {
         let a = args()?;
         let text = std::fs::read_to_string(&a.config).map_err(|e| format!("cannot read {}: {e}", a.config))?;
         let mut cfg = if a.below { Config::parse_below(&text)? } else { Config::parse(&text)? };
-        (cfg.settings.camps, cfg.settings.wars) = (a.camps, a.wars);
+        (cfg.settings.camps, cfg.settings.wars, cfg.settings.acts) = (a.camps, a.wars, a.acts);
         if a.stress { stress(&a, cfg) } else if a.great { great(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
     };
     if let Err(e) = go() {

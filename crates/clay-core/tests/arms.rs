@@ -144,6 +144,27 @@ fn engines_get_past_walls() {
     }
 }
 
+/// A town with a kiln bakes its wall, and a blast does half as much to it: fusers win fewer fights at one.
+#[test]
+fn a_baked_wall_takes_a_blast_better() {
+    let run = |kiln: bool| {
+        let all: Vec<Fight> = (0..150).filter_map(|s| {
+            // Only the wall: its soldiers fight as they did.
+            let mut w = rivals(s, 40, SWORDS, SWORDS, 4, |c| c.kilns.soldier_percent = 100);
+            if kiln {
+                w.act(Act::Kiln { city: 1 });
+                assert!(w.cities[1].kiln.is_some());
+            }
+            fight(&mut w, Way::Fuse)
+        }).collect();
+        assert!(all.len() > 80, "only {} fights", all.len());
+        all.iter().filter(|f| f.won).count() * 100 / all.len()
+    };
+    let (plain, baked) = (run(false), run(true));
+    println!("fusers win {plain}% at a wall, and {baked}% at a baked one");
+    assert!(baked + 4 < plain, "fusers win {plain}% at a wall, and {baked}% at a baked one");
+}
+
 #[test]
 fn towers_shoot_engines_down() {
     // In fewer worlds than this it is up to luck.

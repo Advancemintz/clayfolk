@@ -58,6 +58,7 @@ impl City {
         self.homage_day();
         self.consider_truce(cfg);
         self.trade_day(cfg);
+        self.kiln_day(cfg);
         self.post_day(cfg);
         self.forget(cfg);
         self.stable_day(cfg);

@@ -146,7 +146,7 @@ public final class CaveBeastTests {
         });
         test.succeedWhen(() -> {
             if (step[0] == 0) {
-                test.assertTrue(crab.grinding(), "the crab has not taken the shards");
+                test.assertTrue(crab.grinding(), "the crab has not taken the shards: it is at " + test.relativeVec(crab.position()) + ", they at " + test.relativeVec(shards.position()) + (shards.isAlive() ? "" : ", gone"));
                 test.assertTrue(shards.isAlive() && shards.getItem().getCount() == 1 && lying(test, Clays.GROG.ball) == 0, "it took more than one block, or has grog before it ground any");
                 test.assertTrue(again(level, crab).grinding(), "a crab does not keep what it grinds");
                 step[0] = 1;

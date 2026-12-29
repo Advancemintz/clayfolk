@@ -503,6 +503,12 @@ impl World {
                     self.strays.totals.turned_out += members;
                     self.strays.add(pos, members, stock, patience, from);
                 }
+                Msg::Legion { fell, baked } => {
+                    let t = &mut self.strays.legion.totals;
+                    t.fell += fell;
+                    t.baked += baked;
+                    t.broken += (baked == 0) as i64;
+                }
                 Msg::Send { to, kind } => self.post(to, at.max(self.now), kind),
             }
         }
@@ -570,6 +576,11 @@ impl World {
         add(self.events as i64);
         for b in &self.strays.bands {
             for v in [b.pos.0, b.pos.1, b.members, b.stock, b.patience] {
+                add(v);
+            }
+        }
+        for p in &self.strays.legion.parties {
+            for v in [p.pos.0, p.pos.1, p.soldiers, p.to as i64] {
                 add(v);
             }
         }

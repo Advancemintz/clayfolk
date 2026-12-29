@@ -48,9 +48,11 @@ public final class ThrownRider extends ThrowableItemProjectile {
     protected void onHitEntity(EntityHitResult hit) {
         super.onHitEntity(hit);
         if (level() instanceof ServerLevel server) {
-            // Someone of grog is heavier in the hand, and it tells.
+            // Someone of grog is heavier in the hand, and it tells. Someone of ironclay is heavier still.
             Rider thrown = getItem().get(FolkContent.RIDER);
-            hit.getEntity().hurtServer(server, damageSources().thrown(this, getOwner()), thrown != null && thrown.clay() == Rider.GROG ? DAMAGE + 3 : DAMAGE);
+            int clay = thrown == null ? Rider.CLAY : thrown.clay();
+            hit.getEntity().hurtServer(server, damageSources().thrown(this, getOwner()), clay == Rider.IRONCLAY ? DAMAGE * 2 : clay == Rider.GROG ? DAMAGE + 3 : DAMAGE);
+            if (thrown != null && thrown.glazed() == dev.clayfolk.under.Glaze.TENMOKU) hit.getEntity().igniteForSeconds(SoldierMob.TENMOKU_BURNS);
             if (hit.getEntity() instanceof LivingEntity l && l.isAlive() && l != getOwner()) victim = l;
         }
     }

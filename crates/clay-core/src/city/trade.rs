@@ -24,8 +24,10 @@ pub enum Ware {
     Books,
     Gold,
     Copper,
+    /// A clay from the land under the map. Nobody finds it lying about: it comes up through a mine, and by caravan.
+    Umber,
 }
-pub const WARES: [Ware; 8] = [Ware::Clay, Ware::Stone, Ware::Wood, Ware::Gunpowder, Ware::Glowstone, Ware::Books, Ware::Gold, Ware::Copper];
+pub const WARES: [Ware; 9] = [Ware::Clay, Ware::Stone, Ware::Wood, Ware::Gunpowder, Ware::Glowstone, Ware::Books, Ware::Gold, Ware::Copper, Ware::Umber];
 
 impl Ware {
     /// The rare ones are kept with the city's other goods.
@@ -37,6 +39,7 @@ impl Ware {
             Ware::Books => Good::Books,
             Ware::Gold => Good::Gold,
             Ware::Copper => Good::Copper,
+            Ware::Umber => Good::Umber,
         })
     }
 }
@@ -160,14 +163,19 @@ pub struct Robbed {
 }
 
 impl TradeCfg {
+    /// How many of something a block of clay buys. The list in the file has a place for each of the first seven.
+    fn per(&self, good: Ware) -> i64 {
+        if good == Ware::Umber { self.umber_per_block.max(1) } else { self.per_block[good as usize - 1] }
+    }
+
     /// Pieces of clay it is worth.
     fn worth(&self, l: Load) -> i64 {
-        if l.good == Ware::Clay { l.n } else { l.n * BLOCK / self.per_block[l.good as usize - 1] }
+        if l.good == Ware::Clay { l.n } else { l.n * BLOCK / self.per(l.good) }
     }
 
     /// As much as this many pieces of clay will buy.
     fn worth_of(&self, good: Ware, clay: i64) -> Load {
-        Load { good, n: if good == Ware::Clay { clay } else { clay * self.per_block[good as usize - 1] / BLOCK } }
+        Load { good, n: if good == Ware::Clay { clay } else { clay * self.per(good) / BLOCK } }
     }
 }
 
@@ -298,6 +306,10 @@ impl City {
 
     /// What it would part with.
     fn spare(&self, cfg: &Config, good: Ware) -> i64 {
+        if good == Ware::Umber {
+            // Until the kiln stands, all of it is for the kiln.
+            return if self.kiln.is_some() || cfg.kilns.umber == 0 { (self.ware(good) - cfg.kilns.keep).max(0) } else { 0 };
+        }
         if good != Ware::Clay {
             return (self.ware(good) - self.for_wonder(cfg, good)).max(0);
         }
@@ -316,6 +328,7 @@ impl City {
             // A wall takes either, but the early ones are wooden.
             Ware::Wood if self.wall.tier <= VILLAGE => self.wall.wants(&cfg.walls),
             Ware::Stone if self.wall.tier > VILLAGE => self.wall.wants(&cfg.walls),
+            Ware::Umber => if self.kiln.is_none() && self.stage >= cfg.kilns.stage { (cfg.kilns.umber - self.ware(good)).max(0) } else { 0 },
             _ => (self.for_wonder(cfg, good) - self.ware(good)).max(0),
         }
     }

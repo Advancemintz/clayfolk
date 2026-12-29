@@ -3,8 +3,9 @@
 
     python3 mod/tools/legion_art.py mod/src/main/resources
 
-So far that is one block: mended shards, broken pot joined with gold, which the Mended build with.
-It is drawn from the picture of shards that underclay_textures.py makes, so run that one first.
+That is two blocks. Mended shards, broken pot joined with gold, which the Mended build with: it is drawn
+from the picture of shards that underclay_textures.py makes, so run that one first. And the mirror of the
+Kaolin Court, porcelain glazed until it shows whoever stands before it.
 """
 import json
 import os
@@ -66,3 +67,33 @@ write('data/clayfolk/loot_table/blocks/mended_shards.json', {
     'type': 'minecraft:block',
     'pools': [{'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:mended_shards'}], 'rolls': 1, 'condition': {'type': 'minecraft:survives_explosion'}}],
     'random_sequence': 'clayfolk:blocks/mended_shards'})
+
+
+def mirror():
+    """Pale and cold, with streaks of light that run up to the right, and a thin white edge."""
+    out = Image.new('RGBA', (16, 16))
+    r = random.Random(77)
+    for y in range(16):
+        for x in range(16):
+            # Where the light lies: two bands across the corner.
+            d = (x + (15 - y)) % 16
+            v = 1.0 if d in (5, 6) else 0.93 if d in (4, 7, 12) else 0.8 + 0.04 * r.random()
+            c = (int(198 * v + 40 * (v - 0.8)), int(214 * v + 40 * (v - 0.8)), int(228 * v + 30 * (v - 0.8)))
+            if x in (0, 15) or y in (0, 15):
+                c = (236, 233, 226)
+            out.putpixel((x, y), tuple(min(255, k) for k in c) + (255,))
+    out.save(os.path.join(tex, 'court_mirror.png'))
+
+
+def cube(name):
+    write('assets/clayfolk/blockstates/%s.json' % name, {'variants': {'': {'model': 'clayfolk:block/%s' % name}}})
+    write('assets/clayfolk/models/block/%s.json' % name, {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'clayfolk:block/%s' % name}})
+    write('assets/clayfolk/items/%s.json' % name, {'model': {'type': 'minecraft:model', 'model': 'clayfolk:block/%s' % name}})
+    write('data/clayfolk/loot_table/blocks/%s.json' % name, {
+        'type': 'minecraft:block',
+        'pools': [{'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:%s' % name}], 'rolls': 1, 'condition': {'type': 'minecraft:survives_explosion'}}],
+        'random_sequence': 'clayfolk:blocks/%s' % name})
+
+
+mirror()
+cube('court_mirror')

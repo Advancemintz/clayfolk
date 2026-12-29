@@ -83,6 +83,28 @@ public final class WorldRules {
         }
     }
 
+    /** How often the Legion of the land below comes up to take a camp, once a player has beaten a boss down there. */
+    public enum Parties implements StringRepresentable {
+        NONE(0), FEW(50), USUAL(100);
+
+        final int percent;
+
+        Parties(int percent) {
+            this.percent = percent;
+        }
+
+        /** What to type in the command. */
+        @Override
+        public String toString() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        @Override
+        public String getSerializedName() {
+            return toString();
+        }
+    }
+
     /** With these the numbers in the balance file count: how many camps there may be, and the edge of the map. */
     static final int MOST = 100, FAR = 5000;
 
@@ -98,6 +120,11 @@ public final class WorldRules {
     public static final GameRule<Boolean> UNDERCLAY = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MISC).buildAndRegister(MiniContent.id("underclay"));
     public static final GameRule<Seeps> NEW_SEEPS = GameRuleBuilder.forEnum(Seeps.USUAL).codec(StringRepresentable.fromEnum(Seeps::values)).category(GameRuleCategory.MISC).buildAndRegister(MiniContent.id("new_seeps"));
 
+    public static final GameRule<Parties> KILN_PARTIES = GameRuleBuilder.forEnum(Parties.USUAL).codec(StringRepresentable.fromEnum(Parties::values)).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("kiln_parties"));
+
+    /** How many of the bosses below have been beaten in a world. Whoever keeps count says how. */
+    public static java.util.function.ToIntFunction<net.minecraft.server.MinecraftServer> acts = s -> 0;
+
     private static final String USUAL = act().toString();
     /** What the core knows. It starts without any. */
     private String told = USUAL;
@@ -112,6 +139,9 @@ public final class WorldRules {
     /** Tells the core if anything is different from what it knows. False if not. */
     boolean tell(ServerLevel level, Consumer<JsonObject> core) {
         JsonObject now = of(level.getGameRules());
+        // The Legion comes up in the land above only. Below, it is at home.
+        int beaten = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? acts.applyAsInt(level.getServer()) : 0;
+        if (beaten > 0) now.addProperty("acts", beaten);
         if (now.toString().equals(told)) return false;
         told = now.toString();
         core.accept(now);
@@ -133,6 +163,7 @@ public final class WorldRules {
         if (rules.get(MOST_CAMPS) < MOST) o.addProperty("most_camps", rules.get(MOST_CAMPS));
         if (rules.get(CAMP_DISTANCE) < FAR) o.addProperty("reach", rules.get(CAMP_DISTANCE));
         if (rules.get(NEW_SEEPS) != Seeps.USUAL) o.addProperty("seeps", rules.get(NEW_SEEPS).percent);
+        if (rules.get(KILN_PARTIES) != Parties.USUAL) o.addProperty("kiln_parties", rules.get(KILN_PARTIES).percent);
         return o;
     }
 

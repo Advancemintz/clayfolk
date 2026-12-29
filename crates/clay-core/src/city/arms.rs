@@ -254,7 +254,9 @@ impl City {
             self.totals.fallen += FUSER;
             o.through += 1;
             if wall > 0 && o.guard > 0 {
-                o.guard = (o.guard - a.blast_percent * a.blast_walls[style(self.faction)] / 100).max(0);
+                // A baked wall takes a blast better.
+                let baked = if self.kiln.is_some() { cfg.kilns.blast_percent } else { 100 };
+                o.guard = (o.guard - a.blast_percent * a.blast_walls[style(self.faction)] / 100 * baked / 100).max(0);
                 continue;
             }
             // Shields take the worst of it.

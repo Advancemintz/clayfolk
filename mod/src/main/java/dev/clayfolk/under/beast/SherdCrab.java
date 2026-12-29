@@ -122,7 +122,15 @@ public final class SherdCrab extends PathfinderMob implements Beast {
             look = 30;
             List<ItemEntity> near = level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(SEES, 2, SEES), i -> i.isAlive() && !i.hasPickUpDelay() && i.getItem().is(UnderContent.SHARDS_ITEM));
             shards = null;
-            for (ItemEntity i : near) if (shards == null || distanceToSqr(i) < distanceToSqr(shards)) shards = i;
+            // The nearest that it can walk to. One behind a wall is left where it lies, or the crab would stand at the wall for good.
+            near.sort(java.util.Comparator.comparingDouble(SherdCrab.this::distanceToSqr));
+            for (ItemEntity i : near) {
+                var way = getNavigation().createPath(i, 1);
+                if (way != null && way.canReach()) {
+                    shards = i;
+                    break;
+                }
+            }
             return shards != null;
         }
 

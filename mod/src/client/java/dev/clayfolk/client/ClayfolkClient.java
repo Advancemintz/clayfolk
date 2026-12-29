@@ -32,6 +32,7 @@ public final class ClayfolkClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(UnshapedRenderer.LAYER, UnshapedRenderer::layer);
         draw("unshaped", dev.clayfolk.legion.LegionContent.UNSHAPED, UnshapedRenderer::new);
         draw("mended", dev.clayfolk.legion.LegionContent.MENDED, LegionRenderers.OfMended::new);
+        draw("courtier", dev.clayfolk.court.CourtContent.COURTIER, LegionRenderers.OfCourt::new);
         draw("brute", FolkContent.BRUTE, x -> new GolemRenderer(x, GolemMob.Kind.BRUTE));
         draw("golem", FolkContent.GOLEM, x -> new GolemRenderer(x, GolemMob.Kind.GOLEM));
         ModelLayerRegistry.registerModelLayer(ColossusRenderer.LAYER, ColossusRenderer::layer);

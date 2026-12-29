@@ -18,6 +18,7 @@ pub mod colossus;
 pub mod golems;
 mod growth;
 pub mod hearts;
+mod kiln;
 mod jobs;
 pub mod letters;
 pub mod lone;
@@ -103,6 +104,8 @@ pub enum Kind {
     Answer(Box<Raid>),
     Join { members: i64, stock: i64 },
     Ambush { members: i64, stock: i64 },
+    /// A kiln party of the Legion is here, to bake whoever it can take.
+    Kiln { soldiers: i64 },
     /// A friend who will take them in.
     Refuge { to: u32, pos: Pos },
     Refugees(Box<Refugees>),
@@ -267,6 +270,8 @@ pub enum Msg {
     Release { dep: u32, pieces: i64 },
     Transfer { dep: u32, to: u32 },
     Stray { members: i64, stock: i64 },
+    /// How it went with a kiln party: how many of them fell, and how many of this city's people they took.
+    Legion { fell: i64, baked: i64 },
     /// Looking for a reason to go to war within this distance.
     Rival { reach: i64 },
     /// How strong is that city now?
@@ -718,6 +723,12 @@ pub struct City {
     labour: avatar::Labour,
     #[serde(default)]
     lump: waking::Lump,
+    /// When its kiln was built, if it has one. A kiln is built of umber, and what it bakes is harder.
+    #[serde(default)]
+    pub kiln: Option<u64>,
+    /// When a kiln party of the Legion last stood before it.
+    #[serde(default)]
+    pub kiln_seen: Option<u64>,
     #[serde(default)]
     altar: altar::Altar,
     #[serde(default)]
@@ -751,7 +762,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, colossus_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, old_lord: None, ranks: Vec::new(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), pit: None, colossus_fell: None, watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), kiln: None, kiln_seen: None, altar: altar::Altar::default(), pit: None, colossus_fell: None, watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -862,6 +873,7 @@ impl City {
                 }
                 Kind::Join { members, stock } => self.join(&map.cfg, members, stock),
                 Kind::Ambush { members, stock } => self.ambushed(&map.cfg, members, stock),
+                Kind::Kiln { soldiers } => self.kilned(&map.cfg, soldiers),
                 Kind::Raid(r) => self.defend(map, *r),
                 Kind::Answer(r) => self.answer(map, *r),
                 Kind::RaidBack(r) => self.raid_back(map, *r),
@@ -1056,6 +1068,7 @@ impl City {
                 Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } | Kind::Levy { pieces, .. } => *pieces,
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
+                Kind::Kiln { soldiers } => soldiers * body,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
                 Kind::RaidBack(r) => altar::clay(&r.things) + r.survivors * body + r.loot + r.pieces + r.more.iter().map(|m| m.1).sum::<i64>() + clay(&r.golems) + r.kit.clay(),
                 k => trade::in_transit(k) + outpost::in_transit(k) + supply::in_transit(k) + tribute::in_transit(k),
