@@ -184,6 +184,7 @@ public final class ClientFolk {
         List<Entity> passing = new java.util.ArrayList<>(level.players());
         passing.removeIf(Entity::isSpectator);
         for (Trip t : envoys) for (long who : t.party()) if (PICTURES.get(new Key(t.city(), who)) instanceof SoldierMob m) passing.add(m);
+        passing.addAll(level.getEntitiesOfClass(dev.clayfolk.folk.GolemMob.class, player.getBoundingBox().inflate(48), g -> g.kind() == dev.clayfolk.folk.GolemMob.Kind.AVATAR));
         Moves.passing(passing);
         Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
         Map<Scene, Long> times = new java.util.IdentityHashMap<>();

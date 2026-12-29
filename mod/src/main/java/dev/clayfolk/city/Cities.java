@@ -100,6 +100,7 @@ public final class Cities {
     private final Director director = new Director(this);
     private final Post post = new Post(this);
     private final Visitors visitors = new Visitors(this, director, post);
+    private final Escort escort = new Escort();
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
@@ -243,6 +244,7 @@ public final class Cities {
         struck.clear();
         post.clear();
         visitors.clear();
+        escort.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -391,6 +393,7 @@ public final class Cities {
             pace.lap("dealing with players");
             labour.tick(level, now);
             hunts.tick(level, now);
+            if (now % 10 == 7) escorts(now);
             pace.lap("avatars at work");
             pace.lap("dealing with players");
             wildlife.tick(level);
@@ -787,6 +790,21 @@ public final class Cities {
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
     }
 
+    /** Those who run beside an avatar with a load, and take it from it. */
+    private void escorts(long now) {
+        for (Site s : sites()) {
+            CoreView.City c = s.ruin ? null : view.cities().get(s.city);
+            AvatarWork.Job job = labour.job(s.city);
+            if (c == null || job == null && escort.of(s.city) == null) continue;
+            boolean calm = !s.siege && (clock < s.hiddenFrom || clock >= s.hiddenUntil) && !s.raining;
+            escort.think(s, job, Works.store(s), calm, c.people() - 3, i -> director.send(s, SoldierMob.Role.SCOUT, i), now);
+        }
+    }
+
+    Escort escort() {
+        return escort;
+    }
+
     /** A feast or a quiet day, if that is what this means to somebody. */
     void occasion(String kind, JsonObject n) {
         for (Site o : sites()) {
@@ -920,7 +938,11 @@ public final class Cities {
                 both(id, n.get("to").getAsInt(), Component.translatable("message.clayfolk.lone", s.name(), name(n.get("to").getAsInt())));
                 director.horn(s, 0.6f);
             }
-            case "crafted" -> near(s, 128, Component.translatable("message.clayfolk.crafted", s.name(), thing(n.get("thing").getAsString())));
+            case "crafted" -> {
+                BlockPos altar = altars.of(s, Marvel.named(n.get("thing").getAsString()));
+                if (altar != null) Sight.plan(level, s, altar, 1, 1, Vec3.atBottomCenterOf(s.center), clock);
+                near(s, 128, Component.translatable("message.clayfolk.crafted", s.name(), thing(n.get("thing").getAsString())));
+            }
             case "looted" -> {
                 for (var t : n.getAsJsonArray("things")) near(s, 192, Component.translatable("message.clayfolk.looted", name(n.get("by").getAsInt()), s.name(), thing(t.getAsString())));
             }

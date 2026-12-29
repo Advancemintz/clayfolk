@@ -56,6 +56,11 @@ final class Life {
             if ((both & 7) < 2) return talk(c, s, home, base, here, into, one, both, now);
             return (h & 7) < 1 || into < 0 ? here : new Pose(here.x(), here.y(), here.z(), Act.SIT, Carry.NONE, Scene.toFire(home, base));
         }
+        Sight sight = Sight.on(c.works().sights(), dawn);
+        if (sight != null && (h >> 22 & 3) != 0) {
+            Pose p = sight.visit(c, s, home, base, into, one, h, now);
+            if (p != null) return p;
+        }
         if ((both & 7) < 3) return talk(c, s, home, base, here, into, one, both, now);
         int what = h >> 11 & 3;
         if (time < NOON) {

@@ -190,6 +190,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
         /** At a feast, and on a quiet day. */
         DANCE, CHEER, MOURN,
+        /** Looking at something new. */
+        GAZE, POINT,
         /** On a bridge from one tree to another. */
         CROSS;
 

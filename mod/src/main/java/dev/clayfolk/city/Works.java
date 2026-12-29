@@ -16,10 +16,11 @@ import net.minecraft.world.phys.Vec3;
  * @param posts beside each gate, looking out
  * @param heaps by the number of the pit, from 1 to {@link #HIGHEST}. Those with nothing are left out.
  * @param occasions days that are not like the others, today and soon
+ * @param sights new things to look at, in the same way
  * @param wetFrom the last time that it began to rain, and {@code wetUntil} when it stopped, or {@link #WET} while it goes on
  */
-public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, long wetFrom, long wetUntil) {
-    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), 0, 0);
+public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, List<Sight> sights, long wetFrom, long wetUntil) {
+    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), 0, 0);
     static final long WET = Long.MAX_VALUE;
     public static final int HIGHEST = 6;
     /** How often to look for water again, in ticks. */
@@ -44,15 +45,21 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
             m.looked = now;
             m.water = shore(level, s, brigade.water(s, s.center));
         }
+        Vec3 fire = Vec3.atBottomCenterOf(s.center), store = store(s);
+        Map<Integer, Integer> heaps = new HashMap<>();
+        for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
+        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), List.copyOf(s.sights), m.wetFrom, m.wetUntil);
+    }
+
+    /** In front of the nearest store to the fire, or null. */
+    static Vec3 store(Site s) {
         Vec3 fire = Vec3.atBottomCenterOf(s.center), store = null;
         for (Site.Building b : s.buildings) {
             if (!b.finished() || !b.plan.equals("store")) continue;
             Vec3 at = b.door().at();
             if (store == null || at.distanceToSqr(fire) < store.distanceToSqr(fire)) store = at;
         }
-        Map<Integer, Integer> heaps = new HashMap<>();
-        for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
-        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), m.wetFrom, m.wetUntil);
+        return store;
     }
 
     /** Twice as much for each step. */
@@ -111,6 +118,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
             b.writeByte(h);
         });
         Occasion.write(b, occasions);
+        Sight.write(b, sights);
         b.writeLong(wetFrom);
         b.writeLong(wetUntil);
     }
@@ -121,7 +129,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         for (int n = b.readByte(); n > 0; n--) posts.add(new Streets.Nook(vec(b), b.readFloat()));
         Map<Integer, Integer> heaps = new HashMap<>();
         for (int n = b.readByte(); n > 0; n--) heaps.put(b.readVarInt(), (int) b.readByte());
-        return new Works(store, water, posts, heaps, Occasion.read(b), b.readLong(), b.readLong());
+        return new Works(store, water, posts, heaps, Occasion.read(b), Sight.read(b), b.readLong(), b.readLong());
     }
 
     // Exact, as everyone finds their way from these and has to end up on the same one.

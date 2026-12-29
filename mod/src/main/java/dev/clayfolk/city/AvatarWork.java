@@ -304,6 +304,15 @@ public final class AvatarWork {
             return have >= need || stacks() >= STACKS;
         }
 
+        /** On its way back, or putting things away. */
+        boolean homeward() {
+            return phase == Phase.BACK || phase == Phase.STORE;
+        }
+
+        boolean stores() {
+            return phase == Phase.STORE;
+        }
+
         int stacks() {
             return load.values().stream().mapToInt(n -> (n + 63) / 64).sum();
         }

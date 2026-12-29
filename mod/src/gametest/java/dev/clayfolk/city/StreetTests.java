@@ -78,6 +78,11 @@ public final class StreetTests {
 
     /** {@code there} is the same on a client. */
     static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there) {
+        everyDay(test, map, here, there, 0.95);
+    }
+
+    /** {@code paved} is how much of their way has to be on a street. */
+    static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there, double paved) {
         int[] jobs = {Soldier.REST, Soldier.DIG, Soldier.HAUL, Soldier.BUILD, Soldier.SCOUT};
         int slept = 0, strolled = 0, turned = 0, street = 0, steps = 0;
         for (int i = 0; i < 100; i++) {
@@ -120,7 +125,7 @@ public final class StreetTests {
         }
         Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", slept, strolled, turned, street, steps);
         test.assertTrue(slept > 10_000 && strolled > 1000 && turned > 200, "too little happened: " + slept + " " + strolled + " " + turned);
-        test.assertTrue(street > steps * 0.95, "off the streets: " + street + " of " + steps);
+        test.assertTrue(street > steps * paved, "off the streets: " + street + " of " + steps);
     }
 
     /** Those who stand somewhere have room, and those who meet pass each other. */
