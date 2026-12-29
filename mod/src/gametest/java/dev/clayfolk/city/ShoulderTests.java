@@ -25,6 +25,20 @@ import net.minecraft.world.phys.Vec3;
 public final class ShoulderTests {
     private static final int SIDE = 2;
 
+    /** An army of this city sets off at once, to have others bow to it. Its colossus leads. */
+    public static void sendOff(int city) {
+        Cities all = dev.clayfolk.Clayfolk.cities();
+        for (CoreView.Brief b : all.view().all()) {
+            if (!b.alive() || b.id() == city) continue;
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("act", "raid");
+            o.addProperty("from", city);
+            o.addProperty("to", b.id());
+            o.addProperty("goal", "rule");
+            all.send(o);
+        }
+    }
+
     private static BlockPos plain(GameTestHelper test, int x, int reach) {
         BlockPos at = WallTests.country(test, x, 9600, reach + 8);
         at = at.atY(Math.max(at.getY(), 70));
@@ -134,5 +148,25 @@ public final class ShoulderTests {
         test.assertTrue(!g.isRemoved() && g.getPassengers().isEmpty(), "it left with the player");
         g.discard();
         test.succeed();
+    }
+
+    /** When it marches off, the one at home is taken away. That must not be a fall from six blocks up. */
+    @GameTest(maxTicks = 200)
+    public void aColossusThatLeavesSetsItsPlayerDown(GameTestHelper test) {
+        BlockPos at = plain(test, 20_200, 8);
+        GolemMob g = GolemMob.send(test.getLevel(), Vec3.atBottomCenterOf(at), Kind.COLOSSUS, SIDE, -9, 400, 400);
+        ServerPlayer p = Steps.survivor(test);
+        p.teleportTo(at.getX() + 2, at.getY(), at.getZ());
+        test.assertTrue(p.startRiding(g), "it did not take the player");
+        test.runAfterDelay(10, () -> {
+            test.assertTrue(p.getVehicle() == g, "the player fell off");
+            g.discard();
+            test.assertTrue(!p.isPassenger() && Math.abs(p.getY() - at.getY()) < 0.6, "left " + (p.getY() - at.getY()) + " blocks up");
+        });
+        test.runAfterDelay(60, () -> {
+            test.assertTrue(p.getHealth() == p.getMaxHealth(), "hurt: " + p.getHealth());
+            Steps.leave(p);
+            test.succeed();
+        });
     }
 }

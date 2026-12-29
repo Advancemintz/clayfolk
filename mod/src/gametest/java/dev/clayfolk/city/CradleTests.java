@@ -149,4 +149,47 @@ public final class CradleTests {
         }
         test.succeed();
     }
+
+    /** A crowd around something new right beside the pit, on a day when others work on it. */
+    @GameTest(maxTicks = 100)
+    public void aCrowdBesideThePit(GameTestHelper test) {
+        Site s = StreetTests.town(16);
+        Site.Building b = new Site.Building(Cradle.PLAN, StreetTests.FIRE.offset(-24, 0, -24), 0, 500);
+        s.buildings.add(b);
+        List<Streets.Nook> hands = Cradle.hands(s, mould(100, true));
+        // Some of these are in the clay, as if the pit was begun after they had chosen where to stand.
+        List<Vec3> spots = new java.util.ArrayList<>();
+        for (int x = -2; x <= 8; x += 2) for (int z = 7; z <= 13; z += 2) spots.add(Vec3.atBottomCenterOf(b.corner.offset(x, 0, z)));
+        Sight sight = new Sight(Vec3.atBottomCenterOf(b.corner.offset(3, 0, 11)), StreetTests.DAWN, spots);
+        Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(sight), null, null, 0, 0, hands);
+        FriendlyByteBuf wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        w.write(wire);
+        Works read = Works.read(wire);
+        test.assertTrue(read.toString().equals(w.toString()) && !wire.isReadable(), "lost on the way");
+        Streets map = Streets.of(s);
+        StreetTests.everyDay(test, map, () -> StreetTests.scene(s, Streets.of(s), 0, 0).with(w), () -> StreetTests.scene(s, Streets.read(map.write()), 0, 0).with(read), 0.75);
+        Scene c = StreetTests.scene(s, map, 0, 0).with(w);
+        int looked = 0, worked = 0, clash = 0, most = 0;
+        for (long now = StreetTests.DAWN + 600; now < StreetTests.DAWN + 9000; now += 20) {
+            List<Scene.Pose> look = new java.util.ArrayList<>(), work = new java.util.ArrayList<>();
+            for (int i = 0; i < 60; i++) {
+                long since = StreetTests.DAWN + 500 + (now - StreetTests.DAWN - 500) / 2000 * 2000;
+                Soldier who = i % 3 == 0 ? new Soldier(i, 1, Soldier.BUILD, Cradle.PIT, 0, since, since + 2000)
+                        : new Soldier(i, 1, Soldier.REST, 0, 0, StreetTests.DAWN + 1, StreetTests.DAWN + 9500);
+                Scene.Pose p = c.pose(who, now);
+                if (p.act() == Scene.Act.HIDDEN) continue;
+                test.assertTrue(!map.blocked(p.x(), p.z()), i + " is in the clay: " + p);
+                if (p.act() == Scene.Act.LAY) work.add(p);
+                else if (p.act() == Scene.Act.GAZE || p.act() == Scene.Act.POINT) look.add(p);
+            }
+            for (Scene.Pose a : look) for (Scene.Pose o : work) if (Math.hypot(a.x() - o.x(), a.z() - o.z()) < 0.25) clash++;
+            looked += look.size();
+            worked += work.size();
+            if (!look.isEmpty() && !work.isEmpty()) most = Math.max(most, look.size() + work.size());
+        }
+        Clayfolk.LOG.info("Beside the pit: {} looked, {} worked, {} together at most, and {} times in the same place", looked, worked, most, clash);
+        test.assertTrue(looked > 0 && worked > 0 && most > 0, "looked " + looked + ", worked " + worked);
+        test.assertTrue(clash * 20 < looked, clash + " of " + looked + " stand in someone at work");
+        test.succeed();
+    }
 }

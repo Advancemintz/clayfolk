@@ -245,6 +245,13 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         return Shoulders.room(this, e);
     }
 
+    /** Off to war, for one. It sets them down first, as they would fall from up there once it is gone. */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!level().isClientSide() && !isRemoved()) ejectPassengers();
+        super.remove(reason);
+    }
+
     /** It carries them. They do not steer it. */
     @Override
     public LivingEntity getControllingPassenger() {

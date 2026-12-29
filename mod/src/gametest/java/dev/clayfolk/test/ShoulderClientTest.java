@@ -2,6 +2,7 @@ package dev.clayfolk.test;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.CoreView;
+import dev.clayfolk.city.ShoulderTests;
 import dev.clayfolk.city.Site;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.GolemMob.Kind;
@@ -115,6 +116,24 @@ public final class ShoulderClientTest extends Play {
         game.waitTicks(20);
         check(server(p -> p.getHealth()) >= full && server(p -> p.getY() < m.getY() + 1.5), "it was a hard landing");
         check(cities(c -> site.piecesUp()) >= before, "it broke something");
+
+        // It goes to war with their army, and does not take the player along or drop them.
+        // By then their rivals have found some clay to fight over.
+        run("clayfolk skip 6");
+        waitFor(400, () -> guard(site) != null, "it is at home");
+        GolemMob leader = guard(site);
+        world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().startRiding(leader));
+        game.waitTicks(20);
+        check(server(p -> p.getVehicle() == leader), "it did not take them up again");
+        waitFor(60, () -> {
+            boolean gone = server(p -> leader.isRemoved());
+            if (!gone) world.getServer().runOnServer(s -> ShoulderTests.sendOff(site.city));
+            game.waitTicks(20);
+            return gone;
+        }, "it left with their army");
+        game.waitTicks(30);
+        check(server(p -> !p.isPassenger() && p.onGround()) && server(p -> p.getHealth()) >= full, "the player was dropped: " + server(p -> p.getHealth()));
+        picture("shoulder-left");
     }
 
     private CoreView.City view(Site site) {
