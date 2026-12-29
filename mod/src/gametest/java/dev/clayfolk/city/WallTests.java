@@ -58,6 +58,7 @@ public final class WallTests {
             if (done[0]) return;
             for (int i = 0; i < 9; i++) if (!test.getLevel().isPositionEntityTicking(at.offset((i % 3 - 1) * reach, 0, (i / 3 - 1) * reach))) return;
             done[0] = true;
+            if (test.getTick() > 20) dev.clayfolk.Clayfolk.LOG.info("Audit ground at {} took {} ticks to come alive", at, test.getTick());
             then.run();
         });
     }

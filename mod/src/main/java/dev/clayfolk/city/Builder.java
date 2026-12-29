@@ -460,6 +460,7 @@ final class Builder {
             Bridges.clear(level, b);
             return;
         }
+        if (Jetty.is(b.plan)) return; // it floats
         Block material = site.folk().material('b');
         Piece[] full = new Piece[PieceGrid.CELLS];
         java.util.Arrays.fill(full, new Piece(material, Shape.CUBE));

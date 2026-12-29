@@ -106,6 +106,16 @@ loom.runs {
 	}
 }
 
+// Whether memory stays level over 60 days with a great city.
+loom.runs {
+	gameTestSoak {
+		inherit gameTest
+		name = "Game Test Soak"
+		runDir "build/run/gameTestSoak"
+		vmArgs "-Dclayfolk.soak=true", "-Dfabric-api.gametest.filter=clayfolk-test:soak_tests_*", "-Xmx2G"
+	}
+}
+
 // A dedicated server and two real clients at the same camp, as three processes.
 loom.runs {
 	def duo = { run, dir ->

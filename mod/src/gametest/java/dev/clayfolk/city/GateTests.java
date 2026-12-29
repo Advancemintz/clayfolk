@@ -362,9 +362,11 @@ public final class GateTests {
     }
 
     /** Two with bows and a wall between them do not wait for ever. */
-    @GameTest(maxTicks = 1100)
+    @GameTest(maxTicks = 4000)
     public void archersFindAWayRound(GameTestHelper test) {
         ServerLevel level = test.getLevel();
+        // New ground may take long to load on a slow machine, so their time counts from when they are there.
+        long[] began = {Long.MAX_VALUE};
         BlockPos at = WallTests.country(test, 15_400, 9600, 24);
         WallTests.fill(level, at.offset(0, 0, -6), 1, 4, 13, net.minecraft.world.level.block.Blocks.STONE);
         List<SoldierMob> both = new java.util.ArrayList<>();
@@ -372,7 +374,9 @@ public final class GateTests {
             for (int side : new int[] {-1, 1}) both.add(SoldierMob.send(level, Vec3.atBottomCenterOf(at.offset(side * 3, 0, 0)), SoldierMob.Role.ARCHER, side < 0 ? 1 : RIVAL, side < 0 ? -3 : -2, false));
             both.get(0).fight(both.get(1));
             both.get(1).fight(both.get(0));
+            began[0] = level.getGameTime();
         });
+        test.onEachTick(() -> test.assertTrue(level.getGameTime() < began[0] || level.getGameTime() - began[0] < 1100, "after 1100 ticks still " + both));
         test.succeedWhen(() -> {
             test.assertTrue(both.stream().filter(SoldierMob::isAlive).count() == 1, "still " + both);
             both.forEach(SoldierMob::discard);
@@ -403,6 +407,23 @@ public final class GateTests {
                 p.get(0).discard();
             });
         });
+    }
+
+    /** In a great city the look at where everyone is once began again and again, never got to the end, and no gate moved. */
+    @GameTest
+    public void lookingForPeopleGetsToTheEnd(GameTestHelper test) {
+        List<Soldier> people = new ArrayList<>();
+        for (int i = 0; i < 50; i++) people.add(new Soldier(i, 0, Soldier.REST, -1, 0, 0, 1));
+        List<Integer> asked = new ArrayList<>();
+        Gates.Crowd all = new Gates.Crowd(people, p -> {
+            asked.add(p.index());
+            return p.index() % 5 == 0 ? null : new Vec3(p.index(), 0, 0);
+        });
+        int looks = 1;
+        while (!all.look(System.nanoTime() - 1)) test.assertTrue(looks++ < 50, "it does not get anywhere");
+        test.assertTrue(looks == 50 && asked.equals(java.util.stream.IntStream.range(0, 50).boxed().toList()), looks + " looks at " + asked);
+        test.assertTrue(all.found.size() == 40 && all.look(System.nanoTime() - 1) && asked.size() == 50, "found " + all.found.size());
+        test.succeed();
     }
 
     /** A ring through these corners, one column after another, with a gate at the one that is {@code gate}. */

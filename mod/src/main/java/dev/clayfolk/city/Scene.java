@@ -190,6 +190,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
         /** At a feast, and on a quiet day. */
         DANCE, CHEER, MOURN,
+        /** Fishing from a jetty, and in a boat: under way, and fishing from it. */
+        ANGLE, ROW, CAST,
         /** Looking at something new. */
         GAZE, POINT,
         /** On a bridge from one tree to another. */
@@ -197,11 +199,11 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
         /** Not on the ground, so the height is exact. */
         public boolean aloft() {
-            return this == CLIMB || this == WATCH || this == CROSS;
+            return this == CLIMB || this == WATCH || this == CROSS || this == ROW || this == CAST;
         }
     }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT, PICK, ORE, BROOM }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT, PICK, ORE, BROOM, ROD, FISH }
 
     /**
      * Where and how a soldier is. {@code y} is only a hint, and NaN where unknown.
@@ -229,6 +231,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** Where they live. When a district opens some move there, and everyone else stays. */
     private Home home(Soldier s) {
+        return home(homes, s);
+    }
+
+    static Home home(List<Home> homes, Soldier s) {
         Home best = homes.getFirst();
         if (homes.size() == 1) return best;
         int most = Integer.MIN_VALUE;
@@ -249,16 +255,22 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     private Pose usual(Soldier s, long now) {
         Home home = home(s);
         Pose p = now(s, home, now);
-        if (now < hiddenFrom || now >= hiddenUntil || s.job() == Soldier.MARCH || p.act == Act.HIDDEN || p.act.aloft()) return p;
+        if (now < hiddenFrom || now >= hiddenUntil || s.job() == Soldier.MARCH || p.act == Act.HIDDEN || safe(s, p)) return p;
         // It takes them a moment to notice. Up in a tree they are safe already.
         long from = Math.max(hiddenFrom + Math.floorMod(s.hash(16), STARTLED), s.since());
         if (now < from) return p;
         Pose was = now(s, home, from);
         double cx = home.fire.getX() + 0.5, cz = home.fire.getZ() + 0.5;
-        if (was.act == Act.HIDDEN || was.act.aloft()) return new Pose(p.x, p.y, p.z, Act.HIDDEN, Carry.NONE);
-        if (was.near(cx, cz, 24)) return run(s, home, was, now - from);
+        if (was.act == Act.HIDDEN || safe(s, was)) return new Pose(p.x, p.y, p.z, Act.HIDDEN, Carry.NONE);
+        // The end of a jetty is further out than anything else in town.
+        if (was.near(cx, cz, Harbour.keeps(works, s) ? 48 : 24)) return run(s, home, was, now - from);
         // Whoever comes home later goes straight inside.
         return p.near(cx, cz, 24) ? new Pose(p.x, p.y, p.z, Act.HIDDEN, Carry.NONE) : p;
+    }
+
+    /** Up in a tree or on the ladder at home, but not out in a boat. */
+    private boolean safe(Soldier s, Pose p) {
+        return p.act.aloft() && Harbour.flee(works, s, p) == null;
     }
 
     /** Where they would be if nothing frightened them. */
@@ -340,6 +352,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** To their door as fast as they can, from wherever they were. */
     private Pose run(Soldier s, Home home, Pose was, double ticks) {
+        Errand flee = Harbour.flee(works, s, was);
+        if (flee != null) {
+            Pose p = flee.at(ticks);
+            if (p != null) return p;
+            Vec3 shore = works.harbour().shore();
+            return run(s, home, new Pose(shore.x, shore.y, shore.z, Act.WALK, Carry.NONE), ticks - flee.ticks());
+        }
         Door door = door(s, home);
         if (door == null) return new Pose(was.x, was.y, was.z, ticks > 40 ? Act.HIDDEN : Act.IDLE, Carry.NONE);
         Vec3 from = new Vec3(was.x, Double.isNaN(was.y) ? home.fire.getY() : was.y, was.z);
@@ -579,19 +598,21 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         if (door == null || now < from || now >= until || dry <= from || awake(s) || looksOut(s, door)) return fair(s, home, base, now, Long.MIN_VALUE);
         double each = Walk.TURN + walk(s, home, base, door.at, door.at).length() * pace(s), inside = door.inside();
         double last = until - each - inside;
-        // It is not worth it for so little.
-        if (last - from < each + inside + 200) return fair(s, home, base, now, Long.MIN_VALUE);
-        int late = Math.floorMod(s.hash(14), STAGGER);
         Pose was = fair(s, home, base, from, Long.MIN_VALUE);
+        Errand flee = Harbour.flee(works, s, was);
+        double least = 200 + (flee == null ? 0 : flee.ticks());
+        // It is not worth it for so little.
+        if (last - from < each + inside + least) return fair(s, home, base, now, Long.MIN_VALUE);
+        int late = Math.floorMod(s.hash(14), STAGGER);
         long morning = from - Math.floorMod(from, DAY), in = from;
         long wake = (from < night(morning) ? morning : morning + DAY) + late;
         boolean bed = from >= night(morning) + late && wake <= last && fair(s, home, base, wake - 1, Long.MIN_VALUE).act == Act.HIDDEN;
-        if (was.act == Act.HIDDEN || was.act.aloft() || bed) {
+        if (was.act == Act.HIDDEN || was.act.aloft() && flee == null || bed) {
             // In bed, or on the way there. They do not get up until it is dry.
             in = wake;
             if (in > last || now < in || dry <= in) return fair(s, home, base, now, Long.MIN_VALUE);
         }
-        double up = Math.max(dry, in + 200);
+        double up = Math.max(dry, in + least);
         if (up < last && Math.floorMod((long) up, DAY) > WORK - 1000) up = Math.floorDiv((long) up, DAY) * DAY + DAY + late;
         up = Math.min(up, last);
         if (now >= up + inside + each) return fair(s, home, base, now, (long) Math.ceil(up + inside + each));

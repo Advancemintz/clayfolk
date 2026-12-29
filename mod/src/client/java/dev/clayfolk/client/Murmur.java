@@ -30,7 +30,7 @@ public final class Murmur {
     /** The names are those in {@code sounds.json}. {@code every} is how many ticks pass between two of the same person, and {@code most} how many are heard at once. */
     public enum Kind {
         TALK("voice.talk", 26, 3), GREET("voice.greet", 1, 1), AFRAID("voice.afraid", 34, 3), DANCE("voice.dance", 44, 3), MOURN("voice.mourn", 230, 1),
-        HAMMER("work.hammer", 1, 3), DIG("work.dig", 32, 2), SWEEP("work.sweep", 30, 1), MARKET("market.murmur", 46, 2);
+        HAMMER("work.hammer", 1, 3), DIG("work.dig", 32, 2), SWEEP("work.sweep", 30, 1), ROW("work.row", 1, 1), MARKET("market.murmur", 46, 2);
 
         final SoundEvent sound;
         final int every, most;
@@ -94,6 +94,11 @@ public final class Murmur {
     /** A blow of somebody's hammer, when their arm comes down. */
     static void hammer(SoldierMob m) {
         wish(Kind.HAMMER, m.position(), m.getId());
+    }
+
+    /** A stroke of somebody's oars. */
+    static void row(SoldierMob m) {
+        wish(Kind.ROW, m.position(), m.getId());
     }
 
     private static void wish(Kind kind, Vec3 at, int who) {

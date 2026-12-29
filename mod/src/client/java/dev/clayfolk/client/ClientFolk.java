@@ -143,6 +143,7 @@ public final class ClientFolk {
         BigTools.clear();
         Murmur.clear();
         Props.clear();
+        Boats.clear();
         CITIES.clear();
         MAPS.clear();
         envoys = List.of();
@@ -179,6 +180,7 @@ public final class ClientFolk {
             BY_ID.clear();
             BigTools.clear();
             Props.clear();
+            Boats.clear();
             shownIn = level;
         }
         TAKEN.replaceAll((k, t) -> t - 1);
@@ -192,6 +194,7 @@ public final class ClientFolk {
         REAL.clear();
         for (Entity e : level.entitiesForRendering()) if (e instanceof SoldierMob m && !m.puppet && m.person() >= 0) REAL.put(new Key(m.personOf(), m.person()), m);
         Map<Scene, List<BigTools.Hand>> hands = new java.util.IdentityHashMap<>();
+        List<Boats.Angler> anglers = new java.util.ArrayList<>();
         Map<Scene, Long> times = new java.util.IdentityHashMap<>();
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             for (City c : CITIES.values()) {
@@ -202,6 +205,9 @@ public final class ClientFolk {
                     Scene.Pose p = c.scene.pose(s, now);
                     if (TAKEN.containsKey(key) || !show(level, player, c.scene.faction(), c.scene.raining(), s, key, p, now)) continue;
                     still.add(key);
+                    if (p.act() == Scene.Act.ANGLE || p.act() == Scene.Act.ROW || p.act() == Scene.Act.CAST) {
+                        anglers.add(new Boats.Angler(c.scene, s.index(), dev.clayfolk.city.Harbour.boat(c.scene.works(), s, p), PICTURES.get(key), p.act()));
+                    }
                     Scene.Crew crew = Scene.Crew.of(s.tool());
                     if (crew == null) continue;
                     hands.computeIfAbsent(c.scene, k -> new java.util.ArrayList<>()).add(new BigTools.Hand(s, crew, PICTURES.get(key), p.act()));
@@ -226,8 +232,10 @@ public final class ClientFolk {
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
         BigTools.tick(level, hands, times::get);
         Moves.talk(PICTURES.values(), level.getGameTime());
-        Murmur.tick(level, player, PICTURES.values(), level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of(), times::get);
-        Props.tick(level, player, level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of(), times::get);
+        List<Scene> scenes = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of();
+        Murmur.tick(level, player, PICTURES.values(), scenes, times::get);
+        Props.tick(level, player, scenes, times::get);
+        Boats.tick(level, player, scenes, anglers);
     }
 
     /** Everyone who is really there, see {@link dev.clayfolk.city.Bodies}. Nobody needs a picture of them. */
@@ -268,7 +276,7 @@ public final class ClientFolk {
             boolean buried = level.getBlockState(net.minecraft.core.BlockPos.containing(p.x(), y + 0.2, p.z())).isSolidRender();
             if (top != Ground.NONE && (y - top > 2 || buried)) y = Ground.feet(level, p.x(), p.z(), top);
         }
-        if (!level.getFluidState(net.minecraft.core.BlockPos.containing(p.x(), y - 0.05, p.z())).isEmpty()) y -= WADE;
+        if (!p.act().aloft() && !level.getFluidState(net.minecraft.core.BlockPos.containing(p.x(), y - 0.05, p.z())).isEmpty()) y -= WADE;
         net.minecraft.world.phys.Vec3 at = aside(level, p.x(), y, p.z());
         if (m == null) {
             m = FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);
@@ -301,6 +309,9 @@ public final class ClientFolk {
             case TOOL -> Items.STICK;
             case BROOM -> Items.BRUSH;
             case TORCH -> Items.TORCH;
+            // Drawn with its line while they fish.
+            case ROD -> p.act() == Scene.Act.ANGLE || p.act() == Scene.Act.CAST ? null : Items.FISHING_ROD;
+            case FISH -> Items.COD;
             case SPYGLASS -> Items.SPYGLASS;
             case SWORD -> Items.STONE_SWORD;
             case LETTER -> FolkContent.LETTER;
