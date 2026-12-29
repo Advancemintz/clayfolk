@@ -261,6 +261,11 @@ impl World {
         (c.ground + self.cities[c.owner as usize].ground_at(dep), Some(c.owner))
     }
 
+    /// Clay came back into ground that nobody works.
+    pub(crate) fn add_ground(&mut self, dep: u32, pieces: i64) {
+        self.claims[dep as usize].ground += pieces;
+    }
+
     /// A giant dug up clay. Returns how much was really there.
     pub(crate) fn take_ground(&mut self, dep: u32, pieces: i64) -> i64 {
         let owner = self.claims[dep as usize].owner;

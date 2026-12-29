@@ -25,6 +25,12 @@ pub struct StrayTotals {
     pub fights: i64,
     pub attacks: i64,
     pub died: i64,
+    /// Strays who found nothing and went home again, once there was a home to go back to.
+    #[serde(default)]
+    pub home: i64,
+    /// Clay that came back into the ground near seeps.
+    #[serde(default)]
+    pub refilled: i64,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -73,6 +79,7 @@ impl World {
         self.strays.next_at += s.step_ticks;
         self.spawn_strays();
         self.step_legion();
+        self.step_seeps();
 
         let mut bands = std::mem::take(&mut self.strays.bands);
         for i in 0..bands.len() {
@@ -122,9 +129,16 @@ impl World {
         let b = &mut bands[i];
         b.pos = ((b.pos.0 + o.0).clamp(0, size - 1), (b.pos.1 + o.1).clamp(0, size - 1));
         b.patience -= 1;
-        // Hunters take them, and those who find nothing slowly crumble.
-        if self.rng.percent(s.hunted_percent) || b.patience < 0 {
+        // Hunters take them, and those who find nothing slowly crumble. With the King below broken, some of those
+        // go home instead: they came to see the land of giants, and have seen it.
+        let hunted = self.rng.percent(s.hunted_percent);
+        if hunted || b.patience < 0 {
+            let home = !hunted && self.map.cfg.settings.ended() && (b.patience.unsigned_abs() + b.pos.0 as u64) % 100 < self.map.cfg.doors.home_percent as u64;
             self.lose_strays(b, 1);
+            if home {
+                self.strays.totals.died -= 1;
+                self.strays.totals.home += 1;
+            }
             if b.members == 0 {
                 return;
             }

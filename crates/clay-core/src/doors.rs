@@ -61,6 +61,36 @@ impl Map {
 
 impl World {
     /// Where strays who would have appeared at `spot` come up: at an open seep if one is near enough, most of the time.
+    /// With the King broken the soft clay below grows back, and more of it leaks up: each deposit near an open seep
+    /// gets a little of its clay back, up to what it had when the world began. Called as often as strays move.
+    pub(crate) fn step_seeps(&mut self) {
+        let (d, w) = (&self.map.cfg.doors, &self.map.cfg.world);
+        let a_step = d.refill * self.map.cfg.strays.step_ticks as i64 / w.day_ticks as i64;
+        if !self.map.cfg.settings.ended() || a_step <= 0 {
+            return;
+        }
+        let range = d.refill_range;
+        let mut near = Vec::new();
+        for (_, seep) in self.map.open_seeps() {
+            self.map.deposits_near(seep, range, |dep| near.push(dep));
+        }
+        near.sort_unstable();
+        near.dedup();
+        for dep in near {
+            let (left, owner) = self.deposit_left(dep);
+            let more = a_step.min(self.map.deposits[dep as usize].pieces - left);
+            if more <= 0 {
+                continue;
+            }
+            // To whoever works it, if somebody does, and into the ground for anybody otherwise.
+            if !owner.is_some_and(|o| self.cities[o as usize].gain_ground(dep, more)) {
+                self.add_ground(dep, more);
+            }
+            self.arrived += more;
+            self.strays.totals.refilled += more;
+        }
+    }
+
     pub(crate) fn rise_at(&mut self, spot: Pos) -> Pos {
         let d = &self.map.cfg.doors;
         let near = self.map.open_seeps().map(|s| (distance(s.1, spot), s.1)).filter(|s| s.0 <= d.stray_range).min();

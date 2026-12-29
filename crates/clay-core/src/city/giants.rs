@@ -145,6 +145,17 @@ impl City {
         self.holdings.iter().filter(|h| h.active && h.dep == dep).map(|h| h.ground).sum()
     }
 
+    /// Clay came back into ground this city works. False if it works none of that deposit now.
+    pub(crate) fn gain_ground(&mut self, dep: u32, pieces: i64) -> bool {
+        match self.holdings.iter_mut().find(|h| h.active && h.dep == dep) {
+            Some(h) => {
+                h.ground += pieces;
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Diggers already on their way keep what they were promised.
     pub(crate) fn lose_ground(&mut self, dep: u32, pieces: i64) -> i64 {
         let Some(t) = self.holdings.iter().position(|h| h.active && h.dep == dep) else { return 0 };

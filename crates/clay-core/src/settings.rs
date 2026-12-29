@@ -24,7 +24,8 @@ pub struct Settings {
     pub seeps: i64,
     /// How often the Legion comes up, in percent of the usual. With none, parties on their way turn back.
     pub kiln_parties: i64,
-    /// How many of the bosses below a player has beaten. The Legion does not come up before the first.
+    /// How many of the bosses below a player has beaten. The Legion does not come up before the first. Five is all of
+    /// them, the King too: his fire is out, and the Legion's with it.
     pub acts: i64,
 }
 
@@ -37,10 +38,14 @@ impl Default for Settings {
 impl Settings {
     /// The same, with nothing that makes no sense.
     pub(crate) fn checked(self) -> Self {
-        Settings { camps: self.camps.clamp(0, 1000), wars: self.wars.clamp(0, 1000), reach: self.reach.max(1), seeps: self.seeps.clamp(0, 100), kiln_parties: self.kiln_parties.clamp(0, 1000), acts: self.acts.clamp(0, 4), ..self }
+        Settings { camps: self.camps.clamp(0, 1000), wars: self.wars.clamp(0, 1000), reach: self.reach.max(1), seeps: self.seeps.clamp(0, 100), kiln_parties: self.kiln_parties.clamp(0, 1000), acts: self.acts.clamp(0, 5), ..self }
     }
     pub fn peaceful(&self) -> bool {
         self.wars == 0
+    }
+    /// The King below is broken. No more of the Legion come up, and the soft clay below grows back and leaks up.
+    pub fn ended(&self) -> bool {
+        self.acts >= 5
     }
     /// Looking for a reason more often is not enough, as few would find anybody they dare to go for. Fierce ones
     /// rest half as long, dare to fight more of the others and talk less about peace.

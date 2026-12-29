@@ -719,6 +719,9 @@ breach_stage = 4     # a mine below iron is dug on from this stage. 5 for never
 breach_trips = 900   # below iron, until it breaks through
 umber_find = 1       # brought up each time after that
 umber_keep = 32      # before they stop
+refill = 32          # pieces a day that come back into each deposit near an open seep, once the King below is broken. 0 for none
+refill_range = 300   # how near
+home_percent = 50    # of strays who find nothing, then, that go home again and do not crumble
 
 # Kilns. Plain clay cannot take the heat, so a kiln is built of umber. From then on what a town shapes is baked.
 [kilns]
