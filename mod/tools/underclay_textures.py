@@ -359,6 +359,39 @@ for name, (soft, baked, brick, joint) in PALETTE.items():
                 al[y, x] = 255
     save(name + '_loop', img, al, 'item')
 
+# The kiln: umber brick, sooty towards the top, with a fire mouth in front and a hole on top.
+UB, UJ = PALETTE['umber'][2], PALETTE['umber'][3]
+soot = np.linspace(0.45, 0.0, N)[:, None] ** 2
+side = bricks('kiln_side', UB, UJ)
+save('kiln_side', mix(side, (40, 30, 28), np.repeat(soot, N, axis=1)))
+for lit in (False, True):
+    front = mix(bricks('kiln_side', UB, UJ), (40, 30, 28), np.repeat(soot, N, axis=1))
+    for y in range(9, N):
+        for x in range(4, 12):
+            # An arch, with a rim of brick set on end.
+            inside = 5 <= x <= 10 and (y >= 12 or (y == 11 and 5 <= x <= 10) or (y == 10 and 6 <= x <= 9))
+            rim = not inside and ((y >= 11 and x in (4, 11)) or (y == 10 and x in (5, 10)) or (y == 9 and 6 <= x <= 9))
+            if rim:
+                front[y, x] = darker(UB, 1.25 if (x + y) % 2 else 0.8)
+            if inside:
+                deep = (y - 10) / 5
+                front[y, x] = np.array((255, 150 + 60 * deep, 40 + 60 * deep)) * (0.85 + 0.15 * ((x * 7 + y * 3) % 3) / 2) if lit else np.array((26, 20, 20)) * (1 + 0.5 * deep)
+    if lit:
+        # The heat shows on the brick over the mouth.
+        for y in range(6, 10):
+            for x in range(3, 13):
+                front[y, x] = front[y, x] * 0.8 + np.array((230, 110, 40)) * 0.2
+    save('kiln_front_on' if lit else 'kiln_front', front)
+top = bricks('kiln_top', UB, UJ)
+for y in range(N):
+    for x in range(N):
+        d = max(abs(x - 7.5), abs(y - 7.5))
+        if d < 2:
+            top[y, x] = (18, 14, 14)
+        elif d < 3:
+            top[y, x] = (48, 34, 30)
+save('kiln_top', top)
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))

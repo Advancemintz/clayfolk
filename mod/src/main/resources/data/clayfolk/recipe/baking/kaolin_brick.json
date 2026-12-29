@@ -1,0 +1,10 @@
+{
+	"type": "clayfolk:baking",
+	"category": "misc",
+	"cookingtime": 3600,
+	"experience": 0.35,
+	"ingredient": "clayfolk:kaolin_ball",
+	"result": {
+		"id": "clayfolk:kaolin_brick"
+	}
+}

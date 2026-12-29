@@ -252,9 +252,56 @@ for i, c in enumerate(CLAYS):
     recipe(f'{c}_loop', shaped([' # ', '# #', ' / '], {'#': f'clayfolk:{c}_brick', '/': 'minecraft:stick'}, f'clayfolk:{c}_loop', 1, 'equipment'), f'clayfolk:{c}_brick', 'tools')
     for kind in ('mining', 'mining_loot', 'durability', 'vanishing'):
         tag(f'{MC}/item/enchantable/{kind}', f'clayfolk:{c}_loop')
+# ---- The kiln ----
+BAKED = []
+
+
+def bake(of, result, kind='misc'):
+    """One firing of three minutes makes this of that, however many lie in the kiln."""
+    BAKED.append(of)
+    name = result.split(':')[1]
+    put(f'{D}/recipe/baking/{name}.json', {'type': 'clayfolk:baking', 'category': kind, 'cookingtime': 3600, 'experience': 0.35, 'ingredient': of, 'result': {'id': result}})
+
+
+# A kiln does what a furnace does for clay, and it alone bakes tiles and the clays further in than umber.
+bake('minecraft:clay', 'minecraft:terracotta', 'blocks')
+bake('minecraft:clay_ball', 'minecraft:brick')
+for c in CLAYS:
+    bake(f'clayfolk:{c}', f'clayfolk:baked_{c}', 'blocks')
+    bake(f'clayfolk:{c}_ball', f'clayfolk:{c}_brick')
+    bake(f'clayfolk:raw_{c}_tile', f'clayfolk:{c}_tile')
+
+# The kiln itself: a bottle of brick, wide below, with a fire mouth in front and a hole on top.
+K = {'side': 'clayfolk:block/kiln_side', 'top': 'clayfolk:block/kiln_top', 'bottom': 'clayfolk:block/umber_bricks', 'particle': 'clayfolk:block/kiln_side'}
+
+
+def kiln_model(name, front, glow):
+    side = lambda uv: {'texture': '#side', 'uv': uv}
+    els = [
+        {'from': [0, 0, 0], 'to': [16, 10, 16], 'faces': {'north': {'texture': '#front', 'uv': [0, 6, 16, 16]}, 'south': side([0, 6, 16, 16]), 'east': side([0, 6, 16, 16]), 'west': side([0, 6, 16, 16]),
+                                                     'up': {'texture': '#top', 'uv': [0, 0, 16, 16]}, 'down': {'texture': '#bottom', 'uv': [0, 0, 16, 16], 'cullface': 'down'}}},
+        {'from': [2, 10, 2], 'to': [14, 14, 14], 'faces': {d: side([2, 2, 14, 6]) for d in ('north', 'south', 'east', 'west')} | {'up': {'texture': '#top', 'uv': [2, 2, 14, 14]}}},
+        {'from': [5, 14, 5], 'to': [11, 16, 11], 'faces': {d: side([5, 0, 11, 2]) for d in ('north', 'south', 'east', 'west')} | {'up': {'texture': '#top', 'uv': [5, 5, 11, 11]}}},
+    ]
+    if glow:
+        # The fire in the mouth shines by itself.
+        els.append({'from': [5, 0, -0.02], 'to': [11, 6, 0], 'shade': False, 'light_emission': 15, 'faces': {'north': {'texture': '#front', 'uv': [5, 10, 11, 16]}}})
+    put(f'{A}/models/block/{name}.json', {'parent': 'minecraft:block/block', 'textures': dict(K, front=front), 'elements': els})
+
+
+kiln_model('kiln', 'clayfolk:block/kiln_front', False)
+kiln_model('kiln_on', 'clayfolk:block/kiln_front_on', True)
+put(f'{A}/blockstates/kiln.json', {'variants': {f'facing={d},lit={lit}': dict({'model': 'clayfolk:block/kiln' + ('_on' if lit == 'true' else '')}, **({'y': y} if y else {}))
+                                                for d, y in (('north', 0), ('east', 90), ('south', 180), ('west', 270)) for lit in ('false', 'true')}})
+item_model('kiln', 'clayfolk:block/kiln')
+drops('kiln')
+tag(f'{MC}/block/mineable/pickaxe', 'clayfolk:kiln')
+tag(f'{D}/tags/item/kiln_bakes', *BAKED)
+recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 'minecraft:furnace'}, 'clayfolk:kiln', 1, 'misc'), 'clayfolk:umber_brick', 'decorations')
+
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
-tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires')
+tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires', 'clayfolk:kiln')
 
 # The land.
 put(f'{D}/dimension/underclay.json', {'type': 'clayfolk:underclay', 'generator': {'type': 'clayfolk:underclay', 'biome_source': {'type': 'clayfolk:underclay'}}})
@@ -304,6 +351,7 @@ words = {
     'block.clayfolk.seep': 'Seep', 'block.clayfolk.crack': 'Crack', 'block.clayfolk.crack_light': 'Light from Above', 'block.clayfolk.marl': 'Marl', 'block.clayfolk.coiled_clay': 'Coiled Clay',
     'block.clayfolk.clay_reed': 'Clay Reed', 'block.clayfolk.clay_turf': 'Clay Turf', 'block.clayfolk.leatherhard': 'Leatherhard Clay', 'block.clayfolk.bonedry': 'Bone Dry Clay',
     'block.clayfolk.shards': 'Shards', 'block.clayfolk.grog': 'Grog', 'block.clayfolk.ironclay': 'Ironclay', 'block.clayfolk.kaolin': 'Kaolin', 'block.clayfolk.taproot': 'Taproot',
+    'block.clayfolk.kiln': 'Kiln', 'container.clayfolk.kiln': 'Kiln',
     'item.clayfolk.umber_ball': 'Umber Ball', 'item.clayfolk.umber_brick': 'Umber Brick',
     'message.clayfolk.door.shut': 'The crack is shut.', 'message.clayfolk.door.down': 'The Underclay',
     'gamerule.clayfolk.underclay': 'Cracks lead to the Underclay',
