@@ -80,7 +80,12 @@ public final class ClaySkins {
         return out;
     }
 
-    private static int color(int faction) {
+    /** Something bigger than a skin, made once and again for every resource pack. */
+    static Identifier picture(String name, int wide, java.util.function.Supplier<int[]> pixels) {
+        return MADE.computeIfAbsent(name, k -> upload(pixels.get(), wide));
+    }
+
+    static int color(int faction) {
         return faction < 0 ? Faction.STRAY_COLOR : Faction.of(faction).color;
     }
 
@@ -98,6 +103,10 @@ public final class ClaySkins {
         int[] out = new int[SIZE * SIZE];
         for (int i = 0; i < out.length; i++) if (light[i] > 0) out[i] = 0xFF000000 | shade(color >> 16 & 255, light[i]) << 16 | shade(color >> 8 & 255, light[i]) << 8 | shade(color & 255, light[i]);
         return out;
+    }
+
+    static int paint(int color, double light) {
+        return 0xFF000000 | shade(color >> 16 & 255, light) << 16 | shade(color >> 8 & 255, light) << 8 | shade(color & 255, light);
     }
 
     private static int shade(int c, double light) {
@@ -141,7 +150,7 @@ public final class ClaySkins {
         if (giant) for (int dx = 1; dx < 7; dx++) light[(y + 2) * SIZE + x + dx] *= 0.7f;
     }
 
-    private static float grain(int x, int y) {
+    static float grain(int x, int y) {
         if (grain == null) grain = readGrain();
         return grain[Math.floorMod(y, CLAY) * CLAY + Math.floorMod(x, CLAY)];
     }
@@ -213,6 +222,15 @@ public final class ClaySkins {
             crack(image, cracks, color(faction));
             var texture = TextureResources.from2dImage(id::toString, image);
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        }
+        return id;
+    }
+
+    private static Identifier upload(int[] pixels, int wide) {
+        Identifier id = MiniContent.id("clay/" + made++);
+        try (NativeImage image = new NativeImage(wide, pixels.length / wide, true)) {
+            for (int i = 0; i < pixels.length; i++) image.setPixel(i % wide, i / wide, pixels[i]);
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(TextureResources.from2dImage(id::toString, image)));
         }
         return id;
     }

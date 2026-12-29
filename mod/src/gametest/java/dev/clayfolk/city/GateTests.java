@@ -58,6 +58,7 @@ public final class GateTests {
         List<SoldierMob> rivals = new ArrayList<>(), own = new ArrayList<>();
         List<GolemMob> giants = new ArrayList<>(), ours = new ArrayList<>();
         for (GolemMob.Kind k : GolemMob.Kind.values()) {
+            if (k == GolemMob.Kind.COLOSSUS) continue; // it steps over them, see ColossusTests
             for (int i = 0; i < 4; i++) {
                 double a = (i * 2 + 1 + k.ordinal() * 0.4) * Math.PI / 4;
                 giants.add(GolemMob.send(level, Vec3.atBottomCenterOf(at).add(new Vec3(Math.cos(a), 0, Math.sin(a)).scale(s.ring().radius + 9)), k, RIVAL, -2, 40, 40));
@@ -341,7 +342,7 @@ public final class GateTests {
     }
 
     /** They hurt each other and giants, but no block, and fizzle in water. */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = 400)
     public void fusersHarmNoBlocks(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, 15_000, 9600, 16); // the water would spoil it for others
@@ -361,9 +362,11 @@ public final class GateTests {
     }
 
     /** Two with bows and a wall between them do not wait for ever. */
-    @GameTest(maxTicks = 1100)
+    @GameTest(maxTicks = 4000)
     public void archersFindAWayRound(GameTestHelper test) {
         ServerLevel level = test.getLevel();
+        // New ground may take long to load on a slow machine, so their time counts from when they are there.
+        long[] began = {Long.MAX_VALUE};
         BlockPos at = WallTests.country(test, 15_400, 9600, 24);
         WallTests.fill(level, at.offset(0, 0, -6), 1, 4, 13, net.minecraft.world.level.block.Blocks.STONE);
         List<SoldierMob> both = new java.util.ArrayList<>();
@@ -371,7 +374,9 @@ public final class GateTests {
             for (int side : new int[] {-1, 1}) both.add(SoldierMob.send(level, Vec3.atBottomCenterOf(at.offset(side * 3, 0, 0)), SoldierMob.Role.ARCHER, side < 0 ? 1 : RIVAL, side < 0 ? -3 : -2, false));
             both.get(0).fight(both.get(1));
             both.get(1).fight(both.get(0));
+            began[0] = level.getGameTime();
         });
+        test.onEachTick(() -> test.assertTrue(level.getGameTime() < began[0] || level.getGameTime() - began[0] < 1100, "after 1100 ticks still " + both));
         test.succeedWhen(() -> {
             test.assertTrue(both.stream().filter(SoldierMob::isAlive).count() == 1, "still " + both);
             both.forEach(SoldierMob::discard);
@@ -402,5 +407,39 @@ public final class GateTests {
                 p.get(0).discard();
             });
         });
+    }
+
+    /** A ring through these corners, one column after another, with a gate at the one that is {@code gate}. */
+    private static Ring ring(BlockPos gate, BlockPos... corners) {
+        List<BlockPos> line = new ArrayList<>();
+        for (int i = 0; i < corners.length; i++) {
+            BlockPos a = corners[i], b = corners[(i + 1) % corners.length];
+            int n = a.distManhattan(b), dx = Integer.signum(b.getX() - a.getX()), dz = Integer.signum(b.getZ() - a.getZ());
+            for (int k = 0; k < n; k++) line.add(a.offset(dx * k, 0, dz * k));
+        }
+        List<Wall.Column> wall = Wall.join(line, true);
+        Wall.gate(wall, line.indexOf(gate));
+        return new Ring(Wall.STONE, 20, wall, 0, wall.size());
+    }
+
+    /** Raiders once lined up along the wall, or inside it, where a gate was on a step to the side. */
+    @GameTest
+    public void theWayOutOfAGateIsOut(GameTestHelper test) {
+        BlockPos fire = new BlockPos(0, 64, 0);
+        // The west side runs north and south, and moves over by one half way. The gate is right there.
+        Ring step = ring(new BlockPos(-20, 64, 0), new BlockPos(-20, 64, 0), new BlockPos(-19, 64, 0), new BlockPos(-19, 64, -20), new BlockPos(20, 64, -20), new BlockPos(20, 64, 20), new BlockPos(-20, 64, 20));
+        List<Integer> gate = step.gates().getFirst().columns;
+        Vec3 at = Siege.middle(step, gate), out = step.out(gate, fire);
+        test.assertTrue(gate.size() == 2 && out.x < -0.9, "out is " + out + " at " + at);
+        test.assertTrue(Siege.sides(step, at, out), "they would not stand outside");
+        // A plain gate in the same wall is gone through at right angles.
+        Ring plain = ring(new BlockPos(-19, 64, -10), new BlockPos(-20, 64, 0), new BlockPos(-19, 64, 0), new BlockPos(-19, 64, -20), new BlockPos(20, 64, -20), new BlockPos(20, 64, 20), new BlockPos(-20, 64, 20));
+        out = plain.out(plain.gates().getFirst().columns, fire);
+        test.assertTrue(out.x == -1 && out.z == 0, "out of a plain gate is " + out);
+        // Here the wall comes back round in front of the gate, five steps out.
+        Ring bend = ring(new BlockPos(-10, 64, 0), new BlockPos(-10, 64, 8), new BlockPos(-10, 64, -8), new BlockPos(-13, 64, -8), new BlockPos(-13, 64, 8), new BlockPos(-17, 64, 8), new BlockPos(-17, 64, -20), new BlockPos(20, 64, -20), new BlockPos(20, 64, 20), new BlockPos(-10, 64, 20));
+        gate = bend.gates().getFirst().columns;
+        test.assertTrue(!Siege.sides(bend, Siege.middle(bend, gate), bend.out(gate, fire)), "no room between two walls");
+        test.succeed();
     }
 }

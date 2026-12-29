@@ -34,7 +34,9 @@ public final class TruceTests {
             test.assertTrue(t.a() < t.b() && t.until() > view.now() && t.between(t.b(), t.a()), "strange truce " + t);
             test.assertTrue(view.all().get(t.a()).faction() != view.all().get(t.b()).faction(), "a truce between friends");
             int here = cities.site(t.a()) != null ? t.a() : t.b(), there = here == t.a() ? t.b() : t.a();
-            test.assertTrue(cities.truces(here).size() == 1 && cities.describe().contains("truce with " + cities.truces(here).getFirst()), cities.describe());
+            // The test for allies has the same city. If it was first, they are more than at peace, and stay so.
+            List<String> with = t.ally() ? cities.allies(here) : cities.truces(here);
+            test.assertTrue(with.size() == 1 && cities.describe().contains((t.ally() ? "allied with " : "truce with ") + with.getFirst()), cities.describe());
             for (String kind : List.of("truce", "truce_over", "betrayed")) tell(cities, kind, here, "with", there);
             tell(cities, "betrayed", there, "with", here); // the other one has no place in the world
             tell(cities, "refused", here, "from", there);

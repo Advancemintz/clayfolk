@@ -27,7 +27,7 @@ impl City {
     pub(super) fn contested(&mut self, cfg: &Config, dep: u32, owner: u32, friend: bool) {
         self.claiming = false;
         self.move_target = None;
-        let wait = cfg.war.cooldown_days as u64 * cfg.world.day_ticks;
+        let wait = cfg.settings.rest(cfg.war.cooldown_days as u64 * cfg.world.day_ticks);
         for k in self.known.iter_mut().filter(|k| k.dep == dep) {
             k.blocked_until = self.now + wait;
         }
@@ -53,7 +53,7 @@ impl City {
                 (true, true) => cfg.diplomacy.break_percent,
                 (false, _) => 100 * (1 + desperate as i64),
             };
-            if self.rng.percent(cfg.factions[self.faction].raid_percent * odds / 100) {
+            if self.rng.percent(cfg.factions[self.faction].raid_percent * odds / 100 * cfg.settings.wars / 100) {
                 self.war_target = Some((owner, dep));
             }
         }
@@ -95,6 +95,7 @@ impl City {
 
     pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
+        let lead = demand && war.goal == Goal::Rule;
         let Campaign { target: owner, dep, goal, mut kit, foe, .. } = war;
         if self.away > 0 {
             self.unpack(&kit);
@@ -109,14 +110,14 @@ impl City {
             self.break_truce(owner);
         }
         self.quarrel(owner);
-        let golems = self.march_golems(cfg);
+        let golems = self.march_golems(cfg, lead);
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
             self.remove_random();
         }
         self.away += party;
         self.totals.raids_sent += 1;
-        self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
+        self.raid_ready_at = self.now + cfg.settings.rest(w.cooldown_days as u64 * cfg.world.day_ticks);
         let at = self.now + self.raid_walk(map, dep);
         kit.mix = self.mix(cfg, foe.as_ref());
         // Those who come as friends, or with a present, look harmless.
@@ -255,6 +256,9 @@ impl City {
         if (raid.lone || std::mem::take(&mut self.avatar_out)) && !raid.golems.iter().any(|g| g.kind == golems::AVATAR) {
             self.lost_avatar(&map.cfg);
         }
+        if !raid.lone {
+            self.colossus_home(&raid.golems);
+        }
         self.golems.extend(raid.golems);
         self.hoard(raid.gems);
         self.treasure_hearts(&map.cfg, raid.hearts);
@@ -324,6 +328,9 @@ impl City {
                 if ours && g.kind == golems::AVATAR {
                     self.lost_avatar(cfg);
                 }
+                if ours {
+                    self.lost_colossus(&g);
+                }
                 dropped += self.mourn(g);
             }
             (a, d) = (them.units(cfg), us.units(cfg));
@@ -355,6 +362,7 @@ impl City {
             }
             self.spoil_avatar(cfg);
             self.spoil_wonder(cfg);
+            self.spoil_pit(cfg);
             razed = self.wreck(self.buildings * cfg.war.razed_percent / 100);
             self.totals.ruins += razed;
         }

@@ -250,13 +250,13 @@ public final class WallTests {
         int[] turns = {0};
         List<Double> times = new ArrayList<>();
         Runnable grow = () -> {
-            for (int i = 0; i < 60; i++) {
+            for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
-                walls.extend(level, built, List.of(new CoreView.LongWall(100_001, 1, 100_002, x - 400, z, x + 400, z, turns[0], 100)));
+                walls.extend(level, built, List.of(new CoreView.LongWall(100_001, 1, 100_002, x - 400, z, x + 400, z, turns[0], 100, 0)));
                 walls.tick();
                 times.add((System.nanoTime() - t) / 1e6);
             }
-            walls.flush();
+            walls.finish();
         };
         turns[0] = 50;
         grow.run();
@@ -278,6 +278,24 @@ public final class WallTests {
         times.sort(java.util.Comparator.reverseOrder());
         Clayfolk.LOG.info("Long wall of {} blocks, slowest turns {} ms", all.size(), times.subList(0, 8));
         Steps.leave(p);
+        test.succeed();
+    }
+
+    /** The way of a long wall is looked for over several ticks, and that must not change where it goes. */
+    @GameTest
+    public void waysFoundInPiecesAreTheSame(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = country(test, 7600, 15_000, 40);
+        fill(level, at.offset(-4, 0, -14), 5, 6, 26, Blocks.OAK_PLANKS);
+        fill(level, at.offset(10, 0, -6), 5, 6, 26, Blocks.OAK_PLANKS);
+        BlockPos a = at.offset(-28, 0, 0), b = at.offset(28, 0, 2);
+        List<BlockPos> whole = new Wall.Surveyor(level, (x, z) -> 0).path(a, b, 6000);
+        test.assertTrue(whole != null && whole.size() > 58, "no way round the houses");
+        var trail = new Wall.Surveyor(level, (x, z) -> 0).new Trail(a, b, 6000);
+        int times = 1;
+        while (!trail.look(0)) times++;
+        test.assertTrue(times > 3, "all of it at once");
+        test.assertTrue(whole.equals(trail.way), "another way: " + trail.way);
         test.succeed();
     }
 

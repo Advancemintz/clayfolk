@@ -42,7 +42,7 @@ Last updated for version 0.17.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Living walls | **Pass** | Auto: a few guards walk along the wall at night and are home by dawn. Gates stay shut for strangers at night, with a message, and let anyone out. Warnings pass along finished long walls, and rivals' caravans pay there. `NightClientTest` takes pictures of the patrol, the gate and the fires |
 | Walls fit the country | **Pass** | Auto: 300 cities get 300 shapes, all outside their houses. Walls end in towers at rivers and cliffs, with no way around on foot, also on an island, in rough hills and with a path up the cliff. Rivals find no way in over the water. `OutlineClientTest` takes pictures and walls 16 places in natural country: none had a way in, against 14 of 16 for the round walls before |
 | Walls go up and down with the ground | **Pass** | Auto: over 400 made-up landscapes the top goes in steps of a quarter block, with a tower at the top and foot of every cliff. No holes, nothing floats, and walls on flat land and from older saves look as before. `OutlineClientTest` takes pictures of the steepest places |
-| Holes in walls are paid for | **Pass** | Auto: each hole weakens the wall and costs its city stone, wood or clay once, also after saving. It is filled bit by bit as builders bring that. Holes from a raid are not counted twice. `WallClientTest` knocks one, gives stone and takes pictures before and after |
+| Holes in walls are paid for | **Pass** | Auto: each hole weakens the wall and costs its city stone, wood or clay once, also after saving. It is filled bit by bit as builders bring that. Holes from a raid are not counted twice. The same goes for long walls between cities that are kept up, after those around the city; abandoned ones are left to crumble. `WallClientTest` knocks one, gives stone and takes pictures before and after |
 | Raids happen at the wall | **Pass** | Auto: every way in, won and lost, played until the right side is left and the horse or engine is gone. Ladders, catapults and fusers are new in 0.14.0. Pictures of each were looked at |
 | Weapons matter | **Pass** | Auto, new in 0.14.0: an army carrying only what beats the other side won 87% of even fights, and none the other way round. Real armies are mixed, so they differ less. Fusers broke no block |
 | Soldiers leave player builds alone | **Pass** | Auto: 345 blocks of huts, a chest, torches and fences in and around a camp, one hut right on top of clay. None changed after nine days, a raid and a war party |
@@ -106,6 +106,21 @@ CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
 
 Until 0.15.0 a short name such as `Avatar` picked nothing, and the run still passed. Play tests of the changes merged on 28 December 2026 were therefore only really run at the end, all together. They turned up one fault: an avatar rarely came for a player its city hated.
 
+## With every release: keep its save
+
+`SaveTests` opens a real save of every version since 0.10.0. Whatever a version saved must still be there, and its cities must go on. That caught 0.17.0 refusing all worlds from before 0.16.0. So once a version is final, and before the version number goes up, keep a save made by it:
+
+```sh
+cd mod
+CLAYFOLK_KEEP=$PWD/src/gametest/resources/old CLAYFOLK_ONLY=KeepSaveClientTest ./gradlew runClientGameTest   # about 3 minutes
+```
+
+That plays a world with a bit of everything and writes `<version>.dat`, about 40 KB. Commit it: `SaveTests` takes every file in that folder. Never replace or change one that is there, even if a test fails on it, as players have worlds like it.
+
+- When something new is saved, add a command for it to `BUILD` or `BUSY` in `KeepSaveClientTest`, or the kept save will not hold it.
+- A field that is new needs a default for older saves. The default must not be a stream, an iterator or anything else that is used up or changed.
+- If something is meant to change on opening, let `SaveTests.kept` allow just that, and say why there.
+
 ## By hand
 
 Not done yet. Tick them off as you go.
@@ -133,4 +148,4 @@ Not done yet. Tick them off as you go.
 
 ## Tests that start by themselves
 
-`.github/workflows/checks.yml` runs on every pull request that is ready for review: clippy, the core's tests, `bridgeCheck`, `runGameTest` and `runGameTestPaused`, on Linux. Drafts and changes to documents only are skipped, and a new push stops the run for the one before. Everything else here is still run by hand.
+`.github/workflows/checks.yml` runs on every pull request that is ready for review: clippy and the core's tests (only if the core, its settings or the check itself changed), `bridgeCheck`, `runGameTest` and `runGameTestPaused`, on Linux. Drafts and changes to documents only are skipped, and a new push stops the run for the one before. Everything else here is still run by hand.

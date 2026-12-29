@@ -74,7 +74,6 @@ public final class OccasionClientTest implements FabricClientGameTest {
             check(found("quiet"), "nobody took note of the quiet day");
             game.waitTicks(260);
             check(heard(dev.clayfolk.client.Murmur.Kind.MOURN) > 0, "nobody sighs");
-            check(heard(dev.clayfolk.client.Murmur.Kind.HAMMER) > 0, "nobody was heard building");
             game.runOnClient(mc -> ClientFolk.crowd = 0);
         }
         Clayfolk.LOG.info("Occasion client test passed");

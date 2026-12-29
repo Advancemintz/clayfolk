@@ -1,6 +1,6 @@
 //! What the game asks of a running world, and what it tells it.
 use crate::city::{animals::Animal, lone::Mark, arms::Kit, campaign::{Campaign, Goal, Reason}};
-use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::KINDS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
+use crate::city::{CityView, avatar::{Dig, Want}, Kind, STAGES, golems::COLOSSUS, gear::Gear, goods::Good, tools::{self, Tool}, letters::{self, Letter}, mine, outpost, siege::Way, supply::Need, trade::{self, Load, Walk, Ware, on_way}, wonder::Marvel};
 use crate::news::News;
 use crate::opinion::Deed;
 use crate::world::{Pos, World, distance};
@@ -35,6 +35,8 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// They keep this day quiet, after a loss, and leave most of their work until the next.
     Quiet { city: u32, day: u64 },
+    /// What whoever runs the world has chosen. What is left out is as usual.
+    Settings(crate::settings::Settings),
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
     /// Sends a fresh avatar out alone, with one from nowhere if there is none.
@@ -136,12 +138,18 @@ pub enum Act {
         #[serde(default)]
         kind: Option<Marvel>,
     },
+    /// Somebody broke this much clay out of the colossus that lies in the pit, and it is gone.
+    Spoil { city: u32, pieces: i64 },
+    /// For trying things out: a colossus lies in a pit there, done to this percent.
+    Pit { city: u32, percent: i64 },
     /// For trying things out: a city starts on its avatar, whatever its size.
     Shape { city: u32 },
     /// Somebody broke this much clay out of the buildings and it is gone.
     Damage { city: u32, pieces: i64 },
     /// Pieces were knocked out of the wall around a city.
     Hole { city: u32, pieces: i64 },
+    /// The same for its long wall to another city.
+    LongHole { city: u32, to: u32, pieces: i64 },
     /// Which animals live around a city, for it to tame.
     Fauna { city: u32, kinds: Vec<Animal> },
     /// A tame animal handed over, or just there for trying things out.
@@ -186,9 +194,10 @@ pub struct View<'a> {
     cities: Vec<CityView<'a>>,
     /// number, x, z, pieces left in the ground, owner or -1
     deposits: Vec<(u32, i64, i64, i64, i64)>,
-    /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
+    /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all,
+    /// pieces knocked out that count as up
     #[allow(clippy::type_complexity)]
-    long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64, i64)>,
     /// The walls along the borders of empires: whose, and how far along they are.
     borders: Vec<(u32, crate::city::border::Border)>,
     /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
@@ -273,7 +282,7 @@ impl World {
             }).collect(),
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
-                .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+                .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total, l.broken)).collect(),
             borders: (0..self.cities.len() as u32).map(|c| (c, self.border_wall(c))).filter(|b| b.1.all > 0).collect(),
             truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
             fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
@@ -330,6 +339,7 @@ impl World {
         let body = self.map.cfg.clay.soldier_pieces;
         let cfg = &self.map.cfg;
         match act {
+            Act::Settings(s) => self.set(s),
             Act::Deed { city, player, deed, weight } => {
                 let Some(c) = self.living(city) else { return };
                 let (faction, pos) = (self.cities[c].faction, self.cities[c].pos);
@@ -637,7 +647,7 @@ impl World {
                     self.arrived -= self.cities[c].fell(&self.map.cfg, golem);
                 }
             }
-            Act::Mould { city, kind } if kind < KINDS => {
+            Act::Mould { city, kind } if kind <= COLOSSUS => {
                 if let Some(c) = self.living(city) {
                     self.arrived += self.cities[c].grant(&self.map.cfg, kind);
                 }
@@ -757,6 +767,18 @@ impl World {
                     self.arrived -= self.cities[c].chip_wonder(kind, pieces);
                 }
             }
+            Act::Spoil { city, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].chip_pit(&self.map.cfg, pieces);
+                }
+            }
+            Act::Pit { city, percent } => {
+                if let Some(c) = self.living(city) {
+                    let now = self.now;
+                    self.cities[c].wind(now);
+                    self.arrived += self.cities[c].grant_pit(&self.map.cfg, percent);
+                }
+            }
             Act::Shape { city } => {
                 if let Some(c) = self.living(city) {
                     let now = self.now;
@@ -772,6 +794,11 @@ impl World {
             Act::Hole { city, pieces } => {
                 if let Some(c) = self.living(city) {
                     self.arrived -= self.cities[c].hole(pieces);
+                }
+            }
+            Act::LongHole { city, to, pieces } => {
+                if let Some(c) = self.living(city) {
+                    self.arrived -= self.cities[c].long_hole(to, pieces);
                 }
             }
             Act::Donate { city, stone, wood } => {
