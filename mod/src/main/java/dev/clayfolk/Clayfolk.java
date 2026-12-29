@@ -272,6 +272,14 @@ public final class Clayfolk implements ModInitializer {
                                 p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
                                 return say(c.getSource(), "A fort of the Legion stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
+                            .then(Commands.literal("monastery").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                net.minecraft.core.BlockPos to = dev.clayfolk.legion.Monastery.site(g.lands());
+                                if (to == null) return fail(c.getSource(), "The Shardwastes of this world have no room for the monastery");
+                                p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY() + 10, to.getZ() + 30.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), "The monastery of the Mended stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
+                            }))
                             .then(Commands.literal("tower").executes(c -> {
                                 ServerPlayer p = c.getSource().getPlayerOrException();
                                 if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");

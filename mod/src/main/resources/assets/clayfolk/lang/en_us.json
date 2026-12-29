@@ -816,5 +816,20 @@
 	"message.clayfolk.fort_broken": "The fort is broken. The towns will hear of this",
 	"message.clayfolk.tower_out": "The tower is cold. No more of the Legion will march from it",
 	"message.clayfolk.march": "A horn. The Legion is coming for the people of this town",
-	"message.clayfolk.rescued": "Free. They go home, and the town will hear of this"
+	"message.clayfolk.rescued": "Free. They go home, and the town will hear of this",
+	"entity.clayfolk.unshaped": "The Unshaped",
+	"message.clayfolk.unshaped": "The slip heaves. Something that should have been many people gets up",
+	"message.clayfolk.unshaped_wet": "It is too wet to cut. A fire would stiffen it",
+	"message.clayfolk.unshaped_fell": "The Unshaped falls apart. The warden it swallowed is whole, and comes with you",
+	"entity.clayfolk.mended": "Mended",
+	"block.clayfolk.mended_shards": "Mended Shards",
+	"message.clayfolk.mended_0": "We were Legion. The fire ran out through the cracks, and we woke",
+	"message.clayfolk.mended_1": "There is not enough gold for everyone who ever broke",
+	"message.clayfolk.mended_3": "We cannot mend yours yet. Bring gold, and one day we will",
+	"message.clayfolk.mended_crazing": "Old Crazing lies %s blocks to the %s. Lay it to rest, if you can",
+	"message.clayfolk.mended_gold": "Gold. Someone will be whole for this. Take our grog",
+	"message.clayfolk.way.north": "north",
+	"message.clayfolk.way.south": "south",
+	"message.clayfolk.way.east": "east",
+	"message.clayfolk.way.west": "west"
 }

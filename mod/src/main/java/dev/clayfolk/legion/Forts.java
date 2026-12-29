@@ -108,6 +108,7 @@ public final class Forts {
         LegionSave save = save(level);
         long now = level.getGameTime();
         Towers.tick(level, save, now);
+        Monastery.tick(level, save, now);
         if (now % 40 == 7 && level.getChunkSource().getGenerator() instanceof UnderGenerator g && g.lands() != null) {
             for (ServerPlayer p : level.players()) find(level, save, g.lands(), p.blockPosition());
         }

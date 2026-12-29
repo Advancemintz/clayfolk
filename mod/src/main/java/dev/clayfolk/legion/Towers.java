@@ -44,8 +44,11 @@ public final class Towers {
     public static final int MARCH_FAR = 320, PARTY = 5, OUTSIDE = 26;
     /** Ticks from when a tower is known to its first march, between marches, and how long one stays in a town. */
     public static final long MARCH_FIRST = 12_000, MARCH_EVERY = 72_000, MARCH_LASTS = 2_400;
+    /** How near a tower a player must come for the Unshaped to rise by it, how far from the tower it rises, and ticks until it rises again if it is lost. */
+    public static final int RISES_AT = 40, RISES = 15;
+    public static final long RISES_AGAIN = 6_000;
     /** What a town thinks of someone who brings one of its own back, and of who puts a tower out, counted as a deed. */
-    static final int RESCUE = 2, PUT_OUT = 4;
+    static final int RESCUE = 2, PUT_OUT = 4, BEAT = 6;
 
     private Towers() {}
 
@@ -212,6 +215,7 @@ public final class Towers {
 
     /** Looks at a tower somebody is near: whether its fire still burns, and whether it has its guards. */
     private static void watch(ServerLevel level, LegionSave save, Tower t, long now) {
+        lair(level, save, t, now);
         if (t.out()) return;
         if (!t.burns(level)) {
             t.out = now;
@@ -228,6 +232,53 @@ public final class Towers {
         if (t.manned >= 0 && (now - t.manned < REFILL || near(level, t.at, 48) || !guards(level, t).isEmpty())) return;
         man(level, t);
         save.setDirty();
+    }
+
+    /**
+     * The Unshaped rises by the first tower a player comes close to, and by that tower only from then on. If it is
+     * lost some other way than by being beaten, it rises there again.
+     */
+    private static void lair(ServerLevel level, LegionSave save, Tower t, long now) {
+        if (save.beaten || save.lair != 0 && save.lair != t.key() || save.risen >= 0 && now - save.risen < RISES_AGAIN) return;
+        if (!near(level, t.at, RISES_AT) || !level.getEntitiesOfClass(Unshaped.class, new AABB(t.at).inflate(Unshaped.ROAMS + 56, 64, Unshaped.ROAMS + 56)).isEmpty()) return;
+        rise(level, t);
+    }
+
+    /** Lets the Unshaped rise by a tower, out of the slip if there is some. */
+    public static Unshaped rise(ServerLevel level, Tower t) {
+        LegionSave save = Forts.save(level);
+        Vec3 best = null;
+        for (int i = 0; i < 16; i++) {
+            double turn = i * Math.PI / 8 + level.getRandom().nextDouble();
+            int x = t.at.getX() + (int) Math.round(Math.cos(turn) * RISES), z = t.at.getZ() + (int) Math.round(Math.sin(turn) * RISES);
+            if (!Ground.loaded(level, x, z)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            boolean slip = !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty();
+            if (best == null || slip) best = new Vec3(x + 0.5, y, z + 0.5);
+            if (slip && level.getNearestPlayer(x, y, z, 6, false) == null) break;
+        }
+        if (best == null) return null;
+        Unshaped u = Unshaped.rise(level, best, t.at);
+        if (u == null) return null;
+        save.lair = t.key();
+        save.risen = level.getGameTime();
+        save.setDirty();
+        for (ServerPlayer p : level.players()) if (p.blockPosition().closerThan(t.at, 64)) p.sendOverlayMessage(Component.translatable("message.clayfolk.unshaped"));
+        return u;
+    }
+
+    /** The Unshaped is beaten, once and for all. Every town hears who did it. */
+    static void unshapedFell(ServerLevel level, Unshaped u, ServerPlayer by) {
+        LegionSave save = Forts.save(level);
+        save.beaten = true;
+        save.setDirty();
+        if (by == null) return;
+        Clayfolk.towns().thank(by, -1, BEAT);
+        by.sendOverlayMessage(Component.translatable("message.clayfolk.unshaped_fell"));
+    }
+
+    public static boolean unshapedBeaten(ServerLevel level) {
+        return Forts.save(level).beaten;
     }
 
     /** Gives a tower its guards. */

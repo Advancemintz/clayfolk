@@ -114,6 +114,27 @@ public final class ClaySkins {
         return MADE.computeIfAbsent("legion_" + l, k -> upload(shaped(LEGION, l, false, 0, true), 0, 0));
     }
 
+    /** One of the Mended: baked, pale, and joined with gold where they broke. */
+    static Identifier mended(int look) {
+        int l = Math.floorMod(look, LOOKS);
+        return MADE.computeIfAbsent("mended_" + l, k -> {
+            int[] skin = shaped(0xCDB39A, l, false, 0, true);
+            RandomSource random = RandomSource.create(977 + l);
+            // Seams: each starts somewhere on them and runs on a few steps, mostly downward.
+            for (int n = 0; n < 26; n++) {
+                int x = random.nextInt(SIZE), y = random.nextInt(SIZE);
+                for (int step = 0; step < 7; step++) {
+                    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE || skin[y * SIZE + x] >>> 24 == 0) break;
+                    // The face is left alone.
+                    if (!(x >= 8 && x < 16 && y >= 8 && y < 16)) skin[y * SIZE + x] = random.nextInt(4) == 0 ? 0xFFFFE27A : 0xFFE8B230;
+                    x += random.nextInt(3) - 1;
+                    y += random.nextInt(3) == 0 ? 0 : 1;
+                }
+            }
+            return upload(skin, 0, 0);
+        });
+    }
+
     /** Umber is red-brown and grog is grey with grit in it. Baking turns any clay towards brick and makes it hard at the edges. */
     public static int[] body(int faction, int look, boolean giant, int clay, boolean baked) {
         int color = color(faction);

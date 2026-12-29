@@ -137,11 +137,165 @@ public class LegionTests {
             if (stage[0] == 2) {
                 if (!t.out()) return;
                 test.assertTrue(!Towers.march(below, t, below.getGameTime()), "a march set out with no town near");
+                // Someone came close to this tower before any other. The Unshaped rose by it, once.
+                List<Unshaped> risen = below.getEntitiesOfClass(Unshaped.class, new net.minecraft.world.phys.AABB(at).inflate(Unshaped.ROAMS + 20));
+                test.assertTrue(risen.size() == 1 && !Towers.unshapedBeaten(below), risen.size() + " of the Unshaped by the first tower");
+                test.assertTrue(risen.getFirst().getHomePosition().equals(at) && risen.getFirst().isPersistenceRequired() && !risen.getFirst().stiff(), "the Unshaped is not of this tower");
+                risen.getFirst().discard();
                 for (Legionary l : guards) l.discard();
                 load(below, at, 48, false);
                 Steps.leave(p);
                 test.succeed();
             }
+        });
+    }
+
+    /**
+     * The Unshaped cannot be cut while it is wet. It swallows whoever it reaches and lets them go. By a fire it
+     * stiffens, and then it is struck, sheds lumps at each quarter, and leaves the wet cone and the warden.
+     */
+    @GameTest(maxTicks = 700)
+    public void theUnshapedIsCutOnlyWhenItIsStiff(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        // A floor with a rim, far from everything and from every other fire.
+        BlockPos mid = new BlockPos(30000, 200, -30000);
+        load(level, mid, 32, true);
+        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) {
+            boolean rim = Math.abs(dx) == 10 || Math.abs(dz) == 10;
+            for (int dy = 0; dy <= (rim ? 4 : 0); dy++) level.setBlock(mid.offset(dx, dy, dz), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        Unshaped u = Unshaped.rise(level, net.minecraft.world.phys.Vec3.atBottomCenterOf(mid.above()), mid);
+        test.assertTrue(u != null && !u.stiff() && u.getMaxHealth() == 160, "the Unshaped did not rise");
+        ServerPlayer p = Steps.survivor(test);
+        p.teleportTo(level, mid.getX() + 6.5, mid.getY() + 1, mid.getZ() + 0.5, Set.of(), 0, 0, false);
+        test.assertTrue(!u.hurtServer(level, level.damageSources().playerAttack(p), 40) && u.getHealth() == u.getMaxHealth(), "wet, it was cut");
+        // Whoever only looks on is left alone.
+        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        int[] stage = {-1};
+        long[] lit = {level.getGameTime()};
+        test.onEachTick(() -> {
+            if (stage[0] == -1) {
+                // Someone who has just come into the world cannot be hurt for three seconds.
+                if (level.getGameTime() - lit[0] < 70) return;
+                // It takes them in, and lets them go a few seconds later, worse off.
+                test.assertTrue(!u.isVehicle() && u.getTarget() == null, "it went for someone who cannot be hurt");
+                p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                test.assertTrue(u.doHurtTarget(level, p) && p.getVehicle() == u, "it did not swallow whoever it reached");
+                stage[0] = 0;
+                return;
+            }
+            if (stage[0] == 0) {
+                if (p.getVehicle() == u) return;
+                test.assertTrue(p.getHealth() < p.getMaxHealth() && p.isAlive(), "swallowed, they came out unharmed");
+                test.assertTrue(!u.doHurtTarget(level, p) || p.getVehicle() != u, "it swallowed again at once");
+                p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                u.setTarget(null);
+                // A fire three blocks from it.
+                level.setBlock(u.blockPosition().offset(3, 0, 0).atY(mid.getY() + 1), Blocks.CAMPFIRE.defaultBlockState(), Block.UPDATE_ALL);
+                lit[0] = level.getGameTime();
+                stage[0] = 1;
+                return;
+            }
+            if (stage[0] == 1) {
+                if (!u.stiff()) {
+                    test.assertTrue(level.getGameTime() - lit[0] < 400, "by a fire for twenty seconds, it is not stiff, at " + u.blockPosition());
+                    return;
+                }
+                test.assertTrue(level.getGameTime() - lit[0] >= Unshaped.STIFFENS - 10, "it was stiff " + (level.getGameTime() - lit[0]) + " ticks after the fire was lit");
+                test.assertTrue(!u.isVehicle(), "stiff, it still holds someone");
+                // Now it is struck. Past a quarter it sheds two lumps and is smaller.
+                test.assertTrue(u.hurtServer(level, level.damageSources().playerAttack(p), 45) && u.shed() == 1, "struck for 45 while stiff, it shed " + u.shed());
+                stage[0] = 2;
+                test.runAfterDelay(25, () -> {
+                    test.assertTrue(u.hurtServer(level, level.damageSources().playerAttack(p), 85) && u.shed() == Unshaped.SHEDS && u.isAlive(), "struck for 130 in all, it shed " + u.shed());
+                    int lumps = level.getEntitiesOfClass(dev.clayfolk.under.beast.WildLump.class, new net.minecraft.world.phys.AABB(mid).inflate(16)).size();
+                    test.assertTrue(lumps == Unshaped.SHEDS * Unshaped.LUMPS && u.getScale() < 0.7f, lumps + " lumps, and it is " + u.getScale() + " of its size");
+                    stage[0] = 3;
+                });
+                return;
+            }
+            if (stage[0] == 3) {
+                stage[0] = 4;
+                test.runAfterDelay(25, () -> {
+                    u.hurtServer(level, level.damageSources().playerAttack(p), 500);
+                    test.assertTrue(!u.isAlive() && Towers.unshapedBeaten(level), "it took a blow of 500, or is not counted as beaten");
+                    stage[0] = 5;
+                });
+                return;
+            }
+            if (stage[0] == 5) {
+                List<net.minecraft.world.entity.item.ItemEntity> left = level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(mid).inflate(16));
+                if (left.size() < 2) return;
+                boolean cone = left.stream().anyMatch(i -> i.getItem().is(dev.clayfolk.under.Cones.WET));
+                dev.clayfolk.folk.Rider warden = left.stream().map(i -> i.getItem().get(dev.clayfolk.folk.FolkContent.RIDER)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                test.assertTrue(cone && warden != null && warden.champion() && warden.name().equals("Warden") && warden.health() == warden.most(), "it left " + left.stream().map(i -> i.getItem().toString()).toList());
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(mid).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+                load(level, mid, 32, false);
+                Steps.leave(p);
+                test.succeed();
+            }
+        });
+    }
+
+    /**
+     * The monastery of the Mended stands in the Shardwastes, on the side of the middle of the map. It is put up round
+     * what somebody placed, has its wall, its great urn with the bell and its people. They talk, and give grog for gold.
+     */
+    @GameTest(maxTicks = 300)
+    public void theMendedKeepAMonastery(GameTestHelper test) {
+        ServerLevel below = Below.open(test.getLevel().getServer());
+        Lands lands = new Lands(below.getSeed());
+        BlockPos at = Monastery.site(lands);
+        test.assertTrue(at != null && at.equals(Monastery.site(new Lands(below.getSeed()))), "the Shardwastes have no monastery, or it moved");
+        double kiln = Math.hypot(at.getX() - lands.kilnX, at.getZ() - lands.kilnZ), middle = Math.hypot(at.getX(), at.getZ());
+        test.assertTrue(lands.land(at.getX(), at.getZ()) == Lands.Land.SHARDWASTES && kiln > 1400 && kiln < 2000 && middle < Lands.KILN_FAR - 800, "the monastery is " + (int) kiln + " from the Kiln and " + (int) middle + " from the middle");
+        load(below, at, 48, true);
+        Monastery m = Monastery.found(below, at);
+        BlockPos mine = at.offset(-Monastery.REACH, 2, 0), other = at.offset(5, 1, 0);
+        for (BlockPos q : List.of(mine, other)) {
+            below.setBlock(q, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            Placed.add(below, q);
+        }
+        m.raise(below);
+        java.util.function.Predicate<BlockPos> shards = q -> below.getBlockState(q).is(LegionContent.MENDED_SHARDS) || below.getBlockState(q).is(Clays.GROG.bricks);
+        test.assertTrue(m.built() && below.getBlockState(mine).is(Blocks.GOLD_BLOCK) && below.getBlockState(other).is(Blocks.GOLD_BLOCK), "the monastery took the place of somebody's block");
+        test.assertTrue(below.getBlockState(at.offset(2, 0, 2)).is(Clays.GROG.tiles) && below.getBlockState(at.offset(0, 0, 9)).is(LegionContent.MENDED_SHARDS), "no floor of tiles with seams of gold");
+        test.assertTrue(shards.test(at.offset(0, 2, -Monastery.REACH)) && shards.test(at.offset(Monastery.REACH, Monastery.WALL, 0)) && below.getBlockState(at.offset(Monastery.REACH, Monastery.WALL + 1, 0)).isAir(), "no wall round it");
+        for (int dy = 1; dy <= 3; dy++) test.assertTrue(below.getBlockState(at.offset(1, dy, Monastery.REACH)).isAir(), "the gate is shut " + dy + " up");
+        test.assertTrue(shards.test(at.offset(4, 3, 0)) && below.getBlockState(at.above()).is(Blocks.BELL) && below.getBlockState(at.offset(1, 2, 0)).isAir() && below.getBlockState(at.offset(0, 1, 3)).isAir() && below.getBlockState(at.above(Monastery.URN + 1)).isAir(),
+                "no great urn with a bell in it and a way in");
+        test.assertTrue(shards.test(at.offset(8, 1, -5)) && below.getBlockState(at.offset(6, 1, -5)).isAir() && below.getBlockState(at.offset(3, 3, 8)).is(Blocks.LANTERN), "no small urn, or no lamp");
+        int gold = 0;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-Monastery.REACH, 0, -Monastery.REACH), at.offset(Monastery.REACH, Monastery.URN, Monastery.REACH))) if (below.getBlockState(q).is(LegionContent.MENDED_SHARDS)) gold++;
+        test.assertTrue(gold > 150, "only " + gold + " blocks of mended shards in it");
+
+        m.people(below);
+        m.people(below);
+        List<Mended> people = m.people(below, true);
+        test.assertTrue(people.size() == Monastery.PEOPLE, people.size() + " of the Mended live there");
+        Mended one = people.getFirst();
+        ServerPlayer p = Steps.survivor(test);
+        p.teleportTo(below, one.getX() + 1, one.getY(), one.getZ(), Set.of(), 0, 0, false);
+        // Nobody can hurt them. They say their things in turn, and one of them is where Old Crazing lies, once somebody knows.
+        test.assertTrue(!one.hurtServer(below, below.damageSources().playerAttack(p), 50) && one.getHealth() == one.getMaxHealth(), "one of the Mended was hurt");
+        for (int i = 0; i < Mended.SAYINGS; i++) one.interact(p, InteractionHand.MAIN_HAND, one.position());
+        test.assertTrue(Monastery.whereCrazingLies(below, at) == null, "they know where Old Crazing lies, and nobody told them");
+        Monastery.crazingLiesAt(l -> at.offset(300, 0, 40));
+        String says = Monastery.whereCrazingLies(below, at).getString();
+        Monastery.crazingLiesAt(l -> null);
+        test.assertTrue(says.contains("300"), "they say: " + says);
+        // Gold for grog.
+        p.setItemInHand(InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 2));
+        one.interact(p, InteractionHand.MAIN_HAND, one.position());
+        test.assertTrue(p.getMainHandItem().getCount() == 1, "they took " + (2 - p.getMainHandItem().getCount()) + " gold");
+        test.runAfterDelay(5, () -> {
+            int grog = below.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(one.blockPosition()).inflate(4), i -> i.getItem().is(Clays.GROG.ball)).stream().mapToInt(i -> i.getItem().getCount()).sum()
+                    + p.getInventory().countItem(Clays.GROG.ball);
+            test.assertTrue(grog == Mended.FOR_GOLD, "for one gold they gave " + grog + " grog");
+            for (Mended x : people) x.discard();
+            load(below, at, 48, false);
+            Steps.leave(p);
+            test.succeed();
         });
     }
 

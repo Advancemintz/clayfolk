@@ -57,6 +57,34 @@ final class LegionRenderers {
         }
     }
 
+    /** One of the Mended. */
+    static final class OfMended extends HumanoidMobRenderer<dev.clayfolk.legion.Mended, State, HumanoidModel<State>> {
+        OfMended(EntityRendererProvider.Context context) {
+            super(context, new HumanoidModel<>(SoldierRenderer.bare(context.bakeLayer(SoldierRenderer.LAYER))), 0.5f);
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return ClaySkins.mended(state.look);
+        }
+
+        @Override
+        public void extractRenderState(dev.clayfolk.legion.Mended mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            state.look = mob.look();
+        }
+
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(SCALE, SCALE, SCALE);
+        }
+    }
+
     /** Someone of the Soft, in the colour of the town they were taken from. */
     static final class OfCaptive extends HumanoidMobRenderer<Captive, State, HumanoidModel<State>> {
         OfCaptive(EntityRendererProvider.Context context) {

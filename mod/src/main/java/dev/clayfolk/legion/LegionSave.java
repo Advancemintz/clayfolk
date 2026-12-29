@@ -13,19 +13,31 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 final class LegionSave extends SavedData {
     static final Codec<LegionSave> CODEC = RecordCodecBuilder.create(i -> i.group(
             Fort.CODEC.listOf().optionalFieldOf("forts", List.of()).forGetter(s -> s.forts),
-            Tower.CODEC.listOf().optionalFieldOf("towers", List.of()).forGetter(s -> s.towers)).apply(i, LegionSave::new));
+            Tower.CODEC.listOf().optionalFieldOf("towers", List.of()).forGetter(s -> s.towers),
+            Codec.BOOL.optionalFieldOf("unshaped_beaten", false).forGetter(s -> s.beaten), Codec.LONG.optionalFieldOf("unshaped_lair", 0L).forGetter(s -> s.lair),
+            Codec.LONG.optionalFieldOf("unshaped_risen", -1L).forGetter(s -> s.risen),
+            Monastery.CODEC.optionalFieldOf("monastery").forGetter(s -> java.util.Optional.ofNullable(s.monastery))).apply(i, LegionSave::new));
     static final SavedDataType<LegionSave> TYPE = new SavedDataType<>(MiniContent.id("legion"), LegionSave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     final List<Fort> forts;
     final List<Tower> towers;
+    /** The Unshaped: whether it was beaten, the tower it rises by, and when it last rose. There is one in a world. */
+    boolean beaten;
+    long lair, risen;
+    /** The monastery of the Mended, once somebody has come near where it stands. */
+    Monastery monastery;
 
     LegionSave() {
-        this(List.of(), List.of());
+        this(List.of(), List.of(), false, 0, -1, java.util.Optional.empty());
     }
 
-    private LegionSave(List<Fort> forts, List<Tower> towers) {
+    private LegionSave(List<Fort> forts, List<Tower> towers, boolean beaten, long lair, long risen, java.util.Optional<Monastery> monastery) {
+        this.monastery = monastery.orElse(null);
         this.forts = new ArrayList<>(forts);
         this.towers = new ArrayList<>(towers);
+        this.beaten = beaten;
+        this.lair = lair;
+        this.risen = risen;
     }
 
     Tower tower(long key) {
