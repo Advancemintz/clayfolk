@@ -1050,6 +1050,7 @@ impl City {
                 add(v);
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
+            self.wall.links.iter().filter(|l| l.broken > 0).for_each(|l| add(l.broken));
             if self.wall.broken > 0 {
                 add(self.wall.broken);
             }

@@ -484,6 +484,7 @@ public final class Cities {
         pace.lap("outposts");
         walls.extend(level, save.longWalls, view.longWalls());
         walls.leave(level, save.longWalls, view);
+        walls.mend(level, save.longWalls, view, (city, to, pieces) -> cityAct("long_hole", city, "to", to, "pieces", pieces));
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces(), view.outposts());
         pace.lap("roads");
