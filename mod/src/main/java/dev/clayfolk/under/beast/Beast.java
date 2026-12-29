@@ -4,7 +4,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * An animal of the wet lands below. A wild one is born near players and is gone when all of them are far away,
+ * An animal of the land below. A wild one is born near players and is gone when all of them are far away,
  * so the land never fills up. One that somebody feeds, tames or names is kept.
  */
 public interface Beast {
@@ -12,6 +12,11 @@ public interface Beast {
     default boolean kept() {
         Mob me = (Mob) this;
         return me.isPersistenceRequired() || me.requiresCustomPersistence() || me.hasCustomName();
+    }
+
+    /** Whether the King's fire has been through it. The soft ones are born the natural way. */
+    default boolean baked() {
+        return false;
     }
 
     /** What every beast does in place of the game's own rule for when an animal goes. */

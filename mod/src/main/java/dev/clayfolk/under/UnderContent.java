@@ -81,6 +81,7 @@ public final class UnderContent {
         Baking.register();
         Armour.register();
         Cones.register();
+        Crazing.register();
         dev.clayfolk.under.beast.Beasts.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Block b : c.hard()) out.accept(b);
