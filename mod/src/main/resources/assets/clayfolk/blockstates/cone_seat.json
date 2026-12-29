@@ -1,0 +1,19 @@
+{
+	"variants": {
+		"cone=0": {
+			"model": "clayfolk:block/cone_seat_empty"
+		},
+		"cone=1": {
+			"model": "clayfolk:block/cone_seat_wet"
+		},
+		"cone=2": {
+			"model": "clayfolk:block/cone_seat_shard"
+		},
+		"cone=3": {
+			"model": "clayfolk:block/cone_seat_ember"
+		},
+		"cone=4": {
+			"model": "clayfolk:block/cone_seat_white"
+		}
+	}
+}
