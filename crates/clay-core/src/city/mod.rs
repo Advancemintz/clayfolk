@@ -947,7 +947,7 @@ impl City {
             Job::Dig => self.holdings[t].dig_reserved -= load,
             Job::Haul => self.holdings[t].haul_reserved -= load,
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_dropped(t, load),
-            Job::Build if gear::errand(t).is_some() => {}
+            Job::Build if t == colossus::PIT || gear::errand(t).is_some() => {}
             Job::Build if let Some(w) = mine::work_at(t) => self.mine_dropped(w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
                 self.carried -= load;

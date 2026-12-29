@@ -10,6 +10,9 @@ use super::wonder::Marvel;
 use super::*;
 use crate::World;
 
+/// What a builder has as target who works on it.
+pub(super) const PIT: usize = u32::MAX as usize - 19;
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Pit {
     /// Clay in it so far.
@@ -19,6 +22,9 @@ pub struct Pit {
     /// Days of work done.
     pub work: i64,
     pub since: u64,
+    /// How often someone has worked on it since the last day that counted.
+    #[serde(default)]
+    pub shifts: usize,
     /// For trying things out: it goes on without an empire or an altar.
     #[serde(default)]
     pub granted: bool,
@@ -82,12 +88,43 @@ impl City {
     }
 
     pub(super) fn pit_view(&self, cfg: &Config) -> Option<PitView> {
-        self.pit.map(|p| PitView { clay: p.clay, cost: cfg.golem_cost(COLOSSUS), work: p.work, days: cfg.colossus.days, busy: self.can_labour(cfg) })
+        self.pit.map(|p| PitView { clay: p.clay, cost: cfg.golem_cost(COLOSSUS), work: p.work, days: cfg.colossus.days, busy: self.can_shape(cfg) })
     }
 
     /// Hands to spare, and peace enough for it.
     fn can_labour(&self, cfg: &Config) -> bool {
         !self.marching && self.hungry_days == 0 && self.demand.is_none() && self.pop - self.away >= cfg.colossus.crew
+    }
+
+    /// Whether there is clay in it for another day of work, and someone to do it.
+    fn can_shape(&self, cfg: &Config) -> bool {
+        let c = &cfg.colossus;
+        self.can_labour(cfg) && self.pit.is_some_and(|p| p.work < c.days && p.clay * c.days >= cfg.golem_cost(COLOSSUS) * (p.work + 1))
+    }
+
+    /// One more goes to shape it, unless there are enough of them. It takes a morning or so.
+    pub(super) fn go_to_pit(&mut self, cfg: &Config, i: usize) -> bool {
+        let c = &cfg.colossus;
+        if self.pit.is_none() || !self.can_shape(cfg) {
+            return false;
+        }
+        if self.at_pit() >= c.hands {
+            return false;
+        }
+        self.start(cfg, i, Job::Build, PIT, 0, c.shift_ticks);
+        true
+    }
+
+    /// How many are shaping it now.
+    pub fn at_pit(&self) -> usize {
+        let s = &self.soldiers;
+        (0..s.job.len()).filter(|&o| s.job[o] == Job::Build && s.target[o] as usize == PIT).count()
+    }
+
+    pub(super) fn shaped(&mut self) {
+        if let Some(p) = &mut self.pit {
+            p.shifts += 1;
+        }
     }
 
     /// Once a day: thinks of starting on one, or works on it.
@@ -103,8 +140,10 @@ impl City {
             }
             return;
         };
-        if self.can_labour(cfg) && pit.work < c.days && pit.clay * c.days >= cfg.golem_cost(COLOSSUS) * (pit.work + 1) {
-            self.pit.as_mut().unwrap().work += 1;
+        if pit.shifts >= c.hands && self.can_shape(cfg) {
+            let pit = self.pit.as_mut().unwrap();
+            pit.work += 1;
+            pit.shifts = 0;
         }
         self.wake_colossus(cfg);
         if self.pit.is_some() {
@@ -113,7 +152,7 @@ impl City {
     }
 
     fn dig_pit(&mut self, now: u64, granted: bool) {
-        self.pit = Some(Pit { clay: 0, due: 0, work: 0, since: now, granted });
+        self.pit = Some(Pit { clay: 0, due: 0, work: 0, since: now, shifts: 0, granted });
         self.news.push(News::Pit { city: self.id, begun: true });
     }
 
@@ -196,7 +235,8 @@ impl City {
         let percent = percent.clamp(0, 100);
         let more = (cfg.golem_cost(COLOSSUS) * percent / 100 - p.clay).max(0);
         p.clay += more;
-        p.work = p.work.max(cfg.colossus.days * percent / 100);
+        // Unless it is whole, they have some of the clay still to shape.
+        p.work = p.work.max(cfg.colossus.days * percent / 100 - if percent < 100 { 3 } else { 0 });
         self.wake_colossus(cfg);
         more
     }

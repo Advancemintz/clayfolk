@@ -131,6 +131,9 @@ public final class Clayfolk implements ModInitializer {
             }
             giants.then(Commands.literal("shape").executes(c -> CITIES.shape(c.getSource().getPosition().x, c.getSource().getPosition().z)
                     ? say(c.getSource(), "The nearest camp starts on its avatar") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            giants.then(Commands.literal("pit").then(Commands.argument("percent", IntegerArgument.integer(0, 100)).executes(c ->
+                    CITIES.pit(c.getSource().getPosition().x, c.getSource().getPosition().z, IntegerArgument.getInteger(c, "percent"))
+                            ? say(c.getSource(), "The nearest camp works on a colossus") : fail(c.getSource(), "There is no camp within 200 blocks"))));
             var animals = Commands.literal("animal").requires(admin);
             var tame = Commands.literal("tame");
             for (Critter k : Critter.values()) {

@@ -214,7 +214,7 @@ impl Default for Golems {
 
 // The greatest of clay giants. Its numbers are like those of the others, but it never
 // goes on raids. This section may be left out of the file too.
-section!(Colossus { cost_blocks: i64, health: i64, strength: i64, days: i64, crew: i64, think_days: i64, spoil_percent: i64, rest_days: u64, give_blocks: i64 });
+section!(Colossus { cost_blocks: i64, health: i64, strength: i64, days: i64, crew: i64, think_days: i64, spoil_percent: i64, rest_days: u64, give_blocks: i64, hands: usize, shift_ticks: i64 });
 
 impl Default for Colossus {
     fn default() -> Self {
@@ -227,6 +227,8 @@ impl Default for Colossus {
             spoil_percent: 25, // of what lies in the pit is lost to winning raiders
             rest_days: 60,     // after losing one, before they start another
             give_blocks: 20,   // the most that one city adds in a day
+            hands: 20,         // who shape it at the same time
+            shift_ticks: 2000,
         }
     }
 }

@@ -94,7 +94,7 @@ final class Wonders {
     }
 
     /** Fills gaps from the bottom, and then builds on. */
-    private static void mend(ServerLevel level, Site s, Site.Building b, int n) {
+    static void mend(ServerLevel level, Site s, Site.Building b, int n) {
         Map<BlockPos, PieceGrid> changed = new LinkedHashMap<>();
         boolean noisy = n < 48;
         for (Iterator<Integer> it = b.gaps.iterator(); n > 0 && it.hasNext(); n--) {
@@ -107,7 +107,7 @@ final class Wonders {
     }
 
     /** Pieces come down, mostly from the top. */
-    private static void fall(ServerLevel level, Site.Building b, int n) {
+    static void fall(ServerLevel level, Site.Building b, int n) {
         List<Integer> up = new ArrayList<>();
         for (int i = 0; i < b.done; i++) if (!b.gaps.contains(i)) up.add(i);
         for (int k = 0; k < n && !up.isEmpty(); k++) {

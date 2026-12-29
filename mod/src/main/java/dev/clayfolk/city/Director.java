@@ -268,6 +268,12 @@ final class Director {
     /** Stands one up on open ground near the fire. */
     private GolemMob raise(ServerLevel level, Site s, CoreView.Golem g) {
         GolemMob.Kind kind = GolemMob.Kind.of(g.kind());
+        if (kind == GolemMob.Kind.COLOSSUS) {
+            CoreView.City c = cities.view().cities().get(s.city);
+            if (c != null && c.pit() == null && Cradle.of(s) != null) return null; // it is about to get up
+            GolemMob m = Cradle.rise(level, s, g);
+            if (m != null) return named(m, s, g);
+        }
         if (kind == GolemMob.Kind.AVATAR && s.statue != null) {
             // It steps off the stand it was shaped on.
             GolemMob m = GolemMob.send(level, Vec3.atBottomCenterOf(s.statue), kind, s.faction, s.city, g.health(), g.most());

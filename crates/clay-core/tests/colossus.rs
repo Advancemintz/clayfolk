@@ -155,6 +155,25 @@ fn it_waits_for_clay_and_for_hands() {
     assert!(p.work * 150 * BLOCK <= p.clay * 20, "{p:?}");
 }
 
+/// They come in the day while there is clay to shape, and are missed elsewhere.
+#[test]
+fn people_go_there_to_work() {
+    let mut w = empire(Marvel::Bell, |_| ());
+    begun(&mut w, 60 * BLOCK);
+    let (mut most, before) = (0, w.cities[0].pit().unwrap().work);
+    for _ in 0..3 * 24 {
+        w.run_until(w.now + 1000);
+        most = most.max(w.cities[0].at_pit());
+    }
+    assert!((10..=20).contains(&most), "{most} at the pit");
+    assert!(w.cities[0].pit().unwrap().work > before);
+    // With nothing left to shape they do something else.
+    w.map.cfg.colossus.give_blocks = 0;
+    w.act(Act::Spoil { city: 0, pieces: i64::MAX });
+    w.run_until(w.now + DAY);
+    assert!(w.cities[0].at_pit() == 0 && balanced(&w));
+}
+
 #[test]
 fn it_can_be_spoiled() {
     let mut w = empire(Marvel::Bell, |_| ());
@@ -182,7 +201,7 @@ fn raiders_who_win_spoil_it() {
         // Nobody goes to war with a city that has no deposit, so let them find one first.
         w.run_until(2 * DAY);
         w.act(Act::Expand { city: 1, districts: 8 });
-        w.act(Act::Pit { city: 0, percent: 50 });
+        w.act(Act::Pit { city: 0, percent: 90 });
         let Some(before) = w.cities[0].pit().copied() else { continue }; // just then on the move
         while w.now < 30 * DAY {
             w.act(Act::Raid { from: 1, to: 0, way: Some(Way::Gate), goal: None });

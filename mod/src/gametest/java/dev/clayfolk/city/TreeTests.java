@@ -106,6 +106,8 @@ public final class TreeTests {
         String[] trees = {"acacia", "cherry", "mangrove"};
         for (int i = 0; i < trees.length; i++) {
             BlockPos at = WallTests.country(test, 9000 + i * 200, 9200, 40);
+            // The same trees every time: mangroves that happen to grow into each other have room for one house.
+            level.getRandom().setSeed(7);
             for (int k = 0; k < 12; k++) grow(level, trees[i], at.offset((int) (Math.cos(k * Math.PI / 6) * (10 + k % 2 * 8)), 0, (int) (Math.sin(k * Math.PI / 6) * (10 + k % 2 * 8))));
             Site s = WallTests.site(at);
             int crowns = 0;

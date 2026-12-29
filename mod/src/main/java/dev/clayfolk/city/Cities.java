@@ -114,6 +114,7 @@ public final class Cities {
     private final Brigade brigade = new Brigade(this);
     private final Sights sights = new Sights(this);
     private final Wonders wonders = new Wonders(this);
+    private final Cradle cradles = new Cradle();
     private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
     private final Altars altars = new Altars(this);
@@ -169,6 +170,7 @@ public final class Cities {
         long tick = core.status().tick();
         close();
         wonders.forget();
+        cradles.forget();
         altars.forget();
         rack.clear();
         flags.clear();
@@ -365,6 +367,8 @@ public final class Cities {
                     int chipped = wonders.work(level, s, w, now);
                     if (chipped > 0) cityAct("chip", s.city, "pieces", chipped, "kind", w.kind().id());
                 }
+                int trodden = cradles.work(level, s, c.pit(), now);
+                if (trodden > 0) cityAct("spoil", s.city, "pieces", trodden);
                 wonders.show(level, s, c, now);
                 if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
@@ -926,6 +930,7 @@ public final class Cities {
             case "looted" -> {
                 for (var t : n.getAsJsonArray("things")) near(s, 192, Component.translatable("message.clayfolk.looted", name(n.get("by").getAsInt()), s.name(), thing(t.getAsString())));
             }
+            case "pit" -> near(s, 192, Component.translatable(n.get("begun").getAsBoolean() ? "message.clayfolk.pit.begun" : "message.clayfolk.pit.left", s.name()));
             case "avatar_fell" -> near(s, 192, Component.translatable("message.clayfolk.avatar_fell", s.name()));
             case "beacon" -> {
                 int of = n.get("of").getAsInt();
@@ -974,6 +979,8 @@ public final class Cities {
             case "district" -> n.get("great").getAsBoolean() ? "great" : null;
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
+            case "pit" -> n.get("begun").getAsBoolean() ? "pit" : null;
+            case "golem" -> n.get("golem").getAsInt() == GolemMob.Kind.COLOSSUS.ordinal() ? "colossus" : null;
             case "avatar_fell", "betrayed", "lone" -> kind;
             case "bowed", "paid", "rebelled", "heir", "great_wall" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
@@ -1140,6 +1147,14 @@ public final class Cities {
         o.addProperty("whole", whole);
         if (kind != null) o.addProperty("kind", kind.id());
         acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: a colossus lies in a pit in the nearest city, done to this percent. */
+    public boolean pit(double x, double z, int percent) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("pit", cityAt(at), "percent", percent);
         return true;
     }
 
@@ -1606,6 +1621,7 @@ public final class Cities {
             all.add(whole ? name : Component.translatable("screen.clayfolk.wonder.part", name, w.percent()));
             if (!whole) busy = all.getLast();
         }
+        if (c.pit() != null) all.add(Component.translatable("screen.clayfolk.pit", c.pit().percent()));
         CoreView.Treasure t = c.treasure();
         if (t != null && (c.great() || t.have() > 0)) {
             all.add(Component.translatable("screen.clayfolk.wonder.rare." + t.kind().id(), t.have(), t.need()));
