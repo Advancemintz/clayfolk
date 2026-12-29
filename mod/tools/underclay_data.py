@@ -480,6 +480,17 @@ for g, with_ in (('celadon', [RAW, RAW, RAW, RAW, 'minecraft:heart_of_the_sea'])
     recipe(f'{g}_glaze_jar', mixed(with_, f'clayfolk:{g}_glaze_jar', with_.count(RAW)), RAW, 'misc')
 
 # Words.
+# The Wire and the Sponge.
+put(f'{A}/models/item/wire.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': 'clayfolk:item/wire'}})
+item_model('wire', 'clayfolk:item/wire')
+recipe('wire', shaped(['/#/'], {'#': 'minecraft:iron_ingot', '/': 'minecraft:stick'}, 'clayfolk:wire', 1, 'equipment'), 'minecraft:iron_ingot', 'combat')
+tag(f'{MC}/item/swords', 'clayfolk:wire')
+for name in ('potters_sponge', 'potters_sponge_wet'):
+    put(f'{A}/models/item/{name}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}'}})
+put(f'{A}/items/potters_sponge.json', {'model': {'type': 'minecraft:condition', 'property': 'minecraft:has_component', 'component': 'clayfolk:soaked',
+                                                 'on_true': {'type': 'minecraft:model', 'model': 'clayfolk:item/potters_sponge_wet'}, 'on_false': {'type': 'minecraft:model', 'model': 'clayfolk:item/potters_sponge'}}})
+recipe('potters_sponge', shaped(['##', '##'], {'#': '#minecraft:wool'}, 'clayfolk:potters_sponge', 1, 'equipment'), '#minecraft:wool', 'tools')
+
 words = {
     'item.clayfolk.wet_cone': 'Wet Cone', 'item.clayfolk.shard_cone': 'Shard Cone', 'item.clayfolk.ember_cone': 'Ember Cone', 'item.clayfolk.white_cone': 'White Cone',
     'tooltip.clayfolk.cone': 'One of four that seal the Great Kiln',
@@ -534,6 +545,12 @@ words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
 words['entity.clayfolk.empress'] = 'The Empress of Kaolin'
 words['entity.clayfolk.empress_likeness'] = 'The Empress of Kaolin'
 words['item.clayfolk.empress_spawn_egg'] = 'Empress of Kaolin Spawn Egg'
+words['item.clayfolk.wire'] = 'Wire'
+words['item.clayfolk.wire.clay'] = 'Twice the harm to anything of clay'
+words['item.clayfolk.potters_sponge'] = "Potter's Sponge"
+words['item.clayfolk.potters_sponge.dry'] = 'Dry'
+words['item.clayfolk.potters_sponge.wet'] = 'Wet: %s squeezes'
+words['item.clayfolk.potters_sponge.does'] = 'Takes up water. Squeezed out, it wets what is before you'
 words['entity.clayfolk.empress.bout_1'] = '%s: first bout'
 words['entity.clayfolk.empress.bout_2'] = '%s: second bout'
 words['entity.clayfolk.empress.bout_3'] = '%s: last bout'

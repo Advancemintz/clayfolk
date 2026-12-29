@@ -314,7 +314,7 @@ final class BossRenderers {
         // A kiln whose fire is out is as dark as a heap.
         draw("bottle_kiln", Bosses.BOTTLE_KILN, Kiln::new, Kiln::layer, 1.4f, 1.25f, (BottleKiln m, State s) -> s.heap = !m.lit());
         // A likeness is her in a mirror, with her own picture.
-        draw("empress", "empress", false, Bosses.EMPRESS, root -> new Lady(root, false), () -> Lady.layer(false), 0.45f, 1.1f, (Empress m, State s) -> s.down = m.down(1));
-        draw("empress_likeness", "empress", false, Bosses.LIKENESS, root -> new Lady(root, true), () -> Lady.layer(true), 0.45f, 1.1f, (Empress.Likeness m, State s) -> s.down = 0);
+        draw("empress", "empress", false, Bosses.EMPRESS, root -> new Lady(root, false), () -> Lady.layer(false), 0.5f, 1.3f, (Empress m, State s) -> s.down = m.down(1));
+        draw("empress_likeness", "empress", false, Bosses.LIKENESS, root -> new Lady(root, true), () -> Lady.layer(true), 0.5f, 1.3f, (Empress.Likeness m, State s) -> s.down = 0);
     }
 }

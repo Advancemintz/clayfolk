@@ -80,11 +80,12 @@ public final class EmpressTests {
         Empress e = test.spawn(Bosses.EMPRESS, new BlockPos(2, 2, 2));
         test.assertTrue(e.bout() == 1 && !e.kneels() && !e.yielded() && e.likenesses().isEmpty() && !e.courtHarmed, "a new Empress is in the middle of something");
         e.setTarget(p);
-        test.runAfterDelay(15, () -> {
+        // Looked at as soon as she has stepped apart, before any of them has walked in.
+        test.runAfterDelay(4, () -> {
             List<Empress.Likeness> two = e.likenesses();
             test.assertTrue(two.size() == 2, "in the first bout she has " + two.size() + " likenesses");
             for (Empress.Likeness l : two) {
-                test.assertTrue(l.of() == e && l.getTarget() == p && box(test).contains(l.position()) && l.distanceTo(p) <= Empress.RING + 0.5 && l.distanceTo(e) > 1, "a likeness stands at " + l.position() + ", after " + l.getTarget());
+                test.assertTrue(l.of() == e && l.getTarget() == p && box(test).contains(l.position()) && l.distanceTo(p) <= Empress.RING + 0.5 && l.distanceTo(e) > 1, "a likeness stands at " + l.position() + ", she at " + e.position() + ", after " + l.getTarget());
                 test.assertTrue(l.getAttributeValue(Attributes.ATTACK_DAMAGE) == Empress.LIKENESS_HARM && l.getType() == Bosses.LIKENESS && !l.getType().canSerialize(), "a likeness strikes as she does, or is kept in saves");
             }
             // Harm that is no blow is nothing to her.
@@ -234,7 +235,7 @@ public final class EmpressTests {
             p.snapTo(test.absoluteVec(new Vec3(6.5, 2, 6.5)));
         });
         test.runAfterDelay(60, () -> {
-            test.assertTrue(e.getTarget() == null && e.isWithinHome(), "she went after somebody who left her home");
+            test.assertTrue(e.getTarget() == null && e.isWithinHome(), "she went after somebody who left her home: " + e.getTarget() + " from " + test.relativeVec(e.position()) + " moving " + e.getDeltaMovement() + " ground " + e.onGround());
             test.assertTrue(e.getHealth() < e.getMaxHealth(), "she was whole again at once");
         });
         // Left alone for half a minute she is whole, and her likenesses are gone.
