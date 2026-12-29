@@ -10,7 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Who keeps the stalls and the gates. In a town with a lot to do the same people work all day and others
+ * Who keeps the stalls, the boats and the gates. In a town with a lot to do the same people work all day and others
  * have hardly anything to do, so these are picked from those who are free, and stay for as long as they are.
  * Everyone else can tell from the list, so nothing has to be sent when they go there.
  */

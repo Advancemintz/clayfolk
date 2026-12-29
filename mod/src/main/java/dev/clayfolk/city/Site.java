@@ -70,9 +70,9 @@ public final class Site {
             return new Scene.Door(new net.minecraft.world.phys.Vec3(doorX(), corner.getY(), doorZ()), way, blueprint().watch());
         }
 
-        /** Drawings, statues and bridges between trees, which cost the city no clay, and a wonder, which is paid for by itself. */
+        /** Drawings, statues, jetties and bridges between trees, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || apart();
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || Jetty.is(plan) || apart();
         }
 
         /** What the core keeps count of by itself, and not with the other buildings. */
@@ -192,6 +192,9 @@ public final class Site {
     List<Object> strollsFor = List.of();
     /** The bridges at each tree home, as of then. */
     Map<Building, List<Bridges.Link>> links = Map.of();
+    /** How many fires they have looked around for room for a jetty, and when to look again. */
+    int jettyLooked;
+    long jettyAfter;
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     /** Where the colossus lay until just now. */

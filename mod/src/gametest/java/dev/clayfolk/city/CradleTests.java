@@ -123,7 +123,7 @@ public final class CradleTests {
                 test.assertTrue(out && b.covers(BlockPos.containing(ahead)), "turned " + turns + ", someone stands at " + x + " " + z + " facing " + n.face());
             }
             test.assertTrue(Cradle.hands(s, mould(100, false)).isEmpty() && Cradle.hands(s, null).isEmpty(), "they work on nothing");
-            Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), null, 0, 0, hands);
+            Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), null, null, 0, 0, hands);
             FriendlyByteBuf wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
             w.write(wire);
             test.assertTrue(Works.read(wire).toString().equals(w.toString()), "lost on the way");

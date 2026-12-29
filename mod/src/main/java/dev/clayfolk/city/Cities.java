@@ -378,6 +378,7 @@ public final class Cities {
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 Bridges.work(level, s, now);
+                Jetty.work(level, s, save.roads, c.stage(), now);
                 if (now % 20 == 9) Builder.statue(level, s, c, altars.any(s), view.now(), now);
                 for (CoreView.Wonder w : c.wonders()) {
                     int chipped = wonders.work(level, s, w, now);
