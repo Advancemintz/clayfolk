@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:leather_boots"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.wave.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.wave.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"wave": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wave"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"wave"
+		]
+	],
+	"sends_telemetry_event": false
+}

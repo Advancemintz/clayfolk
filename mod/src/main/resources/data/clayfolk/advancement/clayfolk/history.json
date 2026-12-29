@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/wonder",
+	"display": {
+		"icon": {
+			"id": "minecraft:written_book"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.history.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.history.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"history": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "history"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"history"
+		]
+	],
+	"sends_telemetry_event": false
+}

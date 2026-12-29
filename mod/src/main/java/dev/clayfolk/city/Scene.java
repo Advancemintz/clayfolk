@@ -17,6 +17,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
                     Vec3 work, Vec3 wall, List<Home> homes, Map<Integer, Route> routes, Vec3 marchFrom, long marchStart, long marchEnd, Around around, Around.Way detour, List<Big> bigs, BucketLine buckets, Vec3 mine, Works works, Streets streets) {
     /** Added to a holding's number in {@code routes}: the way from there to the gate that is shut to them. */
     static final int BACK = 1 << 20;
+    /** In {@code routes}, the way to the mouth of the mine. */
+    static final int MINE = 1 << 21;
     private static final int TICKS_PER_BLOCK = 10;
 
     public Scene(int city, int faction, int stage, BlockPos center, long hiddenFrom, long hiddenUntil, boolean raining,
@@ -186,6 +188,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         CLIMB, WATCH,
         /** Bending down to pick something up or put it down, putting bricks in their place, and what they do in their free time. */
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
+        /** At a feast, and on a quiet day. */
+        DANCE, CHEER, MOURN,
         /** On a bridge from one tree to another. */
         CROSS;
 
@@ -292,6 +296,13 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     Walk walk(Soldier s, Home home, Vec3 base, Vec3 goal, Vec3 there) {
         Vec3 fire = Vec3.atBottomCenterOf(home.fire);
         return new Walk(base, there, fire, lane(fire, goal), aside(s));
+    }
+
+    /** The way there is known in full from the first fire. From the others they take the streets. */
+    private Walk toMine(Soldier s, Home home, Vec3 base, Vec3 there) {
+        Route way = routes.get(MINE);
+        if (way == null || way.points().size() < 2 || !home.fire.equals(center)) return walk(s, home, base, there, there);
+        return new Walk(base, there, Vec3.atBottomCenterOf(home.fire), new Lane(streets, way.points(), 0), aside(s));
     }
 
     private Lane lane(Vec3 from, Vec3 to) {
@@ -518,7 +529,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     /** To the mouth of the mine, down for most of the time, and home with what they found. */
     private Pose mining(Soldier s, Home home, Vec3 base, long now) {
         if (mine == null) return new Pose(base.x, base.y, base.z, Act.IDLE, Carry.PICK);
-        Walk w = walk(s, home, base, mine, mine);
+        Walk w = toMine(s, home, base, mine);
         double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
         Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.25));
         if (at.there) return new Pose(mine.x, mine.y, mine.z, Act.HIDDEN, Carry.NONE);
@@ -528,14 +539,14 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
     /** At the anvil next to it, first with the ore and then with what it turns into. */
     private Pose smithing(Soldier s, Home home, Vec3 base, long now, double t) {
         Tool making = Fine.SMITH - 1 - s.target() < Tool.values().length && s.target() < Fine.SMITH ? Tool.values()[Fine.SMITH - 1 - s.target()] : null;
-        Carry carry = t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
+        Carry carry = s.target() == Fine.FIRE ? t < 0.4 ? Carry.CLAY : Carry.ORE : t < 0.6 ? Carry.ORE : making == null ? Carry.PICK : switch (making) {
             case SHOVEL -> Carry.SHOVEL;
             case POT -> Carry.POT;
             case TROWEL -> Carry.TROWEL;
         };
         if (mine == null) return new Pose(base.x, base.y, base.z, Act.BUILD, carry);
         Vec3 by = mine.add(Mine.ANVIL, 0, 0.35);
-        Walk w = walk(s, home, base, by, by);
+        Walk w = toMine(s, home, base, by);
         double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
         Step at = step(w, passed, all, Math.min(Walk.TURN + w.length() * pace(s), all * 0.3));
         return new Pose(at.at.x, at.at.y, at.at.z, at.or(Act.BUILD), carry, at.there && !at.back ? Lane.yaw(0, -1) : at.face);
@@ -570,8 +581,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         int late = Math.floorMod(s.hash(14), STAGGER);
         Pose was = fair(s, home, base, from, Long.MIN_VALUE);
         long morning = from - Math.floorMod(from, DAY), in = from;
-        long wake = (from < morning + WORK ? morning : morning + DAY) + late;
-        boolean bed = from >= morning + WORK + late && wake <= last && fair(s, home, base, wake - 1, Long.MIN_VALUE).act == Act.HIDDEN;
+        long wake = (from < night(morning) ? morning : morning + DAY) + late;
+        boolean bed = from >= night(morning) + late && wake <= last && fair(s, home, base, wake - 1, Long.MIN_VALUE).act == Act.HIDDEN;
         if (was.act == Act.HIDDEN || was.act.aloft() || bed) {
             // In bed, or on the way there. They do not get up until it is dry.
             in = wake;
@@ -583,6 +594,28 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         if (now >= up + inside + each) return fair(s, home, base, now, (long) Math.ceil(up + inside + each));
         if (now >= up) return asleep(walk(s, home, base, door.at, door.at), door, idle(s, home, base, now), DAY, now - up, each, inside);
         return in == from ? run(s, home, was, now - from) : new Pose(door.at.x, door.at.y, door.at.z, Act.HIDDEN, Carry.NONE);
+    }
+
+    /** Where torches stand around the fires while there is a feast. */
+    public List<Vec3> torches(long now) {
+        long morning = now - Math.floorMod(now, DAY);
+        Occasion o = Occasion.on(works.occasions(), morning);
+        if (o == null || !o.feast() || now < morning + Occasion.BEGINS - 500 || now > night(morning) + STAGGER) return List.of();
+        List<Vec3> out = new ArrayList<>();
+        for (Home h : homes) {
+            for (int k = 0; k < 8; k++) {
+                double a = Math.PI * (k + 0.5) / 4;
+                Vec3 at = Vec3.atBottomCenterOf(h.fire).add(Math.cos(a) * (Streets.YARD + 0.3), 0, Math.sin(a) * (Streets.YARD + 0.3));
+                if (!streets.blocked(at.x, at.z)) out.add(at);
+            }
+        }
+        return out;
+    }
+
+    /** When the first go to bed. After a feast that is late. */
+    private long night(long morning) {
+        Occasion o = Occasion.on(works.occasions(), morning);
+        return morning + WORK + (o != null && o.feast() ? Occasion.LATER : 0);
     }
 
     /** They keep watch by the fire at night, whatever the weather. */
@@ -603,7 +636,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         int late = Math.floorMod(s.hash(14), STAGGER);
         Walk bedtime = door == null ? null : walk(s, home, base, door.at, door.at);
         double each = bedtime == null ? TO_DOOR : Walk.TURN + bedtime.length() * pace(s), inside = door == null ? 0 : door.inside();
-        long dusk = morning + WORK + late;
+        long dusk = night(morning) + late;
         if (!guard && looksOut(s, door)) {
             // A few keep a lookout from up there, and do not come down to sleep.
             double top = door.toView(), begin = since < morning ? morning + late : since, end = Math.min(until, dusk);
@@ -669,7 +702,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** Out to the wall, along it for half the night and back the same way, so that they are at the fire again by dawn. */
     private Pose patrol(Soldier s, Home home, Vec3 base, Pose fire, long now, long morning) {
-        double from = Math.max(morning + WORK + Math.floorMod(s.hash(18), STAGGER), s.since()), to = Math.min(morning + DAY - 20, s.until());
+        double from = Math.max(night(morning) + Math.floorMod(s.hash(18), STAGGER), s.since()), to = Math.min(morning + DAY - 20, s.until());
         double gone = Math.min(now - from, to - now) / TICKS_PER_BLOCK;
         if (gone <= 0) return fire;
         List<Vec3> beat = home.beat;

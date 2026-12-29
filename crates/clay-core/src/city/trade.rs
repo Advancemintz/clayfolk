@@ -7,7 +7,6 @@
 //! Rivals without a truce may lie in wait on the way. The caravan is lost if
 //! nobody is left to lead it, and whoever is on the spot takes the load.
 use super::goods::Good;
-use super::wonder::Marvel;
 use super::*;
 use crate::BLOCK;
 use crate::config::TradeCfg;
@@ -30,7 +29,7 @@ pub const WARES: [Ware; 8] = [Ware::Clay, Ware::Stone, Ware::Wood, Ware::Gunpowd
 
 impl Ware {
     /// The rare ones are kept with the city's other goods.
-    fn rare(self) -> Option<Good> {
+    pub(super) fn rare(self) -> Option<Good> {
         Some(match self {
             Ware::Clay | Ware::Stone | Ware::Wood => return None,
             Ware::Gunpowder => Good::Gunpowder,
@@ -285,10 +284,10 @@ impl City {
         }
     }
 
-    /// What it keeps, or still looks for, to build its wonder.
+    /// What it keeps, or still looks for, to build its wonder or for an altar.
     fn for_wonder(&self, cfg: &Config, ware: Ware) -> i64 {
-        let needs = self.stage >= CITY && self.wonder.is_none() && ware.rare() == Some(Marvel::of(self.faction).needs());
-        if needs { cfg.wonders.rare } else { 0 }
+        let needs = self.dream.is_some_and(|k| ware.rare() == Some(k.needs()));
+        if needs { cfg.wonders.rare } else { ware.rare().map_or(0, |g| self.for_altar(cfg, g)) }
     }
 
     /// What there is more of around here: one kind of wall, and one rare thing.

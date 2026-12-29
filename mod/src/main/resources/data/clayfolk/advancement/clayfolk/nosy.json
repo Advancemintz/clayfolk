@@ -1,0 +1,30 @@
+{
+	"parent": "clayfolk:clayfolk/letter",
+	"display": {
+		"icon": {
+			"id": "minecraft:shears"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.nosy.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.nosy.description"
+		},
+		"frame": "task",
+		"hidden": true
+	},
+	"criteria": {
+		"nosy": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "nosy"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"nosy"
+		]
+	],
+	"sends_telemetry_event": false
+}

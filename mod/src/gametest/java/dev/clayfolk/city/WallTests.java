@@ -35,15 +35,20 @@ public final class WallTests {
     }
 
     static BlockPos country(ServerLevel level, int x, int z, int reach) {
+        BlockPos p = land(level, x, z, reach);
+        if (p.getY() == Ground.NONE) throw new IllegalStateException("no ground at " + x + " " + z + ", another test may have been there");
+        return p;
+    }
+
+    /** The same, but {@link Ground#NONE} high if there is water. */
+    static BlockPos land(ServerLevel level, int x, int z, int reach) {
         for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) {
             for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) {
                 level.setChunkForced(cx, cz, true);
                 level.getChunk(cx, cz);
             }
         }
-        int y = Ground.top(level, x, z);
-        if (y == Ground.NONE) throw new IllegalStateException("no ground at " + x + " " + z + ", another test may have been there");
-        return new BlockPos(x, y, z);
+        return new BlockPos(x, Ground.top(level, x, z), z);
     }
 
     /** Once anyone put there can be found again. New ground takes a while for that. */
@@ -63,7 +68,7 @@ public final class WallTests {
 
     static CoreView.City city(int tier, int percent) {
         return new CoreView.City(-7, 1, 0, 0, tier, 0, false, 30, 0, 0, 0, 0, 0, 0, true, null, false, List.of(), List.of(), List.of(),
-                new CoreView.Wall(tier, percent, 100, 0, 0, 100), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, null, null);
+                new CoreView.Wall(tier, percent, 100, 0, 0, 100), new CoreView.Status(80, 100, 100, 100, 50, 100, "grow"), Map.of(), CoreView.Gems.NONE, List.of(), null);
     }
 
     static void fill(ServerLevel level, BlockPos from, int dx, int dy, int dz, Block b) {

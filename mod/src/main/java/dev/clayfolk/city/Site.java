@@ -109,12 +109,13 @@ public final class Site {
             More.CODEC.forGetter(More::of)).apply(i, Site::new));
 
     /** The rest of what is saved, as one codec takes no more than 16 fields. Add new ones here, as optional fields. */
-    private record More(Optional<Ring> outer) {
+    private record More(Optional<Ring> outer, List<Occasion> occasions) {
         static final MapCodec<More> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-                Ring.CODEC.optionalFieldOf("outer").forGetter(More::outer)).apply(i, More::new));
+                Ring.CODEC.optionalFieldOf("outer").forGetter(More::outer),
+                Occasion.CODEC.listOf().optionalFieldOf("occasions", List.of()).forGetter(More::occasions)).apply(i, More::new));
 
         static More of(Site s) {
-            return new More(Optional.ofNullable(s.outer));
+            return new More(Optional.ofNullable(s.outer), List.copyOf(s.occasions));
         }
     }
 
@@ -144,6 +145,8 @@ public final class Site {
     public final List<BlockPos> quarters;
     /** The wall around all of a great city, or null. */
     Ring outer;
+    /** Feasts and quiet days, today and soon. */
+    final List<Occasion> occasions;
 
     // Not saved.
     long hiddenFrom, hiddenUntil;
@@ -153,6 +156,8 @@ public final class Site {
     private Streets map;
     private long drawn;
     final Works.Memory memory = new Works.Memory();
+    /** When feasts and quiet days were last looked at. */
+    long thought = Long.MAX_VALUE;
     /** Raiders are at the wall, so nobody works on it. */
     boolean siege;
     /** Something other than people that a gate opens for. */
@@ -166,6 +171,8 @@ public final class Site {
     /** Where people stroll to from each home in a tree, and for how many buildings and which whole bridges that was worked out. */
     final Map<Building, List<net.minecraft.world.phys.Vec3>> strolls = new java.util.IdentityHashMap<>();
     List<Object> strollsFor = List.of();
+    /** The bridges at each tree home, as of then. */
+    Map<Building, List<Bridges.Link>> links = Map.of();
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     long statueAfter;
@@ -174,7 +181,7 @@ public final class Site {
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
-        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), new More(Optional.empty()));
+        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), new More(Optional.empty(), List.of()));
     }
 
     private Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
@@ -182,6 +189,7 @@ public final class Site {
          List<BlockPos> quarters, More more) {
         this.quarters = new ArrayList<>(quarters);
         this.outer = more.outer.orElse(null);
+        this.occasions = new ArrayList<>(more.occasions);
         this.razed = razed;
         this.city = city;
         this.faction = faction;

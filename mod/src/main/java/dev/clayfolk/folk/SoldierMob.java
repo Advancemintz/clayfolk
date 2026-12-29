@@ -78,6 +78,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private int closerAt;
     private static final int STUCK = 160;
     private int nextBlow;
+    /** Has champion's clay on. */
+    private boolean champion;
+    private static final double CHAMPION_BLOW = 6, CHAMPION_BIGGER = 1.35;
     private String name = "Pip";
 
     /** Client only: this one is a picture, moved from outside. */
@@ -122,7 +125,17 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
         m.setHealth(Math.max(1, rider.health()));
         m.setCustomName(Component.literal(rider.name()));
+        if (rider.champion()) m.crown();
         return m;
+    }
+
+    /** Much stronger, a head taller, and half as easy to hurt. */
+    private void crown() {
+        champion = true;
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(CHAMPION_BLOW);
+        getAttribute(Attributes.SCALE).setBaseValue(CHAMPION_BIGGER);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.32);
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
     }
 
     /** One made by a player and set down to live its own life. */
@@ -174,7 +187,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH));
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH), champion);
     }
 
     @Override
@@ -509,13 +522,14 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         boolean made = isPersistenceRequired(); // by a player, so not afraid of them
         Player giant = level.getNearestPlayer(this, 5);
-        if (!made && giant != null && !giant.isShiftKeyDown() && !giant.isSpectator()) {
+        if (!made && giant != null && !Shrinking.small(giant) && !giant.isShiftKeyDown() && !giant.isSpectator()) {
             walk(position().add(position().subtract(giant.position()).multiply(1, 0, 1).normalize().scale(6)), 1.4);
             return;
         }
         var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
         if (band.size() >= 4 && tickCount > 400 && tickCount % 200 == 0 || band.size() >= 4 && tickCount == 400) {
             if (cities.found(getX(), getZ(), band.size(), made, colour(band))) {
+                if (made && colour(band) != null && level.getNearestPlayer(this, 24) instanceof ServerPlayer p) Found.mark(p, "colour");
                 band.forEach(Entity::discard);
                 return;
             }
@@ -550,7 +564,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         boolean mine = role == Role.COMPANION && player.getUUID().equals(owner);
-        if (held.isEmpty() && (mine || role == Role.STRAY)) {
+        if (held.isEmpty() && !Shrinking.small(player) && (mine || role == Role.STRAY)) {
             if (level() instanceof ServerLevel) {
                 if (role == Role.STRAY) setHealth(Rider.MAX_HEALTH);
                 player.setItemInHand(hand, CompanionItem.stack(role == Role.STRAY ? rider().withHealth(Rider.MAX_HEALTH) : rider()));
@@ -583,7 +597,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
             level.playSound(null, blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.4f, 1.8f);
             return false;
         }
-        boolean hurt = super.hurtServer(level, source, damage);
+        boolean hurt = super.hurtServer(level, source, champion ? damage / 2 : damage);
         if (hurt && isAlive() && source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "punch", 1);
         if (hurt && role == Role.STRAY && source.getEntity() instanceof SoldierMob m) foe = m;
         return hurt;

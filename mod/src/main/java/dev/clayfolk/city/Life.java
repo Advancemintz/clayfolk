@@ -31,8 +31,18 @@ final class Life {
     static Pose free(Scene c, Soldier s, Scene.Home home, Vec3 base, Pose here, long now, long ready, long end) {
         if (now >= end || now < ready) return here;
         double passed = now - ready, all = end - ready;
-        Pose trade = keeper(c, s, home, base, passed, all, now);
+        long dawn = now - Math.floorMod(now, Scene.DAY);
+        Occasion today = Occasion.on(c.works().occasions(), dawn);
+        // On a quiet day nobody trades.
+        Pose trade = today != null && !today.feast() && s.index() < KEEPERS ? null : keeper(c, s, home, base, passed, all, now);
         if (trade != null) return trade;
+        if (today != null && !today.feast()) return Feast.mourn(c, today, s, home, base, now, ready, end);
+        if (today != null && end > dawn + Occasion.BEGINS) {
+            // Until then it is a day like any other, and they are back at the fire by the end of it.
+            if (now >= dawn + Occasion.BEGINS) return Feast.dance(s, home, base, here, now);
+            end = dawn + Occasion.BEGINS;
+            all = end - ready;
+        }
         int outings = Math.max(1, (int) Math.round(all / OUTING)), n = Math.min(outings - 1, (int) (passed * outings / all));
         double one = all / outings, into = passed - n * one;
         long time = Math.floorMod(ready + (long) ((n + 0.5) * one), Scene.DAY);
@@ -65,7 +75,7 @@ final class Life {
     }
 
     /** Somewhere and back, if there is time enough. {@code least} is how long it has to be worth going for. */
-    private static Pose visit(Scene c, Soldier s, Walk w, double into, double one, double least, Carry out, Carry back, Errand.Stay stay) {
+    static Pose visit(Scene c, Soldier s, Walk w, double into, double one, double least, Carry out, Carry back, Errand.Stay stay) {
         double pace = Scene.pace(s), each = Errand.ticks(w, pace);
         if (into < 0 || each * 2 + least > one) return null;
         return new Errand().go(w, false, pace, out).stay(one - each * 2, stay).go(w, true, pace, back).at(into);

@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/gate",
+	"display": {
+		"icon": {
+			"id": "minecraft:shield"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.stand.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.stand.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"stand": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "stand"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"stand"
+		]
+	],
+	"sends_telemetry_event": false
+}

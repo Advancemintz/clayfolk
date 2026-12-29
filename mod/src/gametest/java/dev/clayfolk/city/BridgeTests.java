@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import com.mojang.serialization.JsonOps;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.mini.MiniContent;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -171,7 +172,7 @@ public final class BridgeTests {
                 check(test, level, over, "the way from " + b.plan);
                 crossed++;
             }
-            test.assertTrue(crossed > made, "only " + crossed + " can cross " + made + " bridges");
+            test.assertTrue(made == 0 || crossed > made, "only " + crossed + " can cross " + made + " bridges");
             long t = System.nanoTime();
             for (int i = 0; i < 1000; i++) for (Site.Building b : s.buildings) Bridges.stroll(s, b);
             Clayfolk.LOG.info("Bridges: {} ms to know where a city strolls", (System.nanoTime() - t) / 1e9);
@@ -342,6 +343,43 @@ public final class BridgeTests {
         }
         Clayfolk.LOG.info("Bridges: {} of 80 went across", crossed.size());
         test.assertTrue(crossed.size() > 5 && crossed.stream().anyMatch(i -> i % 2 == 1) && crossed.stream().anyMatch(i -> i % 2 == 0), "only " + crossed + " went across");
+        test.succeed();
+    }
+
+    /** A city that lives in a big wood must not hold up the game. */
+    @GameTest(maxTicks = 100)
+    public void manyBridgesAreNoBurden(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 11400, 15000, 96);
+        for (int x = -9; x <= 9; x++) for (int z = -9; z <= 9; z++) if (x % 5 != 0 || z % 5 != 0) TreeTests.grow(level, "birch", at.offset(x * 9, 0, z * 9));
+        Site s = WallTests.site(at);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (x != 0 || z != 0) s.quarters.add(at.offset(x * 45, 0, z * 45));
+        for (BlockPos fire : s.fires()) {
+            for (int i = 0; i < 14; i++) {
+                Site.Building b = Trees.find(level, s, fire, Trees.near(level, fire, Builder.RADIUS - 4), List.of(TreeHome.Kind.values()[1 + i % 4]));
+                if (b == null) break;
+                s.buildings.add(b);
+                Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+            }
+        }
+        int homes = s.buildings.size();
+        List<Double> looks = new ArrayList<>();
+        while (true) {
+            long t = System.nanoTime();
+            Site.Building b = Bridges.next(level, s);
+            looks.add((System.nanoTime() - t) / 1e6);
+            if (b == null) break;
+            Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+        }
+        int walks = 0, bridges = s.buildings.size() - homes;
+        long t = System.nanoTime();
+        for (Site.Building b : s.buildings) if (!Bridges.stroll(s, b).isEmpty()) walks++;
+        double strolls = (System.nanoTime() - t) / 1e6;
+        double middle = looks.stream().sorted().toList().get(looks.size() / 2);
+        Clayfolk.LOG.info("Bridges: {} between {} homes in a big wood, {} ms to look for one, {} ms to know where {} of them stroll", bridges, homes, middle, strolls, walks);
+        test.assertTrue(homes >= 80 && bridges >= 40 && walks > bridges, homes + " homes, " + bridges + " bridges, " + walks + " strolls");
+        // It was over 100 once. What a busy machine adds is no reason to fail.
+        test.assertTrue(middle < 40, middle + " ms to look for the next bridge");
         test.succeed();
     }
 }

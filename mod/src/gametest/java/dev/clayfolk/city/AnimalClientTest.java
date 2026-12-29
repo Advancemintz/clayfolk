@@ -53,6 +53,7 @@ public final class AnimalClientTest implements FabricClientGameTest {
             until(300, () -> guard() != null && stables().keeper((Mob) guard().getVehicle()) != null, "a guard on something from the stable");
             Vec3 g = server.computeOnServer(s -> guard().position());
             view(g.add(2, 1.6, 2), g, "patrol", 5);
+            Play.found(game, world.getServer(), "rider");
 
             server.runCommand("execute as @p at @s run clayfolk animal tame rabbit");
             until(200, () -> stables().tamer(site.city) != null, "someone with bait");

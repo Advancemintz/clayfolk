@@ -15,13 +15,14 @@ section!(Config {
     outposts: Outposts, moving: Moving, predators: Predators, war: War,
     strays: StrayCfg, giants: Giants,
     #[serde(default)] golems: Golems, #[serde(default)] hearts: Hearts, #[serde(default)] colossus: Colossus, #[serde(default)] walls: Walls, #[serde(default)] siege: Siege,
-    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] avatar: AvatarCfg,
-    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] boxed: Boxed,
+    #[serde(default)] status: StatusCfg, #[serde(default)] diplomacy: Diplomacy, #[serde(default)] trade: TradeCfg, #[serde(default)] letters: LetterCfg, #[serde(default)] arms: Arms, #[serde(default)] tools: ToolCfg, #[serde(default)] gear: GearCfg, #[serde(default)] mines: MineCfg, #[serde(default)] waking: WakingCfg,
+    #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
-    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires, #[serde(default)] sides: Sides,
     #[serde(default)] living: Living,
     #[serde(default)] rumors: Rumors,
+    #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
     factions: Vec<Faction>,
 });
 section!(WorldCfg {
@@ -422,6 +423,54 @@ section!(Alliances {
 // Clay a weak city offers to avoid a war. This section may be left out of the file.
 section!(Tribute { fear_percent: i64, offer_percent: i64, stock_percent: i64, raider_pieces: i64, least_percent: i64 });
 
+// Rulers and those who answer to them. This section may be left out of the file. Unrest goes from 0 to 100.
+// Players who take a side in an empire.
+section!(Sides { uneasy: i64, trust: i64, urge: i64, soothe: i64, days: u64 });
+
+impl Default for Sides {
+    fn default() -> Self {
+        Sides {
+            uneasy: 30, // unrest from which a subject listens
+            trust: 15,  // it must have in whoever speaks
+            urge: 20,   // more unrest when told to break away
+            soothe: 30, // less when told to stay
+            days: 10,   // it remembers that, and listens to nothing more from them
+        }
+    }
+}
+
+section!(Empires {
+    capital: usize, capital_rules: usize, min_days: u64, easy: i64, strain: i64, hunger: i64, defeat: i64, no_avatar: i64, neglect: i64,
+    calm: i64, kin: i64, awe: i64, courage_percent: i64, ambition_percent: i64, join_unrest: i64, dare_percent: i64, pact_days: u64, win_back_percent: i64, heir_stage: usize, new_ruler: i64,
+});
+
+impl Default for Empires {
+    fn default() -> Self {
+        Empires {
+            capital: 2,           // subjects that make a city one
+            capital_rules: 1,     // more city it can rule then
+            min_days: 10,         // before anyone breaks away
+            easy: 1,              // subjects a ruler can look after
+            strain: 1,            // unrest a day for each one more
+            hunger: 8,            // a day, while the ruler cannot keep its own people whole
+            defeat: 40,           // when the ruler loses a war
+            no_avatar: 5,         // a day, when it had an avatar and has none
+            neglect: 50,          // when raiders win against the subject
+            calm: 1,              // less of it each day
+            kin: 1,               // and for those of the same faction
+            awe: 3,               // and with an avatar at the ruler's side
+            courage_percent: 100, // of the other side's strength, for a ruler who wants more cities or its own back
+            ambition_percent: 2,  // chance that a ruler who could take another city means to
+            join_unrest: 60,      // from here on they go along when another breaks away, and help nobody
+            dare_percent: 60,     // of the army their ruler could send, or they wait
+            pact_days: 20,        // rebels keep peace with each other
+            win_back_percent: 75, // chance that the ruler marches on them
+            heir_stage: 2,        // of a subject that can take its ruler's place
+            new_ruler: 20,        // unrest to begin with
+        }
+    }
+}
+
 impl Default for Tribute {
     fn default() -> Self {
         Tribute {
@@ -494,6 +543,42 @@ impl Default for ToolCfg {
     }
 }
 
+// Avatars that go out alone against a rival. This section may be left out of the file too.
+section!(LoneCfg { day_percent: i64, reach: i64, prize_blocks: i64, skill_percent: i64, courage_percent: i64, caught_percent: i64, rest_days: u64 });
+
+impl Default for LoneCfg {
+    fn default() -> Self {
+        LoneCfg {
+            day_percent: 30,      // the chance a day, times the faction's raid_percent
+            reach: 2000,          // blocks it will walk
+            prize_blocks: 20,     // of clay it must be worth
+            skill_percent: 150,   // of what the same avatar does in an army
+            courage_percent: 110, // of the other side's strength that it wants to have
+            caught_percent: 50,   // of those beaten never get home
+            rest_days: 12,        // before the next time
+        }
+    }
+}
+
+// What an avatar digs and carries, see `avatar`. This section may be left out of the file too.
+section!(AvatarCfg {
+    work_ticks: i64, trip_ticks: i64, load_blocks: i64, clay_reach: i64, stairs_blocks: [i64; 3], ore_per_1000: [i64; 3], look_again_days: u64,
+});
+
+impl Default for AvatarCfg {
+    fn default() -> Self {
+        AvatarCfg {
+            work_ticks: 10_000,             // a day
+            trip_ticks: 1200,               // there and back, and to unload
+            load_blocks: 2304,              // a player's 36 stacks
+            clay_reach: 2500,               // blocks, for clay that is too far for the others
+            stairs_blocks: [180, 320, 440], // dug on the way down to iron, gold and diamonds
+            ore_per_1000: [65, 15, 13],     // found by digging that many blocks down there, see OreClientTest
+            look_again_days: 3,             // for something there was none of nearby
+        }
+    }
+}
+
 // Signal fires and tolls at long walls. This section may be left out of the file too.
 section!(Living { warn_ticks: u64, hop_ticks: u64, burn_ticks: u64, ready_ticks: u64, ready_percent: i64, toll_percent: i64 });
 
@@ -528,25 +613,6 @@ impl Default for GearCfg {
     }
 }
 
-// What an avatar digs and carries, see `avatar`. This section may be left out of the file too.
-section!(AvatarCfg {
-    work_ticks: i64, trip_ticks: i64, load_blocks: i64, clay_reach: i64, stairs_blocks: [i64; 3], ore_per_1000: [i64; 3], look_again_days: u64,
-});
-
-impl Default for AvatarCfg {
-    fn default() -> Self {
-        AvatarCfg {
-            work_ticks: 10_000,             // a day
-            trip_ticks: 1200,               // there and back, and to unload
-            load_blocks: 2304,              // a player's 36 stacks
-            clay_reach: 2500,               // blocks, for clay that is too far for the others
-            stairs_blocks: [180, 320, 440], // dug on the way down to iron, gold and diamonds
-            ore_per_1000: [65, 15, 13],     // found by digging that many blocks down there, see OreClientTest
-            look_again_days: 3,             // for something there was none of nearby
-        }
-    }
-}
-
 // Their own mines, and what a smith makes from it. This section may be left out of the file too.
 section!(MineCfg {
     people_per_miner: i64, trip_ticks: i64, pick_percent: i64, find: i64, layers: [i64; 3], keep: i64,
@@ -568,6 +634,21 @@ impl Default for MineCfg {
             dig_percent: [95, 88, 78],     // of the time it takes with clay tools, for flint, copper and iron
             haul_percent: [100, 105, 112], // of what fits in a clay pot
             last_percent: [125, 200, 300], // of the jobs a clay one lasts
+        }
+    }
+}
+
+// Clay that gets up and looks for more in the mine. This section may be left out of the file too.
+section!(WakingCfg { crystals: i64, clay_blocks: i64, stock_blocks: i64, days: u64, find_pieces: i64 });
+
+impl Default for WakingCfg {
+    fn default() -> Self {
+        WakingCfg {
+            crystals: 30,    // from the mine for each one, one a trip. 0 for none at all
+            clay_blocks: 1,  // in it, which they get back
+            stock_blocks: 4, // they must have to lend it any
+            days: 4,         // until it goes back to sleep
+            find_pieces: 32, // that it brings up in a day
         }
     }
 }
@@ -684,18 +765,23 @@ impl Default for Posts {
     }
 }
 
-// The one great building of a great city. This section may be left out of the file too.
+// The great buildings of a great city. This section may be left out of the file too.
 section!(Wonders {
     blocks: i64, days: i64, rare: i64, find_days: i64, spoil_percent: i64, works_percent: i64,
     bell_percent: i64, sight_percent: i64, train_percent: i64, peace_percent: i64,
+    #[serde(default = "more_districts")] more_districts: [u32; 3],
 });
+
+fn more_districts() -> [u32; 3] {
+    [5, 8, 11]
+}
 
 impl Default for Wonders {
     fn default() -> Self {
         Wonders {
             blocks: 160,
             days: 20,           // to build one, with clay to spare
-            rare: 16,           // of what its faction's wonder needs
+            rare: 16,           // of the rare thing that a wonder needs
             find_days: 2,       // for a great city to come across one, on average
             spoil_percent: 15,  // knocked down by raiders who win
             works_percent: 50,  // of it must stand for it to do its work
@@ -703,6 +789,28 @@ impl Default for Wonders {
             sight_percent: 150, // of how far others scout, from a lighthouse
             train_percent: 115, // of their skill, with a colosseum
             peace_percent: 30,  // more ready to make peace, with a library
+            more_districts: more_districts(), // that a city needs for its second, third and fourth
+        }
+    }
+}
+
+section!(Altars {
+    clay_blocks: i64, rare: i64, find_days: i64, days: u64, gem_haste: i64,
+    ear_percent: i64, champion_strength: i64, champion_most_percent: i64, young_percent: u64,
+});
+
+impl Default for Altars {
+    fn default() -> Self {
+        Altars {
+            clay_blocks: 4,            // in each thing made at one
+            rare: 4,                   // of the rare thing its wonder was built with
+            find_days: 3,              // to come across one, on average
+            days: 5,                   // to make it
+            gem_haste: 3,              // times as many diamonds turn up as [golems] gem_days says
+            ear_percent: 10,           // more of the people turn out, if they hear raiders early
+            champion_strength: 12,     // soldiers that one with champion's clay is worth
+            champion_most_percent: 25, // better they fight with it at most, in a small city
+            young_percent: 50,         // of the time it takes to raise someone, with a memory tablet
         }
     }
 }
@@ -754,12 +862,14 @@ impl Config {
             (self.golems.cost_blocks.iter().chain(&self.golems.health).chain(&self.golems.strength).all(|n| *n > 0), "golems need a cost, health and strength"),
             (self.trade.party > 0 && self.trade.rob_party >= 2 && self.trade.rare_days > 0 && self.trade.per_block.iter().all(|n| *n > 0), "trade settings must be positive"),
             (self.tools.per_100_people.iter().all(|n| *n >= 0) && self.tools.uses.iter().all(|n| *n > 0) && self.tools.make_ticks > 0 && self.tools.people_per_maker > 0, "tools must last for a job and take time to make"),
+            (self.lone.day_percent >= 0 && self.lone.skill_percent > 0 && self.lone.reach >= 0, "a lone avatar needs some strength"),
+            (self.avatar.trip_ticks > 0 && self.avatar.load_blocks > 0 && self.avatar.stairs_blocks.iter().all(|n| *n >= 0) && self.avatar.ore_per_1000.iter().all(|n| *n > 0), "an avatar's work must take time and bring something home"),
             (self.living.ready_percent >= 0 && (0..100).contains(&self.living.toll_percent), "a toll must leave something of the load"),
             (self.gear.dig_blocks >= 4 && self.gear.carry_blocks >= 0 && self.gear.find_blocks >= 1 && self.gear.distance > 0 && self.gear.work_ticks > 0 && self.gear.dig_percent > 0, "a crew must bring something back"),
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
-            (self.avatar.trip_ticks > 0 && self.avatar.load_blocks > 0 && self.avatar.stairs_blocks.iter().all(|n| *n >= 0) && self.avatar.ore_per_1000.iter().all(|n| *n > 0), "an avatar's work must take time and bring something home"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
             (self.colossus.cost_blocks > 0 && self.colossus.health > 0 && self.colossus.strength > 0, "a colossus needs a cost, health and strength"),
@@ -771,10 +881,13 @@ impl Config {
             (self.boxed.patience_ticks > 0 && self.boxed.stubborn_percent >= 0, "people who are boxed in need a moment to be let out"),
             (self.siege.ways.iter().all(|w| *w >= 0) && self.siege.ways[0] > 0, "raiders must sometimes go for the gate"),
             (self.status.weights.iter().all(|w| *w >= 0) && self.status.poor < self.status.host_health && self.status.camp_gap >= 0, "a city that needs help cannot also give it"),
+            (self.altars.clay_blocks > 0 && self.altars.rare >= 0 && self.altars.find_days > 0 && self.altars.days > 0 && self.altars.gem_haste > 0 && self.altars.young_percent > 0 && self.altars.ear_percent >= 0 && self.altars.champion_strength >= 0, "things made at an altar must cost something and take time"),
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
+            (self.empires.capital > 0 && self.empires.courage_percent > 0 && self.empires.calm >= 0 && (0..=100).contains(&self.empires.new_ruler) && (0..=100).contains(&self.empires.ambition_percent), "empire settings are wrong"),
+            (self.sides.urge >= 0 && self.sides.soothe >= 0 && self.sides.days > 0, "side settings are wrong"),
             ((0..=100).contains(&self.rumors.twist_percent) && (0..=100).contains(&self.rumors.warned_percent) && self.rumors.grow_percent >= 0 && self.rumors.trust_most >= 0 && self.rumors.most > 0, "rumor settings are wrong"),
             ((0..=100).contains(&self.war.razed_percent) && self.war.quarrel_percent >= 0, "raids cannot wreck more than there is"),
             (self.districts.people > 0 && self.districts.blocks > 0 && self.districts.dearer_percent >= 100 && self.districts.great > 0 && self.districts.pieces > 0, "districts must cost something, and never less than the last"),

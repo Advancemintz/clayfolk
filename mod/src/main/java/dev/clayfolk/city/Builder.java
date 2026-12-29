@@ -220,7 +220,8 @@ final class Builder {
 
     /** Makes a home in a tree at once. False if no tree near the fire will do. */
     static boolean nest(ServerLevel level, Site site, TreeHome.Kind kind) {
-        Site.Building b = Trees.find(level, site, site.center, Trees.near(level, site.center, RADIUS - 4), List.of(kind));
+        Site.Building b = kind == TreeHome.Kind.CROWN ? Crowns.find(level, new Lot(level, site, site.center, true), site.center, Crowns.near(level, site.center, RADIUS - 4))
+                : Trees.find(level, site, site.center, Trees.near(level, site.center, RADIUS - 4), List.of(kind));
         if (b == null) return false;
         site.buildings.add(b);
         raise(level, site, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
@@ -260,7 +261,7 @@ final class Builder {
     static final String STATUE = "avatar";
 
     /** The city's avatar goes up in the open, day by day, and is gone from its stand once it walks. */
-    static void statue(ServerLevel level, Site site, CoreView.City c, long tick, long now) {
+    static void statue(ServerLevel level, Site site, CoreView.City c, BlockPos altar, long tick, long now) {
         Site.Building b = null;
         for (Site.Building x : site.buildings) if (x.plan.equals(STATUE)) b = x;
         if (!c.gems().shaping()) {
@@ -273,7 +274,9 @@ final class Builder {
         if (b == null) {
             if (now < site.statueAfter) return;
             site.statueAfter = now + 1200;
-            b = place(level, site, site.center, RADIUS - 4, STATUE, 3.5);
+            // By the altar where they make it, if there is room.
+            b = altar == null ? null : place(level, site, altar, 10, STATUE, 2);
+            if (b == null) b = place(level, site, site.center, RADIUS - 4, STATUE, 3.5);
             if (b == null) return;
             site.buildings.add(b);
         }
@@ -518,6 +521,7 @@ final class Builder {
             }
         }
         Wonders.leave(level, site);
+        Altars.leave(level, site);
         Walls.decay(level, site, random);
         Roads.decay(level, site, random);
         for (BlockPos fire : site.fires()) if (level.getBlockState(fire).is(FolkContent.HEARTH)) level.removeBlock(fire, false);

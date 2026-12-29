@@ -51,7 +51,7 @@ public final class WonderClientTest implements FabricClientGameTest {
             if (stack.getCount() != 64 - most) throw new AssertionError("they took " + (64 - stack.getCount()) + " of " + t);
             until(game, 100, () -> city(world, site).treasure().have() >= t.need(), "it was put away");
             server.runCommand("clayfolk skip 1");
-            until(game, 200, () -> city(world, site).wonder() != null, "they began on their own");
+            until(game, 200, () -> city(world, site).wonders().size() == 1, "they began on their own");
             server.runCommand("gamemode creative @a");
             game.waitTicks(20);
             server.runOnServer(s -> Clayfolk.cities().showCard(s.getPlayerList().getPlayers().getFirst(), c));
@@ -59,11 +59,13 @@ public final class WonderClientTest implements FabricClientGameTest {
             game.takeScreenshot("wonder-screen");
             game.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
             server.runCommand("gamemode spectator @a");
-            server.runCommand("execute positioned " + c.getX() + " " + c.getY() + " " + c.getZ() + " run clayfolk wonder");
-            until(game, 800, () -> server.computeOnServer(s -> Wonders.of(site) != null && Wonders.of(site).finished()), "it stands");
-            Site.Building b = server.computeOnServer(s -> Wonders.of(site));
+            String here = "execute positioned " + c.getX() + " " + c.getY() + " " + c.getZ() + " run clayfolk wonder";
+            server.runCommand(here);
+            until(game, 800, () -> server.computeOnServer(s -> Wonders.of(site, t.kind()) != null && Wonders.of(site, t.kind()).finished()), "it stands");
+            Site.Building b = server.computeOnServer(s -> Wonders.of(site, t.kind()));
             game.waitTicks(60);
             look(game, world, b, 2.6, 1.2, "wonder-city");
+            Play.found(game, server, "wonder." + t.kind().id());
             if (t.kind() == Marvel.LIGHTHOUSE) {
                 server.runCommand("time set 18000");
                 look(game, world, b, 3, 0.8, "wonder-night");
@@ -75,6 +77,28 @@ public final class WonderClientTest implements FabricClientGameTest {
                 });
                 Clayfolk.LOG.info("Wonder client test: copied {}", book);
             }
+
+            // One of the greatest, with all of them.
+            for (Marvel m : Marvel.values()) if (m != t.kind()) server.runCommand(here + " " + m.id());
+            until(game, 2400, () -> server.computeOnServer(s -> java.util.Arrays.stream(Marvel.values()).allMatch(m -> Wonders.of(site, m) != null && Wonders.of(site, m).finished())), "all four stand");
+            server.runCommand("time set 2000");
+            server.runCommand("tp @a " + (c.getX() + 50) + " " + (c.getY() + 45) + " " + (c.getZ() + 50) + " 135 38");
+            game.waitTicks(60);
+            world.getConnection().waitForChunksRender();
+            game.getInput().pressKey(o -> o.keyToggleGui);
+            game.waitTicks(2);
+            game.takeScreenshot("wonder-all");
+            game.getInput().pressKey(o -> o.keyToggleGui);
+            server.runCommand("tp @a " + c.getX() + " " + (c.getY() + 12) + " " + c.getZ() + " 0 80");
+            server.runCommand("gamemode creative @a");
+            game.waitTicks(20);
+            server.runOnServer(s -> Clayfolk.cities().showCard(s.getPlayerList().getPlayers().getFirst(), c));
+            game.waitTicks(10);
+            // Over the line about them, near the bottom right of the screen in the middle.
+            int[] on = game.computeOnClient(mc -> new int[] {(mc.getWindow().getGuiScaledWidth() / 2 + 95) * mc.getWindow().getGuiScale(), (mc.getWindow().getGuiScaledHeight() / 2 + 91) * mc.getWindow().getGuiScale()});
+            game.getInput().setCursorPos(on[0], on[1]);
+            game.waitTicks(5);
+            game.takeScreenshot("wonder-screen-all");
         }
         Clayfolk.LOG.info("Wonder client test passed");
     }

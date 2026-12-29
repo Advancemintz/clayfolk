@@ -24,6 +24,9 @@ pub struct Wall {
     pub outer: bool,
     /// Pieces up around the city.
     pub pieces: i64,
+    /// How many of those have been knocked out and not replaced yet.
+    #[serde(default)]
+    pub broken: i64,
     /// Clay in all of it, long walls included.
     pub clay: i64,
     /// Pieces builders are bringing now.
@@ -34,7 +37,7 @@ pub struct Wall {
     pub links: Vec<Link>,
 }
 
-/// A long wall towards another city of the same faction.
+/// A long wall towards a friend. See `border.rs` for which.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Link {
     pub to: u32,
@@ -56,11 +59,18 @@ impl Wall {
         self.pieces >= self.ring(w)
     }
     pub(super) fn need(&self, w: &Walls) -> i64 {
-        (self.ring(w) - self.pieces).max(0) + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
+        (self.ring(w) - self.pieces).max(0) + self.broken + self.links.iter().map(|l| l.total - l.pieces).sum::<i64>() - self.reserved
     }
     /// The first part of a great wall, which does not wait for a full store.
     fn starting(&self, w: &Walls) -> bool {
         self.tier == CITY && self.pieces * 100 < w.pieces[CITY] * w.start_percent
+    }
+    /// Takes out the clay in that many of the pieces that are up.
+    fn take_clay(&mut self, pieces: i64) -> i64 {
+        let up = self.pieces - self.broken + self.links.iter().map(|l| l.pieces).sum::<i64>();
+        let clay = if up > 0 { self.clay * pieces.min(up) / up } else { 0 };
+        self.clay -= clay;
+        clay
     }
     /// How much harder it makes the city to take, in percent.
     pub(super) fn guard(&self, w: &Walls) -> i64 {
@@ -68,9 +78,10 @@ impl Wall {
         if self.tier == 0 {
             return 0;
         }
+        let up = self.pieces - self.broken;
         // A second wall helps half as much again.
-        let second = if self.outer { (self.pieces - inner).clamp(0, all - inner) * 50 / (all - inner) } else { 0 };
-        w.defense_percent[self.tier] * (self.pieces.min(inner) * 100 / inner + second) / 100
+        let second = if self.outer { (up - inner).clamp(0, all - inner) * 50 / (all - inner) } else { 0 };
+        w.defense_percent[self.tier] * (up.min(inner) * 100 / inner + second) / 100
     }
 }
 
@@ -88,11 +99,11 @@ impl City {
         }
         if self.stage > self.wall.tier && w.pieces[self.stage] > 0 {
             self.wall.tier = self.stage;
+            // There is nothing to take over from a hole.
+            self.wall.pieces -= std::mem::take(&mut self.wall.broken);
         } else if self.wall.tier == CITY && !self.wall.outer && self.districts >= cfg.districts.great {
             self.wall.outer = true;
-        } else if self.stage == CITY && self.wall.tier == CITY && self.wall.links.len() < w.links
-            && self.wall.links.iter().all(|l| l.pieces >= l.total)
-        {
+        } else if self.stage >= TOWN && self.wall.tier == self.stage {
             self.send(Msg::Ally { reach: w.link_reach });
         }
     }
@@ -153,8 +164,11 @@ impl City {
         self.raise_wall(cfg, pieces);
     }
 
-    /// The ring comes first, then the long walls in order.
+    /// Holes come first, then the rest of the ring, then the long walls in order.
     fn raise_wall(&mut self, cfg: &Config, mut pieces: i64) {
+        let mended = pieces.min(self.wall.broken);
+        self.wall.broken -= mended;
+        pieces -= mended;
         let gap = (self.wall.ring(&cfg.walls) - self.wall.pieces).max(0);
         if gap > 0 && pieces >= gap {
             self.news.push(News::Wall { city: self.id, tier: self.wall.tier });
@@ -190,10 +204,9 @@ impl City {
     pub(super) fn breach(&mut self, cfg: &Config) {
         let lost = self.wall.pieces * cfg.walls.breach_percent / 100;
         if lost > 0 {
-            let long: i64 = self.wall.links.iter().map(|l| l.pieces).sum();
-            let clay = self.wall.clay * lost / (self.wall.pieces + long);
+            let clay = self.wall.take_clay(lost);
             self.wall.pieces -= lost;
-            self.wall.clay -= clay;
+            self.wall.broken = self.wall.broken.min(self.wall.pieces);
             self.totals.ruins += clay;
         }
     }
@@ -204,6 +217,14 @@ impl City {
     }
 
     // ---- What happens in the game ----
+
+    /// Someone knocks pieces out of the ring. Returns the clay that was in them.
+    pub(crate) fn hole(&mut self, pieces: i64) -> i64 {
+        let lost = pieces.clamp(0, self.wall.pieces - self.wall.broken);
+        let clay = self.wall.take_clay(lost);
+        self.wall.broken += lost;
+        clay
+    }
 
     pub(crate) fn donate(&mut self, stone: i64, wood: i64) {
         self.wall.stone += stone;

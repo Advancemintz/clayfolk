@@ -44,6 +44,11 @@ public final class MineTests {
             int n = f.number(t);
             test.assertTrue(Tool.held(n) == t && Fine.held(n) == f && Scene.Crew.of(n) == null && Fine.of(new ItemStack(f.item(t))) == f, "mixed up " + f + " " + t);
         }
+        // Round a corner, if that is the way there, and then the last step to the mouth.
+        Vec3 start = Vec3.atBottomCenterOf(fire), corner = new Vec3(100.5, 64, 104.5);
+        Route way = new Route(List.of(start, corner, new Vec3(103.5, 64, 104.5)), true, true);
+        Vec3 goal = new Vec3(104.5, 64, 104.5);
+        test.assertTrue(Mine.along(way, start, goal, 0.5).distanceTo(corner) < 0.01 && Mine.along(way, start, goal, 1).distanceTo(goal) < 0.01 && Mine.along(null, start, goal, 1).equals(goal), "off the path");
         test.assertTrue(Fine.FLINT.item(Tool.POT) == null && Fine.of(new ItemStack(Items.FLINT)) == null, "a tool out of nothing");
         test.succeed();
     }
@@ -104,6 +109,40 @@ public final class MineTests {
         });
         test.succeedWhen(() -> {
             test.assertTrue(step[0] == 4, "only got to step " + step[0] + ": " + cities.describe());
+            Steps.leave(p);
+        });
+    }
+
+    /** A lump of clay gets up in a real camp, goes about its round, and is gone when it sleeps. */
+    @GameTest(maxTicks = 2400, skyAccess = true)
+    public void aLumpGetsUp(GameTestHelper test) {
+        Soldier firing = worker(Fine.FIRE, 30), miner = worker(Fine.DOWN, 34);
+        test.assertTrue(Fine.shown(Scene.Carry.ORE, firing) == Items.AMETHYST_SHARD && Fine.shown(Scene.Carry.ORE, miner) == Items.AMETHYST_SHARD, "no crystals");
+        test.assertTrue(Waker.place(Waker.THERE + 5).below() && Waker.place(Waker.THERE + Waker.BELOW + 10).laden() && Waker.place(13_000).way() == 0, "a strange round");
+        Cities cities = Clayfolk.cities();
+        if (Clayfolk.status() == null) {
+            test.succeed();
+            return;
+        }
+        ServerPlayer p = Steps.survivor(test);
+        Steps.visit(test, p);
+        int[] city = {-1};
+        long[] parts = {0};
+        test.onEachTick(() -> {
+            p.setHealth(p.getMaxHealth());
+            BlockPos camp = cities.nearestCamp(p.getX(), p.getZ(), 1000);
+            if (camp == null || city[0] >= 0) return;
+            city[0] = cities.cityAt(camp);
+            cities.wake(p);
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(city[0] >= 0, "no camp");
+            Vec3 at = cities.lump(city[0]);
+            test.assertTrue(at != null, "it has not got up: " + cities.describe());
+            parts[0] = p.level().getEntitiesOfClass(Display.class, new AABB(at, at).inflate(0.05)).size();
+            test.assertTrue(parts[0] >= 7, "only " + parts[0] + " parts of it");
+            Site s = cities.site(city[0]);
+            test.assertTrue(at.distanceTo(Vec3.atBottomCenterOf(s.center)) < 16, "it ran away");
             Steps.leave(p);
         });
     }
