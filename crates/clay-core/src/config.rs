@@ -892,7 +892,23 @@ impl Config {
     }
 
     pub fn parse(text: &str) -> Result<Self, String> {
-        let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        Self::read(text, false)
+    }
+
+    /// The numbers for the world below. They are the same file with whatever `[below]` says laid over it: `[below.world]`
+    /// changes `[world]`, and so on. A section that is a list, like the factions, is replaced whole.
+    pub fn parse_below(text: &str) -> Result<Self, String> {
+        Self::read(text, true)
+    }
+
+    fn read(text: &str, below: bool) -> Result<Self, String> {
+        let mut all: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        match all.remove("below") {
+            Some(toml::Value::Table(over)) if below => lay(&mut all, over),
+            Some(toml::Value::Table(_)) | None => {}
+            Some(_) => return Err("[below] must be a section".into()),
+        }
+        let c: Config = all.try_into().map_err(|e: toml::de::Error| e.to_string())?;
         c.check()?;
         Ok(c)
     }
@@ -983,5 +999,17 @@ impl Config {
     /// Population limit while at a stage.
     pub fn population_cap(&self, stage: usize) -> i64 {
         if stage == 4 { self.stages.max_population } else { self.stages.soldiers[stage + 1] }
+    }
+}
+
+/// Lays one table over another. Tables are gone into, and anything else is replaced.
+fn lay(under: &mut toml::Table, over: toml::Table) {
+    for (key, value) in over {
+        match (under.get_mut(&key), value) {
+            (Some(toml::Value::Table(a)), toml::Value::Table(b)) => lay(a, b),
+            (_, value) => {
+                under.insert(key, value);
+            }
+        }
     }
 }

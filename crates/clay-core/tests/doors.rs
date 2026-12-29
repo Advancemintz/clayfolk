@@ -204,3 +204,29 @@ fn a_breach_can_be_granted_and_saved() {
     b.run_until(60 * DAY);
     assert!(a.cities[0].mine().breach && a.fingerprint() == b.fingerprint());
 }
+
+/// The world below is the same game with other numbers: a smaller map, no seeps and no mines that break through.
+#[test]
+fn the_world_below_has_numbers_of_its_own() {
+    let (above, below) = (Config::parse(BALANCE).unwrap(), Config::parse_below(BALANCE).unwrap());
+    assert_eq!((above.world.size, below.world.size), (10000, 2500));
+    assert!(above.doors.spacing > 0 && below.doors.spacing == 0 && below.doors.breach_stage == 5);
+    // What it does not mention stays as it is above.
+    assert_eq!((above.world.day_ticks, above.stages.soldiers, above.factions.len()), (below.world.day_ticks, below.stages.soldiers, below.factions.len()));
+    assert!(Config::parse_below(&format!("below = 3\n{BALANCE}")).is_err() && Config::parse(&format!("below = 3\n{BALANCE}")).is_err());
+    // A file without the section is the same above and below.
+    let plain = BALANCE.split_once("[below.world]").unwrap().0;
+    assert_eq!(Config::parse_below(plain).unwrap().world.size, 10000);
+    // Something it does not know is still a mistake.
+    assert!(Config::parse_below(&format!("{BALANCE}\n[below.clay]\nno_such_thing = 1\n")).is_err());
+
+    let run = |threads| {
+        let mut w = World::new(Config::parse_below(BALANCE).unwrap(), 11, threads);
+        w.run_until(30 * 24_000);
+        assert!(balanced(&w), "clay was lost below");
+        assert!(seeps_seen(&mut w).is_empty(), "there are seeps below");
+        assert!(w.cities.iter().filter(|c| c.collapsed_at.is_none()).count() >= 3, "nobody lives below");
+        w.save().unwrap()
+    };
+    assert!(run(1) == run(4), "the world below is not the same on 1 and 4 threads");
+}

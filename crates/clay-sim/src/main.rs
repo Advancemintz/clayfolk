@@ -2,7 +2,7 @@
 use clay_core::{Config, World, city::{STAGES, wonder::Marvel}};
 use std::time::Instant;
 
-const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N] [--config FILE] [--stress]
+const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N] [--config FILE] [--below] [--stress]
 
   --seed N      first world seed (default 1)
   --seeds N     run N worlds and print one line each
@@ -12,17 +12,19 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --camps N     as if the world was set to this many percent of new camps
   --wars N      the same for wars: 0 is peaceful, 300 fierce
   --great       with --seeds, how many cities grow great, and when
+  --below       the world below, with the numbers that [below] in the balance file lays over the others
   --stress      time 5,000 and 10,000 active soldiers instead";
 
-struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, camps: i64, wars: i64 }
+struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, below: bool, camps: i64, wars: i64 }
 
 fn args() -> Result<Args, String> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, camps: 100, wars: 100 };
+    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, below: false, camps: 100, wars: 100 };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         if k == "--stress" { a.stress = true; continue; }
         if k == "--great" { a.great = true; continue; }
+        if k == "--below" { a.below = true; continue; }
         if k == "--help" || k == "-h" { println!("{HELP}"); std::process::exit(0); }
         let v = it.next().ok_or(format!("{k} needs a value\n\n{HELP}"))?;
         let n = || v.parse::<u64>().map_err(|_| format!("{k} needs a number, not {v}"));
@@ -305,7 +307,7 @@ fn main() {
     let go = || {
         let a = args()?;
         let text = std::fs::read_to_string(&a.config).map_err(|e| format!("cannot read {}: {e}", a.config))?;
-        let mut cfg = Config::parse(&text)?;
+        let mut cfg = if a.below { Config::parse_below(&text)? } else { Config::parse(&text)? };
         (cfg.settings.camps, cfg.settings.wars) = (a.camps, a.wars);
         if a.stress { stress(&a, cfg) } else if a.great { great(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
     };

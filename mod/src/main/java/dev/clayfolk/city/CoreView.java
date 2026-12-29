@@ -218,7 +218,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of(), Map.of());
 
-    static CoreView parse(String json) {
+    public static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
         List<Brief> all = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("all")) {

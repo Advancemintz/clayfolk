@@ -57,11 +57,17 @@ public final class Clayfolk implements ModInitializer {
     private static final int WAVE_TICKS = 14;
 
     private static final Cities CITIES = new Cities();
+    private static final dev.clayfolk.towns.Towns TOWNS = new dev.clayfolk.towns.Towns();
     /** When each player last crouched. Negative while still down. */
     private static final Map<UUID, Integer> CROUCHED = new HashMap<>();
 
     public static Cities cities() {
         return CITIES;
+    }
+
+    /** The towns of the land below. */
+    public static dev.clayfolk.towns.Towns towns() {
+        return TOWNS;
     }
 
     /** For tests. Null while cities are paused. */
@@ -74,6 +80,7 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         dev.clayfolk.under.UnderContent.register();
+        dev.clayfolk.towns.TownContent.register();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();
@@ -88,9 +95,12 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.folk.Shrinking.register();
         dev.clayfolk.city.Visitors.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
+        ServerLifecycleEvents.SERVER_STARTED.register(TOWNS::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
+        ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> TOWNS.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             CITIES.stop();
+            TOWNS.stop();
             CROUCHED.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -98,6 +108,7 @@ public final class Clayfolk implements ModInitializer {
             dev.clayfolk.folk.Shrinking.tick(server);
             dev.clayfolk.under.Travel.tick(server);
             CITIES.tick();
+            TOWNS.tick();
             watchForWaves(server);
         });
         ServerPlayNetworking.registerGlobalReceiver(Packets.Touch.TYPE, (packet, context) -> CITIES.touch(context.player(), packet));
@@ -233,6 +244,18 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has dug deeper") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("breach").requires(admin).executes(c -> CITIES.breach(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The mine of the nearest camp has broken through to the land below") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("below").requires(admin).executes(c -> say(c.getSource(), TOWNS.describe(c.getSource().getPlayerOrException())))
+                            .then(Commands.literal("goto").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                net.minecraft.core.BlockPos to = TOWNS.way(p.getX(), p.getZ());
+                                if (to == null) return fail(c.getSource(), TOWNS.describe(p));
+                                p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY(), to.getZ() + 0.5, java.util.Set.of(), 180, 0, false);
+                                return say(c.getSource(), "This is the nearest town below. It is built as you watch");
+                            }))
+                            .then(Commands.literal("skip").then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
+                                int days = IntegerArgument.getInteger(c, "days");
+                                return TOWNS.skip(days) ? say(c.getSource(), days + " days pass for the towns below") : fail(c.getSource(), TOWNS.describe(c.getSource().getPlayerOrException()));
+                            }))))
                     .then(Commands.literal("seep").requires(admin).executes(c -> {
                         String where = CITIES.seep(c.getSource().getPlayerOrException());
                         return where != null ? say(c.getSource(), where) : fail(c.getSource(), "This world has no seeps. See the game rule clayfolk:new_seeps");

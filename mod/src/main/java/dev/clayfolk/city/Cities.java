@@ -287,7 +287,7 @@ public final class Cities {
         c.close();
     }
 
-    static String readBalance() throws IOException {
+    public static String readBalance() throws IOException {
         try (InputStream in = Cities.class.getResourceAsStream("/clayfolk/balance.toml")) {
             if (in == null) throw new IOException("This Clayfolk jar does not include its balance file");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

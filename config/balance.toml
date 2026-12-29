@@ -719,3 +719,20 @@ breach_stage = 4     # a mine below iron is dug on from this stage. 5 for never
 breach_trips = 900   # below iron, until it breaks through
 umber_find = 1       # brought up each time after that
 umber_keep = 32      # before they stop
+
+# The world below runs on the same numbers, with these laid over them. One block of its map is four blocks of the
+# Underclay, because a piece of a building up here is a whole block down there. So its map covers as much ground
+# as the one above, and a camp_spacing of 100 keeps towns 400 blocks apart.
+[below.world]
+size = 2500
+starting_camps = 3
+max_camps = 30
+camp_spacing = 100
+explored_start = 500         # the wet lands, where the Soft live
+explored_per_day = 0
+camp_clay_max = 300
+deposits = 220
+
+[below.doors]
+spacing = 0                  # seeps are an Overworld thing
+breach_stage = 5             # and so is breaking through

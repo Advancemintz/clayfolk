@@ -67,7 +67,12 @@ public final class ClayCore implements AutoCloseable {
 
     /** How to start a new world. {@code land} is a square of '1' for dry and '0' for wet, or empty. */
     public static String how(long seed, int threads, String land) {
-        return "{\"seed\":" + Long.toUnsignedString(seed) + ",\"threads\":" + threads + ",\"land\":\"" + land + "\"}";
+        return how(seed, threads, land, false);
+    }
+
+    /** The same for the world below, which has numbers of its own in the balance file. */
+    public static String how(long seed, int threads, String land, boolean below) {
+        return "{\"seed\":" + Long.toUnsignedString(seed) + ",\"threads\":" + threads + ",\"land\":\"" + land + "\",\"below\":" + below + "}";
     }
 
     /** Starts a simulation with a library file, for tests. */

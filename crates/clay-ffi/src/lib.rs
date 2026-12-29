@@ -62,6 +62,9 @@ struct Start {
     threads: usize,
     /// Dry cells as '1' and wet ones as '0', row by row. Empty for all dry.
     land: String,
+    /// The world below, which has numbers of its own in the balance file.
+    #[serde(default)]
+    below: bool,
 }
 
 impl Handle {
@@ -185,9 +188,9 @@ unsafe fn bytes<'a>(p: *const u8, len: u64) -> &'a [u8] {
 
 fn create(config: &[u8], start: &[u8], saved: &[u8]) -> Result<Handle, String> {
     let text = std::str::from_utf8(config).map_err(|e| e.to_string())?;
-    let mut cfg = Config::parse(text)?;
-    cfg.world.window_ticks = 1;
     let start: Start = serde_json::from_slice(start).map_err(|e| e.to_string())?;
+    let mut cfg = if start.below { Config::parse_below(text)? } else { Config::parse(text)? };
+    cfg.world.window_ticks = 1;
     let threads = start.threads.clamp(1, 64);
     let mut world = if saved.is_empty() {
         let dry: Vec<bool> = start.land.bytes().map(|b| b == b'1').collect();
