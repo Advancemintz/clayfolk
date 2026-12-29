@@ -47,6 +47,13 @@ final class Empires {
         out.add(b.done() == b.all() ? Component.translatable("screen.clayfolk.great_wall", b.blocks()) : Component.translatable("screen.clayfolk.great_wall.part", b.done(), b.all()));
     }
 
+    /** Whether the wall around the empire this city belongs to is finished all the way round. */
+    static boolean closed(CoreView view, int city) {
+        if (city < 0 || city >= view.all().size()) return false;
+        CoreView.Border b = view.borders().get(view.all().get(city).liege());
+        return b != null && b.done() > 0 && b.done() == b.all();
+    }
+
     /** For the command, after the other things about a city. */
     static String describe(Cities cities, CoreView view, CoreView.City c) {
         int liege = view.all().get(c.id()).liege();

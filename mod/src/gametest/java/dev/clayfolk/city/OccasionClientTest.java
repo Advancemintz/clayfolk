@@ -44,6 +44,7 @@ public final class OccasionClientTest implements FabricClientGameTest {
             near(c);
             picture("feast-near");
             check(doing(Scene.Act.DANCE) > 5 && doing(Scene.Act.CHEER) > 0, doing(Scene.Act.DANCE) + " dance and " + doing(Scene.Act.CHEER) + " cheer");
+            check(found("feast"), "nobody took note of the feast");
             hour(site, 14_000);
             near(c);
             check(doing(Scene.Act.DANCE) > 5 && torches() >= 4, doing(Scene.Act.DANCE) + " dance after dark, by " + torches() + " torches");
@@ -68,6 +69,7 @@ public final class OccasionClientTest implements FabricClientGameTest {
             int rubble = cities(x -> site.occasions.stream().filter(o -> !o.feast()).mapToInt(o -> o.rubble().size()).sum());
             Clayfolk.LOG.info("Audit quiet day: rubble at {} houses, {} mourn, {} sweep", rubble, doing(Scene.Act.MOURN), doing(Scene.Act.SWEEP));
             check(doing(Scene.Act.MOURN) > 5 && doing(Scene.Act.TALK) == 0, doing(Scene.Act.MOURN) + " mourn and " + doing(Scene.Act.TALK) + " talk");
+            check(found("quiet"), "nobody took note of the quiet day");
             game.runOnClient(mc -> ClientFolk.crowd = 0);
         }
         Clayfolk.LOG.info("Occasion client test passed");
@@ -127,6 +129,14 @@ public final class OccasionClientTest implements FabricClientGameTest {
 
     private long doing(Scene.Act act) {
         return game.computeOnClient(mc -> ClientFolk.all().stream().filter(m -> m.act == act).count());
+    }
+
+    /** Spectators find nothing, so for a moment they are not one. */
+    private boolean found(String what) {
+        run("gamemode creative @a");
+        game.waitTicks(45);
+        run("gamemode spectator @a");
+        return cities(x -> dev.clayfolk.folk.Found.has(x.level().players().getFirst(), what));
     }
 
     /** So late on the day that was planned. */

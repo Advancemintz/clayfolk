@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/empire",
+	"display": {
+		"icon": {
+			"id": "minecraft:stone_bricks"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.great.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.great.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"wall.great": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wall.great"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"wall.great"
+		]
+	],
+	"sends_telemetry_event": false
+}

@@ -1254,6 +1254,7 @@ public final class Cities {
                 deed(giver, s.city, "gift", 8);
                 director.pleased(giver, s.city);
                 giver.sendOverlayMessage(Component.translatable("message.clayfolk.heart", s.name()));
+                Found.mark(giver, "heart");
             }
         } else if (sides.give(this, s, giver, stack)) {
             n = 1;
@@ -2097,7 +2098,7 @@ public final class Cities {
         return true;
     }
 
-    /** The flag a city flies, for tests. */
+    /** The flag a city flies, or null. */
     net.minecraft.world.entity.Display.ItemDisplay flag(int city) {
         return flags.up(city);
     }

@@ -87,7 +87,7 @@ final class Flags {
         List.copyOf(poles.keySet()).forEach(this::forget);
     }
 
-    /** The flag that is up, for tests. Null if there is none. */
+    /** The flag that is up. Null if there is none. */
     Display.ItemDisplay up(int city) {
         return poles.containsKey(city) ? (Display.ItemDisplay) poles.get(city).up : null;
     }
