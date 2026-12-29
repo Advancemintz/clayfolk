@@ -44,6 +44,10 @@ public final class OccasionClientTest implements FabricClientGameTest {
             near(c);
             picture("feast-near");
             check(doing(Scene.Act.DANCE) > 5 && doing(Scene.Act.CHEER) > 0, doing(Scene.Act.DANCE) + " dance and " + doing(Scene.Act.CHEER) + " cheer");
+            hour(site, 14_000);
+            near(c);
+            check(doing(Scene.Act.DANCE) > 5 && torches() >= 4, doing(Scene.Act.DANCE) + " dance after dark, by " + torches() + " torches");
+            picture("feast-late");
             hour(site, 20_000);
             look(c);
             check(torches() == 0 && doing(Scene.Act.DANCE) == 0, "the feast goes on");
