@@ -67,6 +67,16 @@ public final class OccasionTests {
         test.succeed();
     }
 
+    /** Only what can be seen at that hour. */
+    @GameTest
+    public void whatIsGoingOn(GameTestHelper test) {
+        List<Occasion> all = List.of(new Occasion(true, DAWN, List.of()), new Occasion(false, DAWN + DAY, List.of()));
+        String[] want = {null, null, "feast", "feast", null, null, "quiet", "quiet", null, null, null};
+        long[] at = {0, 5000, 9000, 14_000, 16_000, DAY + 10, DAY + 4000, DAY + 11_000, DAY + 13_000, DAY * 2 + 9000, -DAY + 9000};
+        for (int i = 0; i < at.length; i++) test.assertTrue(java.util.Objects.equals(Occasion.going(all, DAWN + at[i]), want[i]), "at " + at[i] + " it is " + Occasion.going(all, DAWN + at[i]));
+        test.succeed();
+    }
+
     @GameTest
     public void itSurvivesTheWireAndTheDisk(GameTestHelper test) {
         Site s = StreetTests.town(16);

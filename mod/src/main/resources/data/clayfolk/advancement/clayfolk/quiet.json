@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/feast",
+	"display": {
+		"icon": {
+			"id": "minecraft:candle"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.quiet.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.quiet.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"quiet": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "quiet"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"quiet"
+		]
+	],
+	"sends_telemetry_event": false
+}
