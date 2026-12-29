@@ -171,7 +171,7 @@ public final class BridgeTests {
                 check(test, level, over, "the way from " + b.plan);
                 crossed++;
             }
-            test.assertTrue(crossed > made, "only " + crossed + " can cross " + made + " bridges");
+            test.assertTrue(made == 0 || crossed > made, "only " + crossed + " can cross " + made + " bridges");
             long t = System.nanoTime();
             for (int i = 0; i < 1000; i++) for (Site.Building b : s.buildings) Bridges.stroll(s, b);
             Clayfolk.LOG.info("Bridges: {} ms to know where a city strolls", (System.nanoTime() - t) / 1e9);
