@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:ladder"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.tree.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.tree.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"tree": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "tree"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"tree"
+		]
+	],
+	"sends_telemetry_event": false
+}

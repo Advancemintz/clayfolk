@@ -152,6 +152,7 @@ public final class Site {
     /** What people know of the city, and when it was last drawn. */
     private Streets map;
     private long drawn;
+    final Works.Memory memory = new Works.Memory();
     /** Raiders are at the wall, so nobody works on it. */
     boolean siege;
     /** Something other than people that a gate opens for. */
@@ -165,6 +166,8 @@ public final class Site {
     /** Where people stroll to from each home in a tree, and for how many buildings and which whole bridges that was worked out. */
     final Map<Building, List<net.minecraft.world.phys.Vec3>> strolls = new java.util.IdentityHashMap<>();
     List<Object> strollsFor = List.of();
+    /** The bridges at each tree home, as of then. */
+    Map<Building, List<Bridges.Link>> links = Map.of();
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
     long statueAfter;

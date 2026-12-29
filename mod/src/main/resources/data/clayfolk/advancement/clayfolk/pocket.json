@@ -1,0 +1,33 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:leather"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.pocket.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.pocket.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"made": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "clayfolk:companion"
+					}
+				]
+			}
+		}
+	},
+	"requirements": [
+		[
+			"made"
+		]
+	],
+	"sends_telemetry_event": false
+}

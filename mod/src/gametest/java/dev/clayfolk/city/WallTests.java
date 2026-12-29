@@ -35,15 +35,20 @@ public final class WallTests {
     }
 
     static BlockPos country(ServerLevel level, int x, int z, int reach) {
+        BlockPos p = land(level, x, z, reach);
+        if (p.getY() == Ground.NONE) throw new IllegalStateException("no ground at " + x + " " + z + ", another test may have been there");
+        return p;
+    }
+
+    /** The same, but {@link Ground#NONE} high if there is water. */
+    static BlockPos land(ServerLevel level, int x, int z, int reach) {
         for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) {
             for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) {
                 level.setChunkForced(cx, cz, true);
                 level.getChunk(cx, cz);
             }
         }
-        int y = Ground.top(level, x, z);
-        if (y == Ground.NONE) throw new IllegalStateException("no ground at " + x + " " + z + ", another test may have been there");
-        return new BlockPos(x, y, z);
+        return new BlockPos(x, Ground.top(level, x, z), z);
     }
 
     /** Once anyone put there can be found again. New ground takes a while for that. */

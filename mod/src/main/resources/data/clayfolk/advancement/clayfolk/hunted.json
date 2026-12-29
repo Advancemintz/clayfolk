@@ -1,0 +1,30 @@
+{
+	"parent": "clayfolk:clayfolk/avatar",
+	"display": {
+		"icon": {
+			"id": "minecraft:goat_horn"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.hunted.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.hunted.description"
+		},
+		"frame": "task",
+		"hidden": true
+	},
+	"criteria": {
+		"hunted": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "hunted"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"hunted"
+		]
+	],
+	"sends_telemetry_event": false
+}

@@ -5,7 +5,9 @@ import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,10 @@ final class Bridges {
     record End(int x, int y, int z) {
         End minus(BlockPos corner) {
             return new End(x - corner.getX() * N, y - corner.getY() * N, z - corner.getZ() * N);
+        }
+
+        End plus(BlockPos corner) {
+            return new End(x + corner.getX() * N, y + corner.getY() * N, z + corner.getZ() * N);
         }
 
         private String key() {
@@ -113,7 +119,7 @@ final class Bridges {
     }
 
     /** A home, and where its rail would open. */
-    private record Gate(Site.Building home, TreeHome.Side side, int at, End end, Vec3 out) {}
+    record Gate(Site.Building home, TreeHome.Side side, int at, End end, Vec3 out) {}
 
     private static final String START = "bridge/";
     private static final int N = PieceGrid.SIZE;
@@ -193,13 +199,15 @@ final class Bridges {
         List<Site.Building> homes = homes(site).stream().filter(b -> Builder.loaded(level, b) && stands(level, b)).toList();
         record Pair(Gate a, Gate b, double cost) {}
         List<Pair> pairs = new ArrayList<>();
+        Map<Site.Building, Integer> groups = groups(links(site));
+        Map<Site.Building, List<Gate>> gates = new IdentityHashMap<>();
         for (int i = 0; i < homes.size(); i++) {
             Site.Building one = homes.get(i);
-            Set<Site.Building> joined = joined(site, one);
+            Integer group = groups.get(one);
             for (Site.Building two : homes.subList(i + 1, homes.size())) {
-                if (joined.contains(two) || one.corner.distManhattan(two.corner) > LONGEST) continue;
-                List<Gate> there = gates(two);
-                for (Gate a : gates(one)) {
+                if (group != null && group.equals(groups.get(two)) || one.corner.distManhattan(two.corner) > LONGEST) continue;
+                List<Gate> there = gates.computeIfAbsent(two, Bridges::gates);
+                for (Gate a : gates.computeIfAbsent(one, Bridges::gates)) {
                     for (Gate b : there) {
                         if (a.out.dot(b.out) > -0.5) continue;
                         double dx = b.end.x - a.end.x, dz = b.end.z - a.end.z;
@@ -309,23 +317,21 @@ final class Bridges {
 
     // ---- Walking over them ----
 
-    private record Link(Site.Building bridge, Gate from, Gate to) {}
+    record Link(Site.Building bridge, Gate from, Gate to) {}
 
-    /** The bridges that end at this home, finished or not. */
-    private static List<Link> links(Site site, Site.Building home) {
-        List<Link> out = new ArrayList<>();
-        for (Gate g : opened(home)) {
-            for (Site.Building b : site.buildings) {
-                if (!is(b.plan)) continue;
-                Span s = of(b.plan);
-                boolean first = s.a.equals(g.end.minus(b.corner));
-                if (!first && !s.b.equals(g.end.minus(b.corner))) continue;
-                End far = first ? s.b : s.a;
-                for (Site.Building other : site.buildings) {
-                    if (other == home || !TreeHome.is(other.plan)) continue;
-                    for (Gate to : opened(other)) if (to.end.minus(b.corner).equals(far)) out.add(new Link(b, g, to));
-                }
-            }
+    /** The bridges that end at each home, finished or not. Homes without any are left out. */
+    private static Map<Site.Building, List<Link>> links(Site site) {
+        Map<End, Gate> ends = new HashMap<>();
+        for (Site.Building b : site.buildings) if (TreeHome.is(b.plan)) for (Gate g : opened(b)) ends.put(g.end, g);
+        Map<Site.Building, List<Link>> out = new IdentityHashMap<>();
+        if (ends.isEmpty()) return out;
+        for (Site.Building b : site.buildings) {
+            if (!is(b.plan)) continue;
+            Span s = of(b.plan);
+            Gate from = ends.get(s.a.plus(b.corner)), to = ends.get(s.b.plus(b.corner));
+            if (from == null || to == null || from.home == to.home) continue;
+            out.computeIfAbsent(from.home, k -> new ArrayList<>()).add(new Link(b, from, to));
+            out.computeIfAbsent(to.home, k -> new ArrayList<>()).add(new Link(b, to, from));
         }
         return out;
     }
@@ -337,11 +343,16 @@ final class Bridges {
         return out;
     }
 
-    private static Set<Site.Building> joined(Site site, Site.Building home) {
-        Set<Site.Building> all = new HashSet<>(Set.of(home));
-        List<Site.Building> todo = new ArrayList<>(all);
-        while (!todo.isEmpty()) for (Link l : links(site, todo.removeLast())) if (all.add(l.to.home)) todo.add(l.to.home);
-        return all;
+    /** A number for each home with bridges, the same for those that people can walk between. */
+    private static Map<Site.Building, Integer> groups(Map<Site.Building, List<Link>> links) {
+        Map<Site.Building, Integer> out = new IdentityHashMap<>();
+        int n = 0;
+        for (Site.Building home : links.keySet()) {
+            if (out.putIfAbsent(home, ++n) != null) continue;
+            List<Site.Building> todo = new ArrayList<>(List.of(home));
+            while (!todo.isEmpty()) for (Link l : links.get(todo.removeLast())) if (out.putIfAbsent(l.to.home, n) == null) todo.add(l.to.home);
+        }
+        return out;
     }
 
     /** Where someone who looks out from this home can stroll to: over up to three bridges. Empty if there is none. */
@@ -349,8 +360,11 @@ final class Bridges {
         if (!TreeHome.is(home.plan)) return List.of();
         // This is asked for all the time, and hardly ever changes.
         List<Object> now = new ArrayList<>(List.of(site.buildings.size()));
-        for (Site.Building b : site.buildings) if (is(b.plan) && whole(b)) now.add(b);
-        if (!now.equals(site.strollsFor)) site.strolls.clear();
+        for (Site.Building b : site.buildings) if (is(b.plan) ? whole(b) : TreeHome.is(b.plan)) now.add(b);
+        if (!now.equals(site.strollsFor)) {
+            site.strolls.clear();
+            site.links = links(site);
+        }
         site.strollsFor = now;
         return site.strolls.computeIfAbsent(home, h -> walk(site, h));
     }
@@ -362,7 +376,7 @@ final class Bridges {
         Site.Building at = home;
         for (int i = 0; i < 3; i++) {
             Link next = null;
-            for (Link l : links(site, at)) if (next == null && whole(l.bridge) && !been.contains(l.to.home)) next = l;
+            for (Link l : site.links.getOrDefault(at, List.of())) if (next == null && whole(l.bridge) && !been.contains(l.to.home)) next = l;
             if (next == null) break;
             out.addAll(way(next.from));
             BlockPos corner = next.bridge.corner;

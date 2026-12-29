@@ -67,6 +67,7 @@ public final class LetterItem extends Item {
             reader.accept(l);
         } else if (!l.opened()) {
             write(stack, l.broken());
+            if (player instanceof ServerPlayer p) Found.mark(p, "nosy");
             level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1, 0.8f);
         }
         return InteractionResult.SUCCESS;

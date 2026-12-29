@@ -7,6 +7,7 @@ import dev.clayfolk.Clayfolk;
 import dev.clayfolk.bridge.ClayCore;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.Heart;
 import dev.clayfolk.folk.Rider;
@@ -98,6 +99,7 @@ public final class Cities {
     private Pit.Opening opening;
     private final Director director = new Director(this);
     private final Post post = new Post(this);
+    private final Visitors visitors = new Visitors(this, director, post);
     private final Wildlife wildlife = new Wildlife(this);
     private final Walls walls = new Walls(this);
     private final Gates gates = new Gates(this);
@@ -110,6 +112,7 @@ public final class Cities {
     private final Waker wakers = new Waker();
     private final Loans loans = new Loans(this);
     private final Brigade brigade = new Brigade(this);
+    private final Sights sights = new Sights(this);
     private final Wonders wonders = new Wonders(this);
     private Hunts hunts = new Hunts(this, new ArrayList<>());
     private AvatarWork labour = new AvatarWork(this, this::cityAct, new ArrayList<>());
@@ -239,6 +242,7 @@ public final class Cities {
         nowhere.clear();
         struck.clear();
         post.clear();
+        visitors.clear();
         director.clear();
         wildlife.clear();
         walls.clear();
@@ -346,7 +350,8 @@ public final class Cities {
                 if (lost > 0) cityAct("damage", s.city, "pieces", lost);
                 Builder.work(level, s, c, until);
                 pace.lap("building");
-                walls.work(level, s, c, now);
+                int holes = walls.work(level, s, c, now);
+                if (holes > 0) cityAct("hole", s.city, "pieces", holes);
                 pace.lap("walls");
                 roads.work(level, s, c.stage(), now);
                 pace.lap("streets");
@@ -377,7 +382,9 @@ public final class Cities {
             pace.lap("feet");
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
+            if (now % 20 == 11) visitors.think(level);
             if (now % 20 == 11) loans.think();
+            if (now % 20 == 15) sights.think(level);
             if (now % 10 == 3) brigade.think();
             director.tick();
             post.tick();
@@ -596,6 +603,7 @@ public final class Cities {
         JsonArray ids = new JsonArray();
         for (Site s : sites()) {
             s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
+            s.memory.weather(s.raining, clock);
             if (!s.ruin) ids.add(s.city);
         }
         act.add("cities", ids);
@@ -774,7 +782,7 @@ public final class Cities {
         if (mines.way(s.city) != null) routes.put(Scene.MINE, mines.way(s.city));
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, routes,
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), s.map(level.getGameTime()));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
     }
 
     void tell(JsonObject n) {
@@ -891,6 +899,7 @@ public final class Cities {
                     GolemMob.Kind.of(n.get("golem").getAsInt()).type().getDescription()));
             case "shaping" -> {
                 ServerPlayer like = n.get("like").isJsonNull() ? null : level.getServer().getPlayerList().getPlayer(UUID.fromString(n.get("like").getAsString()));
+                if (like != null) Found.mark(like, "like");
                 near(s, 128, like == null ? Component.translatable("message.clayfolk.shaping", s.name())
                         : Component.translatable("message.clayfolk.shaping.like", s.name(), like.getDisplayName()));
             }
@@ -963,7 +972,7 @@ public final class Cities {
         if (kind.equals("stage")) highest.put(id, n.get("stage").getAsInt());
         List<String> names = new ArrayList<>(List.of(name(id)));
         for (String other : new String[] {"with", "from", "to", "of"}) if (n.has(other)) names.add(name(n.get(other).getAsInt()));
-        Chronicle.add(save.chronicle, new Chronicle.Entry(view.now() / DAY + 1, what, names));
+        Chronicle.add(save.chronicle, new Chronicle.Entry(day(), what, names));
         save.setDirty();
     }
 
@@ -977,9 +986,23 @@ public final class Cities {
             ItemStack book = Chronicle.copy(s.name(), save.chronicle);
             if (!p.getInventory().add(book)) net.minecraft.world.level.block.Block.popResource(level, p.blockPosition(), book);
             level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1, 1.2f);
+            Found.mark(p, "history");
             return true;
         }
         return false;
+    }
+
+    long day() {
+        return view.now() / DAY + 1;
+    }
+
+    /** What this player has written down about the clay people. */
+    public net.minecraft.world.item.component.WrittenBookContent notes(ServerPlayer p) {
+        return Notes.write(p);
+    }
+
+    Visitors visitors() {
+        return visitors;
     }
 
     /** Someone who fights for show, on this spot. */
@@ -1028,6 +1051,7 @@ public final class Cities {
     /** Someone saw a player do something. */
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+        if (deed.equals("gift") || deed.equals("trade") || deed.equals("stomp")) Found.mark(player, deed);
     }
 
     void deed(UUID player, int city, String deed) {
@@ -1377,6 +1401,10 @@ public final class Cities {
     }
 
     private boolean grab(ServerPlayer player, Soldier it, int city, int faction) {
+        if (dev.clayfolk.folk.Shrinking.small(player)) {
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.small.heavy"));
+            return false;
+        }
         if (!player.getMainHandItem().isEmpty() || !struck.add(it.key())) return false;
         cityAct("grab", city, "soldier", it.index(), "generation", it.generation());
         deed(player, city, "grab", 1);
@@ -1502,7 +1530,7 @@ public final class Cities {
     /** Big careless feet. Crouching is always safe, and most jump clear. */
     private void stomp() {
         for (ServerPlayer p : level.players()) {
-            if (p.isShiftKeyDown() || p.isSpectator() || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
+            if (p.isShiftKeyDown() || p.isSpectator() || dev.clayfolk.folk.Shrinking.small(p) || !p.onGround() || p.getKnownMovement().horizontalDistanceSqr() < 0.01) continue;
             for (Site s : sites()) {
                 if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > 80) continue;
                 for (var e : visible(s).entrySet()) {

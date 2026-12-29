@@ -33,6 +33,8 @@ final class Walls {
     private static final int[] NEAREST = {0, 13, 17, 21, 25}, FARTHEST = {0, 16, 20, 24, 28};
     /** The same for the wall around all of a great city. */
     private static final int[] OUTER = {40, 110};
+    /** After telling the core of a hole, how long until its answer can be trusted. */
+    static final int WAIT = 60;
     private static final int LEG = 24, SIGHT = 112, PER_TICK = 4;
     /** Walls further away than this from a city do not matter to anyone a player can see from there. */
     private static final int REACH = 420;
@@ -174,14 +176,15 @@ final class Walls {
 
     // ---- Around the city ----
 
-    void work(ServerLevel level, Site s, CoreView.City c, long now) {
+    /** Returns pieces newly found missing, for the core to hear of. */
+    int work(ServerLevel level, Site s, CoreView.City c, long now) {
         CoreView.Wall w = c.wall();
-        if (w.tier() == 0 || w.most() == 0 || s.siege) return;
+        if (w.tier() == 0 || w.most() == 0 || s.siege) return 0;
         Ring ring = s.ring();
         if (ring == null || ring.tier < w.tier()) {
             if (s.rings.size() > 1) strip(level, s, s.rings.getFirst().columns.size());
             else if (cities.loaded(s.center, FARTHEST[w.tier()] + 18)) plan(level, s, w.tier());
-            return;
+            return 0;
         }
         long inner = Math.min(w.inner(), w.most());
         raise(level, s, ring, Math.min(w.pieces(), inner), inner, now);
@@ -192,6 +195,58 @@ final class Walls {
             if (s.outer != null) raise(level, s, s.outer, w.pieces() - inner, w.most() - inner, now);
             else if (now % 5 == 0 || plans.containsKey(s)) planOuter(level, s);
         }
+        return now % 5 == 0 ? holes(level, s, w, now) : 0;
+    }
+
+    /** What one column counts for in the core. */
+    private static double worth(Site s, Ring r, CoreView.Wall w) {
+        long inner = Math.min(w.inner(), w.most());
+        return (double) (r == s.outer ? w.most() - inner : inner) / Math.max(1, r.columns.size());
+    }
+
+    /**
+     * Looks for holes, and fills one that builders have brought enough for.
+     * Returns the pieces in new ones.
+     */
+    private int holes(ServerLevel level, Site s, CoreView.Wall w, long now) {
+        Ring main = s.ring();
+        List<Ring> both = s.outer == null ? List.of(main) : List.of(main, s.outer);
+        double paid = 1 - w.broken();
+        for (Ring r : both) paid += r.gaps.size() * worth(s, r, w);
+        for (Ring r : both) {
+            if (r.gaps.isEmpty() || now < main.told || paid < worth(s, r, w)) continue;
+            // The next one each time, as someone may be standing in this one.
+            Integer i = r.gaps.higher(r.mended);
+            r.mended = i == null ? -1 : i;
+            if (i == null) i = r.gaps.first();
+            if (here(level, r.columns.get(i)) && fill(level, s, r, i)) r.gaps.remove(i);
+            break;
+        }
+        int lost = 0;
+        for (Ring r : both) {
+            if (r.done <= r.from) continue;
+            int i = r.from + r.looked++ % r.standing();
+            Wall.Column c = r.columns.get(i);
+            if (!here(level, c)) continue;
+            if (!Wall.holed(level, r.tier, c)) {
+                Wall.adopt(level, r.tier, c, s.faction);
+                r.gaps.remove(i); // someone put it back
+            } else if (r.gaps.add(i)) {
+                r.loose += worth(s, r, w);
+                lost += (int) r.loose;
+                r.loose -= (int) r.loose;
+                main.told = now + WAIT;
+            }
+        }
+        return lost;
+    }
+
+    /** False if there is still a hole. */
+    private boolean fill(ServerLevel level, Site s, Ring ring, int i) {
+        Wall.Column c = ring.columns.get(i);
+        if (c.gate() || crossed(level, c, s.faction)) raise(level, s, ring, i, false);
+        else Wall.mend(level, ring.tier, c, stuff(s, s.folk(), ring.tier), s.faction);
+        return !Wall.holed(level, ring.tier, ring.columns.get(i));
     }
 
     /** Works out the wall around every district there is so far. */
@@ -207,7 +262,7 @@ final class Walls {
         s.outer = p.finish();
     }
 
-    /** Brings one wall nearer to {@code pieces} of {@code most}, and fills holes in it. */
+    /** Brings one wall nearer to {@code pieces} of {@code most}. */
     private void raise(ServerLevel level, Site s, Ring ring, long pieces, long most, long now) {
         int all = ring.columns.size(), want = (int) (all * Math.min(pieces, most) / most);
         int behind = want - ring.done;
@@ -215,6 +270,7 @@ final class Walls {
             // Someone broke through.
             if (!here(level, ring.columns.get(ring.done - 1))) return;
             ring.done--;
+            ring.gaps.remove(ring.done);
             Wall.remove(level, ring.tier, ring.columns.get(ring.done));
         }
         boolean hurry = behind > 6;
@@ -223,15 +279,6 @@ final class Walls {
                 if (!here(level, ring.columns.get(ring.done)) || !raise(level, s, ring, ring.done, !hurry)) break;
                 ring.done++;
             }
-        }
-        // Someone made a hole. It is only earth and stone from nearby, so they just fill it.
-        if (now % 5 == 0 && ring.done > ring.from) {
-            int i = ring.from + ring.looked++ % ring.standing();
-            Wall.Column c0 = ring.columns.get(i);
-            if (!here(level, c0)) return;
-            if (!Wall.holed(level, ring.tier, c0)) Wall.adopt(level, ring.tier, c0, s.faction);
-            else if (c0.gate() || crossed(level, c0, s.faction)) raise(level, s, ring, i, false);
-            else Wall.mend(level, ring.tier, c0, stuff(s, s.folk(), ring.tier), s.faction);
         }
     }
 

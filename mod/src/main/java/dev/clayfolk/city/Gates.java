@@ -1,5 +1,6 @@
 package dev.clayfolk.city;
 
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
@@ -29,7 +30,15 @@ final class Gates {
     /** Trust from which the guards know someone well enough to open at night. */
     static final int KNOWN = 10;
 
+    /**
+     * Nanoseconds to find out where people are. The first time a town is seen all their ways have to be found, and a
+     * city remembers those, so what is not done now goes on the next time. Until then gates stay as they are.
+     */
+    private static final long MOST = 6_000_000;
+
     private final Cities cities;
+    private long until;
+    private boolean late;
 
     Gates(Cities cities) {
         this.cities = cities;
@@ -39,10 +48,14 @@ final class Gates {
         if (level.getGameTime() % EVERY != 0) return;
         Map<Site, List<Vec3>> walking = new HashMap<>();
         Set<Vec3> envoys = cities.envoys().keySet();
+        until = System.nanoTime() + MOST;
+        late = false;
         for (Site s : cities.sites()) {
             if (s.ruin || s.edge() == null) continue;
             if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < SEEN)) continue;
-            tend(level, s, passers(level, s, walking, envoys));
+            List<Vec3> passers = passers(level, s, walking, envoys);
+            if (late) return;
+            tend(level, s, passers);
         }
         for (LongWall w : cities.longWalls()) {
             if (w.left || w.faction < 0) continue;
@@ -50,7 +63,9 @@ final class Gates {
                 for (Ring.Gate g : s.gates) {
                     BlockPos p = s.columns.get(g.columns.getFirst()).pos();
                     if (level.players().stream().noneMatch(x -> Math.hypot(x.getX() - p.getX(), x.getZ() - p.getZ()) < SEEN)) continue;
-                    swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers(level, w, p, walking, envoys));
+                    List<Vec3> travellers = travellers(level, w, p, walking, envoys);
+                    if (late) return;
+                    swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers);
                 }
             }
         }
@@ -90,6 +105,7 @@ final class Gates {
             if (c == null) return out;
             Scene scene = cities.scene(s, c);
             for (Soldier it : c.soldiers()) {
+                if (late |= System.nanoTime() > until) return out;
                 Scene.Pose p = scene.pose(it, cities.clock());
                 if (p.act() != Scene.Act.HIDDEN && p.act() != Scene.Act.PATROL) out.add(new Vec3(p.x(), p.y(), p.z()));
             }
@@ -141,8 +157,10 @@ final class Gates {
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             CoreView.Relation is = c == null ? null : c.relations().get(p.getStringUUID());
-            if (welcome(is, night, within(s, p.getX(), p.getZ()))) out.add(p.position());
-            else if (welcome(is) && level.getGameTime() % 40 == 0 && atGate(s, p.position())) p.sendOverlayMessage(Component.translatable("message.clayfolk.gate.night", s.name()));
+            if (welcome(is, night, within(s, p.getX(), p.getZ()))) {
+                out.add(p.position());
+                if (!Found.has(p, "gate") && atGate(s, p.position())) Found.mark(p, "gate");
+            } else if (welcome(is) && level.getGameTime() % 40 == 0 && atGate(s, p.position())) p.sendOverlayMessage(Component.translatable("message.clayfolk.gate.night", s.name()));
         }
         return out;
     }

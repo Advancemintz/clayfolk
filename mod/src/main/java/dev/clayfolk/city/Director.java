@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
@@ -190,7 +191,7 @@ final class Director {
         }
         if (r == null) return;
         // Someone crouching is only half a giant.
-        if ((r.is("avoid") || r.trust() <= -10 && !r.is("kill") && !r.is("drive_off")) && d < SCARED && !p.isShiftKeyDown()) {
+        if ((r.is("avoid") || r.trust() <= -10 && !r.is("kill") && !r.is("drive_off")) && d < SCARED && !p.isShiftKeyDown() && !dev.clayfolk.folk.Shrinking.small(p)) {
             if (s.hiddenUntil < cities.clock()) {
                 s.hiddenFrom = cities.clock();
                 p.sendOverlayMessage(Component.translatable("message.clayfolk.hide"));
@@ -331,6 +332,7 @@ final class Director {
                 m.fight(List.of(p), FIGHT);
                 cities.engage(m, FIGHT);
                 p.sendOverlayMessage(Component.translatable("message.clayfolk.hunted", s.name()));
+                Found.mark(p, "hunted");
                 horn(s, 0.8f);
                 return;
             }
@@ -629,6 +631,7 @@ final class Director {
         for (SoldierMob x : cities.level().getEntitiesOfClass(SoldierMob.class, p.getBoundingBox().inflate(12, 4, 12))) {
             if (x.role == Role.WARRIOR || x.isGoingHome()) continue;
             x.wave(cities.level());
+            Found.mark(p, "wave");
             Mission m = mission(p.getUUID(), x.city);
             if (m != null) m.waved = true;
         }
