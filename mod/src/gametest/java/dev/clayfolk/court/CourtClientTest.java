@@ -43,6 +43,7 @@ public final class CourtClientTest implements FabricClientGameTest {
             Vec3 mid = Vec3.atBottomCenterOf(c.at.above());
             eyes(mid.add(0, 1.7, Court.RIM - 2), mid.add(0, 1.6, 0));
             until(400, s -> c.people(below(s), true).size() >= Court.PEOPLE, "for the Court's people");
+            until(400, s -> !Throne.here(below(s), c).isEmpty(), "for the Empress");
             Clayfolk.LOG.info("Court client test: the Court at {} has {} people", c.at, server.computeOnServer(s -> c.people(below(s), true).size()));
             game.waitTicks(40);
             shot("court-from-the-gate");
@@ -57,6 +58,13 @@ public final class CourtClientTest implements FabricClientGameTest {
             shot("hall-of-mirrors");
             eyes(mid.add(-4.2, 3.2, Court.HALL_BACK + 1.8), mid.add(3, 1.5, 4));
             shot("hall-from-the-back");
+            // The Empress, where she waits.
+            java.util.List<Double> she = server.computeOnServer(s -> Throne.here(below(s), c).stream().findFirst().map(x -> java.util.List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
+            Vec3 e = new Vec3(she.get(0), she.get(1), she.get(2));
+            eyes(e.add(1.2, 2.0, 5.5), e.add(0, 1.5, 0));
+            shot("empress-in-her-hall");
+            eyes(e.add(-1.6, 1.9, 2.6), e.add(0, 1.7, 0));
+            shot("empress");
             // Whoever of the Court is nearest the door of the hall, from close by.
             Vec3 door = mid.add(0, 0, Court.HALL_FRONT + 2);
             java.util.List<Double> who = server.computeOnServer(s -> c.people(below(s), true).stream().min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(door)))

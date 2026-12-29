@@ -4,6 +4,8 @@ import dev.clayfolk.city.Placed;
 import dev.clayfolk.test.Steps;
 import dev.clayfolk.under.Below;
 import dev.clayfolk.under.Clays;
+import dev.clayfolk.under.Cones;
+import dev.clayfolk.under.boss.Empress;
 import dev.clayfolk.under.Lands;
 import java.util.List;
 import java.util.Set;
@@ -94,10 +96,34 @@ public class CourtTests {
         p.teleportTo(below, one.getX() + 1, one.getY(), one.getZ(), Set.of(), 0, 0, false);
         test.assertTrue(one.says(below).getString().length() > 10 && !one.says(below).equals(one.says(below)), "a courtier says the same thing over and over");
         test.assertTrue(one.interact(p, InteractionHand.MAIN_HAND, one.position()).consumesAction() && !Court.harmed(below), "a courtier does not talk");
-        // Thin: a few blows break one. It is not forgotten, and nobody takes their place.
+        // The Empress is put in her hall, once. She keeps to it, and knows that nobody of her Court was harmed.
+        CourtSave kept = Court.save(below);
+        int acts = Acts.count(below.getServer());
+        Throne.see(below, kept, c);
+        Throne.see(below, kept, c);
+        List<Empress> her = Throne.here(below, c);
+        test.assertTrue(her.size() == 1 && kept.throned && kept.empress == CourtSave.WAITS, her.size() + " Empresses in the hall");
+        Empress empress = her.getFirst();
+        test.assertTrue(empress.blockPosition().closerThan(c.hall(), 2) && empress.hasHome() && empress.getHomePosition().equals(c.hall()) && empress.isPersistenceRequired() && !empress.courtHarmed,
+                "she is not at home in her hall at " + c.hall() + ", or thinks her Court was harmed");
+        test.assertTrue(below.getBlockState(empress.blockPosition()).isAir() && below.getBlockState(empress.blockPosition().above(2)).isAir(), "she stands in something");
+        // She yields: the one she yields to has the white cone, and it is kept, once. That counts as one of the four.
+        test.assertTrue(Empress.yields() != null, "nobody has said what follows when she yields");
+        Empress.yields().accept(empress, p);
+        Empress.yields().accept(empress, p);
+        test.assertTrue(kept.empress == CourtSave.YIELDED && p.getUUID().equals(kept.sworn) && Court.empress(below) == CourtSave.YIELDED && p.getInventory().countItem(Cones.WHITE) == 1,
+                "she yielded and it is " + kept.empress + ", with " + p.getInventory().countItem(Cones.WHITE) + " cones");
+        test.assertTrue(Acts.count(below.getServer()) == acts + 1 && !one.says(below).getString().isEmpty(), "her yielding does not count as a boss beaten");
+        Throne.see(below, kept, c);
+        test.assertTrue(Throne.here(below, c).size() == 1, "another Empress came");
+        kept.empress = CourtSave.WAITS;
+        kept.sworn = null;
+
+        // Thin: a few blows break one. It is not forgotten, and nobody takes their place. The Empress knows at once.
         String before = one.says(below).getString();
         one.hurtServer(below, below.damageSources().playerAttack(p), 50);
         test.assertTrue(!one.isAlive() && Court.harmed(below), "a courtier broken by a player harmed nobody");
+        test.assertTrue(empress.courtHarmed, "the Empress does not know that one of her Court was broken");
         Courtier left = people.get(1);
         test.assertTrue(left.says(below).getString().equals(left.says(below).getString()) && !left.says(below).getString().equals(before), "the Court talks as if nothing was done");
         c.people(below);
@@ -106,12 +132,21 @@ public class CourtTests {
         // Kept with the world.
         CourtSave save = Court.save(below);
         CourtSave back = CourtSave.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, CourtSave.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, save).getOrThrow()).getOrThrow();
-        test.assertTrue(back.harmed && back.court != null && back.court.at.equals(at) && back.court.built() && back.court.peopled && back.empress == CourtSave.WAITS && back.sworn == null, "the Court is not kept with the world");
+        test.assertTrue(back.harmed && back.court != null && back.court.at.equals(at) && back.court.built() && back.court.peopled && back.empress == CourtSave.WAITS && back.sworn == null && back.throned, "the Court is not kept with the world");
+
+        // She is broken: that is kept too, it counts as one of the four, and no other takes her place.
+        empress.kill(below);
+        test.assertTrue(!empress.isAlive() && save.empress == CourtSave.FELL && Acts.count(below.getServer()) == acts + 1, "she fell and it is " + save.empress);
+        Throne.see(below, save, c);
+        test.assertTrue(Throne.here(below, c).isEmpty(), "another Empress took her place");
 
         // Put back as it was, for the tests that come after.
         for (Courtier k : c.people(below, true)) k.discard();
+        for (net.minecraft.world.entity.item.ItemEntity left0 : below.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c.hall()).inflate(24))) left0.discard();
         save.harmed = false;
         save.court = null;
+        save.empress = CourtSave.WAITS;
+        save.throned = false;
         Steps.leave(p);
         load(below, at, 48, false);
         test.succeed();
