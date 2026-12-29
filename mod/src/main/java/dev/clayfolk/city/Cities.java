@@ -115,6 +115,8 @@ public final class Cities {
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
     private final Kilns kilns = new Kilns();
+    /** How the last kiln party that reached a city a player has seen ended, for tests. */
+    String kilned;
     private final KilnParties parties = new KilnParties(new KilnParties.Core() {
         @Override
         public Vec3 place(long x, long z) {
@@ -1032,10 +1034,14 @@ public final class Cities {
             case "kiln" -> near(s, 96, Component.translatable("message.clayfolk.kiln", s.name()));
             case "kiln_party" -> near(s, 160, Component.translatable("message.clayfolk.kiln_party", s.name()));
             case "baked" -> {
+                kilned = "baked " + n.get("people").getAsInt();
                 near(s, 160, Component.translatable("message.clayfolk.baked", n.get("people").getAsInt(), s.name()));
                 level.playSound(null, s.center, net.minecraft.sounds.SoundEvents.FIRECHARGE_USE, net.minecraft.sounds.SoundSource.HOSTILE, 1, 0.6f);
             }
-            case "kiln_broken" -> near(s, 160, Component.translatable("message.clayfolk.kiln_broken", s.name()));
+            case "kiln_broken" -> {
+                kilned = "broken";
+                near(s, 160, Component.translatable("message.clayfolk.kiln_broken", s.name()));
+            }
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
                 boolean led = n.getAsJsonArray("golems").asList().stream().anyMatch(g -> g.getAsInt() == GolemMob.Kind.COLOSSUS.ordinal());

@@ -196,6 +196,18 @@ fn a_party_can_be_struck_down_on_the_way() {
     w.act(Act::Settings(Settings { acts: 2, ..Settings::default() }));
     w.act(Act::KilnParty { to: 999 });
     assert!(parties(&mut w).is_empty());
+    // One that was called up before any boss has fallen walks on, and arrives.
+    w.act(Act::Settings(Settings::default()));
+    w.act(Act::KilnParty { to: 0 });
+    let from = parties(&mut w)[0];
+    news(&mut w);
+    let mut end = false;
+    while !end && w.now < 400 * DAY {
+        w.run_until(w.now + DAY / 4);
+        end = news(&mut w).iter().any(|n| matches!(n, News::Baked { city: 0, .. } | News::KilnBroken { city: 0 }));
+        assert!(balanced(&w));
+    }
+    assert!(end && w.strays.legion.totals.parties == 3 && w.strays.legion.parties.is_empty(), "a party called up at {from:?} never arrived");
 }
 
 /// The same on any number of threads, and after saving. What the game has chosen is not saved: it says so again.

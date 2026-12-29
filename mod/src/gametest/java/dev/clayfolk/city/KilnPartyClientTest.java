@@ -110,6 +110,25 @@ public final class KilnPartyClientTest implements FabricClientGameTest {
                         + server.computeOnServer(s -> of(s, party.id()).size()) + " are shown");
                 game.waitTicks(5);
             }
+
+            // Another one, which is left to walk to the camp. That is three days for the 456 blocks.
+            server.runCommand("execute as @p run clayfolk goto");
+            game.waitTicks(40);
+            server.runCommand("execute as @p at @s run clayfolk kilnparty");
+            int people = server.computeOnServer(s -> Clayfolk.cities().view().cities().get(city).people());
+            for (int day = 0; server.computeOnServer(s -> Clayfolk.cities().kilned == null); day++) {
+                if (day > 8) throw new AssertionError("after 8 days no kiln party has reached the camp");
+                if (!server.computeOnServer(s -> Clayfolk.cities().skip(1))) throw new AssertionError("the simulation stopped");
+                game.waitTicks(40);
+            }
+            game.waitTicks(40);
+            String how = server.computeOnServer(s -> Clayfolk.cities().kilned);
+            int after = server.computeOnServer(s -> Clayfolk.cities().view().cities().get(city).people());
+            Clayfolk.LOG.info("Kiln party client test: the party that reached the camp: {}. The camp had {} people and has {}", how, people, after);
+            if (server.computeOnServer(s -> Clayfolk.cities().paused())) throw new AssertionError("the simulation stopped when the party arrived");
+            if (how.startsWith("baked") && after >= people + 6) throw new AssertionError("the camp lost nobody: " + people + " before, " + after + " after");
+            server.runCommand("gamemode spectator @a");
+            WallClientTest.shoot(game, world, site.center, 6, 3, way + Math.PI + 0.3, Vec3.ZERO, "town-after-a-kiln-party");
         }
         Clayfolk.LOG.info("Kiln party client test passed");
     }

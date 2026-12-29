@@ -53,19 +53,26 @@ impl World {
 
     /// Moves every party once, and lets a new one come up when it is time. Called as often as strays move.
     pub(crate) fn step_legion(&mut self) {
-        let Some(wait) = self.legion_wait() else {
-            // The Legion stands still. Whoever was on the way goes back down.
+        let s = &self.map.cfg.settings;
+        if s.kiln_parties <= 0 || s.peaceful() {
+            // The Legion is told to stay below. Whoever was on the way goes back down.
             let body = self.map.cfg.clay.soldier_pieces;
             for p in std::mem::take(&mut self.strays.legion.parties) {
                 self.strays.used += p.soldiers * body;
             }
             self.strays.legion.next_at = None;
             return;
-        };
-        let next = *self.strays.legion.next_at.get_or_insert(self.now + wait);
-        if self.now >= next {
-            self.strays.legion.next_at = Some(self.now + wait);
-            self.kiln_party(None);
+        }
+        // Before a boss has fallen none come up by themselves. One that was called up for trying things out walks on.
+        match self.legion_wait() {
+            Some(wait) => {
+                let next = *self.strays.legion.next_at.get_or_insert(self.now + wait);
+                if self.now >= next {
+                    self.strays.legion.next_at = Some(self.now + wait);
+                    self.kiln_party(None);
+                }
+            }
+            None => self.strays.legion.next_at = None,
         }
         let walk = self.map.cfg.legion.walk;
         let mut parties = std::mem::take(&mut self.strays.legion.parties);
