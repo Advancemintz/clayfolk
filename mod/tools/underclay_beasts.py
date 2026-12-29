@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints the animals of the land below, soft and baked, the sherdling, and their spawn eggs.
+"""Paints the animals of the land below, soft and baked, the sherdling, Old Crazing, and their spawn eggs.
 
   python3 tools/underclay_beasts.py src/main/resources/assets/clayfolk/textures [sheet.png]
 
@@ -371,10 +371,59 @@ p.shade_down(ARM, 0.25)
 p.shade_down(LEG, 0.3)
 p.save()
 
+# Old Crazing: its head and one length of its body. Shards of every pot there ever was, with light in the cracks between them.
+# The light is a picture of its own, laid over while it is up. BossRenderers.java has the boxes.
+class Shards(Picture):
+    def __init__(self, name, w, h, parts, piece=34):
+        super().__init__(name, w, h)
+        self.glow = np.zeros((h, w, 4))
+        seeds = [(self.r.random() * w, self.r.random() * h, POTS[int(self.r.integers(0, len(POTS)))], 0.82 + 0.3 * self.r.random()) for _ in range(w * h // piece)]
+        which = np.zeros((h, w), int)
+        for j in range(h):
+            for i in range(w):
+                which[j, i] = min(range(len(seeds)), key=lambda k: (seeds[k][0] - i) ** 2 + (seeds[k][1] - j) ** 2)
+        light = {'top': 1.1, 'bottom': 0.62, 'right': 0.9, 'front': 1.0, 'left': 0.9, 'back': 0.82}
+        for part in parts:
+            for side, (x, y, fw, fh) in self.faces(part).items():
+                for j in range(y, y + fh):
+                    for i in range(x, x + fw):
+                        _, _, colour, shade = seeds[which[j, i]]
+                        gap = fw > 2 and fh > 2 and ((i + 1 < x + fw and which[j, i + 1] != which[j, i]) or (j + 1 < y + fh and which[j + 1, i] != which[j, i]))
+                        self.rgb[j, i] = np.array(DARK, float) * 1.3 if gap else np.array(colour, float) * shade * light[side] * (0.96 + 0.08 * self.r.random())
+                        self.a[j, i] = 255
+                        self.glow[j, i] = (230, 110 + 40 * self.r.random(), 30, 255) if gap else (0, 0, 0, 0)
+
+    def eye(self, part, side, x, y, w=2, h=2):
+        self.dot(part, side, x, y, DARK, w, h)
+        fx, fy, _, _ = self.faces(part)[side]
+        self.glow[fy + y:fy + y + h, fx + x:fx + x + w] = (255, 244, 190, 255)
+
+    def save(self):
+        super().save()
+        Image.fromarray(np.clip(self.glow, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/{self.name}_glow.png')
+
+
+SKULL, JAW, NECK, HORN, TOOTH = (0, 0, 12, 10, 12), (0, 22, 10, 3, 10), (0, 35, 8, 8, 8), (48, 0, 2, 7, 2), (56, 0, 1, 2, 1)
+p = Shards('old_crazing', 64, 64, (SKULL, JAW, NECK, HORN, TOOTH))
+p.eye(SKULL, 'front', 1, 3, 3, 2)
+p.eye(SKULL, 'front', 8, 3, 3, 2)
+p.eye(SKULL, 'right', 8, 3, 2, 2)
+p.eye(SKULL, 'left', 2, 3, 2, 2)
+p.box(TOOTH, (226, 214, 190), 0.03)
+fx, fy, w, h = p.faces(JAW)['top']
+p.rgb[fy + 1:fy + h - 1, fx + 1:fx + w - 1] = np.array(DARK) * 0.9
+p.glow[fy + 1:fy + h - 1, fx + 1:fx + w - 1] = (255, 120, 30, 90)
+p.save()
+
+LENGTH, BLADE = (0, 0, 14, 12, 14), (56, 0, 2, 6, 2)
+p = Shards('old_crazing_part', 64, 32, (LENGTH, BLADE))
+p.shade_down(LENGTH, 0.25)
+p.save()
+
 # ---- Spawn eggs: the animal's own two colours on the shape of an egg. ----
 EGG = ['.....####.....', '....######....', '...########...', '..##########..', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....']
 for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP),
-                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3])):
+                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60))):
     r = rng(name + 'egg')
     rgb, a = np.zeros((16, 16, 3)), np.zeros((16, 16))
     for y, row in enumerate(EGG):
@@ -391,7 +440,7 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
 
 if len(sys.argv) > 2:
     names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
-             'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot']
+             'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow']
     rows = (len(names) + 3) // 4
     sheet = Image.new('RGBA', (4 * 264, rows * 264 + 72), (70, 90, 70, 255))
     for i, n in enumerate(names):

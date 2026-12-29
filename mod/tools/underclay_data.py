@@ -354,6 +354,15 @@ put(f'{D}/loot_table/entities/sherdling.json', {'type': 'minecraft:entity', 'poo
     'random_sequence': 'clayfolk:entities/sherdling'})
 flat('sherdling_spawn_egg')
 
+# ---- Old Crazing ----
+# It leaves the shard cone, always, and a heap of what it was made of.
+put(f'{D}/loot_table/entities/old_crazing.json', {'type': 'minecraft:entity', 'pools': [
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:shard_cone'}]},
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:shards', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 8, 'max': 16}}]}]},
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:grog_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 6, 'max': 12}}]}]}],
+    'random_sequence': 'clayfolk:entities/old_crazing'})
+flat('old_crazing_spawn_egg')
+
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
 tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires', 'clayfolk:kiln')
@@ -447,6 +456,9 @@ for name, (said, _, _) in dict(BAKED, sherdling=('Sherdling', 0, 0)).items():
     words[f'entity.clayfolk.{name}'] = said
     words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['entity.clayfolk.steam'] = 'Steam'
+words['entity.clayfolk.old_crazing'] = 'Old Crazing'
+words['entity.clayfolk.old_crazing_part'] = 'Old Crazing'
+words['item.clayfolk.old_crazing_spawn_egg'] = 'Old Crazing Spawn Egg'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 

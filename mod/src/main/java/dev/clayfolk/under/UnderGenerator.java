@@ -29,7 +29,7 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /**
  * Makes the land under the map. {@link Lands} says what lies where and how high. This fills it in: what each land
- * is made of, the caves under all of them, and what stands on them. Everything is worked out from the spot and the
+ * is made of, the caves under all of them, what stands on them, and the one {@link Lair}. Everything is worked out from the spot and the
  * seed alone, so a chunk never has to look at its neighbours, and any thread may make any chunk.
  */
 public final class UnderGenerator extends ChunkGenerator {
@@ -102,6 +102,7 @@ public final class UnderGenerator extends ChunkGenerator {
             if (land[i] == Land.SLIPMARSH || land[i] == Land.COIL_DOWNS) reed(lands, chunk, at, land[i], x, z, h);
         }
         stands(lands, chunk, x0, z0, at);
+        Lair.lay(lands, chunk, x0, z0, at);
         return CompletableFuture.completedFuture(chunk);
     }
 

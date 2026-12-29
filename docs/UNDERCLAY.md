@@ -574,6 +574,16 @@ Smaller ones: a **glazed knight** for each glaze, each guarding its pool. The **
 3. **Overbaked.** He heats the hall until he starts to slump. Glaze runs across the floor. Finish it, or mend him: use the gold mending kit on each of his cracks while your friends hold the Legion off.
 
 **Opening the First Pool** is not a fight. The floor of the Great Kiln is baked hard over it, so it takes many hands to break it up and carry slip in. Every town below and city above that trusts you sends people, and the more come, the sooner it opens. First clay is what you find in it.
+
+As built in 0.21: Old Crazing, and nothing else of this section.
+
+- **Its lair** is one place in each world, worked out from the seed: a hollow in the Shardwastes about 1,700 blocks from the Great Kiln, on the side that faces the middle of the map. Its floor is flat and 20 blocks across from the middle, with five pools in it and a broken ring of pot walls round it. The land lays it when it is first made, so it is never laid over anything. In a world where that land was made before 0.21 there is no hollow and no pool, and Old Crazing lies on the open ground. `Bosses.lair` says where it is.
+- **It wakes** once, when a player who is not a spectator comes within 28 blocks of the middle. Left alone for half a minute it goes back to the middle, whole again but for what slip has taken.
+- **It is** a head and seven lengths of body that follow it. The head bites for 7. A length cuts whoever touches it for 3. Each length has 20 health and can be hit by itself. Nothing harms the head while a length is left.
+- **The trick.** A length that is struck down lies in a heap for fifteen seconds and then gets up whole. A blow moves a heap about three blocks, so it can be knocked into a pool. Water takes a heap in for good: a pool, a bucket poured on it, or a bottle of water. When all seven are gone the head can be struck down, and has to go the same way.
+- **One bar** shows what the head and the lengths that stand have left, of what all eight had.
+- **It leaves** the shard cone, 8 to 16 blocks of shards and 6 to 12 balls of grog. The world remembers that it is slain, and `Bosses.crazingSlain` says so. The Mended's trust is not built, because the Mended are not.
+
 ## 14. The Overworld
 
 **[User]** The clay shows up above.
