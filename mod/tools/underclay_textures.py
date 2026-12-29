@@ -38,7 +38,11 @@ def mix(img, colour, mask):
     return img * (1 - mask[:, :, None]) + np.array(colour, float)[None, None, :] * mask[:, :, None]
 
 
+MADE = set()
+
+
 def save(name, img, alpha=None, kind='block'):
+    MADE.add(name)
     a = np.full((N, N), 255.0) if alpha is None else alpha
     Image.fromarray(np.dstack([np.clip(img, 0, 255), a]).astype(np.uint8), 'RGBA').save(f'{OUT}/{kind}/{name}.png')
 
@@ -164,7 +168,7 @@ save('ironclay', mix(ic, (52, 36, 40), fleck * 0.75))
 k = clay('kaolin', (240, 238, 232), 0.03, 0.015)
 r = rng('veins')
 vein = np.abs(tile_noise(r, 4)) < 0.08
-save('kaolin', mix(k, (196, 206, 222), vein * 0.6))
+save('kaolin', mix(k, (196, 206, 222), vein * 0.35))
 
 # Taproot.
 bark = clay('root', (104, 78, 56), 0.06, 0.05)
@@ -222,51 +226,133 @@ for x, top in ((2, 5), (5, 1), (8, 6), (10, 3), (13, 7)):
             al[top + dy, px + 1] = 255
 save('clay_reed', img, al)
 
-# A ball of umber, and a brick of it.
-ball = np.zeros((N, N, 3))
-al = np.zeros((N, N))
-r = rng('ball')
-for y in range(N):
-    for x in range(N):
-        dist = np.hypot(x - 7.5, y - 8)
-        if dist < 5.6:
-            lightv = 1.0 + 0.32 * ((7.5 - x) + (8 - y)) / 8 + 0.06 * (r.random() - 0.5)
-            col = np.array(UMBER) * lightv
-            if dist > 4.6:
-                col = np.array((84, 44, 30))
-            ball[y, x] = col
-            al[y, x] = 255
-ball[5, 5] = ball[5, 6] = (196, 132, 96)
-save('umber_ball', ball, al, 'item')
-brick = np.zeros((N, N, 3))
-al = np.zeros((N, N))
-for y in range(N):
-    for x in range(N):
-        # A slab that leans, seen a little from above.
-        u, w = x - 1.5 + (y - 8) * 0.35, y
-        if 0 <= u < 13 and 5 <= w < 12:
-            top = w < 7
-            col = np.array((178, 100, 64)) if top else np.array((146, 78, 50))
-            col = col * (1 + 0.06 * (r.random() - 0.5))
-            if u < 1 or u >= 12 or w == 5 or w == 11:
-                col = np.array((92, 48, 34))
-            brick[y, x] = col
-            al[y, x] = 255
-save('umber_brick', brick, al, 'item')
+# ---- What is made of the four clays ----
+# For each: the soft clay, the same baked, a darker brick, and what lies between bricks.
+PALETTE = {
+    'umber': (UMBER, (163, 95, 60), (124, 62, 44), (84, 52, 42)),
+    'grog': ((128, 112, 98), (178, 150, 116), (160, 132, 102), (92, 76, 62)),
+    'ironclay': ((112, 44, 36), (92, 36, 34), (100, 40, 38), (44, 24, 28)),
+    'kaolin': ((240, 238, 232), (244, 246, 250), (232, 236, 244), (170, 182, 204)),
+}
+
+
+def speckle(name, img, light, dark, much=0.09):
+    r = rng(name)
+    a = (r.random((N, N)) < much) * 0.8
+    b2 = (r.random((N, N)) < much) * 0.8
+    return mix(mix(img, light, a), dark, b2)
+
+
+def bricks(name, base, joint):
+    """Four courses, with joints that do not line up."""
+    img = clay(name, base, 0.08, 0.06)
+    mortar = np.zeros((N, N))
+    shade = np.zeros((N, N))
+    for row in range(4):
+        mortar[row * 4 + 3, :] = 1
+        shade[row * 4, :] = 0.12
+        shade[row * 4 + 2, :] = -0.10
+        for x in range(N):
+            if (x + (4 if row % 2 else 0)) % 8 == 7:
+                mortar[row * 4:row * 4 + 3, x] = 1
+    return mix(img * (1 + shade[:, :, None]), joint, mortar * 0.9)
+
+
+def tiles(name, base, joint):
+    """Four square tiles, each a little raised in the middle and each its own shade."""
+    r = rng(name)
+    img = clay(name, base, 0.05, 0.04)
+    grout = np.zeros((N, N))
+    shade = np.zeros((N, N))
+    for ty in range(2):
+        for tx in range(2):
+            own = 0.10 * (r.random() - 0.5)
+            for y in range(8):
+                for x in range(8):
+                    edge = 0.13 if (x == 0 or y == 0) else -0.12 if (x == 6 or y == 6) else 0
+                    shade[ty * 8 + y, tx * 8 + x] = own + edge
+            grout[ty * 8 + 7, :] = 1
+            grout[:, tx * 8 + 7] = 1
+    return mix(img * (1 + shade[:, :, None]), joint, grout * 0.9)
+
+
+def ball_item(col, rim, glint):
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    r = rng('ball')
+    for y in range(N):
+        for x in range(N):
+            dist = np.hypot(x - 7.5, y - 8)
+            if dist < 5.6:
+                lightv = 1.0 + 0.32 * ((7.5 - x) + (8 - y)) / 8 + 0.06 * (r.random() - 0.5)
+                img[y, x] = np.array(rim) if dist > 4.6 else np.array(col) * lightv
+                al[y, x] = 255
+    img[5, 5] = img[5, 6] = glint
+    return img, al
+
+
+def slab_item(top, side, rim, high, name):
+    """A slab that leans, seen a little from above: a brick if it is high, a tile if it is not."""
+    r = rng(name)
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    y0, y1 = (5, 12) if high else (6, 11)
+    for y in range(N):
+        for x in range(N):
+            u, w = x - 1.5 + (y - 8) * 0.35, y
+            if 0 <= u < 13 and y0 <= w < y1:
+                col = np.array(top if w < y1 - (5 if high else 2) else side) * (1 + 0.06 * (r.random() - 0.5))
+                if u < 1 or u >= 12 or w == y0 or w == y1 - 1:
+                    col = np.array(rim)
+                img[y, x] = col
+                al[y, x] = 255
+    return img, al
+
+
+def darker(c, by):
+    return tuple(int(v * by) for v in c)
+
+
+for name, (soft, baked, brick, joint) in PALETTE.items():
+    grit = name == 'grog'
+    if name != 'umber':
+        hard = clay('baked_' + name, baked, 0.05, 0.03, 2)
+        if grit:
+            hard = speckle('baked_grit', hard, (220, 204, 180), (70, 58, 52), 0.07)
+        if name == 'kaolin':
+            # Porcelain: smooth, with a sheen across it.
+            hard = hard * (1 + 0.035 * np.sin((np.arange(N)[None, :] + np.arange(N)[:, None]) * 0.8)[:, :, None])
+        save('baked_' + name, hard)
+        bk = bricks(name + '_bricks', brick, joint)
+        save(name + '_bricks', speckle('brick_grit', bk, (214, 198, 174), (66, 54, 48), 0.05) if grit else bk)
+    tl = tiles(name + '_tiles', baked if name != 'ironclay' else (106, 42, 38), joint)
+    save(name + '_tiles', speckle('tile_grit', tl, (220, 204, 180), (70, 58, 52), 0.05) if grit else tl)
+    # In the hand: soft things are dull and round at the edge, baked ones have a hard rim and a light top.
+    img, al = ball_item(soft, darker(soft, 0.6), tuple(min(255, int(v * 1.4)) for v in soft))
+    save(name + '_ball', img, al, 'item')
+    img, al = slab_item(tuple(min(255, int(v * 1.1)) for v in baked), darker(baked, 0.88), darker(brick, 0.62), True, name + 'brick')
+    save(name + '_brick', img, al, 'item')
+    img, al = slab_item(soft, darker(soft, 0.9), darker(soft, 0.78), False, name + 'rawtile')
+    save('raw_' + name + '_tile', img, al, 'item')
+    img, al = slab_item(tuple(min(255, int(v * 1.12)) for v in baked), darker(baked, 0.85), darker(brick, 0.6), False, name + 'tile')
+    save(name + '_tile', img, al, 'item')
 
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
 names = {'umber', 'baked_umber', 'umber_bricks', 'streaked_clay', 'seep', 'marl', 'coiled_clay', 'coiled_clay_top', 'clay_turf_top', 'clay_turf_side', 'leatherhard', 'bonedry', 'shards', 'grog',
-         'ironclay', 'kaolin', 'taproot', 'taproot_top', 'crack', 'crack_inside', 'crack_light', 'clay_reed', 'umber_ball', 'umber_brick'}
+         'ironclay', 'kaolin', 'taproot', 'taproot_top', 'crack', 'crack_inside', 'crack_light', 'clay_reed'} | MADE
 files = [f for f in files if os.path.basename(f)[:-4] in names]
-sheet = Image.new('RGBA', (6 * 104, ((len(files) + 5) // 6) * 104), (40, 40, 40, 255))
+COLS = 10
+sheet = Image.new('RGBA', (COLS * 104, ((len(files) + COLS - 1) // COLS) * 104), (40, 40, 40, 255))
 for i, f in enumerate(files):
     im = Image.open(f)
     t = Image.new('RGBA', (32, 32))
     for a in range(2):
         for b2 in range(2):
             t.paste(im, (a * 16, b2 * 16))
-    sheet.paste(t.resize((96, 96), Image.NEAREST), ((i % 6) * 104 + 4, (i // 6) * 104 + 4))
+    if '/item/' in f:
+        t = im
+    sheet.paste(t.resize((96, 96), Image.NEAREST), ((i % COLS) * 104 + 4, (i // COLS) * 104 + 4))
 sheet.save(sys.argv[2])
 print([os.path.basename(f)[:-4] for f in files])

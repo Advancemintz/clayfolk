@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"#": "clayfolk:grog_ball"
+	},
+	"pattern": [
+		"##"
+	],
+	"result": {
+		"id": "clayfolk:raw_grog_tile",
+		"count": 2
+	}
+}

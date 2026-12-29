@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "building",
+	"key": {
+		"#": "clayfolk:grog_tiles"
+	},
+	"pattern": [
+		"###"
+	],
+	"result": {
+		"id": "clayfolk:grog_tile_slab",
+		"count": 6
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"variants": {
+		"type=bottom": {
+			"model": "clayfolk:block/umber_tile_slab"
+		},
+		"type=double": {
+			"model": "clayfolk:block/umber_tiles"
+		},
+		"type=top": {
+			"model": "clayfolk:block/umber_tile_slab_top"
+		}
+	}
+}

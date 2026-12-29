@@ -1,0 +1,7 @@
+{
+	"type": "minecraft:stonecutting",
+	"ingredient": "clayfolk:kaolin_bricks",
+	"result": {
+		"id": "clayfolk:kaolin_brick_stairs"
+	}
+}

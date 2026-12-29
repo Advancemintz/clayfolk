@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/stairs",
+	"textures": {
+		"bottom": "clayfolk:block/kaolin_bricks",
+		"side": "clayfolk:block/kaolin_bricks",
+		"top": "clayfolk:block/kaolin_bricks"
+	}
+}

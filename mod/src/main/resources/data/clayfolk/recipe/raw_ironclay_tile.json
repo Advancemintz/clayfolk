@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"#": "clayfolk:ironclay_ball"
+	},
+	"pattern": [
+		"##"
+	],
+	"result": {
+		"id": "clayfolk:raw_ironclay_tile",
+		"count": 2
+	}
+}

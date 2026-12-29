@@ -1,0 +1,7 @@
+{
+	"type": "minecraft:stonecutting",
+	"ingredient": "clayfolk:kaolin_tiles",
+	"result": {
+		"id": "clayfolk:kaolin_tile_wall"
+	}
+}

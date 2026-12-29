@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"#": "clayfolk:umber_tiles"
+	},
+	"pattern": [
+		"###",
+		"###"
+	],
+	"result": {
+		"id": "clayfolk:umber_tile_wall",
+		"count": 6
+	}
+}

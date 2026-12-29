@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "building",
+	"key": {
+		"#": "clayfolk:ironclay_tiles"
+	},
+	"pattern": [
+		"###"
+	],
+	"result": {
+		"id": "clayfolk:ironclay_tile_slab",
+		"count": 6
+	}
+}

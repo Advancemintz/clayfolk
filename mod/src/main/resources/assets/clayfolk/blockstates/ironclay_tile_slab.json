@@ -1,0 +1,13 @@
+{
+	"variants": {
+		"type=bottom": {
+			"model": "clayfolk:block/ironclay_tile_slab"
+		},
+		"type=double": {
+			"model": "clayfolk:block/ironclay_tiles"
+		},
+		"type=top": {
+			"model": "clayfolk:block/ironclay_tile_slab_top"
+		}
+	}
+}

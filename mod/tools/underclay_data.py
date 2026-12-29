@@ -33,7 +33,7 @@ def pillar(name):
     item_model(name, f'clayfolk:block/{name}')
 
 
-for n in ('umber', 'baked_umber', 'umber_bricks', 'streaked_clay', 'seep', 'marl', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin'):
+for n in ('umber', 'streaked_clay', 'seep', 'marl', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin'):
     cube(n)
 pillar('coiled_clay')
 pillar('taproot')
@@ -46,10 +46,6 @@ put(f'{A}/blockstates/clay_reed.json', {'variants': {'': {'model': 'clayfolk:blo
 put(f'{A}/models/block/clay_reed.json', {'parent': 'minecraft:block/cross', 'textures': {'cross': 'clayfolk:block/clay_reed'}})
 put(f'{A}/models/item/clay_reed.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'clayfolk:block/clay_reed'}})
 item_model('clay_reed', 'clayfolk:item/clay_reed')
-
-for n in ('umber_ball', 'umber_brick'):
-    put(f'{A}/models/item/{n}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{n}'}})
-    item_model(n, f'clayfolk:item/{n}')
 
 # The crack: a block with a hole in its north side, 8 wide, 12 tall and 12 deep.
 out, ins = '#rock', '#inside'
@@ -95,8 +91,7 @@ def drops(block, item=None, count=1, silk=False):
     put(f'{D}/loot_table/blocks/{block}.json', {'type': 'minecraft:block', 'pools': [pool], 'random_sequence': f'clayfolk:blocks/{block}'})
 
 
-drops('umber', 'umber_ball', 4, True)
-for n in ('baked_umber', 'umber_bricks', 'marl', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin', 'coiled_clay', 'taproot', 'clay_reed'):
+for n in ('marl', 'leatherhard', 'bonedry', 'shards', 'coiled_clay', 'taproot', 'clay_reed'):
     drops(n)
 # Turf comes off as the marl under it, unless it is lifted whole.
 put(f'{D}/loot_table/blocks/clay_turf.json', {'type': 'minecraft:block', 'pools': [{'entries': [{'type': 'minecraft:alternatives', 'children': [
@@ -116,18 +111,25 @@ def clayish(block, umber):
 clayish('streaked_clay', 1)
 clayish('seep', 1)
 
-# What digs them.
-MC = f'{R}/data/minecraft/tags/block'
-put(f'{MC}/mineable/shovel.json', {'values': ['clayfolk:umber', 'clayfolk:streaked_clay', 'clayfolk:seep', 'clayfolk:marl', 'clayfolk:clay_turf', 'clayfolk:bonedry', 'clayfolk:shards']})
-put(f'{MC}/mineable/pickaxe.json', {'values': ['clayfolk:baked_umber', 'clayfolk:umber_bricks', 'clayfolk:leatherhard']})
-put(f'{MC}/mineable/axe.json', {'values': ['clayfolk:coiled_clay', 'clayfolk:taproot']})
-put(f'{MC}/supports_vegetation.json', {'values': ['clayfolk:clay_turf']})
-put(f'{MC}/dragon_immune.json', {'values': ['clayfolk:crack', 'clayfolk:crack_light']})
-put(f'{MC}/wither_immune.json', {'values': ['clayfolk:crack', 'clayfolk:crack_light']})
-# For the loops that are to come: what each of them digs.
-put(f'{D}/tags/block/needs_umber_loop.json', {'values': ['clayfolk:grog']})
-put(f'{D}/tags/block/needs_grog_loop.json', {'values': ['clayfolk:ironclay']})
-put(f'{D}/tags/block/needs_ironclay_loop.json', {'values': ['clayfolk:kaolin']})
+# What digs them. Tags are gathered here and written at the end, so that later parts can add to them.
+MC = f'{R}/data/minecraft/tags'
+TAGS = {}
+
+
+def tag(path, *values):
+    TAGS.setdefault(path, []).extend(v for v in values if v not in TAGS.get(path, []))
+
+
+tag(f'{MC}/block/mineable/shovel', 'clayfolk:umber', 'clayfolk:streaked_clay', 'clayfolk:seep', 'clayfolk:marl', 'clayfolk:clay_turf', 'clayfolk:bonedry', 'clayfolk:shards')
+tag(f'{MC}/block/mineable/pickaxe', 'clayfolk:baked_umber', 'clayfolk:umber_bricks', 'clayfolk:leatherhard')
+tag(f'{MC}/block/mineable/axe', 'clayfolk:coiled_clay', 'clayfolk:taproot')
+tag(f'{MC}/block/supports_vegetation', 'clayfolk:clay_turf')
+tag(f'{MC}/block/dragon_immune', 'clayfolk:crack', 'clayfolk:crack_light')
+tag(f'{MC}/block/wither_immune', 'clayfolk:crack', 'clayfolk:crack_light')
+# What each loop digs that the one before it does not.
+tag(f'{D}/tags/block/needs_umber_loop', 'clayfolk:grog')
+tag(f'{D}/tags/block/needs_grog_loop', 'clayfolk:ironclay')
+tag(f'{D}/tags/block/needs_ironclay_loop', 'clayfolk:kaolin')
 
 
 # Recipes, and being told of them.
@@ -141,21 +143,105 @@ def recipe(name, obj, has, category='building_blocks'):
         'rewards': {'recipes': [f'clayfolk:{name}']}})
 
 
-def square(of, result):
-    return {'type': 'minecraft:crafting_shaped', 'category': 'building', 'key': {'#': of}, 'pattern': ['##', '##'], 'result': {'id': result}}
+def shaped(pattern, key, result, count=1, category='building'):
+    out = {'id': result}
+    if count > 1:
+        out['count'] = count
+    return {'type': 'minecraft:crafting_shaped', 'category': category, 'key': key, 'pattern': pattern, 'result': out}
+
+
+def square(of, result, count=1):
+    return shaped(['##', '##'], {'#': of}, result, count)
+
+
+def cut(of, result, count=1):
+    out = {'id': result}
+    if count > 1:
+        out['count'] = count
+    return {'type': 'minecraft:stonecutting', 'ingredient': of, 'result': out}
 
 
 def smelt(of, result, kind='blocks'):
     return {'type': 'minecraft:smelting', 'category': kind, 'cookingtime': 200, 'experience': 0.35, 'ingredient': of, 'result': {'id': result}}
 
 
-recipe('umber', square('clayfolk:umber_ball', 'clayfolk:umber'), 'clayfolk:umber_ball')
-recipe('umber_bricks', square('clayfolk:umber_brick', 'clayfolk:umber_bricks'), 'clayfolk:umber_brick')
 recipe('baked_umber', smelt('clayfolk:umber', 'clayfolk:baked_umber'), 'clayfolk:umber')
 recipe('umber_brick', smelt('clayfolk:umber_ball', 'clayfolk:umber_brick', 'misc'), 'clayfolk:umber_ball', 'misc')
 # The potion: an awkward potion and a ball of umber.
 put(f'{D}/recipe/brewing/shrinking_potion.json', {'type': 'minecraft:brewing', 'input': {'item': 'minecraft:potion', 'potion_contents': {'potions': 'minecraft:awkward'}},
                                                    'output': {'id': 'clayfolk:shrinking_potion'}, 'reagent': {'item': 'clayfolk:umber_ball'}})
+
+
+# ---- The four clays, and what each gives to build with ----
+CLAYS = ('umber', 'grog', 'ironclay', 'kaolin')
+VANILLA = sys.argv[2] if len(sys.argv) > 2 else None  # the game's own files, unpacked, to copy the long ones from
+
+
+def like(kind, theirs, name, full):
+    """A block state the game has for bricks, with our names in it."""
+    text = open(f'{VANILLA}/assets/minecraft/blockstates/{theirs}.json').read()
+    text = text.replace(f'minecraft:block/{theirs}', f'clayfolk:block/{name}').replace('minecraft:block/bricks', f'clayfolk:block/{full}')
+    put(f'{A}/blockstates/{name}.json', json.loads(text))
+
+
+def shapes(full):
+    """Stairs, a slab and a wall of a full block. Their names lose the last letter of its name: bricks give brick stairs."""
+    stem = full[:-1]
+    tex = f'clayfolk:block/{full}'
+    all3 = {'bottom': tex, 'side': tex, 'top': tex}
+    for model, parent in (('stairs', 'stairs'), ('stairs_inner', 'inner_stairs'), ('stairs_outer', 'outer_stairs'), ('slab', 'slab'), ('slab_top', 'slab_top')):
+        put(f'{A}/models/block/{stem}_{model}.json', {'parent': f'minecraft:block/{parent}', 'textures': all3})
+    for model, parent in (('wall_post', 'template_wall_post'), ('wall_side', 'template_wall_side'), ('wall_side_tall', 'template_wall_side_tall'), ('wall_inventory', 'wall_inventory')):
+        put(f'{A}/models/block/{stem}_{model}.json', {'parent': f'minecraft:block/{parent}', 'textures': {'wall': tex}})
+    if VANILLA:
+        for kind in ('stairs', 'slab', 'wall'):
+            like(kind, f'brick_{kind}', f'{stem}_{kind}', full)
+    item_model(f'{stem}_stairs', f'clayfolk:block/{stem}_stairs')
+    item_model(f'{stem}_slab', f'clayfolk:block/{stem}_slab')
+    item_model(f'{stem}_wall', f'clayfolk:block/{stem}_wall_inventory')
+    drops(f'{stem}_stairs')
+    drops(f'{stem}_wall')
+    put(f'{D}/loot_table/blocks/{stem}_slab.json', {'type': 'minecraft:block', 'pools': [{'entries': [{'type': 'minecraft:item', 'name': f'clayfolk:{stem}_slab', 'modifier': [
+        {'type': 'minecraft:set_count', 'count': 2, 'condition': {'type': 'minecraft:match_block', 'blocks': f'clayfolk:{stem}_slab', 'state': {'type': 'double'}}},
+        {'type': 'minecraft:explosion_decay'}]}], 'rolls': 1}], 'random_sequence': f'clayfolk:blocks/{stem}_slab'})
+    f = f'clayfolk:{full}'
+    recipe(f'{stem}_stairs', shaped(['#  ', '## ', '###'], {'#': f}, f'clayfolk:{stem}_stairs', 4), f)
+    recipe(f'{stem}_slab', shaped(['###'], {'#': f}, f'clayfolk:{stem}_slab', 6), f)
+    recipe(f'{stem}_wall', shaped(['###', '###'], {'#': f}, f'clayfolk:{stem}_wall', 6, 'misc'), f)
+    recipe(f'{stem}_stairs_from_cutting', cut(f, f'clayfolk:{stem}_stairs'), f)
+    recipe(f'{stem}_slab_from_cutting', cut(f, f'clayfolk:{stem}_slab', 2), f)
+    recipe(f'{stem}_wall_from_cutting', cut(f, f'clayfolk:{stem}_wall'), f)
+    for kind in ('stairs', 'slab', 'wall'):
+        tag(f'{MC}/block/{kind}s' if kind != 'stairs' else f'{MC}/block/stairs', f'clayfolk:{stem}_{kind}')
+        tag(f'{MC}/item/{kind}s' if kind != 'stairs' else f'{MC}/item/stairs', f'clayfolk:{stem}_{kind}')
+        tag(f'{MC}/block/mineable/pickaxe', f'clayfolk:{stem}_{kind}')
+
+
+def flat(name):
+    put(f'{A}/models/item/{name}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}'}})
+    item_model(name, f'clayfolk:item/{name}')
+
+
+for c in CLAYS:
+    for n in (f'baked_{c}', f'{c}_bricks', f'{c}_tiles'):
+        cube(n)
+        drops(n)
+        tag(f'{MC}/block/mineable/pickaxe', f'clayfolk:{n}')
+    shapes(f'{c}_bricks')
+    shapes(f'{c}_tiles')
+    for n in (f'{c}_ball', f'{c}_brick', f'raw_{c}_tile', f'{c}_tile'):
+        flat(n)
+    # Dug up, a block of soft clay comes apart into four balls, as clay does.
+    drops(c, f'{c}_ball', 4, True)
+    ball = f'clayfolk:{c}_ball'
+    recipe(c, square(ball, f'clayfolk:{c}'), ball)
+    recipe(f'{c}_bricks', square(f'clayfolk:{c}_brick', f'clayfolk:{c}_bricks'), f'clayfolk:{c}_brick')
+    recipe(f'{c}_tiles', square(f'clayfolk:{c}_tile', f'clayfolk:{c}_tiles'), f'clayfolk:{c}_tile')
+    # A ball rolled flat.
+    recipe(f'raw_{c}_tile', shaped(['##'], {'#': ball}, f'clayfolk:raw_{c}_tile', 2, 'misc'), ball, 'misc')
+# What is hot enough to bake a soft block that lies against it.
+tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
+tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires')
 
 # The land.
 put(f'{D}/dimension/underclay.json', {'type': 'clayfolk:underclay', 'generator': {'type': 'clayfolk:underclay', 'biome_source': {'type': 'clayfolk:underclay'}}})
@@ -200,8 +286,6 @@ biome('great_kiln', 2.0, 0.0, False, '#a8755a', sky='#a8552e', fog='#c26a38')
 biome('glaze_grottos', 0.8, 0.4, False, SLIP)
 
 # Words.
-lang_path = f'{A}/lang/en_us.json'
-text = open(lang_path).read()
 words = {
     'block.clayfolk.umber': 'Umber', 'block.clayfolk.baked_umber': 'Baked Umber', 'block.clayfolk.umber_bricks': 'Umber Bricks', 'block.clayfolk.streaked_clay': 'Streaked Clay',
     'block.clayfolk.seep': 'Seep', 'block.clayfolk.crack': 'Crack', 'block.clayfolk.crack_light': 'Light from Above', 'block.clayfolk.marl': 'Marl', 'block.clayfolk.coiled_clay': 'Coiled Clay',
@@ -218,6 +302,24 @@ words = {
     'biome.clayfolk.shardwastes': 'Shardwastes', 'biome.clayfolk.kilnlands': 'Kilnlands', 'biome.clayfolk.kaolin_heights': 'Kaolin Heights', 'biome.clayfolk.great_kiln': 'The Great Kiln',
     'biome.clayfolk.glaze_grottos': 'Glaze Grottos',
 }
+SAID = {'umber': 'Umber', 'grog': 'Grog', 'ironclay': 'Ironclay', 'kaolin': 'Kaolin'}
+# Baked kaolin is porcelain.
+HARD = dict(SAID, kaolin='Porcelain')
+for c in CLAYS:
+    words[f'block.clayfolk.baked_{c}'] = 'Porcelain' if c == 'kaolin' else f'Baked {SAID[c]}'
+    for kind, said in (('bricks', 'Bricks'), ('brick_stairs', 'Brick Stairs'), ('brick_slab', 'Brick Slab'), ('brick_wall', 'Brick Wall'),
+                       ('tiles', 'Tiles'), ('tile_stairs', 'Tile Stairs'), ('tile_slab', 'Tile Slab'), ('tile_wall', 'Tile Wall')):
+        words[f'block.clayfolk.{c}_{kind}'] = f'{HARD[c]} {said}'
+    words[f'item.clayfolk.{c}_ball'] = f'{SAID[c]} Ball'
+    words[f'item.clayfolk.{c}_brick'] = f'{HARD[c]} Brick'
+    words[f'item.clayfolk.raw_{c}_tile'] = f'Raw {SAID[c]} Tile'
+    words[f'item.clayfolk.{c}_tile'] = f'{HARD[c]} Tile'
+
+for path, values in TAGS.items():
+    put(path + '.json', {'values': values})
+
+lang_path = f'{A}/lang/en_us.json'
+text = open(lang_path).read()
 have = json.loads(text)
 new = {k: v for k, v in words.items() if k not in have}
 if new:

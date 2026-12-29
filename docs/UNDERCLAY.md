@@ -433,6 +433,8 @@ A **loop** is a potter's digging tool. Each clay needs a loop of the one before,
 
 Each tier gives blocks, bricks, tiles and a ball, like clay. Raw blocks are soft and quick to dig. Next to a lit kiln or lava they slowly bake hard, so you can build soft, shape it with the chisel, and then bake the whole thing.
 
+As built, for umber, grog, ironclay and kaolin: a ball, the soft block of four balls, that block baked, bricks and tiles, and stairs, slabs and walls of bricks and of tiles. Baked kaolin is called porcelain. A tile is a ball rolled flat and then baked. A soft block bakes where it stands when fire, lava, magma or a lit campfire touches one of its sides, in about two minutes. It does not pass the heat on, so only what touches the fire bakes. Pieces cut with the chisel do not bake yet. First clay is not built.
+
 ## 10. Baking and glazing
 
 One new block, the **kiln**, does for clay people and clay gear what a furnace does for ore. It takes fuel and several minutes.
