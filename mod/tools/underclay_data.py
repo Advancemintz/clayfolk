@@ -338,6 +338,22 @@ for name, (said, least, most) in BEASTS.items():
         'random_sequence': f'clayfolk:entities/{name}'})
     flat(f'{name}_spawn_egg')
 
+# ---- The baked animals and the sherdling ----
+# Baked things only ever become shards.
+BAKED = {'crackhound': ('Crackhound', 0, 1), 'steamer': ('Steamer', 0, 2), 'kiln_ox': ('Kiln Ox', 2, 4), 'gargoyle': ('Gargoyle', 0, 2)}
+for name, (said, least, most) in BAKED.items():
+    put(f'{D}/loot_table/entities/{name}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:shards', 'modifier': [
+        {'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': least, 'max': most}},
+        {'type': 'minecraft:enchanted_count_increase', 'enchantment': 'minecraft:looting', 'count': {'type': 'minecraft:uniform', 'min': 0.0, 'max': 1.0}}]}]}],
+        'random_sequence': f'clayfolk:entities/{name}'})
+    flat(f'{name}_spawn_egg')
+# A sherdling that water has taken in leaves shards, or grog.
+put(f'{D}/loot_table/entities/sherdling.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [
+    {'type': 'minecraft:item', 'name': 'clayfolk:shards'},
+    {'type': 'minecraft:item', 'name': 'clayfolk:grog_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 1, 'max': 2}}]}]}],
+    'random_sequence': 'clayfolk:entities/sherdling'})
+flat('sherdling_spawn_egg')
+
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
 tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires', 'clayfolk:kiln')
@@ -427,6 +443,10 @@ for c in ('umber', 'grog'):
 for name, (said, _, _) in BEASTS.items():
     words[f'entity.clayfolk.{name}'] = said
     words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
+for name, (said, _, _) in dict(BAKED, sherdling=('Sherdling', 0, 0)).items():
+    words[f'entity.clayfolk.{name}'] = said
+    words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
+words['entity.clayfolk.steam'] = 'Steam'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 

@@ -2,8 +2,12 @@ package dev.clayfolk.client.under;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.clayfolk.mini.MiniContent;
+import dev.clayfolk.under.Crazing;
 import dev.clayfolk.under.beast.Beasts;
 import dev.clayfolk.under.beast.ClayPigeon;
+import dev.clayfolk.under.beast.Gargoyle;
+import dev.clayfolk.under.beast.Sherdling;
+import dev.clayfolk.under.beast.Steam;
 import dev.clayfolk.under.beast.Potbelly;
 import dev.clayfolk.under.beast.Urnback;
 import dev.clayfolk.under.beast.WildLump;
@@ -20,7 +24,13 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
@@ -29,11 +39,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
 /**
- * Draws the soft animals. Each is a few boxes. Where a box lies on its picture is written here as x, y, width, height and depth,
+ * Draws the animals of the land below. A baked one has the shape of the soft one it was, with a picture of its own.
+ * Each is a few boxes. Where a box lies on its picture is written here as x, y, width, height and depth,
  * and {@code tools/underclay_beasts.py}, which paints the pictures, has the same numbers.
  */
 final class BeastRenderers {
     private BeastRenderers() {}
+
+    /** A gargoyle is a clay pigeon this many times the size. */
+    private static final float GARGOYLE = 2.4f;
 
     /** What the models need to know of an animal. */
     static final class State extends LivingEntityRenderState {
@@ -41,6 +55,8 @@ final class BeastRenderers {
         float flap;
         /** A potbelly with water in it, a lump by a fire, an urnback with a chest and with a saddle. */
         boolean full, warm, chest, saddled;
+        /** A baked one that is hot, and one that water has cracked. A sherdling that lies in a heap. */
+        boolean hot, crazed, heap;
     }
 
     private static CubeListBuilder box(CubeListBuilder to, int[] part, float x, float y, float z) {
@@ -294,15 +310,96 @@ final class BeastRenderers {
         }
     }
 
+    // ---- Sherdling: a slab for a body, a piece of a pot for a head, and long blades for arms. In a heap, all of it lies on the ground. ----
+    static final class Shard extends EntityModel<State> {
+        static final int[] TORSO = {0, 0, 6, 9, 3}, HEAD = {18, 0, 4, 5, 4}, ARM = {34, 0, 2, 11, 2}, LEG = {42, 0, 2, 8, 2}, SPIKE = {50, 0, 1, 5, 1};
+        private final ModelPart torso, head;
+        private final ModelPart[] arms = new ModelPart[2], legs = new ModelPart[2], spikes = new ModelPart[2];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            PartDefinition torso = root.addOrReplaceChild("torso", box(TORSO, -3, -9, -1.5f), PartPose.offsetAndRotation(0, 16, 0, 0.12f, 0, 0.06f));
+            for (int i = 0; i < 2; i++) torso.addOrReplaceChild("spike" + i, box(SPIKE, -0.5f, -5, -0.5f), PartPose.offsetAndRotation(i == 0 ? -2 : 1.5f, -8, 1, -0.5f, 0, i == 0 ? -0.5f : 0.4f));
+            root.addOrReplaceChild("head", box(HEAD, -2, -5, -2), PartPose.offsetAndRotation(0.3f, 7, -0.6f, 0, 0, -0.14f));
+            for (int i = 0; i < 2; i++) {
+                root.addOrReplaceChild("arm" + i, box(ARM, -1, 0, -1), PartPose.offset(i == 0 ? -4 : 4, 7.5f, -0.5f));
+                root.addOrReplaceChild("leg" + i, box(LEG, -1, 0, -1), PartPose.offset(i == 0 ? -1.6f : 1.6f, 16, 0.4f));
+            }
+            return LayerDefinition.create(mesh, 64, 16);
+        }
+
+        Shard(ModelPart root) {
+            super(root);
+            torso = root.getChild("torso");
+            head = root.getChild("head");
+            for (int i = 0; i < 2; i++) {
+                arms[i] = root.getChild("arm" + i);
+                legs[i] = root.getChild("leg" + i);
+                spikes[i] = torso.getChild("spike" + i);
+            }
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            if (s.heap) {
+                // Everything where it fell.
+                torso.setPos(0, 22.5f, 1);
+                torso.setRotation(Mth.HALF_PI, 0, 0.3f);
+                head.setPos(-4.5f, 24, -3);
+                head.setRotation(0.2f, 0.9f, 0);
+                for (int i = 0; i < 2; i++) {
+                    arms[i].setPos(i == 0 ? -6 : 5, 23, i == 0 ? 3 : -4);
+                    arms[i].setRotation(Mth.HALF_PI, i == 0 ? 0.7f : -1.9f, 0);
+                    legs[i].setPos(i == 0 ? 2 : -1, 23, i == 0 ? 6 : -6);
+                    legs[i].setRotation(Mth.HALF_PI, i == 0 ? 2.2f : 0.4f, 0);
+                }
+                return;
+            }
+            float go = Math.min(1, s.walkAnimationSpeed);
+            for (int i = 0; i < 2; i++) {
+                legs[i].xRot = step(s, i, 1.0f);
+                arms[i].xRot = -0.25f - step(s, i, 0.7f) - go * 0.5f;
+                arms[i].zRot = (i == 0 ? 1 : -1) * (0.12f + 0.04f * Mth.sin(s.ageInTicks * 0.09f + i));
+            }
+            head.yRot = s.yRot * Mth.DEG_TO_RAD;
+            head.xRot = s.xRot * Mth.DEG_TO_RAD;
+            // It never quite holds together.
+            head.y += Mth.sin(s.ageInTicks * 0.13f) * 0.35f;
+            torso.zRot += Mth.sin(s.ageInTicks * 0.07f) * 0.03f;
+        }
+    }
+
+    /** What shows through a baked one: a dull glow while it is hot, and cracks of light when water has crazed it. */
+    private static final class Glow<M extends EntityModel<State>> extends RenderLayer<State, M> {
+        private final Identifier hot, cracks;
+
+        Glow(RenderLayerParent<State, M> parent, String name) {
+            super(parent);
+            hot = MiniContent.id("textures/entity/beast/" + name + "_hot.png");
+            cracks = MiniContent.id("textures/entity/beast/" + name + "_cracks.png");
+        }
+
+        @Override
+        public void submit(PoseStack pose, SubmitNodeCollector to, int light, State s, float yRot, float xRot) {
+            if (!s.crazed && !s.hot) return;
+            to.order(1).submitModel(getParentModel(), s, pose, RenderTypes.eyes(s.crazed ? cracks : hot), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
+        }
+    }
+
     /** One renderer for all of them: a model, a picture, and what the model is told. */
     private static final class Renderer<T extends Mob, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
         private final Function<State, String> picture;
         private final BiConsumer<T, State> tell;
+        private final float size;
 
-        Renderer(EntityRendererProvider.Context context, M model, float shadow, Function<State, String> picture, BiConsumer<T, State> tell) {
+        Renderer(EntityRendererProvider.Context context, M model, float shadow, float size, String glows, Function<State, String> picture, BiConsumer<T, State> tell) {
             super(context, model, shadow);
             this.picture = picture;
             this.tell = tell;
+            this.size = size;
+            if (glows != null) addLayer(new Glow<>(this, glows));
         }
 
         @Override
@@ -324,16 +421,33 @@ final class BeastRenderers {
         /** The young are the same, at half the size. */
         @Override
         protected void scale(State state, PoseStack pose) {
-            pose.scale(state.ageScale, state.ageScale, state.ageScale);
+            float by = state.ageScale * size;
+            pose.scale(by, by, by);
         }
     }
 
     private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, java.util.function.Supplier<LayerDefinition> layer, float shadow,
             Function<State, String> picture, BiConsumer<T, State> tell) {
+        draw(name, type, model, layer, shadow, 1, false, picture, tell);
+    }
+
+    /** {@code size} is how many times as big as its model it is drawn. One that {@code glows} has two more pictures, for when it is hot and when it is crazed. */
+    private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, java.util.function.Supplier<LayerDefinition> layer, float shadow,
+            float size, boolean glows, Function<State, String> picture, BiConsumer<T, State> tell) {
         ModelLayerLocation where = new ModelLayerLocation(MiniContent.id(name), "main");
         ModelLayerRegistry.registerModelLayer(where, layer::get);
-        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, picture, tell);
+        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, size, glows ? name : null, picture, tell);
         Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id(name), renderer);
+    }
+
+    /** A baked one: the model of the soft one it was. */
+    private static <T extends Mob, M extends EntityModel<State>> void baked(String name, EntityType<T> type, Function<ModelPart, M> model, java.util.function.Supplier<LayerDefinition> layer, float shadow, float size,
+            BiConsumer<T, State> tell) {
+        draw(name, type, model, layer, shadow, size, true, s -> name, (T m, State s) -> {
+            s.hot = Crazing.hot(m);
+            s.crazed = Crazing.crazed(m);
+            tell.accept(m, s);
+        });
     }
 
     static void register() {
@@ -346,5 +460,12 @@ final class BeastRenderers {
         draw("clay_pigeon", Beasts.PIGEON, Bird::new, Bird::layer, 0.25f, s -> "clay_pigeon", (ClayPigeon m, State s) -> s.flap = m.flap);
         draw("marsh_hound", Beasts.HOUND, Hound::new, Hound::layer, 0.4f, s -> "marsh_hound", (m, s) -> {});
         draw("wild_lump", Beasts.LUMP, Lump::new, Lump::layer, 0.5f, s -> "wild_lump", (WildLump m, State s) -> s.warm = m.warm());
+        baked("crackhound", Beasts.CRACKHOUND, Hound::new, Hound::layer, 0.4f, 1, (m, s) -> {});
+        baked("steamer", Beasts.STEAMER, Pot::new, Pot::layer, 0.5f, 1, (m, s) -> {});
+        baked("kiln_ox", Beasts.KILN_OX, Urn::new, Urn::layer, 0.8f, 1, (m, s) -> {});
+        baked("gargoyle", Beasts.GARGOYLE, Bird::new, Bird::layer, 0.6f, GARGOYLE, (Gargoyle m, State s) -> s.flap = m.flap);
+        draw("sherdling", Beasts.SHERDLING, Shard::new, Shard::layer, 0.3f, s -> "sherdling", (Sherdling m, State s) -> s.heap = m.heap());
+        EntityRendererProvider<Steam> steam = NoopRenderer::new;
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id("steam"), steam);
     }
 }

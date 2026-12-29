@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints the soft animals of the land below, and their spawn eggs.
+"""Paints the animals of the land below, soft and baked, the sherdling, and their spawn eggs.
 
   python3 tools/underclay_beasts.py src/main/resources/assets/clayfolk/textures [sheet.png]
 
@@ -215,9 +215,166 @@ p.dot(TOP, 'front', 2, 1, DAMP, 1, 2)
 p.dot(TOP, 'front', 5, 2, DAMP, 1, 2)
 p.save()
 
+# ---- The baked animals: the same boxes as the soft ones they were, pale orange, with a dark line along every edge. ----
+BAKED, BAKED_DARK, BAKED_PALE, EMBER = (214, 148, 98), (150, 92, 62), (236, 184, 132), (255, 170, 60)
+
+
+class Baked(Picture):
+    def __init__(self, name, w, h, parts):
+        super().__init__(name, w, h)
+        self.parts = parts
+        for part in parts:
+            self.box(part, BAKED, 0.03)
+            self.edges(part)
+
+    def edges(self, part, by=0.78):
+        """Hard edged: every side has a darker rim, as if it came out of a mould."""
+        for side, (x, y, w, h) in self.faces(part).items():
+            if w < 3 or h < 3:
+                continue
+            self.rgb[y, x:x + w] *= by
+            self.rgb[y + h - 1, x:x + w] *= by
+            self.rgb[y + 1:y + h - 1, x] *= by
+            self.rgb[y + 1:y + h - 1, x + w - 1] *= by
+
+    def glows(self):
+        """Two more pictures to lay over this one: a dull glow for a hot one, and cracks of light for a crazed one."""
+        h, w = self.a.shape
+        hot, cracks = np.zeros((h, w, 4)), np.zeros((h, w, 4))
+        r = rng(self.name + 'glow')
+        for part in self.parts:
+            for side, (x, y, fw, fh) in self.faces(part).items():
+                for j in range(fh):
+                    for i in range(fw):
+                        rim = i in (0, fw - 1) or j in (0, fh - 1)
+                        hot[y + j, x + i] = (255, 96 + 40 * r.random(), 20, 60 if rim else 120 + 40 * r.random())
+                        cracks[y + j, x + i] = (255, 120, 30, 26)
+                # Cracks run across each side that is big enough to hold one: thin, from rim to rim, with a kink now and then.
+                if fw < 3 or fh < 3:
+                    continue
+                for _ in range(1 + fw * fh // 60):
+                    along = r.random() < fw / (fw + fh)
+                    i, j = (0, int(r.integers(0, fh))) if along else (int(r.integers(0, fw)), 0)
+                    lean = 0
+                    while 0 <= i < fw and 0 <= j < fh:
+                        cracks[y + j, x + i] = (255, 226, 150, 255)
+                        if r.random() < 0.3:
+                            lean = int(r.integers(-1, 2))
+                        if along:
+                            i, j = i + 1, j + (lean if r.random() < 0.6 else 0)
+                        else:
+                            i, j = i + (lean if r.random() < 0.6 else 0), j + 1
+        for kind, im in (('hot', hot), ('cracks', cracks)):
+            Image.fromarray(np.clip(im, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/{self.name}_{kind}.png')
+
+    def save(self):
+        super().save()
+        self.glows()
+
+
+# Crackhound: a marsh hound, with eyes like coals.
+BODY, HEAD, SNOUT, EAR, LEG, TAIL = (0, 0, 5, 5, 10), (30, 0, 5, 5, 5), (50, 0, 3, 3, 3), (50, 6, 2, 2, 1), (0, 15, 2, 9, 2), (8, 15, 2, 2, 6)
+p = Baked('crackhound', 64, 32, (BODY, HEAD, SNOUT, EAR, LEG, TAIL))
+p.shade_down(LEG, 0.3)
+p.dot(HEAD, 'front', 0, 1, EMBER)
+p.dot(HEAD, 'front', 4, 1, EMBER)
+p.dot(SNOUT, 'front', 1, 0, DARK)
+p.dot(SNOUT, 'front', 0, 2, DARK, 3, 1)
+p.box(EAR, BAKED_DARK, 0.03)
+fx, fy, w, h = p.faces(BODY)['top']
+p.rgb[fy + 1:fy + h - 1, fx + 2] *= 0.82
+p.save()
+
+# Steamer: a potbelly. What is in its mouth is white with steam.
+BELLY, RIM, LEG, SPOUT, HANDLE = (0, 0, 10, 8, 10), (0, 18, 6, 2, 6), (40, 0, 2, 4, 2), (40, 6, 2, 2, 2), (48, 0, 1, 3, 2)
+p = Baked('steamer', 64, 32, (BELLY, RIM, LEG, SPOUT, HANDLE))
+p.band(BELLY, 2, BAKED_DARK, 0.6)
+p.band(BELLY, 3, BAKED_PALE, 0.5)
+p.band(BELLY, 6, BAKED_DARK, 0.4)
+p.box(RIM, BAKED_DARK, 0.03, top=(232, 232, 226))
+fx, fy, w, h = p.faces(RIM)['top']
+for i in range(w):
+    for j in range(h):
+        if i in (0, w - 1) or j in (0, h - 1):
+            p.rgb[fy + j, fx + i] = np.array(BAKED_DARK) * 1.05
+p.box(LEG, BAKED_DARK, 0.03)
+p.dot(SPOUT, 'front', 0, 0, (240, 240, 236), 2, 1)
+p.dot(SPOUT, 'front', 0, 1, DARK, 2, 1)
+p.box(HANDLE, BAKED_DARK, 0.03)
+p.dot(BELLY, 'front', 2, 2, DARK, 1, 2)
+p.dot(BELLY, 'front', 7, 2, DARK, 1, 2)
+p.dot(BELLY, 'front', 2, 2, EMBER)
+p.dot(BELLY, 'front', 7, 2, EMBER)
+p.save()
+
+# Kiln ox: an urnback, shell and urn all of one baking. It carries nothing of anybody's.
+BODY, HEAD, LEG, TAIL, URN, NECK, LID = (0, 0, 12, 5, 16), (0, 21, 5, 4, 5), (20, 21, 4, 5, 4), (36, 21, 2, 2, 3), (0, 30, 10, 9, 10), (0, 49, 6, 2, 6), (24, 49, 8, 1, 8)
+p = Baked('kiln_ox', 64, 64, (BODY, HEAD, LEG, TAIL, URN, NECK, LID))
+fx, fy, w, h = p.faces(BODY)['top']
+for j in range(1, h - 1):
+    for i in range(1, w - 1):
+        if i % 4 == 0 or j % 4 == 0:
+            p.rgb[fy + j, fx + i] *= 0.84
+p.band(BODY, 4, BAKED_DARK, 0.5)
+p.dot(HEAD, 'right', 1, 1, EMBER)
+p.dot(HEAD, 'left', 3, 1, EMBER)
+p.dot(HEAD, 'front', 1, 3, BAKED_DARK, 3, 1)
+p.shade_down(LEG, 0.25)
+p.band(URN, 1, BAKED_DARK, 0.7)
+p.band(URN, 3, BAKED_PALE, 0.6)
+for side in ('right', 'front', 'left', 'back'):
+    fx, fy, w, h = p.faces(URN)[side]
+    for i in range(w):
+        p.rgb[fy + 4 + (i % 2), fx + i] = BAKED_DARK
+p.band(URN, 6, BAKED_PALE, 0.6)
+p.box(NECK, BAKED_DARK, 0.03)
+fx, fy, w, h = p.faces(LID)['top']
+p.rgb[fy + 3:fy + 5, fx + 3:fx + 5] = BAKED_DARK
+p.save()
+
+# Gargoyle: a clay pigeon, drawn many times the size. Dark at the tips, and its eyes burn.
+BODY, HEAD, BEAK, WING, TAIL, LEG = (0, 0, 4, 2, 6), (0, 8, 3, 3, 3), (12, 8, 1, 1, 1), (0, 14, 6, 1, 4), (0, 19, 3, 1, 3), (20, 0, 1, 2, 1)
+p = Baked('gargoyle', 32, 32, (BODY, HEAD, BEAK, WING, TAIL, LEG))
+p.dot(HEAD, 'right', 1, 1, EMBER)
+p.dot(HEAD, 'left', 1, 1, EMBER)
+p.box(BEAK, BAKED_DARK, 0.03)
+for side in ('top', 'bottom'):
+    fx, fy, w, h = p.faces(WING)[side]
+    p.rgb[fy:fy + h, fx:fx + 2] = np.array(BAKED_DARK) * (1.0 if side == 'top' else 0.7)
+    p.rgb[fy + h - 1, fx:fx + w] *= 0.8
+    for i in range(2, w, 2):
+        p.rgb[fy:fy + h - 1, fx + i] *= 0.88
+fx, fy, w, h = p.faces(TAIL)['top']
+p.rgb[fy + h - 1, fx:fx + w] = BAKED_DARK
+p.box(LEG, BAKED_DARK, 0.03)
+p.save()
+
+# Sherdling: pieces of many pots, none of which fit. Dark where they broke, and two holes for eyes.
+POTS = ((200, 120, 80), (160, 100, 70), (150, 78, 58), (196, 150, 90), (150, 130, 118), (214, 148, 98))
+TORSO, HEAD, ARM, LEG, SPIKE = (0, 0, 6, 9, 3), (18, 0, 4, 5, 4), (34, 0, 2, 11, 2), (42, 0, 2, 8, 2), (50, 0, 1, 5, 1)
+p = Picture('sherdling', 64, 16)
+for n, part in enumerate((TORSO, HEAD, ARM, LEG, SPIKE)):
+    p.box(part, POTS[n], 0.05)
+    for side, (x, y, w, h) in p.faces(part).items():
+        # Each side is a few pieces, cut along slanting lines.
+        cut, slant, other = int(p.r.integers(1, max(2, h - 1))), p.r.random() * 1.2 - 0.6, np.array(POTS[int(p.r.integers(0, len(POTS)))], float)
+        for i in range(w):
+            edge = int(round(cut + slant * (i - w / 2)))
+            for j in range(h):
+                if j > edge:
+                    p.rgb[y + j, x + i] = other * (0.9 + 0.1 * p.r.random())
+                if j == edge and w > 1:
+                    p.rgb[y + j, x + i] = np.array(DARK) * 1.6
+p.dot(HEAD, 'front', 0, 1, DARK)
+p.dot(HEAD, 'front', 3, 2, DARK)
+p.shade_down(ARM, 0.25)
+p.shade_down(LEG, 0.3)
+p.save()
+
 # ---- Spawn eggs: the animal's own two colours on the shape of an egg. ----
 EGG = ['.....####.....', '....######....', '...########...', '..##########..', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....']
-for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP)):
+for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP),
+                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3])):
     r = rng(name + 'egg')
     rgb, a = np.zeros((16, 16, 3)), np.zeros((16, 16))
     for y, row in enumerate(EGG):
@@ -233,12 +390,16 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
     Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a]).astype(np.uint8), 'RGBA').save(f'{OUT}/item/{name}_spawn_egg.png')
 
 if len(sys.argv) > 2:
-    names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump']
-    sheet = Image.new('RGBA', (4 * 264, 2 * 264 + 72), (70, 90, 70, 255))
+    names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
+             'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot']
+    rows = (len(names) + 3) // 4
+    sheet = Image.new('RGBA', (4 * 264, rows * 264 + 72), (70, 90, 70, 255))
     for i, n in enumerate(names):
         im = Image.open(f'{OUT}/entity/beast/{n}.png')
         k = 256 // max(im.size)
-        sheet.paste(im.resize((im.width * k, im.height * k), Image.NEAREST), ((i % 4) * 264 + 4, (i // 4) * 264 + 4))
-    for i, n in enumerate(n for n in names if n != 'potbelly_empty'):
-        sheet.paste(Image.open(f'{OUT}/item/{n}_spawn_egg.png').resize((64, 64), Image.NEAREST), (i * 72 + 4, 2 * 264 + 4))
+        big = im.resize((im.width * k, im.height * k), Image.NEAREST)
+        sheet.paste(big, ((i % 4) * 264 + 4, (i // 4) * 264 + 4), big)
+    eggs = [n for n in names if os.path.exists(f'{OUT}/item/{n}_spawn_egg.png')]
+    for i, n in enumerate(eggs):
+        sheet.paste(Image.open(f'{OUT}/item/{n}_spawn_egg.png').resize((64, 64), Image.NEAREST), (i * 72 + 4, rows * 264 + 4))
     sheet.save(sys.argv[2])

@@ -384,7 +384,18 @@ As built: six of the soft animals live in the Slipmarsh and on the Coil Downs, a
 
 How many there are: every ten seconds, for each player below, one spot between 24 and 64 blocks away is tried. A herd is born there only on firm dry ground of those two lands, not within six blocks of anything built, with fewer than 8 wild animals within 56 blocks of the spot and fewer than 24 within 128 blocks of the player. A wild animal farther than 128 blocks from every player is gone. So nobody has more than 29 wild animals in the sixteen by sixteen chunks around them, one to nine chunks, and a server has no more than that for each player below. A test stands in one place for eight hours of tries and counts 27, and never more than 9 within three by three chunks. An animal that was fed, tamed, named, or has swallowed something is somebody's: it stays and is not counted.
 
-Left for later: glaze beetle, kiln moth, sherd crab and lurking jar; towns that tame; hounds that hunt lone clay people; scouts on pigeons; the baked animals.
+As built in 0.21: the four baked animals and the sherdling. Each baked animal has the shape of the soft one it was, pale orange with hard edges. None can be tamed, fed or bred, and rain does nothing to them. They go for players, for a player's companion that walks about, and for the people of towns. Nothing can hurt the people of towns yet, so for now those are left alone. A baked animal leaves shards and nothing else.
+
+- **Crazing.** This is how all of them are fought, and the Legion after them. Fire, lava or a hot block beside it makes a baked one hot, and it glows. Fire does it no harm. It stays hot for fifteen seconds. Water on a hot one crazes it: standing in water, a bucket poured where it stands, rain, or a bottle of water that breaks within four blocks. Light shows through its cracks for ten seconds, and every blow does three times the harm. Water on a cold one does nothing. Soft clay is never crazed. The rule is in `under/Crazing.java` for anything baked to use.
+- **Crackhound.** A pack of three or four. Faster than a player walks, with 20 health and 8 armour, and a bite of 5. All of a pack turn on whoever one of them is after. In the Kilnlands and the Shardwastes.
+- **Steamer.** Stays sixteen blocks off and spits steam every two and a half seconds. It has 16 health and 6 armour. Steam does 4 harm, goes through nothing, and dries an unbaked clay person: they are slow for six seconds. It is always hot, so water alone crazes it. In the Kilnlands.
+- **Kiln ox.** 60 health and 12 armour, and a blow does not move it. It hits for 9. It walks at a third of a player's pace. It goes only for whoever hits it. Other code tells it where to walk with `KilnOx.walkTo`, and it goes there over any distance and stays. In the Kilnlands. Nothing is hitched to it yet.
+- **Gargoyle.** Flies. It hangs seven blocks over its prey and to one side, comes down on it, strikes and climbs away, every three seconds or so. It has 24 health and 6 armour, and strikes for 6. It does not carry anyone off yet. In the Kilnlands.
+- **Sherdling.** Walks the Shardwastes and the Bonedry Flats, alone or two or three together, and cuts for 4. It has 14 health. Struck down it falls into a heap and gets up whole after twenty seconds. A blow moves a heap along the ground. A heap that lies in water, is rained on, or is reached by a bottle or bucket of water is gone for good, and leaves a block of shards or one or two balls of grog. It does not keep to dust storms: there are none yet.
+
+How many there are in the three dry lands: the same tries as for the soft animals, with lower limits, because these come for you. A herd is born only with fewer than 5 wild animals within 56 blocks of the spot and fewer than 12 within 128 blocks of the player, so nobody has more than 15 about them. A test stands in the Kilnlands for eight hours of tries and counts 15, and never more than 7 within three by three chunks. None is born within 48 blocks of a bed, of the place where a player wakes, or of a town's fire. Those that go for people are gone in a peaceful world.
+
+Left for later: glaze beetle, kiln moth, sherd crab and lurking jar; towns that tame; hounds that hunt lone clay people; scouts on pigeons; gargoyles that carry people off; wagons behind the kiln ox; dust storms; mending a baked animal with gold.
 
 ## 8. Peoples and towns
 
@@ -563,7 +574,6 @@ Smaller ones: a **glazed knight** for each glaze, each guarding its pool. The **
 3. **Overbaked.** He heats the hall until he starts to slump. Glaze runs across the floor. Finish it, or mend him: use the gold mending kit on each of his cracks while your friends hold the Legion off.
 
 **Opening the First Pool** is not a fight. The floor of the Great Kiln is baked hard over it, so it takes many hands to break it up and carry slip in. Every town below and city above that trusts you sends people, and the more come, the sooner it opens. First clay is what you find in it.
-
 ## 14. The Overworld
 
 **[User]** The clay shows up above.

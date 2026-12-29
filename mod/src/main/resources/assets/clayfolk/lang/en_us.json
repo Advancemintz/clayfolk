@@ -831,5 +831,16 @@
 	"message.clayfolk.way.north": "north",
 	"message.clayfolk.way.south": "south",
 	"message.clayfolk.way.east": "east",
-	"message.clayfolk.way.west": "west"
+	"message.clayfolk.way.west": "west",
+	"entity.clayfolk.crackhound": "Crackhound",
+	"item.clayfolk.crackhound_spawn_egg": "Crackhound Spawn Egg",
+	"entity.clayfolk.steamer": "Steamer",
+	"item.clayfolk.steamer_spawn_egg": "Steamer Spawn Egg",
+	"entity.clayfolk.kiln_ox": "Kiln Ox",
+	"item.clayfolk.kiln_ox_spawn_egg": "Kiln Ox Spawn Egg",
+	"entity.clayfolk.gargoyle": "Gargoyle",
+	"item.clayfolk.gargoyle_spawn_egg": "Gargoyle Spawn Egg",
+	"entity.clayfolk.sherdling": "Sherdling",
+	"item.clayfolk.sherdling_spawn_egg": "Sherdling Spawn Egg",
+	"entity.clayfolk.steam": "Steam"
 }

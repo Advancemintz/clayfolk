@@ -391,8 +391,13 @@ public final class BeastTests {
             below.setBlock(free, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
             for (int x = -wide; x <= wide; x++) for (int z = -wide; z <= wide; z++) below.setChunkForced(cx + x, cz + z, false);
             // Every land that is wet has all six, and no other land has any.
-            for (var lives : Beasts.LIVES.values()) test.assertTrue(lives.stream().map(Beasts.Herd::type).distinct().count() == 6 && lives.stream().allMatch(h -> h.most() <= Beasts.LARGEST && h.least() >= 1), "a wet land lacks an animal");
-            test.assertTrue(Beasts.LIVES.size() == 2, "beasts live in " + Beasts.LIVES.keySet());
+            int wet = 0;
+            for (var lives : Beasts.LIVES.entrySet()) {
+                if (Beasts.DRY.contains(lives.getKey())) continue;
+                wet++;
+                test.assertTrue(lives.getValue().stream().map(Beasts.Herd::type).distinct().count() == 6 && lives.getValue().stream().allMatch(h -> Beasts.SOFT.contains(h.type()) && h.most() <= Beasts.LARGEST && h.least() >= 1), "a wet land lacks an animal");
+            }
+            test.assertTrue(wet == 2 && Beasts.LIVES.size() == 5, "beasts live in " + Beasts.LIVES.keySet());
             test.succeed();
         });
     }

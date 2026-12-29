@@ -19,6 +19,12 @@ public interface Beast {
         return false;
     }
 
+    /** The same for one that goes for people: it is not there in a peaceful world either. */
+    static void vanishHostile(Mob mob) {
+        if (mob.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && !((Beast) mob).kept()) mob.discard();
+        else vanish(mob);
+    }
+
     /** What every beast does in place of the game's own rule for when an animal goes. */
     static void vanish(Mob mob) {
         if (((Beast) mob).kept()) return;
