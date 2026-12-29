@@ -2,9 +2,12 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonParser;
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.Found;
+import dev.clayfolk.test.Steps;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /** Who stands with an army, and who by the city. */
@@ -27,6 +30,14 @@ public final class RanksTests {
         for (String who : new String[] {"ann", "00000000-0000-0000-0000-000000000001"}) {
             Ranks.told(Clayfolk.cities(), JsonParser.parseString("{\"kind\":\"in_ranks\",\"city\":0,\"from\":0,\"player\":\"" + who + "\"}").getAsJsonObject());
         }
+        if (Clayfolk.status() == null) { // no cities to name
+            test.succeed();
+            return;
+        }
+        ServerPlayer p = Steps.survivor(test);
+        Ranks.told(Clayfolk.cities(), JsonParser.parseString("{\"kind\":\"in_ranks\",\"city\":0,\"from\":0,\"player\":\"" + p.getStringUUID() + "\"}").getAsJsonObject());
+        test.assertTrue(Found.has(p, "ranks"), "nobody took note of who joined");
+        Steps.leave(p);
         test.succeed();
     }
 }

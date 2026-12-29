@@ -59,7 +59,8 @@ public final class TreeTests {
     public void everyKindOfHomeFitsATree(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         Set<TreeHome.Kind> ever = new HashSet<>();
-        String[] trees = {"oak", "birch", "spruce", "dark_oak", "mega_spruce", "acacia", "cherry", "azalea_tree", "mangrove"};
+        String[] trees = {"oak", "birch", "spruce", "dark_oak", "mega_spruce", "acacia", "cherry", "azalea_tree", "mangrove", "mangrove", "mangrove"};
+        int mangroves = 0;
         for (int i = 0; i < trees.length; i++) {
             BlockPos at = WallTests.country(test, 9000 + i * 200, 9000, 40);
             for (int k = 0; k < 9; k++) if (k != 4) grow(level, trees[i], at.offset((k % 3 - 1) * 13, 0, (k / 3 - 1) * 13));
@@ -69,8 +70,10 @@ public final class TreeTests {
             for (TreeHome.Kind kind : TreeHome.Kind.values()) if (Builder.nest(level, s, kind)) built.add(kind);
             Clayfolk.LOG.info("Homes in {}: {} of {} trees: {}", trees[i], s.buildings.size(), Trees.near(level, at, 22).size(), s.buildings.stream().map(b -> b.plan).toList());
             // Every tree grows its own way, and big ones have branches in the way.
-            test.assertTrue(built.size() >= (trees[i].equals("oak") || trees[i].equals("birch") ? 4 : 1), trees[i] + " only took " + built);
-            test.assertTrue(i < 5 == !built.contains(TreeHome.Kind.CROWN), trees[i] + " took " + built);
+            // A mangrove grove takes one home at most, and some take none.
+            if (trees[i].equals("mangrove")) mangroves += built.size();
+            else test.assertTrue(built.size() >= (trees[i].equals("oak") || trees[i].equals("birch") ? 4 : 1), trees[i] + " only took " + built);
+            if (!built.isEmpty()) test.assertTrue(i < 5 == !built.contains(TreeHome.Kind.CROWN), trees[i] + " took " + built);
             ever.addAll(built);
             for (Site.Building b : s.buildings) {
                 TreeHome home = TreeHome.of(b.plan);
@@ -96,29 +99,51 @@ public final class TreeTests {
                 test.assertTrue(carved && now.is(MiniContent.MINI_BLOCK), e + " became " + now);
             }
         }
+        test.assertTrue(mangroves > 0, "no mangrove took a home");
         test.assertTrue(ever.size() == TreeHome.Kind.values().length, "no tree ever took more than " + ever);
         test.succeed();
     }
 
-    /** A savanna had hardly any homes in trees, and a mangrove swamp none. */
+    /**
+     * A savanna had hardly any homes in trees, and a mangrove swamp none. No two mangroves grow alike: twelve of them
+     * have room for anything from none to ten homes, so this looks at several groves, one after the other on the same land.
+     */
     @GameTest(maxTicks = 100)
     public void campsLiveInBentTrees(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         String[] trees = {"acacia", "cherry", "mangrove"};
+        int groves = 5;
         for (int i = 0; i < trees.length; i++) {
             BlockPos at = WallTests.country(test, 9000 + i * 200, 9200, 40);
-            for (int k = 0; k < 12; k++) grow(level, trees[i], at.offset((int) (Math.cos(k * Math.PI / 6) * (10 + k % 2 * 8)), 0, (int) (Math.sin(k * Math.PI / 6) * (10 + k % 2 * 8))));
-            Site s = WallTests.site(at);
-            int crowns = 0;
-            for (int n = 0; n < 12; n++) {
-                Site.Building b = Trees.instead(level, s, at, 22, "hut", 0);
-                if (b == null) break;
-                s.buildings.add(b);
-                Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
-                test.assertTrue(missing(level, b) == 0, missing(level, b) + " pieces missing from " + b.plan);
-                if (TreeHome.of(b.plan).kind() != TreeHome.Kind.CROWN) continue;
-                crowns++;
-                test.assertTrue(Crowns.stands(level, b), b.plan + " floats");
+            Map<BlockPos, BlockState> bare = new HashMap<>();
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-34, -8, -34), at.offset(34, 34, 34))) bare.put(p.immutable(), level.getBlockState(p));
+            List<Integer> crowns = new java.util.ArrayList<>();
+            for (int grove = 0; grove < groves; grove++) {
+                bare.forEach((p, was) -> {
+                    if (level.getBlockState(p) != was) level.setBlock(p, was, Block.UPDATE_CLIENTS);
+                });
+                for (int k = 0; k < 12; k++) grow(level, trees[i], at.offset((int) (Math.cos(k * Math.PI / 6) * (10 + k % 2 * 8)), 0, (int) (Math.sin(k * Math.PI / 6) * (10 + k % 2 * 8))));
+                Site s = WallTests.site(at);
+                Site.Building home = null;
+                int here = 0;
+                for (int n = 0; n < 12; n++) {
+                    Site.Building b = Trees.instead(level, s, at, 22, "hut", 0);
+                    if (b == null) break;
+                    s.buildings.add(b);
+                    Builder.raise(level, s, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
+                    test.assertTrue(missing(level, b) == 0, missing(level, b) + " pieces missing from " + b.plan);
+                    if (TreeHome.of(b.plan).kind() != TreeHome.Kind.CROWN) continue;
+                    here++;
+                    if (home == null) home = b;
+                    test.assertTrue(Crowns.stands(level, b), b.plan + " floats");
+                }
+                crowns.add(here);
+                if (home != null) {
+                    // Somebody fells it, and it is no place for a bridge any more.
+                    int up = TreeHome.of(home.plan).level();
+                    for (BlockPos q : BlockPos.betweenClosed(home.corner.offset(0, up - 1, 0), home.corner.offset(2, up - 1, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    test.assertTrue(!Crowns.stands(level, home), "it still counts as standing");
+                }
             }
             double[] took = new double[9];
             for (int n = 0; n < took.length; n++) {
@@ -128,13 +153,8 @@ public final class TreeTests {
             }
             java.util.Arrays.sort(took);
             Clayfolk.LOG.info("Finding crowns of {} takes {} ms", trees[i], took[4]);
-            Clayfolk.LOG.info("Homes on crowns of {}: {} of {}", trees[i], crowns, s.buildings.size());
-            test.assertTrue(crowns >= 2, "only " + crowns + " on crowns of " + trees[i]);
-            // Somebody fells it, and it is no place for a bridge any more.
-            Site.Building b = s.buildings.stream().filter(x -> x.plan.startsWith("tree/crown")).findFirst().orElseThrow();
-            int up = TreeHome.of(b.plan).level();
-            for (BlockPos q : BlockPos.betweenClosed(b.corner.offset(0, up - 1, 0), b.corner.offset(2, up - 1, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            test.assertTrue(!Crowns.stands(level, b), "it still counts as standing");
+            Clayfolk.LOG.info("Homes on crowns of {}: {}", trees[i], crowns);
+            test.assertTrue(crowns.stream().mapToInt(n -> n).sum() >= 2 * groves, "only " + crowns + " on crowns of " + trees[i]);
         }
         test.succeed();
     }
