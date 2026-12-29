@@ -1,0 +1,23 @@
+package dev.clayfolk.under.beast;
+
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * An animal of the wet lands below. A wild one is born near players and is gone when all of them are far away,
+ * so the land never fills up. One that somebody feeds, tames or names is kept.
+ */
+public interface Beast {
+    /** Whether this one is somebody's and stays. */
+    default boolean kept() {
+        Mob me = (Mob) this;
+        return me.isPersistenceRequired() || me.requiresCustomPersistence() || me.hasCustomName();
+    }
+
+    /** What every beast does in place of the game's own rule for when an animal goes. */
+    static void vanish(Mob mob) {
+        if (((Beast) mob).kept()) return;
+        Player near = mob.level().getNearestPlayer(mob, -1);
+        if (near != null && near.distanceToSqr(mob) > Beasts.FAR * Beasts.FAR) mob.discard();
+    }
+}

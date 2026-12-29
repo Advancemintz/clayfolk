@@ -787,5 +787,17 @@
 	"item.clayfolk.grog_leggings": "Grog Leggings",
 	"item.clayfolk.grog_boots": "Grog Boots",
 	"item.clayfolk.grog_armour.eases": "-12.5% Harm from Blasts and Falls",
-	"item.clayfolk.clay_armour.mends": "Mends with %s in a crafting grid"
+	"item.clayfolk.clay_armour.mends": "Mends with %s in a crafting grid",
+	"entity.clayfolk.slipworm": "Slipworm",
+	"item.clayfolk.slipworm_spawn_egg": "Slipworm Spawn Egg",
+	"entity.clayfolk.potbelly": "Potbelly",
+	"item.clayfolk.potbelly_spawn_egg": "Potbelly Spawn Egg",
+	"entity.clayfolk.urnback": "Urnback",
+	"item.clayfolk.urnback_spawn_egg": "Urnback Spawn Egg",
+	"entity.clayfolk.clay_pigeon": "Clay Pigeon",
+	"item.clayfolk.clay_pigeon_spawn_egg": "Clay Pigeon Spawn Egg",
+	"entity.clayfolk.marsh_hound": "Marsh Hound",
+	"item.clayfolk.marsh_hound_spawn_egg": "Marsh Hound Spawn Egg",
+	"entity.clayfolk.wild_lump": "Wild Lump",
+	"item.clayfolk.wild_lump_spawn_egg": "Wild Lump Spawn Egg"
 }

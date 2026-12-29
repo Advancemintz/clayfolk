@@ -1,0 +1,350 @@
+package dev.clayfolk.client.under;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.clayfolk.mini.MiniContent;
+import dev.clayfolk.under.beast.Beasts;
+import dev.clayfolk.under.beast.ClayPigeon;
+import dev.clayfolk.under.beast.Potbelly;
+import dev.clayfolk.under.beast.Urnback;
+import dev.clayfolk.under.beast.WildLump;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+
+/**
+ * Draws the soft animals. Each is a few boxes. Where a box lies on its picture is written here as x, y, width, height and depth,
+ * and {@code tools/underclay_beasts.py}, which paints the pictures, has the same numbers.
+ */
+final class BeastRenderers {
+    private BeastRenderers() {}
+
+    /** What the models need to know of an animal. */
+    static final class State extends LivingEntityRenderState {
+        /** A pigeon's wings, from folded to out. */
+        float flap;
+        /** A potbelly with water in it, a lump by a fire, an urnback with a chest and with a saddle. */
+        boolean full, warm, chest, saddled;
+    }
+
+    private static CubeListBuilder box(CubeListBuilder to, int[] part, float x, float y, float z) {
+        return to.texOffs(part[0], part[1]).addBox(x, y, z, part[2], part[3], part[4]);
+    }
+
+    private static CubeListBuilder box(int[] part, float x, float y, float z) {
+        return box(CubeListBuilder.create(), part, x, y, z);
+    }
+
+    /** The swing of a leg. Odd legs go against even ones. */
+    private static float step(State s, int leg, float far) {
+        return Mth.cos(s.walkAnimationPos * 0.6662f + (leg % 2 == 0 ? 0 : Mth.PI)) * far * Math.min(1, s.walkAnimationSpeed);
+    }
+
+    // ---- Slipworm: three lengths that bend against each other. ----
+    static final class Worm extends EntityModel<State> {
+        static final int[] HEAD = {0, 0, 4, 3, 4}, BODY = {0, 7, 4, 3, 5}, TAIL = {18, 0, 3, 2, 4};
+        private final ModelPart head, body, tail;
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            root.addOrReplaceChild("head", box(HEAD, -2, -1.5f, -4), PartPose.offset(0, 22.5f, -2));
+            root.addOrReplaceChild("body", box(BODY, -2, -1.5f, -2.5f), PartPose.offset(0, 22.5f, 0.5f));
+            root.addOrReplaceChild("tail", box(TAIL, -1.5f, -1, 0), PartPose.offset(0, 23, 3));
+            return LayerDefinition.create(mesh, 32, 16);
+        }
+
+        Worm(ModelPart root) {
+            super(root);
+            head = root.getChild("head");
+            body = root.getChild("body");
+            tail = root.getChild("tail");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed * 3), wave = Mth.sin(s.walkAnimationPos * 2.2f) * go;
+            head.yRot = wave * 0.45f + s.yRot * Mth.DEG_TO_RAD * 0.5f;
+            tail.yRot = -wave * 0.6f;
+            body.zScale = 1 + 0.18f * Mth.cos(s.walkAnimationPos * 2.2f) * go;
+            head.y -= Math.max(0, Mth.sin(s.ageInTicks * 0.05f)) * 0.6f;
+        }
+    }
+
+    // ---- Potbelly: a pot with a spout for a nose, handles for ears, and four short legs. ----
+    static final class Pot extends EntityModel<State> {
+        static final int[] BELLY = {0, 0, 10, 8, 10}, RIM = {0, 18, 6, 2, 6}, LEG = {40, 0, 2, 4, 2}, SPOUT = {40, 6, 2, 2, 2}, HANDLE = {48, 0, 1, 3, 2};
+        private final ModelPart body;
+        private final ModelPart[] legs = new ModelPart[4];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            CubeListBuilder pot = box(BELLY, -5, -8, -5);
+            box(pot, RIM, -3, -10, -3);
+            box(pot, SPOUT, -1, -6, -7);
+            box(pot, HANDLE, -6, -7, -1);
+            box(pot, HANDLE, 5, -7, -1);
+            root.addOrReplaceChild("body", pot, PartPose.offset(0, 20, 0));
+            for (int i = 0; i < 4; i++) root.addOrReplaceChild("leg" + i, box(LEG, -1, 0, -1), PartPose.offset(i % 2 == 0 ? -3 : 3, 20, i < 2 ? -3 : 3));
+            return LayerDefinition.create(mesh, 64, 32);
+        }
+
+        Pot(ModelPart root) {
+            super(root);
+            body = root.getChild("body");
+            for (int i = 0; i < 4; i++) legs[i] = root.getChild("leg" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            for (int i = 0; i < 4; i++) legs[i].xRot = step(s, i < 2 ? i : i + 1, 0.9f);
+            // It waddles.
+            body.zRot = Mth.sin(s.walkAnimationPos * 0.6662f) * 0.07f * Math.min(1, s.walkAnimationSpeed);
+            body.xRot = s.xRot * Mth.DEG_TO_RAD * 0.2f;
+        }
+    }
+
+    // ---- Urnback: a low tortoise, an urn with a lid on its back, and what somebody has put on it. ----
+    static final class Urn extends EntityModel<State> {
+        static final int[] BODY = {0, 0, 12, 5, 16}, HEAD = {0, 21, 5, 4, 5}, LEG = {20, 21, 4, 5, 4}, TAIL = {36, 21, 2, 2, 3}, URN = {0, 30, 10, 9, 10}, NECK = {0, 49, 6, 2, 6},
+                LID = {24, 49, 8, 1, 8}, CHEST = {40, 30, 3, 6, 6}, SADDLE = {0, 58, 8, 1, 4};
+        private final ModelPart head, tail, saddle;
+        private final ModelPart[] legs = new ModelPart[4], chests = new ModelPart[2];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            CubeListBuilder shell = box(BODY, -6, 14, -8);
+            box(shell, URN, -5, 5, -4);
+            box(shell, NECK, -3, 3, -2);
+            PartDefinition body = root.addOrReplaceChild("body", shell, PartPose.ZERO);
+            body.addOrReplaceChild("saddle", box(SADDLE, -4, 1.95f, -1), PartPose.ZERO);
+            body.addOrReplaceChild("lid", box(LID, -4, 2, -3), PartPose.ZERO);
+            for (int i = 0; i < 2; i++) body.addOrReplaceChild("chest" + i, box(CHEST, i == 0 ? -8 : 5, 8, -2), PartPose.ZERO);
+            root.addOrReplaceChild("head", box(HEAD, -2.5f, -2, -5), PartPose.offset(0, 15.5f, -8));
+            root.addOrReplaceChild("tail", box(TAIL, -1, -1, 0), PartPose.offset(0, 16.5f, 8));
+            for (int i = 0; i < 4; i++) root.addOrReplaceChild("leg" + i, box(LEG, -2, 0, -2), PartPose.offset(i % 2 == 0 ? -5 : 5, 19, i < 2 ? -6 : 6));
+            return LayerDefinition.create(mesh, 64, 64);
+        }
+
+        Urn(ModelPart root) {
+            super(root);
+            ModelPart body = root.getChild("body");
+            head = root.getChild("head");
+            tail = root.getChild("tail");
+            saddle = body.getChild("saddle");
+            for (int i = 0; i < 4; i++) legs[i] = root.getChild("leg" + i);
+            for (int i = 0; i < 2; i++) chests[i] = body.getChild("chest" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            for (int i = 0; i < 4; i++) legs[i].xRot = step(s, i < 2 ? i : i + 1, 0.6f);
+            head.yRot = Math.clamp(s.yRot, -35, 35) * Mth.DEG_TO_RAD;
+            head.xRot = Math.clamp(s.xRot, -20, 25) * Mth.DEG_TO_RAD;
+            head.z += Mth.sin(s.ageInTicks * 0.04f) * 0.4f;
+            tail.yRot = Mth.sin(s.walkAnimationPos * 0.6662f) * 0.4f * Math.min(1, s.walkAnimationSpeed);
+            for (ModelPart c : chests) c.visible = s.chest;
+            saddle.visible = s.saddled;
+        }
+    }
+
+    // ---- Clay pigeon: flat body, flat wings. ----
+    static final class Bird extends EntityModel<State> {
+        static final int[] BODY = {0, 0, 4, 2, 6}, HEAD = {0, 8, 3, 3, 3}, BEAK = {12, 8, 1, 1, 1}, WING = {0, 14, 6, 1, 4}, TAIL = {0, 19, 3, 1, 3}, LEG = {20, 0, 1, 2, 1};
+        private final ModelPart all, head, right, left, tail, legs;
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", box(BODY, -2, -1, -3), PartPose.offset(0, 21, 0));
+            CubeListBuilder face = box(HEAD, -1.5f, -3, -2.5f);
+            all.addOrReplaceChild("head", box(face, BEAK, -0.5f, -1.5f, -3.5f), PartPose.offset(0, -0.5f, -3));
+            all.addOrReplaceChild("right", box(WING, -6, -0.5f, -2), PartPose.offset(-2, -0.5f, 0));
+            all.addOrReplaceChild("left", box(WING, 0, -0.5f, -2).mirror(), PartPose.offset(2, -0.5f, 0));
+            all.addOrReplaceChild("tail", box(TAIL, -1.5f, -0.5f, 0), PartPose.offset(0, -0.5f, 3));
+            CubeListBuilder feet = box(LEG, -1.5f, 0, 0);
+            all.addOrReplaceChild("legs", box(feet, LEG, 0.5f, 0, 0), PartPose.offset(0, 1, 0));
+            return LayerDefinition.create(mesh, 32, 32);
+        }
+
+        Bird(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            head = all.getChild("head");
+            right = all.getChild("right");
+            left = all.getChild("left");
+            tail = all.getChild("tail");
+            legs = all.getChild("legs");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            head.yRot = s.yRot * Mth.DEG_TO_RAD;
+            head.xRot = s.xRot * Mth.DEG_TO_RAD;
+            // Folded, the wings lie down along its sides. Out, they beat.
+            float beat = Mth.sin(s.ageInTicks * 1.3f) * 0.75f, folded = 1.25f;
+            right.zRot = Mth.lerp(s.flap, -folded, beat);
+            left.zRot = -right.zRot;
+            tail.xRot = Mth.lerp(s.flap, 0.15f, -0.25f);
+            legs.xRot = s.flap * 0.9f;
+            all.xRot = -s.flap * 0.15f;
+            if (s.flap < 0.1f) head.y += Mth.sin(s.ageInTicks * 0.3f) > 0.9f ? 1 : 0;
+        }
+    }
+
+    // ---- Marsh hound: a lean body on long legs, the head low. ----
+    static final class Hound extends EntityModel<State> {
+        static final int[] BODY = {0, 0, 5, 5, 10}, HEAD = {30, 0, 5, 5, 5}, SNOUT = {50, 0, 3, 3, 3}, EAR = {50, 6, 2, 2, 1}, LEG = {0, 15, 2, 9, 2}, TAIL = {8, 15, 2, 2, 6};
+        private final ModelPart head, tail, body;
+        private final ModelPart[] legs = new ModelPart[4];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            root.addOrReplaceChild("body", box(BODY, -2.5f, -2.5f, -5), PartPose.offset(0, 12.5f, 0));
+            CubeListBuilder face = box(HEAD, -2.5f, -3, -5);
+            box(face, SNOUT, -1.5f, -1, -8);
+            box(face, EAR, -2.5f, -5, -2);
+            box(face, EAR, 0.5f, -5, -2);
+            root.addOrReplaceChild("head", face, PartPose.offset(0, 11, -4.5f));
+            root.addOrReplaceChild("tail", box(TAIL, -1, -1, 0), PartPose.offsetAndRotation(0, 11.5f, 5, -0.9f, 0, 0));
+            for (int i = 0; i < 4; i++) root.addOrReplaceChild("leg" + i, box(LEG, -1, 0, -1), PartPose.offset(i % 2 == 0 ? -1.5f : 1.5f, 15, i < 2 ? -3.5f : 3.5f));
+            return LayerDefinition.create(mesh, 64, 32);
+        }
+
+        Hound(ModelPart root) {
+            super(root);
+            body = root.getChild("body");
+            head = root.getChild("head");
+            tail = root.getChild("tail");
+            for (int i = 0; i < 4; i++) legs[i] = root.getChild("leg" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            for (int i = 0; i < 4; i++) legs[i].xRot = step(s, i < 2 ? i : i + 1, 1.1f);
+            head.yRot = Math.clamp(s.yRot, -60, 60) * Mth.DEG_TO_RAD;
+            head.xRot = Math.clamp(s.xRot, -30, 40) * Mth.DEG_TO_RAD + 0.15f;
+            tail.yRot = Mth.sin(s.ageInTicks * 0.12f) * 0.25f;
+            tail.xRot += Math.min(1, s.walkAnimationSpeed) * 0.6f;
+            body.xRot = Mth.sin(s.walkAnimationPos * 0.6662f) * 0.03f;
+        }
+    }
+
+    // ---- Wild lump: a heap with the start of a head and one arm. ----
+    static final class Lump extends EntityModel<State> {
+        static final int[] BASE = {0, 0, 12, 5, 12}, TOP = {0, 17, 8, 4, 8}, HEAD = {32, 17, 5, 4, 5}, ARM = {52, 17, 2, 5, 2};
+        private final ModelPart all, top, head, arm;
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", box(BASE, -6, -5, -6), PartPose.offset(0, 24, 0));
+            PartDefinition top = all.addOrReplaceChild("top", box(TOP, -4, -4, -4), PartPose.offset(0, -5, 0));
+            top.addOrReplaceChild("head", box(HEAD, -2.5f, -4, -2.5f), PartPose.offsetAndRotation(0.5f, -3, -1, 0, 0, 0.18f));
+            top.addOrReplaceChild("arm", box(ARM, 0, 0, -1), PartPose.offsetAndRotation(4, -3, 0, 0, 0, -0.5f));
+            return LayerDefinition.create(mesh, 64, 32);
+        }
+
+        Lump(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            top = all.getChild("top");
+            head = top.getChild("head");
+            arm = top.getChild("arm");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed * 4), pulse = Mth.sin(s.walkAnimationPos * 2.5f) * go, breath = Mth.sin(s.ageInTicks * 0.08f);
+            // It heaves itself along, and breathes when it lies still.
+            all.yScale = 1 + 0.12f * pulse + 0.03f * breath;
+            all.xScale = all.zScale = 1 - 0.07f * pulse - 0.015f * breath;
+            head.yRot = s.yRot * Mth.DEG_TO_RAD * 0.6f;
+            head.xRot = s.xRot * Mth.DEG_TO_RAD * 0.4f;
+            arm.zRot += breath * 0.12f;
+            // By a fire it sits up, as if it might still become someone.
+            if (s.warm) {
+                top.yScale = 1.35f;
+                head.y -= 1;
+                arm.zRot -= 1.1f;
+            }
+        }
+    }
+
+    /** One renderer for all of them: a model, a picture, and what the model is told. */
+    private static final class Renderer<T extends Mob, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
+        private final Function<State, String> picture;
+        private final BiConsumer<T, State> tell;
+
+        Renderer(EntityRendererProvider.Context context, M model, float shadow, Function<State, String> picture, BiConsumer<T, State> tell) {
+            super(context, model, shadow);
+            this.picture = picture;
+            this.tell = tell;
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return MiniContent.id("textures/entity/beast/" + picture.apply(state) + ".png");
+        }
+
+        @Override
+        public void extractRenderState(T mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            tell.accept(mob, state);
+        }
+
+        /** The young are the same, at half the size. */
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(state.ageScale, state.ageScale, state.ageScale);
+        }
+    }
+
+    private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, java.util.function.Supplier<LayerDefinition> layer, float shadow,
+            Function<State, String> picture, BiConsumer<T, State> tell) {
+        ModelLayerLocation where = new ModelLayerLocation(MiniContent.id(name), "main");
+        ModelLayerRegistry.registerModelLayer(where, layer::get);
+        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, picture, tell);
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id(name), renderer);
+    }
+
+    static void register() {
+        draw("slipworm", Beasts.SLIPWORM, Worm::new, Worm::layer, 0.2f, s -> "slipworm", (m, s) -> {});
+        draw("potbelly", Beasts.POTBELLY, Pot::new, Pot::layer, 0.5f, s -> s.full ? "potbelly" : "potbelly_empty", (Potbelly m, State s) -> s.full = m.full());
+        draw("urnback", Beasts.URNBACK, Urn::new, Urn::layer, 0.8f, s -> "urnback", (Urnback m, State s) -> {
+            s.chest = m.hasChest();
+            s.saddled = m.isSaddled();
+        });
+        draw("clay_pigeon", Beasts.PIGEON, Bird::new, Bird::layer, 0.25f, s -> "clay_pigeon", (ClayPigeon m, State s) -> s.flap = m.flap);
+        draw("marsh_hound", Beasts.HOUND, Hound::new, Hound::layer, 0.4f, s -> "marsh_hound", (m, s) -> {});
+        draw("wild_lump", Beasts.LUMP, Lump::new, Lump::layer, 0.5f, s -> "wild_lump", (WildLump m, State s) -> s.warm = m.warm());
+    }
+}
