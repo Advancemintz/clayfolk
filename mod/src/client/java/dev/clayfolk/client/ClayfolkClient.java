@@ -39,6 +39,7 @@ public final class ClayfolkClient implements ClientModInitializer {
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, MiniContent.id("altar"), altar);
         ClientFolk.register();
         PieceOutline.register();
+        dev.clayfolk.folk.NoteItem.reader = n -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new NoteScreen(n));
         dev.clayfolk.folk.LetterItem.reader = l -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new LetterScreen(l));
     }
 

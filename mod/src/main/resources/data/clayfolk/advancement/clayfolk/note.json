@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/friend",
+	"display": {
+		"icon": {
+			"id": "clayfolk:note"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.note.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.note.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"note": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "note"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"note"
+		]
+	],
+	"sends_telemetry_event": false
+}

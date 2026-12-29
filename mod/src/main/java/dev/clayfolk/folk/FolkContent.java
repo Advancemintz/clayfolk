@@ -34,6 +34,9 @@ public final class FolkContent {
     public static final DataComponentType<Letter> LETTER_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("letter"),
             DataComponentType.<Letter>builder().persistent(Letter.CODEC).networkSynchronized(Letter.STREAM_CODEC).build());
 
+    public static final DataComponentType<Note> NOTE_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("note"),
+            DataComponentType.<Note>builder().persistent(Note.CODEC).networkSynchronized(Note.STREAM_CODEC).build());
+
     public static final Block HEARTH = block("hearth", HearthBlock::new, BlockBehaviour.Properties.of()
             .strength(1).sound(BlockSoundSets.STONE).noOcclusion().lightLevel(s -> 12).pushReaction(PushReaction.IMMOVEABLE));
     public static final Block TRADE_MAT = block("trade_mat", TradeMatBlock::new, BlockBehaviour.Properties.of()
@@ -61,6 +64,7 @@ public final class FolkContent {
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
     public static final Item LETTER = item("letter", LetterItem::new, new Item.Properties().stacksTo(1));
+    public static final Item NOTE = item("note", NoteItem::new, new Item.Properties().stacksTo(1));
     public static final Item NOTEBOOK = item("notebook", NotebookItem::new, new Item.Properties().stacksTo(1)
             .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.WRITTEN_BOOK_CONTENT, true)));
     /** Makes whoever drinks it as small as they are, see {@link Shrinking}. */
