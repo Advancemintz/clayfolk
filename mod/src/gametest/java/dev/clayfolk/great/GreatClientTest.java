@@ -90,8 +90,21 @@ public final class GreatClientTest implements FabricClientGameTest {
             eyes(mid.add(7, 2.2, 11), mid.add(0, 3.2, 0));
             shot("kiln-king-in-his-hall");
             Clayfolk.LOG.info("Great Kiln client test: the King is in part {} and {} of his vents burn", server.computeOnServer(s -> Hall.king(below(s), g).part()), server.computeOnServer(s -> Hall.king(below(s), g).burning()));
+            // With his vents out he is crazed, and calls two out of the wall.
+            server.runOnServer(s -> {
+                for (net.minecraft.core.BlockPos v : Hall.king(below(s), g).vents()) dev.clayfolk.under.boss.VentBlock.putOut(below(s), v);
+            });
+            until(100, s -> Hall.king(below(s), g).part() == dev.clayfolk.under.boss.KilnKing.CRAZED, "for the King to craze with his vents out");
+            server.runOnServer(s -> Hall.king(below(s), g).call(below(s)));
+            int woke = server.computeOnServer(s -> (int) g.legion(below(s)).stream().filter(l -> !l.standing()).count());
+            if (woke != 2) throw new AssertionError("the King called and " + woke + " woke");
+            // They step out of the wall into his hall, and from then on he counts them as his.
+            until(300, s -> Hall.king(below(s), g).called(below(s)) == 2, "for the two he called to step out of the wall");
+            Clayfolk.LOG.info("Great Kiln client test: the King is crazed, {} of the wall woke and stepped into his hall", woke);
+            eyes(mid.add(-8, 3.2, 12), mid.add(0, 3.0, 0));
+            shot("kiln-king-crazed-and-two-called");
             // One of those who stand in the wall, from close by.
-            java.util.List<Double> who = server.computeOnServer(s -> g.legion(below(s)).stream().findFirst().map(x -> java.util.List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
+            java.util.List<Double> who = server.computeOnServer(s -> g.legion(below(s)).stream().filter(x -> x.standing()).findFirst().map(x -> java.util.List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
             Vec3 w = new Vec3(who.get(0), who.get(1), who.get(2));
             Vec3 in = mid.subtract(w).multiply(1, 0, 1).normalize();
             eyes(w.add(in.scale(4.5)).add(0, 1.9, 0), w.add(0, 1.2, 0));
