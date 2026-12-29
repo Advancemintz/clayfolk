@@ -63,7 +63,7 @@ public final class CompanionItem extends Item {
     }
 
     /** The clays by the numbers {@link Rider} has for them, as they are spelt in ids. */
-    public static final String[] CLAYS = {"clay", "umber", "grog", "ironclay", "kaolin"};
+    public static final String[] CLAYS = {"clay", "umber", "grog", "ironclay", "kaolin", "first_clay"};
 
     public static Rider rider(ItemStack stack) {
         return stack.getOrDefault(FolkContent.RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH));

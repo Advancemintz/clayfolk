@@ -32,6 +32,8 @@ final class Interpreters {
     private static final int NEAR = 24, SPARE = 10, POOR = 40, FAR = 1500;
     /** Instead of a city that a note was about: a city's own interpreter, and a companion who learns. */
     private static final int OURS = -1, RIDES = -2;
+    /** Instead of the city a companion is from: someone of first clay, who is from none and knows hands from the first day. */
+    static final int FIRST = -3;
 
     /** Someone who learns or has learned, and what they wrote last. Kept with the world, in the core's time. */
     static final class Tongue {
@@ -145,6 +147,13 @@ final class Interpreters {
     /** From a companion about somebody else's city. {@code r} is what that city thinks of the player, or null. */
     static List<Note.Line> theirs(CoreView v, int home, CoreView.City c, CoreView.Relation r, boolean first) {
         List<Note.Line> out = new ArrayList<>();
+        if (home == FIRST) {
+            // Someone of first clay takes no side. They have been on all of them.
+            if (first) out.add(line("hello.first"));
+            out.add(line("they." + matter(c) + ".first", name(v, c.id())));
+            if (r != null) out.add(line("they.you." + (r.is("kill") || r.is("drive_off") ? "hate" : r.trust() >= Sights.FRIEND ? "like" : "wonder"), name(v, c.id())));
+            return out;
+        }
         if (first) out.add(line("hello.rider"));
         Side side = Side.of(v, home, c.id());
         String matter = matter(c), them = name(v, c.id());
@@ -181,7 +190,7 @@ final class Interpreters {
         for (ServerPlayer p : cities.level().players()) {
             if (p.isSpectator() || !p.isAlive()) continue;
             Rider rider = rider(v, p);
-            if (rider != null && find(rider.city(), p.getStringUUID(), RIDES) == null) begin(rider.city(), p.getStringUUID(), RIDES, now);
+            if (rider != null && find(home(rider), p.getStringUUID(), RIDES) == null) begin(home(rider), p.getStringUUID(), RIDES, now);
             for (Site s : cities.sites()) {
                 if (s.ruin || s.distanceTo(p.getX(), p.getZ()) > NEAR) continue;
                 CoreView.City c = v.cities().get(s.city);
@@ -220,12 +229,17 @@ final class Interpreters {
         cities.changed();
     }
 
-    /** The first companion with them who is from a city and awake, or null. */
+    /** Where a companion is from, for what they write: their city, or {@link #FIRST}. */
+    private static int home(Rider r) {
+        return r.clay() == Rider.FIRST ? FIRST : r.city();
+    }
+
+    /** The first companion with them who is awake and is from a city or of first clay, or null. */
     static Rider rider(CoreView v, ServerPlayer p) {
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack stack = p.getInventory().getItem(i);
             for (Rider r : stack.is(FolkContent.COMPANION) ? List.of(CompanionItem.rider(stack)) : PouchItem.riders(stack)) {
-                if (r.city() >= 0 && r.city() < v.all().size() && r.health() > 0) return r;
+                if ((r.clay() == Rider.FIRST || r.city() >= 0 && r.city() < v.all().size()) && r.health() > 0) return r;
             }
         }
         return null;
@@ -233,12 +247,14 @@ final class Interpreters {
 
     void theirs(ServerPlayer p, Rider rider, CoreView v, CoreView.City c, CoreView.Relation r) {
         long now = v.now();
-        Tongue learned = find(rider.city(), p.getStringUUID(), RIDES), t = find(rider.city(), p.getStringUUID(), c.id());
-        if (now < learned.since + LEARN * DAY || t != null && !due(t, matter(c), now, SELDOM)) return;
-        ItemStack note = NoteItem.stack(new Note(rider.name(), rider.faction(), rider.city(), theirs(v, rider.city(), c, r, learned.last == 0)));
+        int home = home(rider);
+        Tongue learned = find(home, p.getStringUUID(), RIDES), t = find(home, p.getStringUUID(), c.id());
+        // Someone of first clay has nothing to learn: they have read hands before, and write from the first day.
+        if (home != FIRST && now < learned.since + LEARN * DAY || t != null && !due(t, matter(c), now, SELDOM)) return;
+        ItemStack note = NoteItem.stack(new Note(rider.name(), rider.faction(), rider.city(), theirs(v, home, c, r, learned.last == 0)));
         if (!p.getInventory().add(note)) Block.popResource(cities.level(), p.blockPosition(), note);
         p.sendOverlayMessage(Component.translatable("message.clayfolk.interpreter.rider", rider.name()));
-        if (t == null) t = begin(rider.city(), p.getStringUUID(), c.id(), now);
+        if (t == null) t = begin(home, p.getStringUUID(), c.id(), now);
         wrote(t, now, matter(c));
         learned.last = t.last;
     }

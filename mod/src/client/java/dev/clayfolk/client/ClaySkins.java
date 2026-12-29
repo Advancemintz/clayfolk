@@ -223,6 +223,8 @@ public final class ClaySkins {
         // Ironclay is dark red and heavy. Kaolin is white, whatever it is stained with.
         if (clay == 3) color = mix(color, 0x6B2A22, much);
         if (clay == 4) color = mix(color, 0xEEEAE0, faction < 0 ? 0.92 : 0.6);
+        // First clay is nearly black, whatever it is stained with.
+        if (clay == 5) color = mix(color, 0x2A2733, faction < 0 ? 0.94 : 0.8);
         if (baked) color = mix(color, 0xB4552B, 0.35);
         return shaped(color, look, giant, clay, baked);
     }
@@ -244,6 +246,11 @@ public final class ClaySkins {
         if (baked) for (int i = 0; i < light.length; i++) if (light[i] > 0) light[i] = Math.max(0.2f, 1 + (light[i] - 1) * 1.7f);
         int[] out = new int[SIZE * SIZE];
         for (int i = 0; i < out.length; i++) if (light[i] > 0) out[i] = 0xFF000000 | shade(color >> 16 & 255, light[i]) << 16 | shade(color >> 8 & 255, light[i]) << 8 | shade(color & 255, light[i]);
+        if (clay == 5) {
+            // Small lights in it, pale and gold, as in the clay at the bottom of the pool.
+            RandomSource lights = RandomSource.create(look * 13L + 9);
+            for (int i = 0; i < out.length; i++) if (light[i] > 0 && lights.nextInt(19) == 0) out[i] = lights.nextInt(3) == 0 ? 0xFFFFE2A0 : 0xFFBFE6FF;
+        }
         return out;
     }
 

@@ -183,8 +183,39 @@ public final class Pool {
         for (Hand h : hands(level, g)) h.leave(g.at.offset(0, 1, Great.REACH + 30));
     }
 
+    /** How near the pool a player has to come for the one of first clay to rise who rises for them. */
+    static final int COMES_FOR = 12;
+    /** What the one of first clay writes down as they rise: what really happened. */
+    static final int STORY = 8;
+
+    /**
+     * Somebody of first clay rises from the open pool for a player who comes to it, once for each player, and goes
+     * with them. They push a note into the player's hand that says what really happened below.
+     */
+    static dev.clayfolk.folk.SoldierMob first(ServerLevel level, GreatSave save, Great g, ServerPlayer p) {
+        if (!save.pool || save.risen.contains(p.getUUID())) return null;
+        Vec3 from = Vec3.atBottomCenterOf(g.at), to = p.position().subtract(from).multiply(1, 0, 1);
+        Vec3 at = from.add((to.lengthSqr() < 0.01 ? new Vec3(0, 0, 1) : to.normalize()).scale(Great.POOL + 1.5)).add(0, 1, 0);
+        dev.clayfolk.folk.Rider who = new dev.clayfolk.folk.Rider(dev.clayfolk.folk.Rider.nameFor(p.getUUID().hashCode() + 11), -1, -1, 0, false, null, dev.clayfolk.folk.Rider.FIRST, false).whole();
+        dev.clayfolk.folk.SoldierMob m = dev.clayfolk.folk.SoldierMob.companion(level, at, who, p.getUUID());
+        save.risen.add(p.getUUID());
+        save.setDirty();
+        level.sendParticles(ParticleTypes.SPLASH, at.x, at.y, at.z, 40, 0.3, 0.3, 0.3, 0.1);
+        level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 0.6, at.z, 12, 0.2, 0.4, 0.2, 0.01);
+        level.playSound(null, BlockPos.containing(at), SoundEvents.PLAYER_SPLASH, SoundSource.NEUTRAL, 1, 0.7f);
+        List<dev.clayfolk.folk.Note.Line> story = new ArrayList<>();
+        for (int n = 1; n <= STORY; n++) story.add(new dev.clayfolk.folk.Note.Line("story." + n, List.of()));
+        net.minecraft.world.item.ItemStack note = dev.clayfolk.folk.NoteItem.stack(new dev.clayfolk.folk.Note(who.name(), -1, -1, story));
+        if (!p.getInventory().add(note)) Block.popResource(level, p.blockPosition(), note);
+        p.sendSystemMessage(Component.translatable("message.clayfolk.first_rises", who.name()));
+        return m;
+    }
+
     /** Somebody rises from the open pool, steps out of it, and walks out by the door into the land. */
     private static void rise(ServerLevel level, GreatSave save, Great g, long now) {
+        for (ServerPlayer p : level.players()) {
+            if (!p.isSpectator() && p.isAlive() && p.blockPosition().closerThan(g.at, COMES_FOR)) first(level, save, g, p);
+        }
         if (now - save.rose < RISES_EVERY) return;
         save.rose = now;
         save.setDirty();

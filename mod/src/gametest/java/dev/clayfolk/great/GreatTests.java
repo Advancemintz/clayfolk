@@ -1,6 +1,7 @@
 package dev.clayfolk.great;
 
 import dev.clayfolk.city.Placed;
+import dev.clayfolk.folk.Rider;
 import dev.clayfolk.legion.Legionary;
 import dev.clayfolk.test.Steps;
 import dev.clayfolk.under.Below;
@@ -208,6 +209,7 @@ public class GreatTests {
             save.dark = save.pool = false;
             save.work = 0;
             save.friends.clear();
+            save.risen.clear();
             Steps.leave(p);
             load(below, at, 48, false);
             load(below, towerAt, 24, false);
@@ -276,6 +278,14 @@ public class GreatTests {
                 test.assertTrue(Pool.hands(below, g).isEmpty(), "the hands stay when the work is done");
                 Hand risen = Pool.risen(below, g);
                 test.assertTrue(risen != null && !risen.works() && !risen.shouldBeSaved() && !risen.hurtServer(below, below.damageSources().playerAttack(p), 5), "nobody rises from the open pool");
+                // Somebody of first clay rises for the player who is there, once, and gives them a note of eight lines.
+                test.assertTrue(save.risen.isEmpty() && Pool.STORY == 8, "somebody rose before anyone came");
+                dev.clayfolk.folk.SoldierMob eld = Pool.first(below, save, g, p);
+                test.assertTrue(eld != null && eld.clay() == dev.clayfolk.folk.Rider.FIRST && eld.rider().health() == 20 && eld.getMainHandItem().is(net.minecraft.world.item.Items.IRON_SWORD) && eld.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(at.above())) < Great.POOL + 3, "nobody of first clay rose for the player");
+                test.assertTrue(Pool.first(below, save, g, p) == null && save.risen.equals(List.of(p.getUUID())), "somebody of first clay rose twice for the same player");
+                ItemStack note = p.getInventory().getItem(0);
+                test.assertTrue(note.is(dev.clayfolk.folk.FolkContent.NOTE) && note.get(dev.clayfolk.folk.FolkContent.NOTE_DATA).lines().size() == 8 && note.get(dev.clayfolk.folk.FolkContent.NOTE_DATA).writer().equals(eld.rider().name()), "they wrote nothing down: " + note);
+                eld.discard();
                 GreatSave kept = GreatSave.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, GreatSave.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, save).getOrThrow()).getOrThrow();
                 test.assertTrue(kept.king == GreatSave.BROKEN && kept.pool && kept.dark && kept.by.equals(p.getUUID()) && kept.friends.equals(save.friends) && kept.ended == save.ended, "what became of the King is not kept with the world");
             } finally {
@@ -283,5 +293,42 @@ public class GreatTests {
             }
             test.succeed();
         });
+    }
+
+    /**
+     * Someone of first clay: has more to them than anyone, is never baked, and takes up sword, bow, shield and pike
+     * in turn when asked. What they hold is kept when they are picked up and put down, and an old save has a sword.
+     */
+    @GameTest
+    public void someoneOfFirstClayTakesUpWhatIsAskedFor(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Rider who = new Rider("Eld", -1, -1, 0, false, null, Rider.FIRST, false).whole();
+        test.assertTrue(who.health() == 20 && who.most() == 20 && who.arms() == Rider.SWORD && !who.fires() && !who.takesGlaze(), "first clay is not what it should be: " + who);
+        test.assertTrue(who.withArms(Rider.PIKE).withHealth(7).arms() == Rider.PIKE && who.withArms(Rider.BOW).whole().arms() == Rider.BOW && who.withArms(4).arms() == Rider.SWORD, "what they took up is lost");
+        Rider kept = Rider.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, Rider.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, who.withArms(Rider.SHIELD)).getOrThrow()).getOrThrow();
+        net.minecraft.network.FriendlyByteBuf wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        Rider.STREAM_CODEC.encode(wire, who.withArms(Rider.PIKE));
+        test.assertTrue(kept.equals(who.withArms(Rider.SHIELD)) && Rider.STREAM_CODEC.decode(wire).equals(who.withArms(Rider.PIKE)), "someone of first clay changed in store or on the way");
+        com.google.gson.JsonObject old = new com.google.gson.JsonObject();
+        old.addProperty("name", "Pip");
+        old.addProperty("faction", 2);
+        old.addProperty("city", -1);
+        old.addProperty("health", 9);
+        test.assertTrue(Rider.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, old).getOrThrow().equals(new Rider("Pip", 2, -1, 9)), "someone from an older world is not who they were");
+
+        net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 1, 2)));
+        dev.clayfolk.folk.SoldierMob m = dev.clayfolk.folk.SoldierMob.companion(level, at, who.withArms(Rider.BOW), null);
+        java.util.function.DoubleSupplier blow = () -> m.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        test.assertTrue(m.clay() == Rider.FIRST && !m.baked() && m.getMaxHealth() == 20 && m.arms() == Rider.BOW && m.getMainHandItem().is(net.minecraft.world.item.Items.BOW) && m.rider().equals(who.withArms(Rider.BOW)), "put down with a bow, they are " + m.rider());
+        test.assertTrue(m.rearm(null) && m.arms() == Rider.SHIELD && m.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) && blow.getAsDouble() == 3, "no shield");
+        test.assertTrue(m.rearm(null) && m.arms() == Rider.PIKE && m.getMainHandItem().is(net.minecraft.world.item.Items.IRON_SPEAR) && m.getOffhandItem().isEmpty() && blow.getAsDouble() == 4, "no pike");
+        test.assertTrue(m.rearm(null) && m.arms() == Rider.SWORD && m.getMainHandItem().is(net.minecraft.world.item.Items.IRON_SWORD) && blow.getAsDouble() == 5 && m.rider().arms() == Rider.SWORD, "no sword");
+        test.assertTrue(m.rearm(null) && m.arms() == Rider.BOW && m.rider().arms() == Rider.BOW && m.clay() == Rider.FIRST && m.getMaxHealth() == 20, "round again, they are not where they began");
+        // Nobody else does that.
+        dev.clayfolk.folk.SoldierMob plain = dev.clayfolk.folk.SoldierMob.companion(level, at, new Rider("Pip", -1, -1, 10), null);
+        test.assertTrue(!plain.rearm(null) && plain.arms() == Rider.SWORD && plain.rider().equals(new Rider("Pip", -1, -1, 10)), "someone of plain clay took up something else");
+        m.discard();
+        plain.discard();
+        test.succeed();
     }
 }
