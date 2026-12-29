@@ -250,13 +250,13 @@ public final class WallTests {
         int[] turns = {0};
         List<Double> times = new ArrayList<>();
         Runnable grow = () -> {
-            for (int i = 0; i < 60; i++) {
+            for (int i = 0; i < 400; i++) {
                 double t = System.nanoTime();
                 walls.extend(level, built, List.of(new CoreView.LongWall(100_001, 1, 100_002, x - 400, z, x + 400, z, turns[0], 100)));
                 walls.tick();
                 times.add((System.nanoTime() - t) / 1e6);
             }
-            walls.flush();
+            walls.finish();
         };
         turns[0] = 50;
         grow.run();
