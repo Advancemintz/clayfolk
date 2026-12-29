@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "building",
+	"key": {
+		"#": "clayfolk:first_clay_ball"
+	},
+	"pattern": [
+		"##",
+		"##"
+	],
+	"result": {
+		"id": "clayfolk:first_clay"
+	}
+}

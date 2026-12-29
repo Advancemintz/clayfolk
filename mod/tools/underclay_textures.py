@@ -718,7 +718,62 @@ for name, body, hole, wet in (('potters_sponge', (214, 196, 120), (150, 128, 62)
                     img[y, x] = np.array(img[y, x]) * 0.5 + np.array((150, 200, 240)) * 0.5
     save(name, np.clip(img, 0, 255), al, 'item')
 
-# A sheet of all of them, to look at.
+# ---- First clay ----
+# Dark, with lights in it that move slowly. Its picture is a strip of frames, one under the other, and the game fades from
+# each to the next. Every light crosses the picture a whole number of times in one round, so the round has no seam and a
+# light that leaves one block comes into the next.
+import json
+
+FRAMES, FRAME_TICKS = 32, 5
+FIRST = (24, 22, 38)
+# Where each light starts, how many pictures it crosses in a round each way, its colour, how big it is, and where in its slow beat it starts.
+LIGHTS = [((3, 4), (1, 0), (255, 226, 150), 1.5, 0.0), ((11, 2), (0, 1), (150, 232, 220), 1.2, 0.3), ((6, 11), (-1, 1), (238, 170, 200), 1.3, 0.55),
+          ((13, 13), (1, -1), (210, 214, 255), 1.0, 0.8), ((1, 14), (0, -1), (255, 244, 214), 0.9, 0.15), ((9, 7), (-1, 0), (176, 150, 255), 1.1, 0.65)]
+
+
+def glow(frame, on=None):
+    """How much of each light falls on each pixel in this frame: an array of light, and its colour."""
+    ys, xs = np.mgrid[0:N, 0:N]
+    much, col = np.zeros((N, N)), np.zeros((N, N, 3))
+    t = frame / FRAMES
+    for (x0, y0), (wx, wy), colour, size, beat in LIGHTS:
+        cx, cy = (x0 + wx * N * t) % N, (y0 + wy * N * t) % N
+        dx, dy = np.abs(xs - cx), np.abs(ys - cy)
+        dx, dy = np.minimum(dx, N - dx), np.minimum(dy, N - dy)
+        bright = 0.72 + 0.28 * np.sin((t + beat) * 2 * np.pi)
+        m = bright * np.exp(-(dx * dx + dy * dy) / (2 * (size * 0.62) ** 2))
+        col += m[:, :, None] * np.array(colour, float)[None, None, :]
+        much += m
+    return np.clip(much, 0, 1), col / np.maximum(much, 1e-6)[:, :, None]
+
+
+def save_moving(name, frames, alpha=None, kind='block'):
+    MADE.add(name)
+    a = np.full((N, N), 255.0) if alpha is None else alpha
+    strip = np.vstack([np.dstack([np.clip(f, 0, 255), a]) for f in frames]).astype(np.uint8)
+    Image.fromarray(strip, 'RGBA').save(f'{OUT}/{kind}/{name}.png')
+    with open(f'{OUT}/{kind}/{name}.png.mcmeta', 'w') as f:
+        json.dump({'animation': {'frametime': FRAME_TICKS, 'interpolate': True}}, f, indent='\t')
+        f.write('\n')
+
+
+body = clay('first_clay', FIRST, 0.16, 0.06)
+frames = []
+for i in range(FRAMES):
+    much, col = glow(i)
+    frames.append(body * (1 - much[:, :, None]) + col * much[:, :, None])
+save_moving('first_clay', frames)
+
+# The ball: as dark, with the same lights where the ball is.
+ball, al = ball_item(FIRST, (10, 9, 18), (90, 84, 130))
+frames = []
+for i in range(FRAMES):
+    much, col = glow(i)
+    much = much * (al > 0) * 0.9
+    frames.append(ball * (1 - much[:, :, None]) + col * much[:, :, None])
+save_moving('first_clay_ball', frames, al, 'item')
+
+# A sheet of all of them, to look at. Of a picture that moves, the first frame.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
 names = {'umber', 'baked_umber', 'umber_bricks', 'streaked_clay', 'seep', 'marl', 'coiled_clay', 'coiled_clay_top', 'clay_turf_top', 'clay_turf_side', 'leatherhard', 'bonedry', 'shards', 'grog',
@@ -727,7 +782,7 @@ files = [f for f in files if os.path.basename(f)[:-4] in names]
 COLS = 10
 sheet = Image.new('RGBA', (COLS * 104, ((len(files) + COLS - 1) // COLS) * 104), (40, 40, 40, 255))
 for i, f in enumerate(files):
-    im = Image.open(f)
+    im = Image.open(f).crop((0, 0, N, N))
     t = Image.new('RGBA', (32, 32))
     for a in range(2):
         for b2 in range(2):

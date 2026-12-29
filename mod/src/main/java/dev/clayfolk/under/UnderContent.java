@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -55,6 +56,8 @@ public final class UnderContent {
     public static final Block GROG = block("grog", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.TERRACOTTA_GRAY).requiresCorrectToolForDrops().strength(0.8f).sound(BlockSoundSets.GRAVEL));
     public static final Block IRONCLAY = block("ironclay", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.TERRACOTTA_RED).requiresCorrectToolForDrops().strength(1.2f).sound(BlockSoundSets.PACKED_MUD));
     public static final Block KAOLIN = block("kaolin", RawClayBlock::new, BlockBehaviour.Properties.of().randomTicks().mapColor(MapColor.SNOW).requiresCorrectToolForDrops().strength(0.7f).sound(BlockSoundSets.CALCITE));
+    /** The clay of the First Pool, which has been everyone. Dark, with lights in it that move. It is never baked, and comes off in one piece only under a loop of kaolin. */
+    public static final Block FIRST_CLAY = block("first_clay", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).requiresCorrectToolForDrops().strength(1.0f).sound(BlockSoundSets.MUD).lightLevel(s -> 4));
     /** What a crack sends down from the roof of the world to the ground. At its foot is the door. */
     public static final Block TAPROOT = block("taproot", RotatedPillarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(2, 3).sound(BlockSoundSets.WOOD));
     /** Stands in shallow slip. */
@@ -67,6 +70,9 @@ public final class UnderContent {
             SEEP_ITEM = item(SEEP), CRACK_ITEM = item(CRACK), MARL_ITEM = item(MARL), COILED_CLAY_ITEM = item(COILED_CLAY), REED_ITEM = item(REED),
             CLAY_TURF_ITEM = item(CLAY_TURF), LEATHERHARD_ITEM = item(LEATHERHARD), BONEDRY_ITEM = item(BONEDRY), SHARDS_ITEM = item(SHARDS), GROG_ITEM = item(GROG), IRONCLAY_ITEM = item(IRONCLAY),
             KAOLIN_ITEM = item(KAOLIN), TAPROOT_ITEM = item(TAPROOT);
+    /** There is a handful of it in a world, and the game shows it so. */
+    public static final Item FIRST_CLAY_ITEM = item(FIRST_CLAY, new Item.Properties().rarity(Rarity.RARE));
+    public static final Item FIRST_CLAY_BALL = item("first_clay_ball", Item::new, new Item.Properties().rarity(Rarity.RARE));
 
     private UnderContent() {}
 
@@ -74,7 +80,7 @@ public final class UnderContent {
         Registry.register(BuiltInRegistries.CHUNK_GENERATOR, id("underclay"), UnderGenerator.CODEC);
         Registry.register(BuiltInRegistries.BIOME_SOURCE, id("underclay"), UnderBiomes.CODEC);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(out -> {
-            for (Item i : new Item[] {UMBER_ITEM, GROG_ITEM, IRONCLAY_ITEM, KAOLIN_ITEM, STREAKED_CLAY_ITEM, SEEP_ITEM, MARL_ITEM, CLAY_TURF_ITEM, LEATHERHARD_ITEM, BONEDRY_ITEM, SHARDS_ITEM,
+            for (Item i : new Item[] {UMBER_ITEM, GROG_ITEM, IRONCLAY_ITEM, KAOLIN_ITEM, FIRST_CLAY_ITEM, STREAKED_CLAY_ITEM, SEEP_ITEM, MARL_ITEM, CLAY_TURF_ITEM, LEATHERHARD_ITEM, BONEDRY_ITEM, SHARDS_ITEM,
                     COILED_CLAY_ITEM, REED_ITEM, TAPROOT_ITEM, CRACK_ITEM}) out.accept(i);
         });
         Clays.register();
@@ -93,6 +99,7 @@ public final class UnderContent {
         });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Item i : new Item[] {c.ball, c.brick, c.rawTile, c.tile}) out.accept(i);
+            out.accept(Clays.FIRST.ball);
         });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
             for (Clays.Clay c : Clays.ALL) out.accept(c.loop);
@@ -114,7 +121,11 @@ public final class UnderContent {
     }
 
     static Item item(Block block) {
+        return item(block, new Item.Properties());
+    }
+
+    static Item item(Block block, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, BuiltInRegistries.BLOCK.getKey(block));
-        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, new Item.Properties().setId(key).useBlockDescriptionPrefix()));
+        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(block, properties.setId(key).useBlockDescriptionPrefix()));
     }
 }

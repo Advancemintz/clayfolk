@@ -466,11 +466,13 @@ Grog is soft clay that has taken in the shards of the baked, which is why it lie
 
 A **loop** is a potter's digging tool. Each clay needs a loop of the one before, as each layer of a city's mine needs the pick from the one before.
 
-As built: a loop is three bricks of its clay in a ring on a stick, and is mended with those bricks. Any loop digs every clay fast, the clay of the Overworld as well. Without the right loop a block of grog, ironclay or kaolin still breaks, but nothing of it is left. A loop of kaolin is for first clay, which is not built.
+As built: a loop is three bricks of its clay in a ring on a stick, and is mended with those bricks. Any loop digs every clay fast, the clay of the Overworld as well. Without the right loop a block of grog, ironclay or kaolin still breaks, but nothing of it is left. A loop of kaolin is for first clay.
 
 Each tier gives blocks, bricks, tiles and a ball, like clay. Raw blocks are soft and quick to dig. Next to a lit kiln or lava they slowly bake hard, so you can build soft, shape it with the chisel, and then bake the whole thing.
 
 As built, for umber, grog, ironclay and kaolin: a ball, the soft block of four balls, that block baked, bricks and tiles, and stairs, slabs and walls of bricks and of tiles. Baked kaolin is called porcelain. A tile is a ball rolled flat and then baked. A soft block bakes where it stands when fire, lava, magma or a lit campfire touches one of its sides, in about two minutes. It does not pass the heat on, so only what touches the fire bakes. Pieces cut with the chisel do not bake yet. First clay is not built.
+
+As built in 0.23: first clay. It is nearly black, with small lights in it that drift, and it shines a little in the dark. There is a ball and a soft block of four balls, and nothing else: it is not baked, by fire, kiln or furnace, and there are no bricks, tiles or loop of it. A block gives its four balls only to a loop of kaolin; under anything else it breaks and leaves nothing. It is not one of the clays in `Clays.ALL`, which are the four that are built with, so a slipworm lying on it leaves plain clay. `Clays.FIRST` has its ball and its block. Where it lies is the First Pool's to say.
 
 ## 10. Baking and glazing
 

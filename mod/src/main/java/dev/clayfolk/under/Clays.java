@@ -26,7 +26,7 @@ public final class Clays {
         public final String name;
         /** 1 for umber, and one more for each clay further in. */
         public final int tier;
-        /** Soft, as dug, and the same baked hard. */
+        /** Soft, as dug, and the same baked hard. Of first clay there is the soft block and the ball, and everything else here is null. */
         public final Block raw, baked;
         public final Block bricks, brickStairs, brickSlab, brickWall, tiles, tileStairs, tileSlab, tileWall;
         /** A ball, a baked ball, a ball rolled flat, and that baked: only a kiln does the last. */
@@ -57,6 +57,16 @@ public final class Clays {
             loop = UnderContent.item(name + "_loop", Item::new, new Item.Properties().tool(material, LOOP_DIGS, 1.5f, -3, 0));
         }
 
+        /** A clay of which there is the soft block and the ball, and nothing else: nobody bakes it or builds with it. */
+        private Clay(String name, int tier, Block raw, Item ball) {
+            this.name = name;
+            this.tier = tier;
+            this.raw = raw;
+            this.ball = ball;
+            baked = bricks = brickStairs = brickSlab = brickWall = tiles = tileStairs = tileSlab = tileWall = null;
+            brick = rawTile = tile = loop = null;
+        }
+
         /** The blocks that only exist because somebody made them, but for those that were there before the others. */
         private List<Block> made() {
             return List.of(tiles, brickStairs, brickSlab, brickWall, tileStairs, tileSlab, tileWall);
@@ -64,7 +74,7 @@ public final class Clays {
 
         /** Every block that is built with, baked ones first. */
         public List<Block> hard() {
-            return List.of(baked, bricks, brickStairs, brickSlab, brickWall, tiles, tileStairs, tileSlab, tileWall);
+            return baked == null ? List.of() : List.of(baked, bricks, brickStairs, brickSlab, brickWall, tiles, tileStairs, tileSlab, tileWall);
         }
     }
 
@@ -81,6 +91,16 @@ public final class Clays {
     /** Baked kaolin is porcelain: thin, and it rings. */
     public static final Clay KAOLIN = further("kaolin", 4, UnderContent.KAOLIN, MapColor.QUARTZ, 1.2f, 1.5f, 5, BlockSoundSets.CALCITE);
 
+    /**
+     * First clay, from the First Pool: tier 5, a ball and a soft block of four balls. Nothing is baked or built of it, and
+     * there is no loop of it. A block of it gives its balls only to a loop of kaolin.
+     */
+    public static final Clay FIRST = new Clay("first_clay", 5, UnderContent.FIRST_CLAY, UnderContent.FIRST_CLAY_BALL);
+
+    /**
+     * The four clays that are built with. First clay is not one of them: whatever goes through this list gives a clay
+     * bricks, tiles and a loop, and lets a slipworm leave balls of it, and a world has a handful of first clay.
+     */
     public static final List<Clay> ALL = List.of(UMBER, GROG, IRONCLAY, KAOLIN);
     private static final Map<Block, Block> BAKED = new IdentityHashMap<>();
 
@@ -98,9 +118,10 @@ public final class Clays {
         return BAKED.get(raw);
     }
 
+    /** The clay of this name, first clay too, or null. */
     public static Clay of(String name) {
         for (Clay c : ALL) if (c.name.equals(name)) return c;
-        return null;
+        return FIRST.name.equals(name) ? FIRST : null;
     }
 
     private static TagKey<Block> blocks(String name) {
