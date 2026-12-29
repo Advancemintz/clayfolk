@@ -680,11 +680,22 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 | **0.19**, built | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
 | **0.20**, built | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
 | **0.21**, built | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
-| **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
+| **0.22**, built | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
 | **0.23** | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
 | **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
+
+**What 0.22 built differently, and what it left.**
+
+- **Kiln parties** are simulated in the core everywhere, as strays are, and not only where a player is. The usual setting is on: about every eight days after the first boss has fallen, twelve soldiers, and six more for each further boss. They come up at any open seep with a town within 600 blocks, not only at a city's own door. Half of a beaten town's people are baked. In 400 days with one boss beaten, about 49 parties come up in a world, three in four of them are broken by the town they go for, and about 50 people are baked. Section 17 leaves the usual setting to you.
+- **The kiln wagon** is a kiln ox with a kiln on its back. A party a player can see is shown at the size of clay people. Breaking the ox sends the party home, which the plan does not have.
+- **Kilns above** cost 16 umber and are built from village size. A town with one bakes its soldiers and its wall. Giants are not baked, and smiths make no tools of rare clay. By day 400 between 2 and 15 towns in a world have a kiln.
+- **Rare clay in trade** is umber only. Ironclay and kaolin do not come up.
+- **Cities do not fight over a seep**, kiln moths and gargoyles do not come up through doors, and no mural shows a crowned figure.
+- **The Kaolin Court** is one place, 900 to 1,800 blocks behind the Great Kiln, with eight courtiers. The Heights have no other building.
+- **Glazes on people** follow section 10's rule of dip and fire. Lustre gives more of what a beast leaves, not better trades.
+- **The acts** now count for one thing: each boss beaten makes kiln parties bigger. Places below are still all there from the start.
 
 **What 0.21 built differently, and what it left.**
 

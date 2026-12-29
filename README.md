@@ -394,6 +394,16 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 - `/clayfolk below fort`, `tower`, `monastery` and `kiln` take whoever runs the world to the nearest one.
 - Not there yet: the kiln wagon, the Legion coming up into the Overworld, the kiln golem, towns that fight back, the Bottle Kiln swallowing anyone, gargoyles carrying anyone off, and the Mended's mending. Those who are led off are gone: they do not turn up in a fort's pen.
 
+**Courts and colours**, from 0.22.0.
+
+- **Clay people of ironclay and kaolin.** A ball of the clay over a block of it, as with the others. One of ironclay hits twice as hard and walks a fifth slower. One of kaolin is thin: 8 health, and 12 once baked into porcelain. It walks a quarter faster, carries a bow, and shoots from 24 blocks.
+- **Glazed people.** Put a baked clay person and a jar of glaze in a crafting grid, and they are dipped. Dipped is dull and does nothing. Fire them in the kiln once more and the glaze is on them for good. One glaze in a life. Celadon mends them in water and rain. Tenmoku: fire is nothing to them, and what they hit burns. Cobalt: when a fight is close they shout, and what stands within six blocks is stunned for three seconds. Ash: beasts take no notice of them. Crackle: blasts do half, and some of every blow goes back to whoever dealt it. Lustre: what they strike down leaves what it leaves once more.
+- **The Kaolin Court** stands on the Kaolin Heights, behind the Great Kiln as you come from the middle of the map, 900 to 1,800 blocks beyond it. There is one. It is a white terrace with a rail, a gate with steps down, a hall of mirrors under a roof of glass, and four spires. Eight courtiers of porcelain live there. They run from you and say what they think. One who is broken does not come back, and the court does not forget it.
+- **Umber goes by caravan.** A town with a kiln sells the umber it has no more use for, at four to a block of clay. A town without one buys it until it has enough for a kiln of its own. Robbers leave it on the ground like anything else.
+- **Kilns above.** A town from village size that has 16 umber builds a kiln by its fire: bricks of umber with a fire in them. From then on its soldiers are baked. They fight better by 15 in 100, rain does not slow them at home, and a blast does half as much to their wall. Umber comes from a mine that broke through, or from a caravan.
+- **Kiln parties.** Once you have beaten one of the great ones below, the Legion starts to come up: about every eight days a dozen baked soldiers and an ox with a kiln on its back come up at a seep that has a town within 600 blocks, and walk to that town. If they win, half of its people are baked and gone. Six more come for each further one you beat. You see them as people of the size of clay people. Break one and the party has one fewer. Break the ox and the rest go back down, as they have nothing left to bake anybody in. They change no block. A town that saw a kiln party is readier for a truce for ten days.
+- `/clayfolk below court` takes whoever runs the world to the Court. `/clayfolk kilnparty` brings a party up for the nearest camp at once, and `/clayfolk kilnparty kiln` gives that camp a kiln.
+
 **Rules for your world.** These are on Minecraft's own game rules screen, and work in a world that is already running. With the usual values nothing is different.
 
 | Game rule | Values | What it does |
@@ -408,6 +418,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `clayfolk:camp_distance` | 200 to 5000 | How far out new camps start, in blocks |
 | `clayfolk:underclay` | `true`, `false` | Whether cracks let anyone through. Off, they are shut, and nothing else changes |
 | `clayfolk:new_seeps` | `none`, `few`, `usual` | How many seeps there are. Those already in the ground stay |
+| `clayfolk:kiln_parties` | `none`, `few`, `usual` | How often the Legion comes up to bake a camp. `few` is half as often. None come before you have beaten one of the great ones below, and none with `clay_wars` on `peaceful` |
 
 | Command | What it does |
 |---|---|
@@ -420,6 +431,8 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk mine` | The nearest camp's mine gets down to the next ore |
 | `/clayfolk breach` | The nearest camp's mine breaks through to the land below |
 | `/clayfolk seep` | Says where the nearest seep is |
+| `/clayfolk kilnparty` | A kiln party of the Legion comes up at the seep nearest the nearest camp, and makes for it |
+| `/clayfolk kilnparty kiln` | The nearest camp has a kiln |
 | `/clayfolk gear` | The nearest camp gets a shovel, an axe and a pickaxe from you |
 | `/clayfolk animal <kind>` | The nearest camp gets an animal, if it has room. `animal tame <kind>` has it try to tame one |
 | `/clayfolk supply` | The nearest camp sends a caravan to an outpost. Add `clay` or `people` to help a friend instead |
