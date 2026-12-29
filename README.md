@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.17.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+Put `clayfolk-0.19.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
 
 If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
@@ -352,6 +352,19 @@ They also write to each other. A runner brings a friend news of free clay, or of
 
 If a rival takes the offer, it gives you its answer to bring home. Without that there is no truce. You can also take a runner's letter by killing or catching them.
 
+**The Underclay.** From 0.19.0 there is a land under the world, where the clay people came from. The whole design is in [docs/UNDERCLAY.md](docs/UNDERCLAY.md). What is in the game so far is the way there and the land itself. Nothing lives there yet.
+
+- Wandering clay people now mostly come from a few fixed places and walk away from them. One you pick up remembers where it came up: hold it and crouch, and it points back there, by turns with the nearest clay. A city that has come to trust you says on its fire's screen where the nearest such place lies.
+- The place is a **seep**: a patch of clay with red-brown streaks and a wisp of steam. Every world has one within about 1,000 blocks of where it starts.
+- Under the seep a **vein** of clay winds down through the stone, 40 to 80 blocks. It gets redder on the way and ends in **umber**. Dig along it. It only ever takes the place of natural ground, never of anything you built, and no seep comes up within 32 blocks of what you built.
+- At the bottom is a **well**, a small room of clay, and in its wall a glowing **crack** that nothing can break. It is half a block wide. You do not fit.
+- A ball of umber in an awkward potion brews the shrinking potion. Drink it and walk into the crack.
+- You come out below at your own size, at the foot of a root that comes down from the sky. One piece of their world up here is one block down there. The time you had left to be small waits for you. Walk back into the light in the root and you step out of the crack small again, with that time, and grow when there is room.
+- The land near where you arrive is wet: the **Slipmarsh** and the **Coil Downs**, with caves under them. Umber lies in the ground there, and any shovel digs it. Far off, in a direction that depends on the world, the land dries out ring by ring: steppe, flats, wastes of shards, the Kilnlands, and at the heart of them the Great Kiln, with white heights behind it. Grog, ironclay and kaolin lie out there and cannot be dug yet.
+- A bed works below. Without one, dying there wakes you above, at the crack you went in by.
+- A city whose mine has gone below iron breaks through in the end. Then there is a small pit by the mouth of its mine, with a crack in its side.
+- A superflat world is too shallow for a vein, so it has no seeps. Its cities can still break through.
+
 **Rules for your world.** These are on Minecraft's own game rules screen, and work in a world that is already running. With the usual values nothing is different.
 
 | Game rule | Values | What it does |
@@ -364,6 +377,8 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `clayfolk:clay_giants`, `clayfolk:clay_avatars` | `true`, `false` | Whether they make new ones. Those that live stay. The colossus counts as a giant |
 | `clayfolk:most_camps` | 0 to 100 | No new camps while so many are alive |
 | `clayfolk:camp_distance` | 200 to 5000 | How far out new camps start, in blocks |
+| `clayfolk:underclay` | `true`, `false` | Whether cracks let anyone through. Off, they are shut, and nothing else changes |
+| `clayfolk:new_seeps` | `none`, `few`, `usual` | How many seeps there are. Those already in the ground stay |
 
 | Command | What it does |
 |---|---|
@@ -374,6 +389,8 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk war <goal>` | The nearest camp prepares a war on a rival, for a `deposit`, to `rule` it or to `destroy` it |
 | `/clayfolk tools` | The nearest camp gets five of each tiny tool |
 | `/clayfolk mine` | The nearest camp's mine gets down to the next ore |
+| `/clayfolk breach` | The nearest camp's mine breaks through to the land below |
+| `/clayfolk seep` | Says where the nearest seep is |
 | `/clayfolk gear` | The nearest camp gets a shovel, an axe and a pickaxe from you |
 | `/clayfolk animal <kind>` | The nearest camp gets an animal, if it has room. `animal tame <kind>` has it try to tame one |
 | `/clayfolk supply` | The nearest camp sends a caravan to an outpost. Add `clay` or `people` to help a friend instead |

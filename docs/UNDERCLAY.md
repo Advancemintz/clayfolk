@@ -1,6 +1,6 @@
 # The Underclay: a clay dimension for Clayfolk
 
-Plan only, written 2026-12-29 against version 0.18.0. Nothing here is built.
+Written 2026-12-29 against version 0.18.0. The first release of section 16, the door, is built in 0.19.0. The rest is plan.
 
 Labels, as in `HANDOFF.md`:
 - **[User]**: you asked for this.
@@ -632,7 +632,7 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 
 | Release | Name | What you can do when it is done |
 |---|---|---|
-| **0.19** | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
+| **0.19**, built | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
 | **0.20** | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
 | **0.21** | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
 | **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |

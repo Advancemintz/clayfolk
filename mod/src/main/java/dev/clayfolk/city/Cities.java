@@ -2172,6 +2172,24 @@ public final class Cities {
         return true;
     }
 
+    /** For trying things out: the mine of the nearest camp breaks through to the land below. */
+    public boolean breach(ServerPlayer p) {
+        BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);
+        if (at == null) return false;
+        cityAct("breach", siteAt(at).city);
+        return true;
+    }
+
+    /** Where the nearest seep is, in words, or null if the world has none. */
+    public String seep(ServerPlayer p) {
+        BlockPos at = nearestSeep(p.getX(), p.getZ(), Double.MAX_VALUE);
+        if (at == null) return null;
+        int dx = at.getX() - p.getBlockX(), dz = at.getZ() - p.getBlockZ();
+        String way = WAYS[Math.floorMod(Math.round((float) (Math.toDegrees(Math.atan2(dx, -dz)) / 45)), 8)].replace('_', '-');
+        return "The nearest seep is " + (int) Math.hypot(dx, dz) + " blocks to the " + way + ", at " + at.getX() + " " + at.getZ()
+                + (laidSeep(at) ? ". It is in the ground" : ". It is laid when someone comes within " + Seeps.NEAR + " blocks");
+    }
+
     /** For trying things out: the nearest camp has a lump of clay that gets up. */
     public boolean wake(ServerPlayer p) {
         BlockPos at = nearestCamp(p.getX(), p.getZ(), 1000);

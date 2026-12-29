@@ -220,6 +220,10 @@ Today a village can start a raid by a daily dice roll (`quarrel_percent`), 60% o
 - Tests that start by themselves on pull requests: Linux only, and only the quick ones, to save paid minutes.
 - Try the game window on Windows and macOS, and the Linux ARM build. This needs you or another machine for part of it.
 
+### The Underclay (0.19 to 0.23)
+- A land under the world that only someone the size of a clay person can enter. The design, the story and the order of building are in [UNDERCLAY.md](UNDERCLAY.md), and the split of the work in [UNDERCLAY-HANDOFF.md](UNDERCLAY-HANDOFF.md).
+- 0.19 is the door: seeps, veins, wells and cracks above, the land below, umber, and cities that break through.
+
 ## Left out on purpose
 - The outline lists caves, other dimensions and opening full-size doors as limits, not as unbuilt features, so I leave them.
 - Ideas only in the handoff document: explorer cannon, boats, flight, companion gear, shrinking potion.

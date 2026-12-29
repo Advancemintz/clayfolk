@@ -118,10 +118,11 @@ public final class SeepTests {
         test.assertTrue(by != null && by.closerThan(laid.top(), 6), "strays of a seep in sight come up at " + by);
         BlockPos farOff = HERE.offset(-300, 0, 0), between = Wildlife.from(level, p, farOff, false);
         test.assertTrue(between != null && between.getX() < p.getX() - 15 && between.getX() > p.getX() - 60, "strays of a seep out of sight come from " + between);
-        Wildlife.pack(level, laid.top(), 3, laid.top());
-        List<SoldierMob> band = level.getEntitiesOfClass(SoldierMob.class, new AABB(laid.top()).inflate(4));
+        // The band is kept by hand: on a busy server the game may not list them yet in the tick they were made.
+        List<SoldierMob> band = Wildlife.pack(level, laid.top(), 3, laid.top());
         BlockPos up = laid.top();
-        test.assertTrue(band.size() == 3 && band.stream().allMatch(m -> up.equals(m.seep) && up.equals(m.rider().seep())), "the band does not know where it came up");
+        test.assertTrue(band.size() == 3 && band.stream().allMatch(m -> up.equals(m.seep) && up.equals(m.rider().seep()) && m.blockPosition().closerThan(up, 3)), "the band does not know where it came up at " + up + ": "
+                + band.stream().map(m -> m.blockPosition().toShortString() + " from " + m.seep).toList());
         Rider r = band.getFirst().rider();
         test.assertTrue(Rider.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, Rider.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, r).getOrThrow()).getOrThrow().equals(r), "it is forgotten in the hand");
         test.assertTrue(CompanionItem.stack(r).get(FolkContent.RIDER).seep().equals(laid.top()), "it is forgotten as an item");

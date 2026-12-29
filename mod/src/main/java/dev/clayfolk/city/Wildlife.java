@@ -1,7 +1,9 @@
 package dev.clayfolk.city;
 
 import dev.clayfolk.folk.SoldierMob;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -126,16 +128,20 @@ final class Wildlife {
     }
 
     /** {@code seep} is where they came up, or null for ones that were always here. */
-    static void pack(ServerLevel level, BlockPos at, int n, BlockPos seep) {
+    static List<SoldierMob> pack(ServerLevel level, BlockPos at, int n, BlockPos seep) {
         RandomSource random = level.getRandom();
+        List<SoldierMob> band = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             Vec3 spot = Vec3.atBottomCenterOf(at), near = spot.add(random.nextDouble() * 1.5 - 0.7, 0, random.nextDouble() * 1.5 - 0.7);
             // Not inside the tree next to it.
             BlockPos there = BlockPos.containing(near);
             boolean open = Ground.loaded(level, there.getX(), there.getZ()) && Ground.clear(level, there.getX(), there.getY(), there.getZ(), 1);
             SoldierMob m = SoldierMob.send(level, open ? near : spot, SoldierMob.Role.STRAY, -1, -1, false);
-            if (m != null) m.seep = seep;
+            if (m == null) continue;
+            m.seep = seep;
+            band.add(m);
         }
+        return band;
     }
 
     /** Dry, open ground some way off. */

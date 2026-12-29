@@ -22,7 +22,7 @@ public final class KeepSaveClientTest implements FabricClientGameTest {
             "wall fence", "grow 3", "wall great", "truce", "ally", "empire", "outpost", "outpost stone", "caravan", "envoys", "supply", "letter", "note", "tools", "gear", "mine", "animal cat", "animal tame cat", "animal rabbit",
             "wall long", "giant shape", "giant avatar", "runner"};
     /** Things that should be going on when the world is closed. */
-    private static final String[] BUSY = {"war", "wall long", "letter", "giant shape", "tree bridge", "caravan"};
+    private static final String[] BUSY = {"war", "wall long", "letter", "giant shape", "tree bridge", "caravan", "mine", "breach"};
     private static final int[][] TREES = {{-20, -9}, {2, -9}, {-9, -20}, {-9, 2}, {-17, -17}, {-1, -17}, {-17, -1}};
 
     @Override
@@ -46,7 +46,7 @@ public final class KeepSaveClientTest implements FabricClientGameTest {
             for (String c : BUILD) order(game, server, c, c.startsWith("wall") ? 200 : 25);
             UUID me = server.computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getUUID());
             long a = me.getMostSignificantBits(), b = me.getLeastSignificantBits();
-            server.runCommand("execute as @p at @s run summon clayfolk:soldier ~1 ~ ~ {role:\"COMPANION\",pouched:1b,champion:1b,faction:1,city:0,counted:1b,waiting:1b,folk_name:\"Oldie\",PersistenceRequired:1b,owner:[I;"
+            server.runCommand("execute as @p at @s run summon clayfolk:soldier ~1 ~ ~ {role:\"COMPANION\",pouched:1b,champion:1b,faction:1,city:0,counted:1b,waiting:1b,folk_name:\"Oldie\",PersistenceRequired:1b,seep:[I;40,64,-40],owner:[I;"
                     + (int) (a >> 32) + "," + (int) a + "," + (int) (b >> 32) + "," + (int) b + "]}");
             server.runCommand("clayfolk skip 12");
             game.waitTicks(400);

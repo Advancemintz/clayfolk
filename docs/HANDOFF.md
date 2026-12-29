@@ -395,6 +395,8 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 
 **Built in 0.18.0.** In the core: `colossus.rs` (the pit, clay from the empire, at the head of an army), `settings.rs` (the world's game rules), `gather.rs` (peaceful worlds grow together) and holes in long walls. In the mod: `Colossus.java`, `Cradle.java` (the pit), `Shoulders.java` (who rides on giants), `PouchItem.java`, `Interpreters.java` and `Note.java`, `WorldRules.java`, `LongMend.java`, `Sight.java` and `Escort.java` (crowds, and helpers for an avatar with a load), `Murmur.java` and `Loudness.java` (sounds of a town).
 
+**Built in 0.19.0: the way to the Underclay.** The design is [UNDERCLAY.md](UNDERCLAY.md), and who builds which part of the rest is in [UNDERCLAY-HANDOFF.md](UNDERCLAY-HANDOFF.md). In the core: `doors.rs` (where seeps are, from the seed, and which are open), strays that start at a seep, and a fourth layer of the mine in `city/mine.rs` that ends in a breach. In the mod: the package `under` (`Lands.java` is the map of the land below from the seed alone, `UnderGenerator.java` and `UnderBiomes.java` turn it into a world, `UnderContent.java` has the blocks, `Travel.java` and `Doors.java` are the way through a crack and back), and in `city`, `Seeps.java` (a seep, its vein and its well, laid when a player comes near, and a city's breach). `Rider` and `SoldierMob` remember the seep someone came up at.
+
 ## 14d. Trade, letters and wonders
 
 Built in 0.13.0. The rules are in the core: `city/trade.rs`, `city/letters.rs` and `city/wonder.rs`. The numbers are in `[trade]`, `[letters]` and `[wonders]` of `config/balance.toml`.

@@ -1,6 +1,6 @@
 # What has been tested
 
-Last updated for version 0.17.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
+Last updated for version 0.19.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
 
 | Question | Result | How it was checked |
 |---|---|---|
@@ -51,6 +51,13 @@ Last updated for version 0.17.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Two players see the same tiny buildings | **Pass over LAN** | Auto: two games on one world. Every piece matched between the server and both players in four rounds, including after one was broken. On a dedicated server, `duoTest` compares camps, soldiers and pieces through fighting, travel, relogging and the core failing. It passed 73 checks. It needs Minecraft's EULA accepted |
 | A cheap host copes | **Pass** | Auto, see below |
 | Safe without the Rust library | **Pass** | Auto: the server test suite passes with it missing. Cities pause and the log says why |
+| Strays come from seeps, and the balance holds | **Pass** | Simulator, new in 0.19.0: 60 worlds of 400 days with seeps had 11,256 camps founded, 4.65 great cities and war 10.4% of the time. Without seeps it was 11,144, 4.65 and 10.2%. Auto, core: every world has a seep within 1,000 blocks of its start, and strays near one begin there |
+| A seep leads down to a well | **Pass** | Auto, new in 0.19.0: `SeepTests` follows the vein block by block from the seep to the well, 40 to 80 blocks down, with room to stand before the crack. A floor that somebody built 36 blocks under it was not touched. No seep came up 18 blocks from a torch, or beside a city. `SeepClientTest` in seed `clay`: the nearest seep was 437 blocks from the start and was in the ground when the player got there. Pictures of the seep, its strays, the well and the crack in the dark were looked at |
+| Strays and companions know their seep | **Pass; the pointing not tried by a person** | Auto, new in 0.19.0: a band that came up at a seep walked away from it, and remembered it as a mob, in the hand and as an item. What a companion shows while you crouch, and the line on a city's screen, have no test |
+| A city's mine breaks through | **Pass** | Auto, new in 0.19.0: core for the fourth layer, `SeepTests` for the pit by the mouth of the mine with a crack in its side and the mine left whole, `SeepClientTest` for a real camp. Pictures were looked at |
+| Only the small get through a crack, and they come back | **Pass** | Auto, new in 0.19.0: `UnderTests` for the rules: at full size nobody fits, with the game rule off the crack is shut, a small player comes out below at full size at the same place on the map, the time left to be small waits and is given back, one door has one root, and dying below wakes you above at the crack. `UnderClientTest` plays it: too big, then small, in through the crack, back through the light small again. It failed once, when the player did not walk onto the door's step, and passed unchanged the next two times, so it may fail now and then |
+| The land below is the same for a seed, and every land is there | **Pass** | Auto, new in 0.19.0: the land follows the seed, wet land lies where people arrive, the Great Kiln is where the seed puts it, every land is passed once on the way in, umber is in the ground and caves are open. `UnderClientTest` found each of the eight lands and a cave within 6,500 blocks in seed `clay`. Pictures of all of them were looked at. Nothing lives there yet |
+| Worlds from 0.18.0 open | **Pass** | Auto: `SaveTests` with a save that 0.18.0 itself made, kept in `old/0.18.0.dat` |
 
 ## Load
 
