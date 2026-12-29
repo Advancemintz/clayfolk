@@ -16,7 +16,9 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.17.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.17.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+
+If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 

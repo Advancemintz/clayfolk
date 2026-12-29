@@ -250,4 +250,18 @@ public final class WonderTests {
     private static void release(ServerLevel level, BlockPos at, int far) {
         for (int cx = at.getX() - far >> 4; cx <= at.getX() + far >> 4; cx++) for (int cz = at.getZ() - far >> 4; cz <= at.getZ() + far >> 4; cz++) level.setChunkForced(cx, cz, false);
     }
+
+    /** At dawn and when work is over, but not all the time where somebody has stopped the clock. */
+    @GameTest
+    public void theBellTollsTwiceADay(GameTestHelper test) {
+        Wonders w = new Wonders(Clayfolk.cities());
+        int n = 0;
+        for (long t = 24_500; t < 72_500; t += 10) if (w.tolls(1, t)) n++;
+        test.assertTrue(n == 4, n + " times in two days");
+        n = 0;
+        for (int i = 0; i < 500; i++) if (w.tolls(1, 84_000)) n++;
+        test.assertTrue(n == 1, n + " times while time stood still");
+        test.assertTrue(!w.tolls(1, 101_000) && !w.tolls(2, 96_000), "too late, or somebody who has only just come near");
+        test.succeed();
+    }
 }

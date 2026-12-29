@@ -1,0 +1,56 @@
+{
+	"parent": "clayfolk:clayfolk/altar",
+	"display": {
+		"icon": {
+			"id": "minecraft:amethyst_cluster"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.made.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.made.description"
+		},
+		"frame": "challenge"
+	},
+	"criteria": {
+		"made.bell": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "made.bell"
+			}
+		},
+		"made.lighthouse": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "made.lighthouse"
+			}
+		},
+		"made.colosseum": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "made.colosseum"
+			}
+		},
+		"made.library": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "made.library"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"made.bell"
+		],
+		[
+			"made.lighthouse"
+		],
+		[
+			"made.colosseum"
+		],
+		[
+			"made.library"
+		]
+	],
+	"sends_telemetry_event": false
+}

@@ -1,6 +1,7 @@
 package dev.clayfolk.city;
 
 import dev.clayfolk.folk.SoldierMob;
+import dev.clayfolk.folk.Voices;
 import dev.clayfolk.mini.PieceGrid;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,6 +39,8 @@ final class Wonders {
     private final Map<Which, Long> after = new HashMap<>();
     /** The next bout in each city. */
     private final Map<Integer, Long> bout = new HashMap<>();
+    /** The half of the day that each city's bell last knew of. */
+    private final Map<Integer, Long> tolled = new HashMap<>();
 
     private record Which(int city, Marvel kind) {}
 
@@ -48,6 +51,7 @@ final class Wonders {
     void forget() {
         after.clear();
         bout.clear();
+        tolled.clear();
     }
 
     /** Where that one stands, or null. */
@@ -133,6 +137,7 @@ final class Wonders {
         if (b == null || !Builder.loaded(level, b) || b.done == 0) return;
         boolean works = w.clay() * 2 >= w.most() && b.finished();
         if (w.kind() == Marvel.LIGHTHOUSE) shine(level, b, works, now, time);
+        if (w.kind() == Marvel.BELL && works && tolls(s.city, level.getDefaultClockTime()) && !s.siege) toll(level, b);
         if (w.kind() == Marvel.COLOSSEUM && works) spar(level, s, b, now, time);
     }
 
@@ -167,6 +172,18 @@ final class Wonders {
         if (one == null || two == null) return;
         one.fight(two);
         two.fight(one);
+    }
+
+    /** Whether a half of the day has just begun. Only once for each, also when time stands still. */
+    boolean tolls(int city, long clock) {
+        Long last = tolled.put(city, Math.floorDiv(clock, 12_000L));
+        return last != null && last != Math.floorDiv(clock, 12_000L) && Math.floorMod(clock, 12_000L) < 200;
+    }
+
+    /** When the day begins and when work is over, softer than when it warns them. */
+    private static void toll(ServerLevel level, Site.Building b) {
+        Vec3 at = middle(b, 7);
+        level.playSound(null, at.x, at.y, at.z, Voices.TOLL, SoundSource.NEUTRAL, 3, 1);
     }
 
     /** The bell warns everyone when raiders come. */

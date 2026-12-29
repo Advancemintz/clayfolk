@@ -35,6 +35,8 @@ final class Siege {
     private static final int YIELD = 160;
     /** How far the horse or the guests get before they show what they are. */
     private static final double INSIDE = 6;
+    /** Whoever is this far from any part of the wall, on the inside, has got in. */
+    private static final double DEEP = 3;
 
     private enum Stage { TRICK, BATTER, CLIMB, FIGHT }
 
@@ -435,15 +437,15 @@ final class Siege {
         director.tellRaid(site, news);
     }
 
-    private boolean close(Vec3 at) {
-        return ring.columns.stream().anyMatch(c -> Vec3.atBottomCenterOf(c.pos()).subtract(at).horizontalDistance() < 1.3);
+    private boolean close(Vec3 at, double by) {
+        return ring.columns.stream().anyMatch(c -> Vec3.atBottomCenterOf(c.pos()).subtract(at).horizontalDistance() < by);
     }
 
     /** The foot of the wall outside, its top, and the ground inside, for someone this far to the side. */
     private Vec3[] over(double side) {
         Vec3 foot = spot(1.1, side), in = spot(-1.6, side);
         // Where the wall has a step, that can be right behind the next piece of it.
-        for (double deep = 2.1; deep < 3.5 && close(in); deep += 0.5) in = spot(-deep, side);
+        for (double deep = 2.1; deep < 3.5 && close(in, 1.3); deep += 0.5) in = spot(-deep, side);
         Vec3 top = gate.add(-out.z * side, 0, out.x * side);
         return new Vec3[] {foot, new Vec3(top.x, spot(0.9, 0).y + high() + 0.1, top.z), in};
     }
@@ -502,7 +504,7 @@ final class Siege {
                 boolean lost = theirs.stream().noneMatch(LivingEntity::isAlive);
                 if (t <= 20 || !lost && ours.stream().anyMatch(LivingEntity::isAlive)) return true;
                 // If the defenders fell in front of the wall, the winners still have to go in.
-                if (won && !lost && theirs.stream().noneMatch(m -> m.isAlive() && ring.outline(site.center).in(m.getX(), m.getZ(), 5))) {
+                if (won && !lost && theirs.stream().noneMatch(m -> m.isAlive() && ring.inside(m.getX(), m.getZ()) && !close(m.position(), DEEP))) {
                     if (cleared == 0) cleared = now;
                     walk(theirs, -INSIDE);
                     if (now - cleared < ENTER) return true;

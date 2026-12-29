@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/city",
+	"display": {
+		"icon": {
+			"id": "minecraft:torch"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.feast.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.feast.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"feast": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "feast"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"feast"
+		]
+	],
+	"sends_telemetry_event": false
+}
