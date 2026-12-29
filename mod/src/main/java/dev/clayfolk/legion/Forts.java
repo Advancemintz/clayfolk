@@ -276,7 +276,7 @@ public final class Forts {
         }
         if (by == null) return;
         Clayfolk.towns().thank(by, c.getFaction(), THANKS);
-        by.sendOverlayMessage(Component.translatable("message.clayfolk.freed", Component.translatable("color.minecraft." + Faction.of(c.getFaction()).dye.getName())));
+        by.sendOverlayMessage(Component.translatable("message.clayfolk.captive_freed", Component.translatable("color.minecraft." + Faction.of(c.getFaction()).dye.getName())));
         // One in three would rather come along than walk home. That one came willingly.
         if (level.getRandom().nextInt(3) == 0) {
             ItemStack friend = CompanionItem.stack(new Rider(Rider.nameFor(c.look()), c.getFaction(), -1, Rider.MAX_HEALTH));

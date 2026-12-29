@@ -405,6 +405,15 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 - **Clay people of a clay, and baked ones.** `Rider` has `clay` and `baked` at its end, both optional in an item, so older items read as plain soft clay. `SoldierMob` keeps them in one synced number, `made_of`. `Rider.most()` is the health someone can have, and `Rider.rested` is what time does for someone carried. `CompanionItem.kiln()` is the kiln's guest. `ClaySkins.person(faction, look, clay, baked)` paints them.
 - **The land's blocks are in the tag `minecraft:blocks_motion_no_leaves`.** Without that the game's height maps do not see them, and whoever arrives below comes out at the bottom of the world. `Travel.ground` no longer trusts a height map either.
 
+**Built in 0.21.0: the Legion.** Two lanes again; [UNDERCLAY-HANDOFF.md](UNDERCLAY-HANDOFF.md) has the cut.
+
+- **The package `legion`** is the Legion and everything it does to the land below. Nothing of it is in the core. `Legionary.java` is the one mob for guards, captains, those who stand in rows and those on a march. `Captive.java` is someone in a pen or someone who is led off. `LegionSave.java` keeps what a player has come near, as `clayfolk:legion` in the Underclay's data: forts, towers, the monastery, and whether the Unshaped is beaten.
+- **Forts, towers and the monastery are not structures of the game.** Each has a plan worked out in code from where it stands (`Fort.block`, `Tower.block`, `Monastery.block`), and a place worked out from the seed (`Forts.site`, `Towers.site`, `Monastery.site`). They are put up column by column when a player comes near, as seeps are above, and they skip every block that `Placed.is`. So they also appear in land that was made by an older version.
+- **A march** is in `Towers.march` and in the goal `Legionary.March`. It tells the towns' core `borrow` when someone is taken and `join` when they are brought back, so a town really has fewer people. A march only happens where a player is: nothing of the Legion is simulated far away.
+- **Crazing** (`under/Crazing.java`, the second lane's) is one rule for everything baked: the baked animals, Old Crazing, and the Legion, whose `Legionary` calls `Crazing.tick` and `Crazing.harm`.
+- **The Unshaped** is `legion/Unshaped.java`. It asks `Heat.is` for what is hot, as the kiln and the wild lump do.
+- **One new block**, mended shards, is drawn by `mod/tools/legion_art.py`.
+
 ## 14d. Trade, letters and wonders
 
 Built in 0.13.0. The rules are in the core: `city/trade.rs`, `city/letters.rs` and `city/wonder.rs`. The numbers are in `[trade]`, `[letters]` and `[wonders]` of `config/balance.toml`.

@@ -78,6 +78,7 @@ public final class Monastery {
 
     /** What one of the Mended says about Old Crazing to someone standing here, or null if nobody knows where it lies. */
     static Component whereCrazingLies(ServerLevel level, BlockPos from) {
+        if (dev.clayfolk.under.boss.Bosses.crazingSlain(level)) return Component.translatable("message.clayfolk.mended_rest");
         BlockPos lair = crazing.apply(level);
         if (lair == null) return null;
         int dx = lair.getX() - from.getX(), dz = lair.getZ() - from.getZ();

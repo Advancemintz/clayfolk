@@ -812,7 +812,7 @@
 	"tooltip.clayfolk.cone": "One of four that seal the Great Kiln",
 	"entity.clayfolk.legionary": "Legionary",
 	"entity.clayfolk.captive": "Captive",
-	"message.clayfolk.freed": "Free. The %s towns will hear of this",
+	"message.clayfolk.captive_freed": "Free. The %s towns will hear of this",
 	"message.clayfolk.fort_broken": "The fort is broken. The towns will hear of this",
 	"message.clayfolk.tower_out": "The tower is cold. No more of the Legion will march from it",
 	"message.clayfolk.march": "A horn. The Legion is coming for the people of this town",
@@ -845,5 +845,6 @@
 	"entity.clayfolk.steam": "Steam",
 	"entity.clayfolk.old_crazing": "Old Crazing",
 	"entity.clayfolk.old_crazing_part": "Old Crazing",
-	"item.clayfolk.old_crazing_spawn_egg": "Old Crazing Spawn Egg"
+	"item.clayfolk.old_crazing_spawn_egg": "Old Crazing Spawn Egg",
+	"message.clayfolk.mended_rest": "Old Crazing is at rest. Whoever did that is one of us"
 }

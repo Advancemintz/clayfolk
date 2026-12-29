@@ -1,6 +1,6 @@
 # The Underclay: a clay dimension for Clayfolk
 
-Written 2026-12-29 against version 0.18.0. The first two releases of section 16 are built: the door in 0.19.0 and life below in 0.20.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
+Written 2026-12-29 against version 0.18.0. The first three releases of section 16 are built: the door in 0.19.0, life below in 0.20.0 and the Legion in 0.21.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
 
 Labels, as in `HANDOFF.md`:
 - **[User]**: you asked for this.
@@ -575,7 +575,9 @@ Smaller ones: a **glazed knight** for each glaze, each guarding its pool. The **
 
 **Opening the First Pool** is not a fight. The floor of the Great Kiln is baked hard over it, so it takes many hands to break it up and carry slip in. Every town below and city above that trusts you sends people, and the more come, the sooner it opens. First clay is what you find in it.
 
-As built in 0.21: Old Crazing, and nothing else of this section.
+As built in 0.21: the Unshaped and Old Crazing.
+
+- **The Unshaped** rises by the first drying tower a player comes within 40 blocks of, out of the slip, and by that tower only from then on. It stays within 40 blocks of it. It has 160 health. Wet, nothing cuts it. It takes whoever it reaches into itself for three seconds, which costs them 3 health a second, and then needs five seconds before it can do that again. Within seven blocks of something hot, for five seconds, it stiffens, and stays stiff for fifteen: then it can be struck, and is slow. Standing in slip or in rain it does not stiffen, and a stiff one goes soft four times as fast. At three quarters, a half and a quarter of its health it sheds two wild lumps and is smaller. So the plan's "lure it under the drying towers" is: fight it on the dry ground by the tower's fire, and do not put that fire out first. Any other fire does as well. It leaves the wet cone, and the warden as a champion of umber with 15 health. A world has one, and it does not come back once beaten.
 
 - **Its lair** is one place in each world, worked out from the seed: a hollow in the Shardwastes about 1,700 blocks from the Great Kiln, on the side that faces the middle of the map. Its floor is flat and 20 blocks across from the middle, with five pools in it and a broken ring of pot walls round it. The land lays it when it is first made, so it is never laid over anything. In a world where that land was made before 0.21 there is no hollow and no pool, and Old Crazing lies on the open ground. `Bosses.lair` says where it is.
 - **It wakes** once, when a player who is not a spectator comes within 28 blocks of the middle. Left alone for half a minute it goes back to the middle, whole again but for what slip has taken.
@@ -675,12 +677,22 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 |---|---|---|
 | **0.19**, built | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
 | **0.20**, built | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
-| **0.21** | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
+| **0.21**, built | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
 | **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
 | **0.23** | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
 | **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
+
+**What 0.21 built differently, and what it left.**
+
+- Section 8 has the Legion as one more faction in the simulation, with the goal to bake. Instead nothing of the Legion is in the core. Its forts, towers and marches are in the mod, in the package `legion`, and happen only where a player is. A town far from every player is never marched on.
+- **Forts** are in the Kilnlands, about one to every two squares of 448 blocks. A fort is 31 blocks square. Its ranks are the plan's standing legionaries; there are no pits. The captives in its pen are of a colour picked for the fort, not people a march took.
+- **Drying towers** are in the Slipmarsh, about one to every two squares of 448 blocks, and never within 80 blocks of a town. They are where marches come from: a tower sends five to the nearest town within 320 blocks every three days, the first time half a day after a player has come within 420 blocks of it. The slip does not come back when a tower is put out.
+- **A march** has no kiln wagon and no crackhounds. Those who are led off are gone when the one who leads them is out of the town. The people of a town do not fight and cannot be hurt, so only being led off costs a town anyone.
+- **The Mended** have their monastery and say where Old Crazing lies. Their trust, which Old Crazing's fall is to earn, is nothing yet but what they say.
+- **Legionaries** keep the rule of crazing. The kiln golem is not built.
+- Of the plan's three acts, nothing yet makes one follow from another: every place is there from the start, and beating a boss changes nothing above. Kiln parties are for 0.22.
 
 **What 0.20 built differently, and what it left.**
 
