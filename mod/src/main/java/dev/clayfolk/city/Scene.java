@@ -190,16 +190,18 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
         /** At a feast, and on a quiet day. */
         DANCE, CHEER, MOURN,
+        /** Fishing from a jetty, and in a boat: under way, and fishing from it. */
+        ANGLE, ROW, CAST,
         /** On a bridge from one tree to another. */
         CROSS;
 
         /** Not on the ground, so the height is exact. */
         public boolean aloft() {
-            return this == CLIMB || this == WATCH || this == CROSS;
+            return this == CLIMB || this == WATCH || this == CROSS || this == ROW || this == CAST;
         }
     }
 
-    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT, PICK, ORE, BROOM }
+    public enum Carry { NONE, CLAY, BRICK, TOOL, TORCH, SPYGLASS, FLAG, LOAD, SWORD, LETTER, SHOVEL, TROWEL, POT, FULL_POT, PICK, ORE, BROOM, ROD, FISH }
 
     /**
      * Where and how a soldier is. {@code y} is only a hint, and NaN where unknown.
@@ -227,6 +229,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** Where they live. When a district opens some move there, and everyone else stays. */
     private Home home(Soldier s) {
+        return home(homes, s);
+    }
+
+    static Home home(List<Home> homes, Soldier s) {
         Home best = homes.getFirst();
         if (homes.size() == 1) return best;
         int most = Integer.MIN_VALUE;

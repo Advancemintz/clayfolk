@@ -454,6 +454,8 @@ final class Walls {
             double[] need = new double[n];
             java.util.Arrays.fill(need, 9);
             for (Site.Building b : s.buildings) {
+                // A jetty may be outside of it.
+                if (Jetty.is(b.plan)) continue;
                 // The first wall is for the first district alone.
                 if (!outer && !s.fire(b.doorX(), b.doorZ()).equals(s.center)) continue;
                 int w = b.blueprint().blocksX(b.turns), d = b.blueprint().blocksZ(b.turns);

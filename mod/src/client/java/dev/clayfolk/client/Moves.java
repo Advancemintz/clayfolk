@@ -23,6 +23,8 @@ final class Moves {
         boolean hands, speaks;
         /** Ticks, and different for everyone. */
         float beat;
+        /** How far into a pull at the oars they are, the same for everyone. */
+        float stroke;
     }
 
     private Moves() {}
@@ -31,6 +33,7 @@ final class Moves {
         look.act = mob.puppet ? mob.act : Act.IDLE;
         look.hands = mob.puppet && mob.carries;
         look.beat = mob.tickCount + partial + (mob.getId() & 63) * 5;
+        look.stroke = (mob.level().getGameTime() + partial) * Boats.STROKE;
         look.speaks = mob.speaks;
     }
 
@@ -103,6 +106,23 @@ final class Moves {
                 arms(m, -1.35f, 0.55f - clap);
                 m.head.zRot = 0.08f * Mth.sin(look.beat * 0.25f);
             }
+            case ANGLE -> {
+                // The rod up in both hands, and a small tug at it now and then.
+                arms(m, -1.15f - (look.beat % 230 < 16 ? 0.25f * Mth.sin(look.beat % 230 / 16 * Mth.PI) : 0), 0.35f);
+                m.head.xRot += 0.18f;
+            }
+            case CAST -> {
+                sit(m);
+                arms(m, -1.05f, 0.35f);
+                m.head.xRot += 0.12f;
+            }
+            case ROW -> {
+                // Lean forward, and pull. In time with the oars.
+                float pull = Mth.sin(look.stroke);
+                sit(m);
+                m.body.xRot = 0.12f + 0.12f * pull;
+                arms(m, -0.95f - 0.35f * pull, 0.1f);
+            }
             case MOURN -> {
                 m.head.xRot += 0.6f;
                 arms(m, -0.55f, 0.6f);
@@ -111,6 +131,14 @@ final class Moves {
                 if (look.hands) arms(m, -1.05f, 0.25f);
             }
         }
+    }
+
+    /** On the bench of a boat, which hides their feet. */
+    private static void sit(HumanoidModel<?> m) {
+        m.root().y += 8;
+        m.rightLeg.xRot = m.leftLeg.xRot = -1.45f;
+        m.rightLeg.yRot = 0.1f;
+        m.leftLeg.yRot = -0.1f;
     }
 
     private static void arms(HumanoidModel<?> m, float up, float in) {

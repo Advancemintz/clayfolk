@@ -97,7 +97,7 @@ final class Roads {
             return;
         }
         for (Site.Building b : s.buildings) {
-            if (!b.finished() || b.art() && !b.wonder() || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
+            if (!b.finished() || b.art() && !b.wonder() && !Jetty.is(b.plan) || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
             s.streets.add(new Road(b.corner, street(level, s, b), tier));
             return;
         }
@@ -115,6 +115,7 @@ final class Roads {
     private static List<BlockPos> avenue(ServerLevel level, Site s, BlockPos fire) {
         Map<Long, Double> dear = new HashMap<>();
         for (Ring r : s.walls()) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
+        Jetty.around(s, (x, z) -> dear.putIfAbsent(Wall.key(x, z), 10.0));
         for (Road r : s.streets) for (BlockPos p : r.way) dear.putIfAbsent(Wall.key(p.getX(), p.getZ()), -0.6);
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> Math.max(0, 0.6 + dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z)));
         land.narrow = true;
@@ -275,6 +276,8 @@ final class Roads {
         for (Site s : cities.sites()) {
             // Through a gate, rather than leaving a hole in a wall still going up.
             for (Ring r : s.walls()) for (Wall.Column c : r.columns) if (!c.gate()) dear.put(Wall.key(c.pos().getX(), c.pos().getZ()), 30.0);
+            // Beside a jetty a bridge would be in the way of the boats.
+            Jetty.around(s, (x, z) -> dear.putIfAbsent(Wall.key(x, z), 10.0));
         }
         Wall.Surveyor land = new Wall.Surveyor(level, (x, z) -> dear.getOrDefault(Wall.key(x, z), 0.0) + wet(level, x, z));
         land.narrow = true;

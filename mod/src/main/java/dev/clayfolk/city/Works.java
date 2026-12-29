@@ -16,10 +16,12 @@ import net.minecraft.world.phys.Vec3;
  * @param posts beside each gate, looking out
  * @param heaps by the number of the pit, from 1 to {@link #HIGHEST}. Those with nothing are left out.
  * @param occasions days that are not like the others, today and soon
+ * @param harbour where they fish, or null
+ * @param roster who keeps what: first the stalls, then the boats and the places on the jetty if there is one, and then the gates
  * @param wetFrom the last time that it began to rain, and {@code wetUntil} when it stopped, or {@link #WET} while it goes on
  */
-public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, long wetFrom, long wetUntil) {
-    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), 0, 0);
+public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, Harbour harbour, List<Roster.Duty> roster, long wetFrom, long wetUntil) {
+    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), null, null, 0, 0);
     static final long WET = Long.MAX_VALUE;
     public static final int HIGHEST = 6;
     /** How often to look for water again, in ticks. */
@@ -29,6 +31,8 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
     static final class Memory {
         private long wetFrom, wetUntil, looked = Long.MIN_VALUE;
         private Vec3 water;
+        private Harbour harbour;
+        private final Roster roster = new Roster();
 
         void weather(boolean wet, long now) {
             if (wet == (wetUntil == WET)) return;
@@ -37,12 +41,15 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         }
     }
 
-    static Works of(Level level, Site s, CoreView.City c, Brigade brigade) {
+    static Works of(Level level, Site s, CoreView.City c, Brigade brigade, List<Scene.Home> homes, long clock) {
         Memory m = s.memory;
         long now = level.getGameTime();
         if (m.looked == Long.MIN_VALUE || Math.abs(now - m.looked) >= LOOK) {
             m.looked = now;
             m.water = shore(level, s, brigade.water(s, s.center));
+            Site.Building jetty = Jetty.in(s);
+            // Out of sight nobody can tell what became of it.
+            if (jetty == null || Ground.loaded(level, jetty.corner.getX(), jetty.corner.getZ())) m.harbour = Harbour.of(level, s, c.stage());
         }
         Vec3 fire = Vec3.atBottomCenterOf(s.center), store = null;
         for (Site.Building b : s.buildings) {
@@ -52,7 +59,11 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         }
         Map<Integer, Integer> heaps = new HashMap<>();
         for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
-        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), m.wetFrom, m.wetUntil);
+        List<Streets.Nook> posts = s.ring() == null ? List.of() : posts(s.ring(), fire);
+        List<Vec3> places = new ArrayList<>(java.util.Collections.nCopies(Life.KEEPERS, fire));
+        if (m.harbour != null) places.addAll(java.util.Collections.nCopies(Harbour.PLACES, m.harbour.shore()));
+        for (Streets.Nook p : posts) places.add(p.at());
+        return new Works(store, m.water, posts, heaps, List.copyOf(s.occasions), m.harbour, m.roster.of(c.soldiers(), homes, places, clock), m.wetFrom, m.wetUntil);
     }
 
     /** Twice as much for each step. */
@@ -94,6 +105,11 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         return end;
     }
 
+    /** What this person keeps while they are free, as a place in {@link #roster}, or -1. */
+    int duty(Soldier s) {
+        return Roster.duty(roster, s);
+    }
+
     void write(FriendlyByteBuf b) {
         for (Vec3 v : new Vec3[] {store, water}) {
             b.writeBoolean(v != null);
@@ -111,6 +127,8 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
             b.writeByte(h);
         });
         Occasion.write(b, occasions);
+        Harbour.write(b, harbour);
+        Roster.write(b, roster);
         b.writeLong(wetFrom);
         b.writeLong(wetUntil);
     }
@@ -121,7 +139,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         for (int n = b.readByte(); n > 0; n--) posts.add(new Streets.Nook(vec(b), b.readFloat()));
         Map<Integer, Integer> heaps = new HashMap<>();
         for (int n = b.readByte(); n > 0; n--) heaps.put(b.readVarInt(), (int) b.readByte());
-        return new Works(store, water, posts, heaps, Occasion.read(b), b.readLong(), b.readLong());
+        return new Works(store, water, posts, heaps, Occasion.read(b), Harbour.read(b), Roster.read(b), b.readLong(), b.readLong());
     }
 
     // Exact, as everyone finds their way from these and has to end up on the same one.
