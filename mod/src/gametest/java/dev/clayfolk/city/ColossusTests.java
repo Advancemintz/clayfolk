@@ -49,6 +49,20 @@ public final class ColossusTests {
         return m;
     }
 
+    /** Does the first once anyone there moves at all, which takes a while on a slow machine, and the others so many ticks after that. */
+    private static void after(GameTestHelper test, BlockPos at, Runnable first, int soon, Runnable then, int late, Runnable last) {
+        long[] began = {-1};
+        WallTests.ready(test, at, 12, () -> {
+            first.run();
+            began[0] = test.getTick();
+        });
+        test.onEachTick(() -> {
+            if (began[0] < 0) return;
+            if (test.getTick() == began[0] + soon) then.run();
+            if (test.getTick() == began[0] + late) last.run();
+        });
+    }
+
     private static Mob husk(ServerLevel level, Vec3 at) {
         Mob e = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
         e.snapTo(at);
@@ -132,7 +146,7 @@ public final class ColossusTests {
     }
 
     /** Its foes, and not whoever else is near. */
-    @GameTest(maxTicks = 200)
+    @GameTest(maxTicks = 3000)
     public void itStomps(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = plain(test, 17_800, 12);
@@ -148,9 +162,7 @@ public final class ColossusTests {
         float full = foe.getHealth();
         for (Mob x : List.of(foe, other, indoors, rival, friend, second)) x.setOnGround(true);
         float friends = friend.getHealth(), seconds = second.getHealth();
-        m.fight(List.of(foe, indoors, rival), 200);
-        test.runAfterDelay(8, () -> test.assertTrue(foe.getHealth() == full, "without a warning"));
-        test.runAfterDelay(Colossus.RAISE + 14, () -> {
+        after(test, at, () -> m.fight(List.of(foe, indoors, rival), 200), 8, () -> test.assertTrue(foe.getHealth() == full, "without a warning"), Colossus.RAISE + 14, () -> {
             test.assertTrue(foe.getHealth() < full - 8, "its foe has " + foe.getHealth());
             test.assertTrue(second.getHealth() < seconds, "it spared one of the other side");
             test.assertTrue(other.getHealth() == full && friend.getHealth() == friends, "it hurt somebody else");
@@ -183,17 +195,17 @@ public final class ColossusTests {
     }
 
     /** Slowly, and half its clay and its heart are left. */
-    @GameTest(maxTicks = 200)
+    @GameTest(maxTicks = 3000)
     public void itFalls(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = plain(test, 18_400, 12);
         GolemMob m = colossus(test, mid(at), -1);
         m.remains = 75;
         m.setHeart(Heart.SEA);
-        m.hurtServer(level, level.damageSources().generic(), 1000);
-        test.assertTrue(m.isDeadOrDying(), "it has " + m.getHealth());
-        test.runAfterDelay(Colossus.FALLS, () -> test.assertTrue(!m.isRemoved(), "gone before it hit the ground"));
-        test.runAfterDelay(90, () -> {
+        after(test, at, () -> {
+            m.hurtServer(level, level.damageSources().generic(), 1000);
+            test.assertTrue(m.isDeadOrDying(), "it has " + m.getHealth());
+        }, Colossus.FALLS, () -> test.assertTrue(!m.isRemoved(), "gone before it hit the ground"), 90, () -> {
             test.assertTrue(m.isRemoved(), "still there");
             List<ItemEntity> left = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(8));
             int clay = left.stream().filter(i -> i.getItem().is(Items.CLAY)).mapToInt(i -> i.getItem().getCount()).sum();
