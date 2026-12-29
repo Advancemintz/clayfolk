@@ -78,6 +78,7 @@ public final class UnderContent {
                     COILED_CLAY_ITEM, REED_ITEM, TAPROOT_ITEM, CRACK_ITEM}) out.accept(i);
         });
         Clays.register();
+        Baking.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Block b : c.hard()) out.accept(b);
         });

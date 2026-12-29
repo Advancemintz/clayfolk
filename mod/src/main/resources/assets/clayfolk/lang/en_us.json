@@ -775,5 +775,7 @@
 	"item.clayfolk.umber_loop": "Umber Loop",
 	"item.clayfolk.grog_loop": "Grog Loop",
 	"item.clayfolk.ironclay_loop": "Ironclay Loop",
-	"item.clayfolk.kaolin_loop": "Porcelain Loop"
+	"item.clayfolk.kaolin_loop": "Porcelain Loop",
+	"block.clayfolk.kiln": "Kiln",
+	"container.clayfolk.kiln": "Kiln"
 }

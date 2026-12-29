@@ -1,0 +1,199 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"side": "clayfolk:block/kiln_side",
+		"top": "clayfolk:block/kiln_top",
+		"bottom": "clayfolk:block/umber_bricks",
+		"particle": "clayfolk:block/kiln_side",
+		"front": "clayfolk:block/kiln_front"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				0,
+				0
+			],
+			"to": [
+				16,
+				10,
+				16
+			],
+			"faces": {
+				"north": {
+					"texture": "#front",
+					"uv": [
+						0,
+						6,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						0,
+						6,
+						16,
+						16
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						0,
+						6,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						0,
+						6,
+						16,
+						16
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#bottom",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "down"
+				}
+			}
+		},
+		{
+			"from": [
+				2,
+				10,
+				2
+			],
+			"to": [
+				14,
+				14,
+				14
+			],
+			"faces": {
+				"north": {
+					"texture": "#side",
+					"uv": [
+						2,
+						2,
+						14,
+						6
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						2,
+						2,
+						14,
+						6
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						2,
+						2,
+						14,
+						6
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						2,
+						2,
+						14,
+						6
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						2,
+						2,
+						14,
+						14
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				5,
+				14,
+				5
+			],
+			"to": [
+				11,
+				16,
+				11
+			],
+			"faces": {
+				"north": {
+					"texture": "#side",
+					"uv": [
+						5,
+						0,
+						11,
+						2
+					]
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						5,
+						0,
+						11,
+						2
+					]
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						5,
+						0,
+						11,
+						2
+					]
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						5,
+						0,
+						11,
+						2
+					]
+				},
+				"up": {
+					"texture": "#top",
+					"uv": [
+						5,
+						5,
+						11,
+						11
+					]
+				}
+			}
+		}
+	]
+}

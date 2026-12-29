@@ -1,0 +1,10 @@
+{
+	"type": "clayfolk:baking",
+	"category": "blocks",
+	"cookingtime": 3600,
+	"experience": 0.35,
+	"ingredient": "clayfolk:ironclay",
+	"result": {
+		"id": "clayfolk:baked_ironclay"
+	}
+}
