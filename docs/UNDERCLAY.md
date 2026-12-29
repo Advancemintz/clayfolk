@@ -578,6 +578,11 @@ As built in 0.22: what each glaze does on armour. Every power is by the piece, a
 | **The Needle** | A spear you throw | Pins what it hits for a moment | Comes back to your hand |
 | **The Loop** | A digger | Digs every clay fast, and the tier above its own | The same |
 
+As built in 0.22: the Wire and the Sponge. Neither comes from an act yet: each has a recipe, for now.
+
+- **The Wire** is two sticks with an iron ingot between them, in a row. It is a thin sword of iron: quicker than an iron sword and 2 weaker, with the same wear, and it takes a sword's enchantments. A blow with it does twice the harm to anything of clay, and of clay is every person, animal and monster that this mod brings, soft or baked. It does not split blocks.
+- **The Sponge** is four blocks of wool in a square. Used on a block of water, or of slip, which is water, it takes the block up as a bucket does and holds three squeezes. Used on anything else it is squeezed out: the water falls two and a half blocks before the eyes of whoever holds it and wets everything within two and a half blocks of there. A hot baked thing is crazed. A heap of shards is taken in, whether a sherdling's or Old Crazing's or one of his lengths', and the Bottle Kiln's fire is out. Whatever burns stops burning, the holder too, and fire, candles and campfires go out. It does not mend anything.
+
 Smaller things: a **gold mending kit** for baked people and gear, a **cone finder** that points to the nearest boss hall, and the **star chart** of doors.
 
 ## 13. Bosses
@@ -616,7 +621,7 @@ As built in 0.21: the Unshaped, Old Crazing and the Bottle Kiln.
 
 As built in 0.22: the Empress of Kaolin, as a mob. Her hall, her court and where she stands in the world are not built here.
 
-- **She is** a figure of white porcelain painted in blue, a little taller than a player, with a blade. She has 60 health and 8 armour in each of three bouts, strikes for 6, and makes a long step at her foe from a few blocks off. Heat and water do not craze her, and a shout of cobalt does not stun her: the King never baked her.
+- **She is** a figure of white porcelain painted in blue, taller than anyone of her court, with a blade. She has 60 health and 8 armour in each of three bouts, strikes for 6, and makes a long step at her foe from a few blocks off. Heat and water do not craze her, and a shout of cobalt does not stun her: the King never baked her.
 - **Her likenesses.** When she takes up a duel she steps apart: she and two likenesses stand in a ring about her foe, four and a half blocks off, and nobody saw which place she took. A likeness is her in a mirror. It holds the blade in its left hand and wears the gold plate on its right shoulder, where she holds the blade in her right. Its blows do 2. One blow from anybody breaks it, and so does an arrow.
 - **The trick.** Only a blow to her counts. She turns aside what is shot or thrown, and fire, falls and blasts are nothing to her, so an arrow tells which is which and does no more. Two seconds after the first blow that counted she steps apart again, with all her likenesses new. She does so too if nobody finds her for fifteen seconds, twelve in the second bout, nine in the last.
 - **Three bouts.** When her health is gone in the first and in the second she kneels, her likenesses break, and for three seconds nothing harms her. Then she rises whole and harder: three likenesses and then four, an eighth and then a quarter quicker, and her blow does 7 and then 8. One bar shows her health and names the bout.

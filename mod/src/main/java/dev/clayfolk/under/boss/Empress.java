@@ -535,7 +535,8 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
                 return false;
             }
             LivingEntity foe = mob.getTarget();
-            if (foe == null || !mob.onGround()) return false;
+            // Never at somebody who has stepped out of her home: the step would carry her out after them.
+            if (foe == null || !mob.onGround() || !mob.isWithinHome(foe.blockPosition())) return false;
             double far = mob.distanceToSqr(foe);
             return far >= 9 && far <= 36 && mob.hasLineOfSight(foe) && mob.getRandom().nextInt(reducedTickDelay(8)) == 0;
         }
@@ -550,7 +551,8 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
             LivingEntity foe = mob.getTarget();
             if (foe == null) return;
             Vec3 to = new Vec3(foe.getX() - mob.getX(), 0, foe.getZ() - mob.getZ());
-            if (to.lengthSqr() > 1.0E-7) to = to.normalize().scale(0.85);
+            // As hard as carries her to where her foe stands and no further: a step from six blocks off is the longest.
+            if (to.lengthSqr() > 1.0E-7) to = to.normalize().scale(Math.clamp(to.length() * 0.155, 0.4, 0.85));
             mob.setDeltaMovement(to.x, 0.22, to.z);
             mob.swingForAttack(net.minecraft.world.InteractionHand.MAIN_HAND);
             mob.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.5f);

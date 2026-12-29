@@ -1,0 +1,15 @@
+{
+	"model": {
+		"type": "minecraft:condition",
+		"property": "minecraft:has_component",
+		"component": "clayfolk:soaked",
+		"on_true": {
+			"type": "minecraft:model",
+			"model": "clayfolk:item/potters_sponge_wet"
+		},
+		"on_false": {
+			"type": "minecraft:model",
+			"model": "clayfolk:item/potters_sponge"
+		}
+	}
+}

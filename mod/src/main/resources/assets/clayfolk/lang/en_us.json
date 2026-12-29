@@ -905,5 +905,11 @@
 	"item.clayfolk.empress_spawn_egg": "Empress of Kaolin Spawn Egg",
 	"entity.clayfolk.empress.bout_1": "%s: first bout",
 	"entity.clayfolk.empress.bout_2": "%s: second bout",
-	"entity.clayfolk.empress.bout_3": "%s: last bout"
+	"entity.clayfolk.empress.bout_3": "%s: last bout",
+	"item.clayfolk.wire": "Wire",
+	"item.clayfolk.wire.clay": "Twice the harm to anything of clay",
+	"item.clayfolk.potters_sponge": "Potter's Sponge",
+	"item.clayfolk.potters_sponge.dry": "Dry",
+	"item.clayfolk.potters_sponge.wet": "Wet: %s squeezes",
+	"item.clayfolk.potters_sponge.does": "Takes up water. Squeezed out, it wets what is before you"
 }

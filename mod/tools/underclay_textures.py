@@ -679,6 +679,45 @@ for y in range(N):
             al[y, x] = 255
 save('beetle_shell', np.clip(img, 0, 255), al, 'item')
 
+# The Wire: a wire for cutting clay from the wheel, drawn tight between two wooden grips. Held like a sword.
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+for i in range(11):
+    x, y = 3 + i, 12 - i
+    img[y, x] = (214, 220, 228) if i % 3 else (150, 158, 170)
+    al[y, x] = 255
+for cx, cy in ((2, 13), (13, 2)):
+    for dx in range(-1, 2):
+        for dy in range(-1, 2):
+            if abs(dx - dy) < 2:
+                img[cy + dy, cx + dx] = (137, 103, 39) if dx == dy else (96, 70, 28)
+                al[cy + dy, cx + dx] = 255
+save('wire', img, al, 'item')
+
+# The Sponge: a lump full of holes. Dry it is pale. Wet it is darker, and drips.
+for name, body, hole, wet in (('potters_sponge', (214, 196, 120), (150, 128, 62), False), ('potters_sponge_wet', (158, 162, 104), (88, 100, 70), True)):
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    r = rng(name)
+    for y in range(N):
+        for x in range(N):
+            d = np.hypot((x - 7.5) / 6.4, (y - 7.5) / 5.0) + (r.random() - 0.5) * 0.08
+            if d < 1:
+                col = np.array(body) * (1.1 - 0.3 * (y / N) - 0.12 * max(0, d - 0.75) * 4)
+                if r.random() < 0.2 and d < 0.9:
+                    col = np.array(hole)
+                img[y, x] = col
+                al[y, x] = 255
+    if wet:
+        for x, y in ((4, 13), (9, 14), (12, 13)):
+            img[y, x] = (96, 150, 222)
+            al[y, x] = 255
+        for y in range(N):
+            for x in range(N):
+                if al[y, x] and y < 6 and (x + y) % 5 == 0:
+                    img[y, x] = np.array(img[y, x]) * 0.5 + np.array((150, 200, 240)) * 0.5
+    save(name, np.clip(img, 0, 255), al, 'item')
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
