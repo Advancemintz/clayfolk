@@ -27,7 +27,7 @@ impl City {
     pub(super) fn contested(&mut self, cfg: &Config, dep: u32, owner: u32, friend: bool) {
         self.claiming = false;
         self.move_target = None;
-        let wait = cfg.war.cooldown_days as u64 * cfg.world.day_ticks;
+        let wait = cfg.settings.rest(cfg.war.cooldown_days as u64 * cfg.world.day_ticks);
         for k in self.known.iter_mut().filter(|k| k.dep == dep) {
             k.blocked_until = self.now + wait;
         }
@@ -53,7 +53,7 @@ impl City {
                 (true, true) => cfg.diplomacy.break_percent,
                 (false, _) => 100 * (1 + desperate as i64),
             };
-            if self.rng.percent(cfg.factions[self.faction].raid_percent * odds / 100) {
+            if self.rng.percent(cfg.factions[self.faction].raid_percent * odds / 100 * cfg.settings.wars / 100) {
                 self.war_target = Some((owner, dep));
             }
         }
@@ -116,7 +116,7 @@ impl City {
         }
         self.away += party;
         self.totals.raids_sent += 1;
-        self.raid_ready_at = self.now + w.cooldown_days as u64 * cfg.world.day_ticks;
+        self.raid_ready_at = self.now + cfg.settings.rest(w.cooldown_days as u64 * cfg.world.day_ticks);
         let at = self.now + self.raid_walk(map, dep);
         kit.mix = self.mix(cfg, foe.as_ref());
         // Those who come as friends, or with a present, look harmless.

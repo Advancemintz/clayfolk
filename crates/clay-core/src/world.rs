@@ -358,7 +358,7 @@ impl World {
                     let (a, cfg) = (&self.cities[from as usize], &self.map.cfg);
                     let might = a.might_away(cfg);
                     let ambition = self.ambitious(from);
-                    let courage = if ambition { cfg.empires.courage_percent } else { cfg.campaigns.courage_percent };
+                    let courage = cfg.settings.courage(if ambition { cfg.empires.courage_percent } else { cfg.campaigns.courage_percent });
                     // The most to gain for the least walk and risk, from someone
                     // they can beat. Mere camps are beneath them, and a poor city is only
                     // worth it to someone with a grudge.

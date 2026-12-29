@@ -6,6 +6,7 @@ pub mod ledger;
 pub mod news;
 pub mod opinion;
 pub mod rng;
+pub mod settings;
 pub mod strays;
 pub mod world;
 

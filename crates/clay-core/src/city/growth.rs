@@ -27,6 +27,7 @@ impl City {
         self.decide(cfg);
         self.consider_birth(cfg);
         self.mend_golems(cfg);
+        self.leave_unshaped(cfg);
         if !matches!(self.plan, Plan::Gather | Plan::Join) {
             self.consider_golem(cfg);
         }

@@ -35,6 +35,8 @@ pub enum Act {
     Rain { cities: Vec<u32>, raining: bool },
     /// They keep this day quiet, after a loss, and leave most of their work until the next.
     Quiet { city: u32, day: u64 },
+    /// What whoever runs the world has chosen. What is left out is as usual.
+    Settings(crate::settings::Settings),
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
     /// Sends a fresh avatar out alone, with one from nowhere if there is none.
@@ -330,6 +332,7 @@ impl World {
         let body = self.map.cfg.clay.soldier_pieces;
         let cfg = &self.map.cfg;
         match act {
+            Act::Settings(s) => self.set(s),
             Act::Deed { city, player, deed, weight } => {
                 let Some(c) = self.living(city) else { return };
                 let (faction, pos) = (self.cities[c].faction, self.cities[c].pos);
