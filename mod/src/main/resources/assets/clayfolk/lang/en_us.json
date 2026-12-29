@@ -771,5 +771,9 @@
 	"item.clayfolk.kaolin_ball": "Kaolin Ball",
 	"item.clayfolk.kaolin_brick": "Porcelain Brick",
 	"item.clayfolk.raw_kaolin_tile": "Raw Kaolin Tile",
-	"item.clayfolk.kaolin_tile": "Porcelain Tile"
+	"item.clayfolk.kaolin_tile": "Porcelain Tile",
+	"item.clayfolk.umber_loop": "Umber Loop",
+	"item.clayfolk.grog_loop": "Grog Loop",
+	"item.clayfolk.ironclay_loop": "Ironclay Loop",
+	"item.clayfolk.kaolin_loop": "Porcelain Loop"
 }

@@ -239,6 +239,19 @@ for c in CLAYS:
     recipe(f'{c}_tiles', square(f'clayfolk:{c}_tile', f'clayfolk:{c}_tiles'), f'clayfolk:{c}_tile')
     # A ball rolled flat.
     recipe(f'raw_{c}_tile', shaped(['##'], {'#': ball}, f'clayfolk:raw_{c}_tile', 2, 'misc'), ball, 'misc')
+# Loops: the potter's digging tool of each clay. A loop digs every clay fast, and drops the clay one further in than its own.
+tag(f'{D}/tags/block/needs_kaolin_loop')
+tag(f'{D}/tags/block/mineable/loop', 'minecraft:clay', 'minecraft:mud', 'clayfolk:umber', 'clayfolk:grog', 'clayfolk:ironclay', 'clayfolk:kaolin', 'clayfolk:streaked_clay', 'clayfolk:seep',
+    'clayfolk:marl', 'clayfolk:clay_turf', 'clayfolk:bonedry', 'clayfolk:shards', 'clayfolk:leatherhard', 'clayfolk:coiled_clay')
+for i, c in enumerate(CLAYS):
+    # Too weak for whatever needs a better loop than this one.
+    tag(f'{D}/tags/block/incorrect_for_{c}_loop', *[f'#clayfolk:needs_{better}_loop' for better in CLAYS[i + 1:]])
+    tag(f'{D}/tags/item/repairs_{c}_loop', f'clayfolk:{c}_brick')
+    put(f'{A}/models/item/{c}_loop.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': f'clayfolk:item/{c}_loop'}})
+    item_model(f'{c}_loop', f'clayfolk:item/{c}_loop')
+    recipe(f'{c}_loop', shaped([' # ', '# #', ' / '], {'#': f'clayfolk:{c}_brick', '/': 'minecraft:stick'}, f'clayfolk:{c}_loop', 1, 'equipment'), f'clayfolk:{c}_brick', 'tools')
+    for kind in ('mining', 'mining_loot', 'durability', 'vanishing'):
+        tag(f'{MC}/item/enchantable/{kind}', f'clayfolk:{c}_loop')
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
 tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires')
@@ -314,6 +327,7 @@ for c in CLAYS:
     words[f'item.clayfolk.{c}_brick'] = f'{HARD[c]} Brick'
     words[f'item.clayfolk.raw_{c}_tile'] = f'Raw {SAID[c]} Tile'
     words[f'item.clayfolk.{c}_tile'] = f'{HARD[c]} Tile'
+    words[f'item.clayfolk.{c}_loop'] = f'{HARD[c]} Loop'
 
 for path, values in TAGS.items():
     put(path + '.json', {'values': values})

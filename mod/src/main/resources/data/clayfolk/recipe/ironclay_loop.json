@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"#": "clayfolk:ironclay_brick",
+		"/": "minecraft:stick"
+	},
+	"pattern": [
+		" # ",
+		"# #",
+		" / "
+	],
+	"result": {
+		"id": "clayfolk:ironclay_loop"
+	}
+}
