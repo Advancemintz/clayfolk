@@ -333,6 +333,8 @@ As built in 0.19: each door below is the foot of a root that comes down out of t
 
 Lands get drier and hotter towards the Great Kiln, so the way in is also the way up the tiers.
 
+As built in 0.22: pools of raw glaze in the halls of the caves. The land is cut into squares of 96 blocks, and the seed picks one spot in each. Three squares in four are tried. If a hall lies under the spot, six blocks high or more and with a roof of its own, a pool is set into its floor: a bowl of calcite, three to five blocks from the middle to the rim, with raw glaze in it, two blocks deep in the middle. A pool is green, brown or blue, which makes no difference to what is made of it, and gives a little light. About one spot in thirteen has such a hall, so one square in eighteen has a pool: one to every 400 blocks each way, under every land but the Great Kiln. None lies under the lair of Old Crazing, lower than the slip in the caves, or nearer than ten blocks to the ground above. Raw glaze does not run. Wading through it is slow. A glass bottle takes one block of it, and a pool is not filled again: one holds 40 to 120 bottles. The land lays a pool when it is first made, so land that was made before 0.22 has none. `Grottos.nearest` says where the nearest pool is. The Glaze Grottos are not a land of their own with their own name on the map yet: they are the caves.
+
 ## 7. The ecosystem
 
 Clay goes round. People and animals rise from wet clay, which potters call **slip**. They live, fall apart, and soak back into it. Baking takes clay out of that round for good: baked things only ever become shards, and shards never go soft. The most they can do is be ground to grog and make soft clay tougher. That is why the Shardwastes grow and the marsh shrinks, and it is the whole quarrel of the story.
@@ -493,6 +495,8 @@ A baked companion that was mended shows gold seams. A knocked-out companion stil
 | **Lustre** (gold sheen) | Beetle shell, gold | Better trades and more loot |
 
 The first three are the hearts that golems already have, so a glazed golem and a golem with a heart can share code.
+
+As built in 0.22: a jar of each glaze. A bottle of raw glaze from a pool and one more thing make a jar in any crafting grid, and the bottle comes back empty: a blaze rod for tenmoku, an echo shard for cobalt, the ash of a kiln moth for ash, a block of shards and gunpowder for crackle, the shell of a glaze beetle and a gold ingot for lustre. One heart of the sea and four bottles make four jars of celadon, because a heart is too rare to spend on one.
 
 ## 11. Better clay people
 

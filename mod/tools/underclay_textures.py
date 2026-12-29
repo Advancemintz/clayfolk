@@ -565,6 +565,68 @@ for name, col in GLAZES.items():
             img[y, x] = (120, 112, 100)
     save(f'{name}_glaze_jar', img, al, kind='item')
 
+# Raw glaze as it lies in a pool: thick and glossy, with slow swirls. Three colours, as RawGlazeBlock has.
+for name, col, shine in (('green', (150, 196, 150), (226, 244, 220)), ('brown', (92, 54, 30), (214, 150, 70)), ('blue', (36, 72, 172), (150, 190, 250))):
+    r = rng('glaze' + name)
+    swirl = tile_noise(r, 2) + 0.35 * tile_noise(r, 4)
+    img = np.array(col, float)[None, None, :] * (1 + 0.10 * swirl[:, :, None])
+    # Marbled: thin light lines where the swirl turns, and a darker line beside them.
+    img = mix(img, shine, np.clip(1 - np.abs(swirl) / 0.09, 0, 1) * 0.5)
+    img = mix(img, darker(col, 0.7), np.clip(1 - np.abs(swirl - 0.42) / 0.07, 0, 1) * 0.45)
+    save(f'raw_glaze_{name}', img)
+
+# A bottle of it: the glass bottle of the game in shape, with a pale slurry in it that has not found its colour yet.
+BOTTLE = ['', '', '.....####', '.....#cc#', '......#..#'[:10], '.....#gg#', '....#gssg#', '...#gssssg#', '...#ssssss#', '...#ssssss#', '...#ssssss#', '....#ssss#', '.....####']
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('rawbottle')
+for y, row in enumerate(BOTTLE):
+    for x, ch in enumerate(row):
+        if ch == '.':
+            continue
+        col = {'#': (70, 84, 96), 'c': (150, 110, 70), 'g': (200, 220, 230), 's': (176, 168, 150)}[ch]
+        img[y + 1, x + 1] = np.array(col) * ((1.1 if x < 6 else 0.9) if ch == 's' else 1) * (1 + 0.06 * (r.random() - 0.5))
+        al[y + 1, x + 1] = 255 if ch != 'g' else 200
+for x, y, c in ((5, 9, (120, 150, 120)), (7, 10, (70, 90, 160)), (8, 9, (110, 74, 50)), (6, 11, (120, 150, 120))):
+    img[y + 1, x + 1] = c
+save('raw_glaze_bottle', np.clip(img, 0, 255), al, 'item')
+
+# The ash of a kiln moth: a small heap, pale on top.
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('ash')
+for y in range(8, 14):
+    half = 1.2 + (y - 8) * 1.1
+    for x in range(N):
+        if abs(x - 7.5) <= half:
+            v = 0.75 + 0.5 * r.random()
+            img[y, x] = np.array((150, 152, 140)) * v * (1.15 if y < 10 else 1)
+            al[y, x] = 255
+for x in range(2, 14):
+    img[14, x] = (74, 74, 70)
+    al[14, x] = 255
+for x, y in ((4, 6), (11, 5), (9, 3)):
+    img[y, x] = (176, 176, 164)
+    al[y, x] = 255
+save('kiln_moth_ash', img, al, 'item')
+
+# The shell of a glaze beetle: a dome split down the middle, green that turns to gold where the light falls.
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+for y in range(N):
+    for x in range(N):
+        d = np.hypot((x - 7.5) / 5.6, (y - 8.5) / 4.6)
+        if d < 1 and y < 13:
+            lightv = max(0, 1 - np.hypot(x - 5, y - 6) / 7)
+            col = np.array((40, 120, 96)) * (0.7 + 0.5 * lightv) + np.array((230, 190, 70)) * lightv ** 2 * 0.8
+            if d > 0.82:
+                col = np.array((20, 52, 48))
+            if x in (7, 8) and d < 0.82:
+                col = col * 0.55
+            img[y, x] = col
+            al[y, x] = 255
+save('beetle_shell', np.clip(img, 0, 255), al, 'item')
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))

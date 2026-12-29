@@ -1,0 +1,32 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_it": {
+			"conditions": {
+				"items": [
+					{
+						"items": "clayfolk:raw_glaze_bottle"
+					}
+				]
+			},
+			"trigger": "minecraft:inventory_changed"
+		},
+		"has_the_recipe": {
+			"conditions": {
+				"recipes": "clayfolk:lustre_glaze_jar"
+			},
+			"trigger": "minecraft:recipe_unlocked"
+		}
+	},
+	"requirements": [
+		[
+			"has_the_recipe",
+			"has_it"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"clayfolk:lustre_glaze_jar"
+		]
+	}
+}

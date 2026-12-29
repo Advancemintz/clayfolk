@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"clayfolk:raw_glaze_bottle",
+		"minecraft:blaze_rod"
+	],
+	"result": {
+		"id": "clayfolk:tenmoku_glaze_jar"
+	}
+}

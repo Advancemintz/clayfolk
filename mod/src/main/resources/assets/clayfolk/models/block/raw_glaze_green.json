@@ -1,0 +1,79 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"all": "clayfolk:block/raw_glaze_green",
+		"particle": "clayfolk:block/raw_glaze_green"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				0,
+				0
+			],
+			"to": [
+				16,
+				14,
+				16
+			],
+			"light_emission": 9,
+			"faces": {
+				"north": {
+					"texture": "#all",
+					"uv": [
+						0,
+						2,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#all",
+					"uv": [
+						0,
+						2,
+						16,
+						16
+					]
+				},
+				"east": {
+					"texture": "#all",
+					"uv": [
+						0,
+						2,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#all",
+					"uv": [
+						0,
+						2,
+						16,
+						16
+					]
+				},
+				"up": {
+					"texture": "#all",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#all",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "down"
+				}
+			}
+		}
+	]
+}

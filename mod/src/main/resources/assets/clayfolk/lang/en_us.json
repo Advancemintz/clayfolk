@@ -864,5 +864,9 @@
 	"item.clayfolk.glaze_jar.crackle": "Blasts do less, and some goes back",
 	"item.clayfolk.lustre_glaze_jar": "Jar of Lustre Glaze",
 	"item.clayfolk.glaze_jar.lustre": "More loot",
-	"item.clayfolk.glaze_jar.use": "Dip something baked in it, then fire it in a kiln"
+	"item.clayfolk.glaze_jar.use": "Dip something baked in it, then fire it in a kiln",
+	"block.clayfolk.raw_glaze": "Raw Glaze",
+	"item.clayfolk.raw_glaze_bottle": "Bottle of Raw Glaze",
+	"item.clayfolk.kiln_moth_ash": "Kiln Moth Ash",
+	"item.clayfolk.beetle_shell": "Beetle Shell"
 }

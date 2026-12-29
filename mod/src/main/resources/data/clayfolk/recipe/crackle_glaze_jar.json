@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:shards",
+		"minecraft:gunpowder"
+	],
+	"result": {
+		"id": "clayfolk:crackle_glaze_jar"
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"variants": {
+		"colour=green": {
+			"model": "clayfolk:block/raw_glaze_green"
+		},
+		"colour=brown": {
+			"model": "clayfolk:block/raw_glaze_brown"
+		},
+		"colour=blue": {
+			"model": "clayfolk:block/raw_glaze_blue"
+		}
+	}
+}

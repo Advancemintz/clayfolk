@@ -29,7 +29,7 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /**
  * Makes the land under the map. {@link Lands} says what lies where and how high. This fills it in: what each land
- * is made of, the caves under all of them, what stands on them, and the one {@link Lair}. Everything is worked out from the spot and the
+ * is made of, the caves under all of them, what stands on them, the one {@link Lair}, and the pools of the {@link Grottos}. Everything is worked out from the spot and the
  * seed alone, so a chunk never has to look at its neighbours, and any thread may make any chunk.
  */
 public final class UnderGenerator extends ChunkGenerator {
@@ -89,8 +89,7 @@ public final class UnderGenerator extends ChunkGenerator {
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++) {
             int x = x0 + (i & 15), z = z0 + (i >> 4), h = top[i];
-            // Where slip stands on the ground or near it, no cave comes up to it.
-            int roof = h <= Lands.SLIP + 2 ? h - COVER : h;
+            int roof = roof(h);
             for (int y = 0; y <= h; y++) {
                 BlockState s;
                 if (y < 5 && (y == 0 || (lands.hash(900 + y, x, z) & 7) < 6 - y)) s = BEDROCK;
@@ -103,8 +102,21 @@ public final class UnderGenerator extends ChunkGenerator {
         }
         stands(lands, chunk, x0, z0, at);
         Lair.lay(lands, chunk, x0, z0, at);
+        Grottos.lay(lands, chunk, x0, z0, at);
         return CompletableFuture.completedFuture(chunk);
     }
+
+    /** How high caves come under ground of this height. Where slip stands on the ground or near it, no cave comes up to it. */
+    static int roof(int ground) {
+        return ground <= Lands.SLIP + 2 ? ground - COVER : ground;
+    }
+
+    /** A hall is where this is more than {@link #HALL}. The caves work it out every fourth block and fill in between. */
+    static float hall(Lands lands, double x, double y, double z) {
+        return (float) (lands.noise(202, x / 74, y / 36, z / 74) + 0.25 * lands.noise(203, x / 19, y / 14, z / 19));
+    }
+
+    static final float HALL = 0.5f;
 
     /** What the ground is made of at a spot that is not a cave. */
     private static BlockState made(Lands lands, Land land, int x, int y, int z, int h) {
@@ -271,7 +283,7 @@ public final class UnderGenerator extends ChunkGenerator {
                         int at = (i * 5 + j) * layers + k;
                         tunnelA[at] = (float) lands.noise(200, x / 52, y / 30, z / 52);
                         tunnelB[at] = (float) lands.noise(201, x / 52, y / 30, z / 52);
-                        hall[at] = (float) (lands.noise(202, x / 74, y / 36, z / 74) + 0.25 * lands.noise(203, x / 19, y / 14, z / 19));
+                        hall[at] = UnderGenerator.hall(lands, x, y, z);
                     }
                 }
             }
@@ -293,7 +305,7 @@ public final class UnderGenerator extends ChunkGenerator {
         /** With x and z counted from the chunk's corner. */
         boolean open(int x, int y, int z) {
             float a = at(tunnelA, x, y, z), b = at(tunnelB, x, y, z);
-            return a * a + b * b < 0.0052f || at(hall, x, y, z) > 0.5f;
+            return a * a + b * b < 0.0052f || at(hall, x, y, z) > HALL;
         }
     }
 

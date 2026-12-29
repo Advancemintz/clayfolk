@@ -427,6 +427,29 @@ GLAZES = {'celadon': ('Celadon', 'Water heals'), 'tenmoku': ('Tenmoku', 'Fire do
 for g in GLAZES:
     flat(f'{g}_glaze_jar')
 
+# Raw glaze in a pool: a block that is not quite full, of three colours, and shines a little by itself.
+for colour in ('green', 'brown', 'blue'):
+    tex = f'clayfolk:block/raw_glaze_{colour}'
+    faces = {d: {'texture': '#all', 'uv': [0, 2, 16, 16]} for d in ('north', 'south', 'east', 'west')}
+    faces['up'] = {'texture': '#all', 'uv': [0, 0, 16, 16]}
+    faces['down'] = {'texture': '#all', 'uv': [0, 0, 16, 16], 'cullface': 'down'}
+    put(f'{A}/models/block/raw_glaze_{colour}.json', {'parent': 'minecraft:block/block', 'textures': {'all': tex, 'particle': tex},
+                                                      'elements': [{'from': [0, 0, 0], 'to': [16, 14, 16], 'light_emission': 9, 'faces': faces}]})
+put(f'{A}/blockstates/raw_glaze.json', {'variants': {f'colour={c}': {'model': f'clayfolk:block/raw_glaze_{c}'} for c in ('green', 'brown', 'blue')}})
+for n in ('raw_glaze_bottle', 'kiln_moth_ash', 'beetle_shell'):
+    flat(n)
+
+
+def mixed(of, result, count=1):
+    return {'type': 'minecraft:crafting_shapeless', 'category': 'misc', 'ingredients': of, 'result': {'id': result, 'count': count} if count > 1 else {'id': result}}
+
+
+# A bottle of raw glaze and one more thing make a jar. One heart of the sea is enough for four bottles.
+RAW = 'clayfolk:raw_glaze_bottle'
+for g, with_ in (('celadon', [RAW, RAW, RAW, RAW, 'minecraft:heart_of_the_sea']), ('tenmoku', [RAW, 'minecraft:blaze_rod']), ('cobalt', [RAW, 'minecraft:echo_shard']), ('ash', [RAW, 'clayfolk:kiln_moth_ash']),
+                 ('crackle', [RAW, 'clayfolk:shards', 'minecraft:gunpowder']), ('lustre', [RAW, 'clayfolk:beetle_shell', 'minecraft:gold_ingot'])):
+    recipe(f'{g}_glaze_jar', mixed(with_, f'clayfolk:{g}_glaze_jar', with_.count(RAW)), RAW, 'misc')
+
 # Words.
 words = {
     'item.clayfolk.wet_cone': 'Wet Cone', 'item.clayfolk.shard_cone': 'Shard Cone', 'item.clayfolk.ember_cone': 'Ember Cone', 'item.clayfolk.white_cone': 'White Cone',
@@ -481,6 +504,10 @@ words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 for g, (said, does) in GLAZES.items():
     words[f'item.clayfolk.{g}_glaze_jar'] = f'Jar of {said} Glaze'
     words[f'item.clayfolk.glaze_jar.{g}'] = does
+words['block.clayfolk.raw_glaze'] = 'Raw Glaze'
+words['item.clayfolk.raw_glaze_bottle'] = 'Bottle of Raw Glaze'
+words['item.clayfolk.kiln_moth_ash'] = 'Kiln Moth Ash'
+words['item.clayfolk.beetle_shell'] = 'Beetle Shell'
 words['item.clayfolk.glaze_jar.use'] = 'Dip something baked in it, then fire it in a kiln'
 
 for path, values in TAGS.items():

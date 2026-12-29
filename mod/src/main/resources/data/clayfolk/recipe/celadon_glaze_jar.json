@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:raw_glaze_bottle",
+		"clayfolk:raw_glaze_bottle",
+		"minecraft:heart_of_the_sea"
+	],
+	"result": {
+		"id": "clayfolk:celadon_glaze_jar",
+		"count": 4
+	}
+}
