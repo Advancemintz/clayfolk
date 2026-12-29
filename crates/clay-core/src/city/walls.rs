@@ -37,7 +37,7 @@ pub struct Wall {
     pub links: Vec<Link>,
 }
 
-/// A long wall towards another city of the same faction.
+/// A long wall towards a friend. See `border.rs` for which.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Link {
     pub to: u32,
@@ -103,9 +103,7 @@ impl City {
             self.wall.pieces -= std::mem::take(&mut self.wall.broken);
         } else if self.wall.tier == CITY && !self.wall.outer && self.districts >= cfg.districts.great {
             self.wall.outer = true;
-        } else if self.stage == CITY && self.wall.tier == CITY && self.wall.links.len() < w.links
-            && self.wall.links.iter().all(|l| l.pieces >= l.total)
-        {
+        } else if self.stage >= TOWN && self.wall.tier == self.stage {
             self.send(Msg::Ally { reach: w.link_reach });
         }
     }

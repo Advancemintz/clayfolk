@@ -396,18 +396,7 @@ impl World {
                 Msg::Bow { to } => self.bow(from, to),
                 Msg::Free => self.fall(from),
                 Msg::Homage => self.homage(from),
-                Msg::Ally { reach } => {
-                    let a = &self.cities[from as usize];
-                    let joined = |a: &City, b: &City| a.wall().links.iter().any(|l| l.to == b.id);
-                    // The nearest settled friend not linked already, from either side.
-                    let best = self.cities.iter()
-                        .filter(|c| c.id != from && a.friends_with(c) && c.stage > 0 && c.collapsed_at.is_none())
-                        .filter(|c| !joined(a, c) && !joined(c, a))
-                        .map(|c| (distance(a.pos, c.pos), c.id, c.pos)).filter(|c| c.0 <= reach).min();
-                    if let Some((_, to, end)) = best {
-                        self.cities[from as usize].link(&self.map.cfg.walls, to, end);
-                    }
-                }
+                Msg::Ally { reach } => self.build_on(from, reach),
                 Msg::Refuge { reach } => {
                     let a = &self.cities[from as usize];
                     let cfg = &self.map.cfg;

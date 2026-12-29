@@ -32,11 +32,19 @@ final class Empires {
                 Component more = Component.translatable("screen.clayfolk.side", cities.name(liege));
                 out.add(Component.translatable("screen.clayfolk.unrest." + (c.bond().unrest() >= FED_UP ? "most" : c.bond().cause())).withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(more))));
             }
+            border(view, liege, out);
             return out;
         }
         int rules = subjects(view, c.id()).size();
         if (rules > 0) out.add(Component.translatable(rules >= CAPITAL ? "screen.clayfolk.capital" : "screen.clayfolk.rules", rules));
+        border(view, c.id(), out);
         return out;
+    }
+
+    private static void border(CoreView view, int ruler, List<Component> out) {
+        CoreView.Border b = view.borders().get(ruler);
+        if (b == null || b.done() == 0) return;
+        out.add(b.done() == b.all() ? Component.translatable("screen.clayfolk.great_wall", b.blocks()) : Component.translatable("screen.clayfolk.great_wall.part", b.done(), b.all()));
     }
 
     /** For the command, after the other things about a city. */
@@ -62,6 +70,7 @@ final class Empires {
                 cities.both(city, of, Component.translatable("message.clayfolk.heir", cities.name(city), cities.name(of), n.get("cities").getAsInt()));
             }
             case "freed" -> cities.both(city, city, Component.translatable("message.clayfolk.freed", cities.name(city), n.get("cities").getAsInt()));
+            case "great_wall" -> cities.both(city, city, Component.translatable("message.clayfolk.great_wall", cities.name(city), n.get("cities").getAsInt(), n.get("blocks").getAsLong()));
             case "blamed" -> Sides.blamed(cities, n);
             default -> {
                 return false;

@@ -38,7 +38,14 @@ record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, 
         /** A house among the lowest leaves, and three ways up to it. */
         LADDER, STAIRS, STRING,
         /** A deck on top of the leaves, up a long string. */
-        LOOKOUT;
+        LOOKOUT,
+        /** A house on top of the leaves of a bent tree, up a string. The trunk is somewhere else, see {@link Crowns}. */
+        CROWN;
+
+        /** Whether it stands on the leaves instead of around the trunk. */
+        boolean above() {
+            return this == LOOKOUT || this == CROWN;
+        }
 
         String key() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -120,7 +127,7 @@ record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, 
 
     /** How high people stand on the deck, in pieces. */
     private int deck() {
-        return kind == Kind.LOOKOUT ? level * 4 + 1 : level * 4;
+        return kind.above() ? level * 4 + 1 : level * 4;
     }
 
     /** Opens the rail, with a taller post on each side of the gap. */
@@ -150,6 +157,7 @@ record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, 
         switch (kind) {
             case HOLLOW -> hollow(s);
             case LOOKOUT -> lookout(s);
+            case CROWN -> crown(s);
             default -> house(s);
         }
         open(s);
@@ -241,18 +249,8 @@ record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, 
                 s.put(x, f, z, 'f');
             }
         }
-        // The house itself is behind the trunk, with a door on each side of it.
-        for (int y = f + 1; y <= f + 3; y++) {
-            for (int x = 1; x <= n - 2; x++) {
-                for (int z = 0; z <= 3; z++) {
-                    boolean ends = x == 1 || x == n - 2, front = z == 0 || z == 3;
-                    if (!ends && !front || z == 3 && y < f + 3 && (x == 2 || x == n - 3)) continue;
-                    boolean window = y == f + 2 && (z == 0 && (x == mid - 2 || x == mid + 1) || ends && z == 1);
-                    s.put(x, y, z, window ? 'g' : ends && front ? 'l' : 'w');
-                }
-            }
-        }
-        for (int x = 0; x < n; x++) for (int z = 0; z <= 3; z++) s.put(x, f + 4, z, 'r');
+        // The house itself is behind the trunk.
+        cabin(s, f);
         rail(s, f + 1, M);
         for (int x = mid - 1; x <= mid; x++) for (int y = f - 1; y >= f - 2; y--) s.put(x, y, n - 1, 'c');
 
@@ -275,6 +273,36 @@ record TreeHome(Kind kind, int level, int wide, String wood, Map<TreeHome.Side, 
             s.go(mid + 0.5, f + 1, z);
         }
         s.go(2.5, f + 1, hi + 3.4);
+        s.go(2.5, f + 1, 2);
+    }
+
+    /** At the back of the deck, with a door on each side. {@code f} is the floor. */
+    private void cabin(Sheet s, int f) {
+        int n = size(), mid = n / 2;
+        for (int y = f + 1; y <= f + 3; y++) {
+            for (int x = 1; x <= n - 2; x++) {
+                for (int z = 0; z <= 3; z++) {
+                    boolean ends = x == 1 || x == n - 2, front = z == 0 || z == 3;
+                    if (!ends && !front || z == 3 && y < f + 3 && (x == 2 || x == n - 3)) continue;
+                    boolean window = y == f + 2 && (z == 0 && (x == mid - 2 || x == mid + 1) || ends && z == 1);
+                    s.put(x, y, z, window ? 'g' : ends && front ? 'l' : 'w');
+                }
+            }
+        }
+        for (int x = 0; x < n; x++) for (int z = 0; z <= 3; z++) s.put(x, f + 4, z, 'r');
+    }
+
+    /** A small house at the back of a deck, and the string in front of it. */
+    private void crown(Sheet s) {
+        int n = size(), f = level * 4, mid = n / 2, z0 = n - 3;
+        for (int y = 0; y <= f + 3; y++) s.put(mid, y, z0, 'q');
+        for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) if (x != mid || z != z0 && z != z0 + 1) s.put(x, f, z, 'f');
+        cabin(s, f);
+        for (int z = 4; z <= z0; z++) s.put(mid, f + 4, z, 'l');
+        rail(s, f + 1, M);
+        s.go(mid + 0.5, 0, z0 + 1.3);
+        s.go(mid + 0.5, f + 1, z0 + 1.3);
+        s.go(2.5, f + 1, n - 2);
         s.go(2.5, f + 1, 2);
     }
 

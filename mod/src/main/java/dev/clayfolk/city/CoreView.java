@@ -15,7 +15,10 @@ import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
-                       Set<Integer> fires) {
+                       Set<Integer> fires, Map<Integer, Border> borders) {
+    /** How far along an empire is with the wall around it: stretches between two cities that stand, and in all, and blocks. */
+    public record Border(int done, int all, long blocks) {}
+
     /** {@code liege} is the city it answers to, which may be itself. */
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
         public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
@@ -59,7 +62,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
-    public record Demand(int from, String goal, long until, int party, int might, int home) {}
+    public record Demand(int from, String goal, long until, int party, int might, int home, boolean back, boolean joined) {
+        public Demand(int from, String goal, long until, int party, int might, int home) {
+            this(from, goal, until, party, might, home, false, false);
+        }
+    }
 
     /** The animals it rides, how many it has room for, and the one it is breaking in, if any. */
     public record Stable(List<Beast> beasts, int stalls, Taming taming) {
@@ -184,7 +191,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of(), Map.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -233,7 +240,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
         Set<Integer> fires = new HashSet<>();
         for (JsonElement e : o.getAsJsonArray("fires")) fires.add(e.getAsInt());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires);
+        Map<Integer, Border> borders = new HashMap<>();
+        for (JsonElement e : o.getAsJsonArray("borders")) {
+            JsonObject b = e.getAsJsonArray().get(1).getAsJsonObject();
+            borders.put(i(e.getAsJsonArray(), 0), new Border(b.get("done").getAsInt(), b.get("all").getAsInt(), b.get("blocks").getAsLong()));
+        }
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders);
     }
 
     private static List<Long> people(JsonArray all) {
@@ -297,7 +309,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         Demand demand = null;
         if (!o.get("demand").isJsonNull()) {
             JsonArray a = o.getAsJsonArray("demand");
-            demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5));
+            demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5), a.get(6).getAsBoolean(), a.get(7).getAsBoolean());
         }
         List<Beast> beasts = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("beasts")) beasts.add(new Beast(e.getAsJsonObject().get("id").getAsInt(), Critter.of(e.getAsJsonObject().get("kind").getAsString())));

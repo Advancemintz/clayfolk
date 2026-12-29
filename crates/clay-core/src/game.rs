@@ -44,8 +44,12 @@ pub enum Act {
     War { from: u32, to: u32, goal: Goal, days: u64 },
     /// A player stands by a city that faces an army.
     Stand { city: u32 },
+    /// A player stands with the army of its old ruler outside a city that broke away.
+    March { city: u32, player: String },
     /// For trying things out: a city answers to another from now on, and this is how unhappy it is about that, from 0 to 100.
     Swear { city: u32, to: u32, #[serde(default)] unrest: i64 },
+    /// For trying things out: a city breaks away from the one it answers to.
+    Rebel { city: u32 },
     /// A player tells a city to break away from the one it answers to, or to stay with it.
     Side { city: u32, player: String, free: bool },
     /// For trying things out: a truce between two rivals.
@@ -185,6 +189,8 @@ pub struct View<'a> {
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    /// The walls along the borders of empires: whose, and how far along they are.
+    borders: Vec<(u32, crate::city::border::Border)>,
     /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
     truces: Vec<(u32, u32, u64, bool)>,
     /// Cities whose signal fires burn.
@@ -268,6 +274,7 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+            borders: (0..self.cities.len() as u32).map(|c| (c, self.border_wall(c))).filter(|b| b.1.all > 0).collect(),
             truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
             fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
             envoys: self.cities.iter().flat_map(|c| {
@@ -466,9 +473,20 @@ impl World {
                     self.cities[c].back(cfg.campaigns.giant_units, until);
                 }
             }
+            Act::March { city, player } => {
+                if self.living(city).is_some() {
+                    self.join_ranks(city, &player);
+                }
+            }
             Act::Swear { city, to, unrest } => {
                 if self.living(city).is_some() && self.living(to).is_some() {
                     self.swear(city, to, unrest);
+                }
+            }
+            Act::Rebel { city } => {
+                if self.living(city).is_some() {
+                    self.rebel(city);
+                    self.deliver();
                 }
             }
             Act::Side { city, player, free } => {

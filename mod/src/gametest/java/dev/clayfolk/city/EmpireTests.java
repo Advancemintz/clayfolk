@@ -58,6 +58,14 @@ public final class EmpireTests {
             expect(test, keys(cities, view, city(1, new CoreView.Bond(80, "defeat")), true), "liege", "unrest.most");
             expect(test, keys(cities, view(brief(0, 0, true), brief(1, 0, true)), city(0, null), true), "rules");
             expect(test, keys(cities, view(brief(0, 0, true), brief(1, 1, true)), city(0, null), true));
+            // What stands of the wall around them.
+            for (int done : new int[] {0, 2, 3}) {
+                CoreView walled = new CoreView(0, view.all(), java.util.Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Set.of(), java.util.Map.of(0, new CoreView.Border(done, 3, 900)));
+                String[] more = done == 0 ? new String[0] : new String[] {done == 3 ? "great_wall" : "great_wall.part"};
+                for (int id : new int[] {0, 1}) {
+                    expect(test, keys(cities, walled, city(id, null), true), java.util.stream.Stream.concat(java.util.stream.Stream.of(id == 0 ? "capital" : "liege"), java.util.Arrays.stream(more)).toArray(String[]::new));
+                }
+            }
         });
     }
 
@@ -107,7 +115,7 @@ public final class EmpireTests {
     }
 
     private static CoreView view(CoreView.Brief... all) {
-        return new CoreView(0, List.of(all), java.util.Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Set.of());
+        return new CoreView(0, List.of(all), java.util.Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Set.of(), java.util.Map.of());
     }
 
     private static void expect(GameTestHelper test, List<String> got, String... want) {

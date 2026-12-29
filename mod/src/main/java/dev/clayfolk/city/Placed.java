@@ -3,6 +3,8 @@ package dev.clayfolk.city;
 import com.mojang.serialization.Codec;
 import dev.clayfolk.mini.MiniContent;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Which blocks players have put down, saved with each chunk, so that those who dig stay away from
@@ -95,6 +98,35 @@ public final class Placed {
             }
         }
         return false;
+    }
+
+    /** Every column of a chunk with something somebody built, at most a little below the surface. None if it is not loaded. */
+    static LongSet columns(ServerLevel level, int cx, int cz) {
+        LongSet out = new LongOpenHashSet();
+        LevelChunk c = level.getChunkSource().getChunkNow(cx, cz);
+        if (c == null) return out;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        IntOpenHashSet spots = c.getAttached(SPOTS);
+        if (spots != null) {
+            for (int s : spots) {
+                p.set((cx << 4) + (s & 15), (s >> 8) - LOW, (cz << 4) + (s >> 4 & 15));
+                if (shallow(c, p) && !c.getBlockState(p).isAir()) out.add(Wall.key(p.getX(), p.getZ()));
+            }
+        }
+        for (int i = 0; i < c.getSectionsCount(); i++) {
+            LevelChunkSection section = c.getSection(i);
+            if (section.hasOnlyAir() || !section.maybeHas(Placed::made)) continue;
+            BlockPos from = SectionPos.of(cx, level.getSectionYFromSectionIndex(i), cz).origin();
+            for (int k = 0; k < 4096; k++) {
+                p.set(from.getX() + (k & 15), from.getY() + (k >> 8), from.getZ() + (k >> 4 & 15));
+                if (made(section.getBlockState(k & 15, k >> 8, k >> 4 & 15)) && shallow(c, p)) out.add(Wall.key(p.getX(), p.getZ()));
+            }
+        }
+        return out;
+    }
+
+    private static boolean shallow(LevelChunk c, BlockPos p) {
+        return p.getY() >= c.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX() & 15, p.getZ() & 15) - 8;
     }
 
     /** Things that somebody must have made. */

@@ -431,6 +431,7 @@ public final class Cities {
     /** Lets time pass for the clay people alone. */
     public boolean skip(int days) {
         if (core == null) return false;
+        flush(); // what was asked for before happens before
         advance(days * DAY);
         return core != null;
     }
@@ -492,7 +493,7 @@ public final class Cities {
         if (outposts.look(level, save.outposts, view.outposts(), save.pits, players)) save.setDirty();
         pace.lap("outposts");
         walls.extend(level, save.longWalls, view.longWalls());
-        walls.leave(level, save.longWalls, view.all());
+        walls.leave(level, save.longWalls, view);
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces(), view.outposts());
         pace.lap("roads");
@@ -895,9 +896,10 @@ public final class Cities {
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
-                near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
+                near(s, 128, Component.translatable("message.clayfolk.demand." + (n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString()), name(n.get("from").getAsInt()), s.name()));
                 director.demand(s, n);
             }
+            case "in_ranks" -> Ranks.told(this, n);
             case "withdrew" -> {
                 near(s, 128, Component.translatable("message.clayfolk.withdrew", name(n.get("from").getAsInt()), s.name()));
                 director.answered(id, false);
@@ -995,7 +997,7 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed", "lone" -> kind;
-            case "bowed", "paid", "rebelled", "heir" -> stage >= 2 ? kind : null;
+            case "bowed", "paid", "rebelled", "heir", "great_wall" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;

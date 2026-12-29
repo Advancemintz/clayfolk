@@ -391,7 +391,7 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 
 **Built in 0.16.0: daily life.** Java only. `Streets.java` is a map of a town with ways through it, `Life.java` is free time, `Errand.java` joins several walks into one, and `Works.java` holds where the store, water and gate posts are. Everyone's place is worked out from the time and their number on the server and on every client, and never sent. On the client, `Moves.java` has the movements and `Props.java` the heaps and stalls.
 
-**Not built:** civil wars.
+**Built in 0.17.0.** In the core: `avatar.rs` (what an avatar digs and owes), `lone.rs` (avatars that raid alone), `altar.rs` and `waking.rs` (things made at a wonder's altar), `hearts.rs` (golems' hearts, rain), `empire.rs` (unrest, rebellion, heirs, taking a side) and the Great Wall along an empire's border. In the mod: `AvatarWork.java` and `Breaker.java` (real digging at a player's speed), `Hunts.java` (an avatar after a player, the only thing that breaks a player's blocks), `Altars.java`, `Heart.java`, `Shrinking.java` and `Visitors.java` (a player as small as they are), `Found.java`, `Sights.java` and `Notes.java` (advancements and the field notebook).
 
 ## 14d. Trade, letters and wonders
 
