@@ -1,6 +1,7 @@
 package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
+import dev.clayfolk.folk.Found;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -37,6 +38,7 @@ final class Ranks {
     static void told(Cities cities, JsonObject n) {
         try {
             if (cities.level().getPlayerByUUID(UUID.fromString(n.get("player").getAsString())) instanceof ServerPlayer p) {
+                Found.mark(p, "ranks");
                 p.sendSystemMessage(Component.translatable("message.clayfolk.ranks", cities.name(n.get("from").getAsInt()), cities.name(n.get("city").getAsInt())));
             }
         } catch (IllegalArgumentException e) {

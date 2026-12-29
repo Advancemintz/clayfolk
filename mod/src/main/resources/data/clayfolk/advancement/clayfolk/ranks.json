@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/side",
+	"display": {
+		"icon": {
+			"id": "minecraft:iron_helmet"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.ranks.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.ranks.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"ranks": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "ranks"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"ranks"
+		]
+	],
+	"sends_telemetry_event": false
+}
