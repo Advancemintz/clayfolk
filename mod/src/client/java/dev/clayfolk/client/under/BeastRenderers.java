@@ -6,6 +6,10 @@ import dev.clayfolk.under.Crazing;
 import dev.clayfolk.under.beast.Beasts;
 import dev.clayfolk.under.beast.ClayPigeon;
 import dev.clayfolk.under.beast.Gargoyle;
+import dev.clayfolk.under.beast.GlazeBeetle;
+import dev.clayfolk.under.beast.KilnMoth;
+import dev.clayfolk.under.beast.LurkingJar;
+import dev.clayfolk.under.beast.SherdCrab;
 import dev.clayfolk.under.beast.Sherdling;
 import dev.clayfolk.under.beast.Steam;
 import dev.clayfolk.under.beast.Potbelly;
@@ -57,6 +61,12 @@ final class BeastRenderers {
         boolean full, warm, chest, saddled;
         /** A baked one that is hot, and one that water has cracked. A sherdling that lies in a heap. */
         boolean hot, crazed, heap;
+        /** A beetle at glaze, a crab that grinds, a jar with its lid open. */
+        boolean feeds, grinds, awake;
+        /** The glaze a beetle's shell has the colour of. */
+        String shell = "celadon";
+        /** So that not all of them do the same thing at the same time. */
+        int id;
     }
 
     private static CubeListBuilder box(CubeListBuilder to, int[] part, float x, float y, float z) {
@@ -371,6 +381,171 @@ final class BeastRenderers {
         }
     }
 
+    // ---- Glaze beetle: a domed shell over a small head, on six legs. ----
+    static final class Beetle extends EntityModel<State> {
+        static final int[] SHELL = {0, 0, 6, 3, 7}, HEAD = {0, 10, 4, 2, 3}, LEG = {0, 15, 3, 1, 1}, FEELER = {8, 15, 1, 1, 2};
+        private final ModelPart all, head;
+        private final ModelPart[] legs = new ModelPart[6];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", box(SHELL, -3, -3, -3), PartPose.offset(0, 23, 0));
+            CubeListBuilder face = box(HEAD, -2, -1, -3);
+            box(face, FEELER, -2, -1.5f, -5);
+            box(face, FEELER, 1, -1.5f, -5);
+            all.addOrReplaceChild("head", face, PartPose.offset(0, -1, -3));
+            for (int i = 0; i < 6; i++) {
+                boolean right = i % 2 == 0;
+                all.addOrReplaceChild("leg" + i, right ? box(LEG, -3, 0, -0.5f) : box(LEG, 0, 0, -0.5f).mirror(), PartPose.offsetAndRotation(right ? -2.5f : 2.5f, -0.6f, -2 + i / 2 * 2.2f, 0, 0, right ? -0.5f : 0.5f));
+            }
+            return LayerDefinition.create(mesh, 32, 32);
+        }
+
+        Beetle(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            head = all.getChild("head");
+            for (int i = 0; i < 6; i++) legs[i] = all.getChild("leg" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed * 2);
+            // Three legs go forward while the other three go back.
+            for (int i = 0; i < 6; i++) legs[i].yRot = Mth.cos(s.walkAnimationPos * 1.6f + ((i + i / 2) % 2 == 0 ? 0 : Mth.PI)) * 0.5f * go * (i % 2 == 0 ? 1 : -1) + (i / 2 - 1) * (i % 2 == 0 ? -0.35f : 0.35f);
+            head.yRot = Math.clamp(s.yRot, -30, 30) * Mth.DEG_TO_RAD;
+            // At glaze its head is down and its back up, and it nods as it feeds.
+            if (s.feeds) {
+                all.xRot = 0.22f;
+                head.xRot = 0.35f + Mth.sin(s.ageInTicks * 0.5f) * 0.15f;
+            }
+        }
+    }
+
+    // ---- Kiln moth: a thin body between two flat wings as wide as it is long. ----
+    static final class Moth extends EntityModel<State> {
+        static final int[] BODY = {0, 0, 2, 2, 5}, HEAD = {0, 8, 3, 2, 2}, WING = {0, 13, 6, 1, 5}, FEELER = {16, 0, 1, 2, 1};
+        private final ModelPart all, right, left;
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", box(BODY, -1, -1, -2.5f), PartPose.offset(0, 22.5f, 0));
+            CubeListBuilder face = box(HEAD, -1.5f, -1, -2);
+            box(face, FEELER, -1.5f, -3, -1.5f);
+            box(face, FEELER, 0.5f, -3, -1.5f);
+            all.addOrReplaceChild("head", face, PartPose.offset(0, 0, -2.5f));
+            all.addOrReplaceChild("right", box(WING, -6, -0.5f, -2.5f), PartPose.offset(-1, -0.6f, 0.5f));
+            all.addOrReplaceChild("left", box(WING, 0, -0.5f, -2.5f).mirror(), PartPose.offset(1, -0.6f, 0.5f));
+            return LayerDefinition.create(mesh, 32, 32);
+        }
+
+        Moth(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            right = all.getChild("right");
+            left = all.getChild("left");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            // Sitting, the wings lie flat and open a little now and then. Flying, they beat fast.
+            float beat = Mth.sin(s.ageInTicks * 1.9f) * 0.9f, still = Math.max(0, Mth.sin(s.ageInTicks * 0.11f + s.id)) * 0.35f - 0.1f;
+            right.zRot = Mth.lerp(s.flap, still, beat);
+            left.zRot = -right.zRot;
+            all.xRot = -s.flap * 0.3f;
+            all.y += s.flap * Mth.sin(s.ageInTicks * 0.9f) * 0.6f;
+        }
+    }
+
+    // ---- Sherd crab: a flat body with two claws and six legs, and a broken cup on its back. The cup is open at the top. ----
+    static final class Crab extends EntityModel<State> {
+        static final int[] CUP = {0, 0, 6, 5, 6}, BODY = {0, 12, 5, 2, 4}, CLAW = {0, 19, 2, 2, 3}, LEG = {12, 19, 3, 1, 1}, EYE = {20, 12, 1, 2, 1};
+        private final ModelPart all, cup;
+        private final ModelPart[] legs = new ModelPart[6], claws = new ModelPart[2];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            CubeListBuilder flat = box(BODY, -2.5f, -2, -2);
+            box(flat, EYE, -1.5f, -4, -2);
+            box(flat, EYE, 0.5f, -4, -2);
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", flat, PartPose.offset(0, 23, -1));
+            all.addOrReplaceChild("cup", box(CUP, -3, -5, -3), PartPose.offsetAndRotation(0, -1.2f, 2.5f, -0.25f, 0, 0.06f));
+            for (int i = 0; i < 2; i++) all.addOrReplaceChild("claw" + i, box(CLAW, -1, -1, -3), PartPose.offsetAndRotation(i == 0 ? -3 : 3, -1, -1.5f, 0, i == 0 ? -0.3f : 0.3f, 0));
+            for (int i = 0; i < 6; i++) {
+                boolean right = i % 2 == 0;
+                all.addOrReplaceChild("leg" + i, right ? box(LEG, -3, 0, -0.5f) : box(LEG, 0, 0, -0.5f).mirror(), PartPose.offsetAndRotation(right ? -2.3f : 2.3f, -0.8f, -0.6f + i / 2 * 1.3f, 0, 0, right ? -0.55f : 0.55f));
+            }
+            return LayerDefinition.create(mesh, 32, 32);
+        }
+
+        Crab(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            cup = all.getChild("cup");
+            for (int i = 0; i < 6; i++) legs[i] = all.getChild("leg" + i);
+            for (int i = 0; i < 2; i++) claws[i] = all.getChild("claw" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed * 2);
+            for (int i = 0; i < 6; i++) legs[i].zRot += Mth.cos(s.walkAnimationPos * 1.8f + ((i + i / 2) % 2 == 0 ? 0 : Mth.PI)) * 0.4f * go;
+            cup.zRot += Mth.sin(s.walkAnimationPos * 0.9f) * 0.08f * go;
+            for (int i = 0; i < 2; i++) {
+                // The claws are up a little, and go at the shards it holds.
+                claws[i].xRot = -0.2f + (s.grinds ? Mth.sin(s.ageInTicks * 1.4f + i * 1.6f) * 0.45f : Mth.sin(s.ageInTicks * 0.07f + i) * 0.06f);
+                if (s.grinds) claws[i].yRot = i == 0 ? -0.75f : 0.75f;
+            }
+        }
+    }
+
+    // ---- Lurking jar: a pot in two halves, as wide and as high as the game's own. The upper half is a lid that opens on a row of teeth. ----
+    static final class Jar extends EntityModel<State> {
+        static final int[] LOWER = {0, 0, 14, 11, 14}, UPPER = {0, 25, 14, 5, 14}, NECK = {0, 44, 6, 1, 6}, RIM = {24, 44, 8, 3, 8}, TOOTH = {0, 56, 1, 2, 1};
+        private final ModelPart all, lid;
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            CubeListBuilder lower = box(LOWER, -7, -11, -7);
+            // Teeth along the front and a little way down the sides. Shut, they are inside the upper half.
+            for (int i = 0; i < 6; i++) box(lower, TOOTH, -6 + i * 2.2f, -13, -6.5f);
+            for (int i = 0; i < 2; i++) {
+                box(lower, TOOTH, -6.5f, -13, -4 + i * 2.5f);
+                box(lower, TOOTH, 5.5f, -13, -4 + i * 2.5f);
+            }
+            PartDefinition all = mesh.getRoot().addOrReplaceChild("all", lower, PartPose.offset(0, 24, 0));
+            CubeListBuilder upper = box(UPPER, -7, -5, -14);
+            box(upper, NECK, -3, -6, -10);
+            box(upper, RIM, -4, -9, -11);
+            all.addOrReplaceChild("lid", upper, PartPose.offset(0, -11, 7));
+            return LayerDefinition.create(mesh, 64, 64);
+        }
+
+        Jar(ModelPart root) {
+            super(root);
+            all = root.getChild("all");
+            lid = all.getChild("lid");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            if (s.awake) {
+                lid.xRot = -0.45f - 0.3f * Mth.sin(s.ageInTicks * 0.7f);
+                // It lands heavily.
+                float go = Math.min(1, s.walkAnimationSpeed * 2);
+                all.yScale = 1 + 0.06f * Mth.sin(s.ageInTicks * 0.9f) * go;
+                return;
+            }
+            // Asleep it is a jar. Every eight seconds or so the lid lifts by a hair, for those who look.
+            float t = (s.ageInTicks + s.id * 37) % 160;
+            lid.xRot = t < 8 ? -0.07f * Mth.sin(t / 8 * Mth.PI) : 0;
+        }
+    }
+
     /** What shows through a baked one: a dull glow while it is hot, and cracks of light when water has crazed it. */
     private static final class Glow<M extends EntityModel<State>> extends RenderLayer<State, M> {
         private final Identifier hot, cracks;
@@ -465,6 +640,19 @@ final class BeastRenderers {
         baked("kiln_ox", Beasts.KILN_OX, Urn::new, Urn::layer, 0.8f, 1, (m, s) -> {});
         baked("gargoyle", Beasts.GARGOYLE, Bird::new, Bird::layer, 0.6f, GARGOYLE, (Gargoyle m, State s) -> s.flap = m.flap);
         draw("sherdling", Beasts.SHERDLING, Shard::new, Shard::layer, 0.3f, s -> "sherdling", (Sherdling m, State s) -> s.heap = m.heap());
+        draw("glaze_beetle", Beasts.BEETLE, Beetle::new, Beetle::layer, 0.3f, s -> "glaze_beetle_" + s.shell, (GlazeBeetle m, State s) -> {
+            s.shell = m.shell().key;
+            s.feeds = m.feeds();
+        });
+        draw("kiln_moth", Beasts.MOTH, Moth::new, Moth::layer, 0.15f, s -> "kiln_moth", (KilnMoth m, State s) -> {
+            s.flap = m.flap;
+            s.id = m.getId();
+        });
+        draw("sherd_crab", Beasts.CRAB, Crab::new, Crab::layer, 0.3f, s -> "sherd_crab", (SherdCrab m, State s) -> s.grinds = m.grinding());
+        draw("lurking_jar", Beasts.JAR, Jar::new, Jar::layer, 0, s -> "lurking_jar", (LurkingJar m, State s) -> {
+            s.awake = m.awake();
+            s.id = m.getId();
+        });
         EntityRendererProvider<Steam> steam = NoopRenderer::new;
         Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id("steam"), steam);
     }

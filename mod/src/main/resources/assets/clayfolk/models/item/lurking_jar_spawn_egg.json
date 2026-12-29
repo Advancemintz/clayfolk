@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "clayfolk:item/lurking_jar_spawn_egg"
+	}
+}

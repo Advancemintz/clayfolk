@@ -37,12 +37,6 @@ public final class GrottoClientTest extends UnderPlay {
         game.waitTicks(60);
         world.getConnection().waitForChunksRender();
         shot("pool-dark");
-        dev.clayfolk.Clayfolk.LOG.info("light at the pool {}: {}", mid, ask(s -> {
-            var below = s.getLevel(UnderContent.UNDERCLAY);
-            StringBuilder sb = new StringBuilder();
-            for (int d = 0; d <= 12; d += 4) sb.append(" block ").append(below.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, mid.offset(d, 2, d))).append(" sky ").append(below.getBrightness(net.minecraft.world.level.LightLayer.SKY, mid.offset(d, 2, d)));
-            return sb.toString();
-        }) + " client " + game.computeOnClient(mc -> mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, mid.offset(4, 2, 4)) + " gamma " + mc.options.gamma().get() + " nv " + mc.player.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)));
         run("effect give @a minecraft:night_vision 600 0 true");
         game.waitTicks(10);
         shot("pool-seen");

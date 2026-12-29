@@ -354,6 +354,17 @@ put(f'{D}/loot_table/entities/sherdling.json', {'type': 'minecraft:entity', 'poo
     'random_sequence': 'clayfolk:entities/sherdling'})
 flat('sherdling_spawn_egg')
 
+# ---- The animals of the caves ----
+# The beetle leaves its shell and the moth its ash: two glazes need them. The crab leaves grog, and the jar what a jar is.
+GROTTO = {'glaze_beetle': ('Glaze Beetle', 'clayfolk:beetle_shell', 1, 1), 'kiln_moth': ('Kiln Moth', 'clayfolk:kiln_moth_ash', 1, 2), 'sherd_crab': ('Sherd Crab', 'clayfolk:grog_ball', 0, 2),
+          'lurking_jar': ('Lurking Jar', 'clayfolk:shards', 1, 3)}
+for name, (said, leaves, least, most) in GROTTO.items():
+    put(f'{D}/loot_table/entities/{name}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': leaves, 'modifier': [
+        {'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': least, 'max': most}},
+        {'type': 'minecraft:enchanted_count_increase', 'enchantment': 'minecraft:looting', 'count': {'type': 'minecraft:uniform', 'min': 0.0, 'max': 1.0}}]}]}],
+        'random_sequence': f'clayfolk:entities/{name}'})
+    flat(f'{name}_spawn_egg')
+
 # ---- Old Crazing ----
 # It leaves the shard cone, always, and a heap of what it was made of.
 put(f'{D}/loot_table/entities/old_crazing.json', {'type': 'minecraft:entity', 'pools': [
@@ -435,7 +446,9 @@ for colour in ('green', 'brown', 'blue'):
     faces['down'] = {'texture': '#all', 'uv': [0, 0, 16, 16], 'cullface': 'down'}
     put(f'{A}/models/block/raw_glaze_{colour}.json', {'parent': 'minecraft:block/block', 'textures': {'all': tex, 'particle': tex},
                                                       'elements': [{'from': [0, 0, 0], 'to': [16, 14, 16], 'light_emission': 9, 'faces': faces}]})
-put(f'{A}/blockstates/raw_glaze.json', {'variants': {f'colour={c}': {'model': f'clayfolk:block/raw_glaze_{c}'} for c in ('green', 'brown', 'blue')}})
+# Each block lies turned one of four ways, so that a pool is not one picture over and over.
+put(f'{A}/blockstates/raw_glaze.json', {'variants': {f'colour={c}': [{'model': f'clayfolk:block/raw_glaze_{c}', 'y': turn} if turn else {'model': f'clayfolk:block/raw_glaze_{c}'} for turn in (0, 90, 180, 270)]
+                                                     for c in ('green', 'brown', 'blue')}})
 for n in ('raw_glaze_bottle', 'kiln_moth_ash', 'beetle_shell'):
     flat(n)
 
@@ -494,6 +507,9 @@ for name, (said, _, _) in dict(BAKED, sherdling=('Sherdling', 0, 0)).items():
     words[f'entity.clayfolk.{name}'] = said
     words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['entity.clayfolk.steam'] = 'Steam'
+for name, (said, _, _, _) in GROTTO.items():
+    words[f'entity.clayfolk.{name}'] = said
+    words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['entity.clayfolk.old_crazing'] = 'Old Crazing'
 words['entity.clayfolk.old_crazing_part'] = 'Old Crazing'
 words['item.clayfolk.old_crazing_spawn_egg'] = 'Old Crazing Spawn Egg'

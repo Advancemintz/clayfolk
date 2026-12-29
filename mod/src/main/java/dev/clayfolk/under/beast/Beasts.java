@@ -3,11 +3,15 @@ package dev.clayfolk.under.beast;
 import static dev.clayfolk.mini.MiniContent.id;
 
 import dev.clayfolk.city.Placed;
+import dev.clayfolk.under.Grottos;
+import dev.clayfolk.under.Lair;
+import dev.clayfolk.under.Lands;
 import dev.clayfolk.under.UnderBiomes;
 import dev.clayfolk.under.UnderContent;
 import dev.clayfolk.under.UnderGenerator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -28,11 +32,13 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The animals of the land below, soft and baked, and the rule by which they come to be.
@@ -49,6 +55,13 @@ import net.minecraft.world.phys.AABB;
  * <p>The dry lands have the baked animals and the sherdlings, which go for people. There the numbers are smaller:
  * {@link #DRY_ROOM} near a spot and {@link #DRY_MOST} about a player, so fifteen at the very most. And none is born within
  * {@link #QUIET} blocks of a bed, of where a player wakes, or of a town's fire, so that a player can sleep and stand in a town.
+ *
+ * <p>The caves have four animals of their own, and those are counted by themselves. For each player below there is a second
+ * try every ten seconds, at the floor of a cave under a spot as far away as the others are: a cave is ground that is open
+ * {@link #DEEP} blocks or more under the land. A few are born there if fewer than {@link #GROTTO_ROOM} animals of the caves
+ * live within {@link #AROUND} blocks of it and fewer than {@link #GROTTO_MOST} within {@link #FAR} blocks of that player.
+ * So a player never has more than GROTTO_MOST - 1 and {@link #GROTTO_LARGEST} of them about: ten, on top of the others.
+ * In the Shardwastes one try in three is for sherd crabs on the ground itself, under the same count.
  */
 public final class Beasts {
     private Beasts() {}
@@ -85,13 +98,19 @@ public final class Beasts {
     public static final EntityType<KilnOx> KILN_OX = entity("kiln_ox", EntityType.Builder.of(KilnOx::new, MobCategory.CREATURE).sized(1.4f, 1.5f).eyeHeight(0.6f).clientTrackingRange(10));
     public static final EntityType<Gargoyle> GARGOYLE = hard("gargoyle", Gargoyle::new, 1.1f, 1.0f, 0.7f);
     public static final EntityType<Sherdling> SHERDLING = hard("sherdling", Sherdling::new, 0.6f, 1.7f, 1.45f);
+    public static final EntityType<GlazeBeetle> BEETLE = type("glaze_beetle", GlazeBeetle::new, 0.6f, 0.4f, 0.25f);
+    public static final EntityType<KilnMoth> MOTH = entity("kiln_moth", EntityType.Builder.of(KilnMoth::new, MobCategory.CREATURE).sized(0.5f, 0.4f).eyeHeight(0.2f).fireImmune().clientTrackingRange(8));
+    public static final EntityType<SherdCrab> CRAB = type("sherd_crab", SherdCrab::new, 0.6f, 0.5f, 0.3f);
+    public static final EntityType<LurkingJar> JAR = hard("lurking_jar", LurkingJar::new, 0.85f, 1.25f, 0.9f);
     /** What a steamer spits. */
     public static final EntityType<Steam> STEAM = entity("steam", EntityType.Builder.<Steam>of(Steam::new, MobCategory.MISC).sized(0.3f, 0.3f).noSave().clientTrackingRange(6).updateInterval(2));
     /** The soft ones, born the natural way. */
     public static final List<EntityType<? extends Mob>> SOFT = List.of(SLIPWORM, POTBELLY, URNBACK, PIGEON, HOUND, LUMP);
     /** The King's: every one of them was a soft one once. */
     public static final List<EntityType<? extends Mob>> BAKED = List.of(CRACKHOUND, STEAMER, KILN_OX, GARGOYLE);
-    public static final List<EntityType<? extends Mob>> ALL = List.of(SLIPWORM, POTBELLY, URNBACK, PIGEON, HOUND, LUMP, CRACKHOUND, STEAMER, KILN_OX, GARGOYLE, SHERDLING);
+    /** Those of the caves. */
+    public static final List<EntityType<? extends Mob>> GROTTO = List.of(BEETLE, MOTH, CRAB, JAR);
+    public static final List<EntityType<? extends Mob>> ALL = List.of(SLIPWORM, POTBELLY, URNBACK, PIGEON, HOUND, LUMP, CRACKHOUND, STEAMER, KILN_OX, GARGOYLE, SHERDLING, BEETLE, MOTH, CRAB, JAR);
 
     /** An egg for each, for those who play without rules. */
     public static final Map<EntityType<? extends Mob>, Item> EGGS = eggs();
@@ -115,6 +134,18 @@ public final class Beasts {
             UnderBiomes.key("bonedry_flats"), List.of(new Herd(SHERDLING, 100, 1, 2)),
             UnderBiomes.key("shardwastes"), List.of(new Herd(SHERDLING, 60, 1, 3), new Herd(CRACKHOUND, 40, 3, 4)),
             UnderBiomes.key("kilnlands"), List.of(new Herd(CRACKHOUND, 35, 3, 4), new Herd(STEAMER, 25, 1, 2), new Herd(KILN_OX, 20, 1, 2), new Herd(GARGOYLE, 20, 1, 2)));
+    /** What lives in the caves under every land. Near a pool of glaze it is beetles more often than not. */
+    public static final List<Herd> CAVES = List.of(new Herd(BEETLE, 30, 1, 3), new Herd(MOTH, 25, 2, 3), new Herd(CRAB, 25, 1, 2), new Herd(JAR, 20, 1, 1));
+    /** The crabs that walk the Shardwastes in the open. */
+    private static final Herd CRABS = new Herd(CRAB, 1, 1, 2);
+    /** With this many animals of the caves within {@link #AROUND} of a spot none is born there, and with this many within {@link #FAR} of a player none for that player. */
+    public static final int GROTTO_ROOM = 4, GROTTO_MOST = 8;
+    /** The most of them that are born at once. */
+    public static final int GROTTO_LARGEST = 3;
+    /** Open ground is a cave when it lies this far under the land or deeper. */
+    public static final int DEEP = 5;
+    /** Beetles are born more often when a pool of glaze is within this many blocks. */
+    public static final int POOL_NEAR = 32;
     /** The lands whose animals go for people. */
     public static final java.util.Set<ResourceKey<Biome>> DRY = java.util.Set.of(UnderBiomes.key("bonedry_flats"), UnderBiomes.key("shardwastes"), UnderBiomes.key("kilnlands"));
 
@@ -144,13 +175,43 @@ public final class Beasts {
         FabricDefaultAttributeRegistry.register(KILN_OX, KilnOx.attributes());
         FabricDefaultAttributeRegistry.register(GARGOYLE, Gargoyle.attributes());
         FabricDefaultAttributeRegistry.register(SHERDLING, Sherdling.attributes());
+        FabricDefaultAttributeRegistry.register(BEETLE, GlazeBeetle.attributes());
+        FabricDefaultAttributeRegistry.register(MOTH, KilnMoth.attributes());
+        FabricDefaultAttributeRegistry.register(CRAB, SherdCrab.attributes());
+        FabricDefaultAttributeRegistry.register(JAR, LurkingJar.attributes());
         ServerTickEvents.END_LEVEL_TICK.register(Beasts::tick);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(out -> EGGS.values().forEach(out::accept));
     }
 
-    /** How many wild beasts are in this box. */
+    /** How many wild beasts are in this box. Those of the caves are not among them. */
     public static int wild(ServerLevel level, AABB box) {
-        return level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Beast b && m.isAlive() && !b.kept()).size();
+        return level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Beast b && m.isAlive() && !b.kept() && !b.grotto()).size();
+    }
+
+    /** How many wild animals of the caves are in this box. */
+    public static int grotto(ServerLevel level, AABB box) {
+        return level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Beast b && m.isAlive() && !b.kept() && b.grotto()).size();
+    }
+
+    /** The nearest block of this kind, {@code reach} blocks each way and {@code up} blocks up and down, or null. */
+    public static @Nullable BlockPos nearest(Level level, BlockPos from, int reach, int up, Predicate<BlockState> is) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        BlockPos best = null;
+        double far = Double.MAX_VALUE;
+        for (int y = -up; y <= up; y++) {
+            for (int x = -reach; x <= reach; x++) {
+                for (int z = -reach; z <= reach; z++) {
+                    double d = x * x + y * y + z * z;
+                    if (d >= far) continue;
+                    p.set(from.getX() + x, from.getY() + y, from.getZ() + z);
+                    if (level.isLoaded(p) && is.test(level.getBlockState(p))) {
+                        far = d;
+                        best = p.immutable();
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     private static void tick(ServerLevel level) {
@@ -161,7 +222,75 @@ public final class Beasts {
             // Each player has a tick of their own, so the work is spread out.
             if ((now + p.getId() * 37L) % EVERY != 0 || p.isSpectator()) continue;
             around(level, p.getX(), p.getZ(), random);
+            under(level, p.getX(), p.getZ(), random);
         }
+    }
+
+    /** One try for the caves, for somebody who stands here. Says how many were born. */
+    public static int under(ServerLevel level, double x, double z, RandomSource random) {
+        if (grotto(level, new AABB(x - FAR, level.getMinY(), z - FAR, x + FAR, level.getMaxY() + 1, z + FAR)) >= GROTTO_MOST) return 0;
+        double turn = random.nextDouble() * Math.PI * 2, far = NEAREST + random.nextDouble() * (FARTHEST - NEAREST);
+        return tryUnder(level, BlockPos.containing(x + Math.cos(turn) * far, 0, z + Math.sin(turn) * far), random);
+    }
+
+    /** Lets animals of the caves be born under this spot on the map, or crabs on it in the Shardwastes, if the rules allow it. Says how many were. */
+    public static int tryUnder(ServerLevel level, BlockPos spot, RandomSource random) {
+        if (!level.isLoaded(spot) || !(level.getChunkSource().getGenerator() instanceof UnderGenerator g) || g.lands() == null) return 0;
+        Lands lands = g.lands();
+        int x = spot.getX(), z = spot.getZ(), top = lands.height(x, z);
+        // Old Crazing has its lair to itself, and so has the King.
+        BlockPos lair = Lair.at(lands);
+        if (lair != null && Math.hypot(lair.getX() - x, lair.getZ() - z) < Lair.RIM + 8) return 0;
+        Lands.Land land = lands.land(x, z);
+        if (land == Lands.Land.GREAT_KILN) return 0;
+        boolean open = land == Lands.Land.SHARDWASTES && random.nextInt(3) == 0;
+        BlockPos at = open ? new BlockPos(x, top + 1, z) : floor(level, x, z, top - DEEP, level.getMinY() + 1, random);
+        if (at == null || level.hasNearbyAlivePlayer(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, NEAREST)) return 0;
+        if (grotto(level, new AABB(at).inflate(AROUND, 512, AROUND)) >= GROTTO_ROOM) return 0;
+        Herd herd = CRABS;
+        if (!open) {
+            Grottos.Pool pool = Grottos.nearest(lands, x, z, 1);
+            boolean glaze = pool != null && pool.at().closerThan(at, POOL_NEAR);
+            int all = 0;
+            for (Herd h : CAVES) all += h.weight * (glaze && h.type == BEETLE ? 4 : 1);
+            int pick = random.nextInt(all);
+            for (Herd h : CAVES) {
+                herd = h;
+                pick -= h.weight * (glaze && h.type == BEETLE ? 4 : 1);
+                if (pick < 0) break;
+            }
+        }
+        // The jar goes for people. It keeps away from beds and towns, and from a world at peace.
+        if (herd.type == JAR && (level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL || quiet(level, at))) return 0;
+        int many = herd.least + random.nextInt(herd.most - herd.least + 1), born = 0;
+        for (int i = 0; i < many * 3 && born < many; i++) {
+            int hx = at.getX() + random.nextInt(7) - 3, hz = at.getZ() + random.nextInt(7) - 3;
+            BlockPos here = open ? new BlockPos(hx, lands.height(hx, hz) + 1, hz) : floor(level, hx, hz, Math.min(at.getY() + 2, lands.height(hx, hz) - DEEP), at.getY() - 3, random);
+            if (here == null || !fits(level, herd.type, here)) continue;
+            Mob mob = herd.type.create(level, EntitySpawnReason.NATURAL);
+            if (mob == null) return born;
+            mob.snapTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, random.nextFloat() * 360, 0);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(here), EntitySpawnReason.NATURAL, null);
+            if (level.addFreshEntity(mob)) born++;
+        }
+        return born;
+    }
+
+    /** A free block with firm ground under it in this column, between these heights. One of them, if there are more. */
+    private static @Nullable BlockPos floor(ServerLevel level, int x, int z, int from, int to, RandomSource random) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, from, z);
+        if (!level.isLoaded(p)) return null;
+        BlockPos found = null;
+        int seen = 0;
+        boolean free = level.getBlockState(p).isAir();
+        for (int y = from - 1; y >= to - 1; y--) {
+            p.setY(y);
+            BlockState s = level.getBlockState(p);
+            boolean air = s.isAir();
+            if (free && !air && s.isFaceSturdy(level, p, net.minecraft.core.Direction.UP) && random.nextInt(++seen) == 0) found = new BlockPos(x, y + 1, z);
+            free = air;
+        }
+        return found;
     }
 
     /** One try for somebody who stands here: a herd somewhere round them, unless they have enough beasts about already. Says how many were born. */

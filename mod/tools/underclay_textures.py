@@ -568,11 +568,12 @@ for name, col in GLAZES.items():
 # Raw glaze as it lies in a pool: thick and glossy, with slow swirls. Three colours, as RawGlazeBlock has.
 for name, col, shine in (('green', (150, 196, 150), (226, 244, 220)), ('brown', (92, 54, 30), (214, 150, 70)), ('blue', (36, 72, 172), (150, 190, 250))):
     r = rng('glaze' + name)
-    swirl = tile_noise(r, 2) + 0.35 * tile_noise(r, 4)
-    img = np.array(col, float)[None, None, :] * (1 + 0.10 * swirl[:, :, None])
-    # Marbled: thin light lines where the swirl turns, and a darker line beside them.
-    img = mix(img, shine, np.clip(1 - np.abs(swirl) / 0.09, 0, 1) * 0.5)
-    img = mix(img, darker(col, 0.7), np.clip(1 - np.abs(swirl - 0.42) / 0.07, 0, 1) * 0.45)
+    # All but one colour, so that blocks side by side run into each other: a pool is one skin. A few points of light on it.
+    swirl = tile_noise(r, 2) + 0.5 * tile_noise(r, 4)
+    img = np.array(col, float)[None, None, :] * (1 + 0.035 * swirl[:, :, None])
+    for _ in range(4):
+        y, x = int(r.integers(N)), int(r.integers(N))
+        img[y, x] = img[y, x] * 0.6 + np.array(shine, float) * 0.4
     save(f'raw_glaze_{name}', img)
 
 # A bottle of it: the glass bottle of the game in shape, with a pale slurry in it that has not found its colour yet.

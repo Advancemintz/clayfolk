@@ -868,5 +868,13 @@
 	"block.clayfolk.raw_glaze": "Raw Glaze",
 	"item.clayfolk.raw_glaze_bottle": "Bottle of Raw Glaze",
 	"item.clayfolk.kiln_moth_ash": "Kiln Moth Ash",
-	"item.clayfolk.beetle_shell": "Beetle Shell"
+	"item.clayfolk.beetle_shell": "Beetle Shell",
+	"entity.clayfolk.glaze_beetle": "Glaze Beetle",
+	"item.clayfolk.glaze_beetle_spawn_egg": "Glaze Beetle Spawn Egg",
+	"entity.clayfolk.kiln_moth": "Kiln Moth",
+	"item.clayfolk.kiln_moth_spawn_egg": "Kiln Moth Spawn Egg",
+	"entity.clayfolk.sherd_crab": "Sherd Crab",
+	"item.clayfolk.sherd_crab_spawn_egg": "Sherd Crab Spawn Egg",
+	"entity.clayfolk.lurking_jar": "Lurking Jar",
+	"item.clayfolk.lurking_jar_spawn_egg": "Lurking Jar Spawn Egg"
 }
