@@ -60,9 +60,9 @@ impl City {
         self.lone = Lone { to: Some(mark.to), ready_at: self.now + cfg.lone.rest_days * cfg.world.day_ticks };
         self.news.push(News::Lone { city: self.id, to: mark.to });
         let golems = vec![self.golems.remove(i)];
-        let at = self.now + self.raid_walk(map, mark.dep);
-        self.send_at(at, mark.to, Kind::Raid(Box::new(Raid {
-            from: self.id, party: 0, dep: mark.dep, attack, golems, way: Way::Gate, friends: false, sent: self.now, goal: Goal::Destroy, demand: false, kit: Kit::default(), lone: true,
+        let lord = Some(self.liege());
+        self.send_at(self.now, mark.to, Kind::Raid(Box::new(Raid {
+            from: self.id, lord, party: 0, dep: mark.dep, attack, golems, way: Way::Gate, friends: false, sent: self.now, goal: Goal::Destroy, demand: false, kit: Kit::default(), lone: true,
         })));
     }
 

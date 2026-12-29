@@ -489,7 +489,7 @@ impl City {
         }
         if self.now < f.trip.home_at() {
             // Not if they have made peace since.
-            if !self.truce_with(f.trip.to, self.now) {
+            if !self.truce_with(f.trip.to, self.now) && self.overlord != Some(f.trip.to) {
                 let r = Raiders { from: self.id, left, post: f.post, count: f.trip.party.len() as i64, attack: cfg.factions[self.faction].attack };
                 self.send_at(self.now, f.trip.to, Kind::Raiders(Box::new(r)));
             }
@@ -505,7 +505,7 @@ impl City {
         if self.truce_with(r.from, self.now) {
             return;
         }
-        let (c, body) = (&cfg.posts, cfg.clay.soldier_pieces);
+        let c = &cfg.posts;
         let now = self.now;
         let defense = cfg.factions[self.faction].defense * c.guard_percent / 100;
         let mut crew = self.crew(p.id, true);
@@ -516,12 +516,12 @@ impl City {
             let (a, d) = (them * r.attack, crew.len() as i64 * defense);
             if self.rng.below(a + d) < a {
                 self.remove_soldier(crew.pop().unwrap());
-                self.totals.fallen += body;
             } else {
                 them -= 1;
             }
         }
         let won = brave(them, r.count) && !brave(crew.len() as i64, start);
+        self.gather_remains(cfg, start - crew.len() as i64, !crew.is_empty());
         let mut load = Load { good: p.ware, n: 0 };
         if won {
             load.n = self.plunder(cfg, &p, them * c.loot_pieces);
@@ -569,12 +569,7 @@ impl City {
     pub(super) fn plundered(&mut self, cfg: &Config, r: Plunder) {
         let Some(mut f) = self.posts.foray.take_if(|f| f.trip.left == r.left) else { return self.spill(r.load) };
         f.trip.party = self.still(&f.trip, Job::Foray);
-        for _ in 0..r.fallen {
-            if let Some((i, _)) = f.trip.party.pop() {
-                self.remove_soldier(i as usize);
-                self.totals.fallen += cfg.clay.soldier_pieces;
-            }
-        }
+        self.bury(cfg, &mut f.trip.party, r.fallen);
         self.quarrel(f.trip.to);
         f.trip.load = r.load;
         f.won = Some(r.won);

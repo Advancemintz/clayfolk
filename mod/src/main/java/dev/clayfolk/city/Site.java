@@ -292,6 +292,22 @@ public final class Site {
         return all;
     }
 
+    /** Whether a house, a wall or a fire of theirs is in this place. */
+    boolean owns(BlockPos pos) {
+        if (fires().contains(pos)) return true;
+        for (Building b : buildings) {
+            int x = pos.getX() - b.corner.getX(), z = pos.getZ() - b.corner.getZ(), up = pos.getY() - b.corner.getY();
+            if (x >= 0 && x < b.blueprint().blocksX(b.turns) && z >= 0 && z < b.blueprint().blocksZ(b.turns) && up >= 0 && up <= b.blueprint().height() / 4) return true;
+        }
+        for (Ring r : walls()) {
+            for (Wall.Column c : r.columns) {
+                int up = pos.getY() - c.pos().getY();
+                if (c.pos().getX() == pos.getX() && c.pos().getZ() == pos.getZ() && up >= 0 && up < 4) return true;
+            }
+        }
+        return false;
+    }
+
     /** Every fire, the oldest first. */
     public List<BlockPos> fires() {
         List<BlockPos> all = new ArrayList<>(quarters.size() + 1);

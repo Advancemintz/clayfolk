@@ -348,7 +348,7 @@ impl City {
     }
 
     /// Everyone who is neither away already nor shut in somewhere.
-    pub(crate) fn at_hand(&self) -> i64 {
+    pub fn at_hand(&self) -> i64 {
         self.pop - AWAY.iter().map(|j| self.jobs[*j as usize]).sum::<i64>()
     }
 
@@ -555,7 +555,7 @@ impl City {
         if guards.is_empty() || trip.load.n == 0 || self.now >= trip.home_at() || self.truce_with(r.from, self.now) {
             return;
         }
-        let (mut them, defense, body) = (r.count, cfg.factions[self.faction].defense, cfg.clay.soldier_pieces);
+        let (mut them, defense) = (r.count, cfg.factions[self.faction].defense);
         // They run before the last of them falls, unless they were alone.
         let brave = |n: i64, start: i64| n > start / 2;
         let start = guards.len() as i64;
@@ -564,12 +564,12 @@ impl City {
             if self.rng.below(a + d) < a {
                 let (i, _) = guards.pop().unwrap();
                 self.remove_soldier(i as usize);
-                self.totals.fallen += body;
             } else {
                 them -= 1;
             }
         }
         let won = !brave(guards.len() as i64, start);
+        self.gather_remains(cfg, start - guards.len() as i64, !guards.is_empty());
         let load = if won { std::mem::replace(&mut trip.load, Load::NONE) } else { Load::NONE };
         self.quarrel(r.from);
         self.totals.robbed += won as u32;
@@ -581,12 +581,7 @@ impl City {
     pub(super) fn robbed(&mut self, cfg: &Config, r: Robbed) {
         let Some(mut a) = self.trade.ambush.take_if(|a| a.trip.left == r.left) else { return self.spill(r.load) };
         a.trip.party = self.still(&a.trip, Job::Rob);
-        for _ in 0..r.fallen {
-            if let Some((i, _)) = a.trip.party.pop() {
-                self.remove_soldier(i as usize);
-                self.totals.fallen += cfg.clay.soldier_pieces;
-            }
-        }
+        self.bury(cfg, &mut a.trip.party, r.fallen);
         self.quarrel(a.trip.to);
         a.trip.load = r.load;
         a.won = Some(r.won);
@@ -594,6 +589,22 @@ impl City {
             return self.spill(a.trip.load);
         }
         self.trade.ambush = Some(a);
+    }
+
+    /// So many of this party have fallen.
+    pub(super) fn bury(&mut self, cfg: &Config, party: &mut Vec<(u32, u32)>, fallen: i64) {
+        let dead = party.split_off(party.len().saturating_sub(fallen as usize));
+        for &(i, _) in &dead {
+            self.remove_soldier(i as usize);
+        }
+        self.gather_remains(cfg, dead.len() as i64, !party.is_empty());
+    }
+
+    /// Whoever lives brings home what is left of their fallen friends. If nobody does, it lies there.
+    pub(super) fn gather_remains(&mut self, cfg: &Config, fallen: i64, anyone: bool) {
+        let left = fallen * cfg.clay.fallen_pieces;
+        self.totals.fallen += fallen * cfg.clay.soldier_pieces - left;
+        if anyone && self.collapsed_at.is_none() { self.stock += left } else { self.totals.ruins += left }
     }
 
     // ---- The rest ----

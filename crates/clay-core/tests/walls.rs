@@ -67,7 +67,8 @@ fn grown(seed: u64) -> bool {
     for t in 1..5 {
         assert!(news.iter().any(|n| matches!(n, News::Wall { tier, .. } if *tier == t)), "no wall of kind {t}");
     }
-    let long: Vec<_> = w.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c.id, l.to))).collect();
+    // One that leads to where a city used to be is given up later.
+    let long: Vec<_> = w.cities.iter().flat_map(|c| c.wall().links.iter().filter(|l| w.cities[l.to as usize].pos == l.end).map(move |l| (c.id, l.to))).collect();
     assert!(!long.is_empty(), "no long walls");
     for (a, b) in &long {
         // Cities of one ruler build to each other too, whatever their faction.
@@ -256,10 +257,14 @@ fn wrecked_homes_are_rebuilt() {
     for _ in 0..40 {
         w.act(Act::Give { city: 0, pieces: 40 * BLOCK });
         w.act(Act::Give { city: 1, pieces: 40 * BLOCK });
-        let before = homes(&w, 1);
+        let mut before = homes(&w, 1);
         w.news = Some(Vec::new());
         w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
-        w.run_until(w.now + DAY / 4);
+        // They build on while the others are on their way.
+        while !w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Raid { .. })) && !w.cities[0].at_home() {
+            before = homes(&w, 1);
+            w.run_until(w.now + 100);
+        }
         assert!(balanced(&w));
         let razed = w.news.as_ref().unwrap().iter().find_map(|n| match n {
             News::Raid { city: 1, won: true, razed, .. } if *razed > 0 => Some(*razed),

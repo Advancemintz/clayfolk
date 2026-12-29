@@ -24,6 +24,7 @@
 			"dev.clayfolk.city.WallTests",
 			"dev.clayfolk.city.OutlineTests",
 			"dev.clayfolk.city.MendTests",
+			"dev.clayfolk.city.AuditTests",
 			"dev.clayfolk.city.StepTests",
 			"dev.clayfolk.city.GateTests",
 			"dev.clayfolk.city.TravelTests",

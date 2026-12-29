@@ -457,7 +457,7 @@ impl World {
                         self.post(from, self.now, Kind::Lone(m));
                     }
                 }
-                Msg::March { to, lands } => self.alarm(from, to, lands),
+                Msg::March { to } => self.alarm(from, to, at + self.army_walk(from, to)),
                 Msg::Trade => {
                     if let Some((to, offer)) = trade::best_deal(&self.cities, &self.map.cfg, from, self.now, &booked) {
                         booked.push((from, to, offer));
@@ -486,7 +486,7 @@ impl World {
                         self.post(from, self.now, Kind::Help { to, pos, need });
                     }
                 }
-                Msg::Rally { to, at } => self.rally(to, from, at),
+                Msg::Rally { to } => self.rally(to, from, at + self.army_walk(from, to)),
                 Msg::Transfer { dep, to } => self.claims[dep as usize].owner = to,
                 Msg::Stray { members, stock } => {
                     let pos = self.cities[from as usize].pos;
@@ -494,6 +494,8 @@ impl World {
                     self.strays.totals.turned_out += members;
                     self.strays.add(pos, members, stock, patience, from);
                 }
+                // An army goes to the city itself, and home from there.
+                Msg::Send { to, kind: kind @ (Kind::Raid(_) | Kind::RaidBack(_)) } => self.post(to, (at + self.army_walk(from, to)).max(self.now), kind),
                 Msg::Send { to, kind } => self.post(to, at.max(self.now), kind),
             }
         }
@@ -533,6 +535,10 @@ impl World {
     pub(crate) fn unclaimed(&self, dep: u32) -> i64 {
         let c = &self.claims[dep as usize];
         if c.owner == NOBODY { c.ground } else { 0 }
+    }
+
+    fn army_walk(&self, from: u32, to: u32) -> u64 {
+        (distance(self.cities[from as usize].pos, self.cities[to as usize].pos) * self.map.cfg.work.ticks_per_block) as u64
     }
 
     pub(crate) fn post(&mut self, to: u32, at: u64, kind: Kind) {

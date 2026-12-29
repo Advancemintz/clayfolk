@@ -56,6 +56,12 @@ public final class Placed {
         c.setAttached(SPOTS, spots);
     }
 
+    /** The same, but also just after it was broken. */
+    static boolean was(ServerLevel level, BlockPos pos) {
+        IntOpenHashSet spots = level.getChunkAt(pos).getAttached(SPOTS);
+        return spots != null && spots.contains(pack(pos));
+    }
+
     /** Whether a player put this very block here. */
     public static boolean is(ServerLevel level, BlockPos pos) {
         IntOpenHashSet spots = level.getChunkAt(pos).getAttached(SPOTS);

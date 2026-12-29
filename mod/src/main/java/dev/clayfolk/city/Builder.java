@@ -7,6 +7,7 @@ import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.mini.Piece;
 import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -34,6 +35,8 @@ final class Builder {
     /** Pieces seen for each piece of clay spent. The rest is wood, stone and dirt from nearby. */
     static final int PIECES_PER_CLAY = 2;
     static final int RADIUS = 26;
+    /** How far a fire is from anything that a player built. */
+    private static final int APART = 6;
     /** Buildings in each district beyond the first, how far from its fire they go, and how many districts there is room for. */
     private static final int EACH = 30, WIDE = 18, ROOM = 20;
     /** Districts stand in rings around the first: how many places to try in each, and how far out. */
@@ -91,7 +94,7 @@ final class Builder {
                     if (h != Ground.NONE && !Ground.clear(level, cx + dx, h, cz + dz, 3)) score++;
                 }
             }
-            if (score < bestScore) {
+            if (score < bestScore && !Placed.near(level, new BlockPos(cx, y, cz), APART)) {
                 bestScore = score;
                 best = new BlockPos(cx, y, cz);
             }
@@ -178,7 +181,7 @@ final class Builder {
                         if (h != Ground.NONE && !Ground.clear(level, x + dx, h, z + dz, 3)) score++;
                     }
                 }
-                if (score >= least) continue;
+                if (score >= least || Placed.near(level, new BlockPos(x, y, z), APART)) continue;
                 least = score;
                 best = new BlockPos(x, y, z);
             }
@@ -326,6 +329,8 @@ final class Builder {
         private final List<int[]> taken = new ArrayList<>();
         private final List<Ring> walls;
         private final Map<Long, Integer> tops = new HashMap<>();
+        /** Columns where a player built something, by chunk. */
+        private final Map<Long, LongSet> built = new HashMap<>();
         private final boolean clear;
 
         Lot(ServerLevel level, Site site, BlockPos fire, boolean clear) {
@@ -345,10 +350,21 @@ final class Builder {
         /** The floor here, or NONE if nothing may be built on it. */
         private int top(int x, int z) {
             return tops.computeIfAbsent(Wall.key(x, z), k -> {
-                if (!Ground.loaded(level, x, z)) return Ground.NONE;
+                if (!Ground.loaded(level, x, z) || built(x, z)) return Ground.NONE;
                 int y = Ground.top(level, x, z);
                 return y == Ground.NONE || clear && Road.is(level.getBlockState(new BlockPos(x, y, z))) ? Ground.NONE : y;
             });
+        }
+
+        /** Whether a player built something here or right beside it. */
+        private boolean built(int x, int z) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int cx = x + dx >> 4, cz = z + dz >> 4;
+                    if (built.computeIfAbsent(Wall.key(cx, cz), k -> Placed.columns(level, cx, cz)).contains(Wall.key(x + dx, z + dz))) return true;
+                }
+            }
+            return false;
         }
 
         private boolean apart(int x, int z, int w, int d) {

@@ -82,7 +82,10 @@ fn a_weak_city_buys_peace_before_the_army_leaves() {
 #[test]
 fn only_the_weak_offer_and_only_if_it_can_help() {
     for (more, days, price) in [(0, 6, 12), (250, 0, 12), (250, 6, 4000)] {
-        let mut w = rivals(2, more, |c| c.tribute.raider_pieces = price);
+        let mut w = rivals(2, more, |c| {
+            c.tribute.raider_pieces = price;
+            (c.posts.least_pieces, c.trade.min_people) = (i64::MAX, i64::MAX); // nobody is far from home
+        });
         w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days });
         until(&mut w, 5, |_| false);
         assert!(!offered(&w), "{more} more people, {days} days, {price} pieces");

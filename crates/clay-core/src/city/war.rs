@@ -111,43 +111,40 @@ impl City {
         }
         self.quarrel(owner);
         let golems = self.march_golems(cfg, lead);
-        let party = self.pop * w.party_percent / 100;
+        let party = self.party(cfg);
         for _ in 0..party {
             self.remove_random();
         }
         self.away += party;
         self.totals.raids_sent += 1;
         self.raid_ready_at = self.now + cfg.settings.rest(w.cooldown_days as u64 * cfg.world.day_ticks);
-        let at = self.now + self.raid_walk(map, dep);
         kit.mix = self.mix(cfg, foe.as_ref());
         // Those who come as friends, or with a present, look harmless.
         if !matches!(way, Way::Gift | Way::Guests) {
-            self.send(Msg::March { to: owner, lands: at });
+            self.send(Msg::March { to: owner });
         }
         kit.mounts = self.saddle(cfg, party);
         let attack = self.attack(cfg, kit.arms, party) * animals::mounted(cfg, kit.mounts.iter(), party) / 100;
         if demand {
-            self.send(Msg::Rally { to: owner, at });
+            self.send(Msg::Rally { to: owner });
         }
-        self.send_at(at, owner, Kind::Raid(Box::new(Raid { from: self.id, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit, lone: false })));
+        let lord = Some(self.liege());
+        self.send_at(self.now, owner, Kind::Raid(Box::new(Raid { from: self.id, lord, party, dep, attack, golems, way, friends, sent: self.now, goal, demand, kit, lone: false })));
     }
 
-    pub(super) fn raid_walk(&self, map: &Map, dep: u32) -> u64 {
-        (distance(self.pos, map.deposits[dep as usize].pos) * map.cfg.work.ticks_per_block) as u64
-    }
-
-    pub(super) fn send_back(&mut self, map: &Map, to: u32, back: RaidBack) {
-        self.send_at(self.now + self.raid_walk(map, back.dep), to, Kind::RaidBack(Box::new(back)));
+    pub(super) fn send_back(&mut self, to: u32, back: RaidBack) {
+        self.send_at(self.now, to, Kind::RaidBack(Box::new(back)));
     }
 
     /// Raiders arrive.
     pub(super) fn defend(&mut self, map: &Map, raid: Raid) {
-        let truce = !raid.friends && self.turns_back(raid.from, raid.sent);
+        // Nobody fights a city that has come to answer to the same ruler while they were on the road.
+        let truce = raid.lord == Some(self.liege()) || !raid.friends && self.turns_back(raid.from, raid.sent);
         let worth = if raid.goal == Goal::Deposit { self.holdings.iter().any(|h| h.active && h.dep == raid.dep) } else { self.standing() };
         if truce || !worth {
             // Nothing left to fight over.
             let back = RaidBack { survivors: raid.party, golems: raid.golems, dep: raid.dep, kit: raid.kit, lone: raid.lone, ..Default::default() };
-            return self.send_back(map, raid.from, back);
+            return self.send_back(raid.from, back);
         }
         if raid.demand && self.demand.is_none() {
             return self.face(&map.cfg, raid);
@@ -224,7 +221,7 @@ impl City {
         }
         back.golems = party.golems;
         back.hearts = party.hearts;
-        self.send_back(map, from, back);
+        self.send_back(from, back);
         if self.collapsed_at.is_none() {
             self.update_stage(cfg);
         }

@@ -178,6 +178,9 @@ pub enum Kind {
 #[derive(Serialize, Deserialize)]
 pub struct Raid {
     from: u32,
+    /// Whom they answer to, or themselves. None in older saves.
+    #[serde(default)]
+    lord: Option<u32>,
     party: i64,
     dep: u32,
     attack: i64,
@@ -293,8 +296,8 @@ pub enum Msg {
     Yield { by: u32, who: boxed::Caught, roll: i64 },
     /// Looking for someone to send the avatar against.
     Lone,
-    /// Sent an army to that city, which gets there then.
-    March { to: u32, lands: u64 },
+    /// Sent an army to that city.
+    March { to: u32 },
     /// Looking for someone to trade with.
     Trade,
     /// Looking for a caravan to rob.
@@ -305,8 +308,8 @@ pub enum Msg {
     Foray,
     /// Looking for a friend in need.
     Aid,
-    /// An army marches openly on that city and will be there then.
-    Rally { to: u32, at: u64 },
+    /// An army marches openly on that city.
+    Rally { to: u32 },
     Send { to: u32, kind: Kind },
 }
 

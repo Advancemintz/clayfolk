@@ -72,7 +72,8 @@ public final class NightTests {
             test.assertTrue(Gates.welcome(r, true, true), "a stranger is locked in");
         }
         test.assertTrue(Gates.welcome(friend, true, false) && Gates.welcome(friend, false, false), "a friend is kept out");
-        test.assertTrue(!Gates.welcome(foe, false, false) && !Gates.welcome(foe, true, true), "a foe is let through");
+        test.assertTrue(!Gates.welcome(foe, false, false) && !Gates.welcome(foe, true, false), "a foe is let in");
+        test.assertTrue(Gates.welcome(foe, false, true) && Gates.welcome(foe, true, true), "a foe is locked in");
         test.assertTrue(Language.getInstance().has("message.clayfolk.gate.night"), "no words for it");
         test.succeed();
     }

@@ -164,6 +164,27 @@ Left for later steps:
 - Archers have 12 arrows, made from nothing for now (step 6).
 - One blow with a stone sword kills, so battles are short (step 10).
 
+- Step 2: **done.** Eleven of the bugs in part C are fixed, each with a test: `audit.rs` in the core, and `AuditTests`, `StainTests`, `NightTests` and `MendTests` in the mod.
+
+Looking closer at some of them:
+
+- Only small blocks near a fire ever cost trust, not grass. Small blocks that a player put there are free now, unless they are inside a house or wall of the city.
+- A stretch of a long wall that nobody could see being built was put up later, but the city paid for it twice.
+- With the diamond setting as it is, a great city without an avatar finds one on 3 days in 4. Until step 4 they still come from nowhere.
+- An army now needs exactly as long as the way to the city, there and back.
+
+Over 20 worlds of 250 days as many cities are alive as before (924 against 926) and about as many fights happen (1,306 against 1,275). Raiders win 47% instead of 52%.
+
+The other six wait for the step that replaces what is wrong:
+
+| Bug | Step |
+|---|---|
+| Found stone lies unused. Putting it straight into walls was tried, and trade nearly stopped, as nobody had any left to sell | 4 |
+| Tents and drawings are mended for free, and an outpost's heap costs the city nothing | 4 |
+| Food caravans to outposts have no effect | 4 |
+| An avatar brings home hundreds of blocks from far away at once | 5 |
+| A city without room for its next house goes on paying for it | 5 |
+
 ---
 
 # The audit
@@ -281,20 +302,20 @@ Each row removes one limit and leaves the rest. Average of 8 worlds after 300 da
 
 | Problem | Where |
 |---|---|
-| A great city without an avatar finds a diamond every single day. The setting says one in 4 days, and rounding makes it a certainty | `golems.rs:166` |
-| Armies take as long as the walk to a clay deposit, but fight at the city | `war.rs:120,134` |
-| An army that arrives only checks for a truce, so it attacks a city that has joined its own ruler meanwhile | `war.rs:142` |
-| People away on trips still count as defenders, and as part of an army | `campaign.rs:134`, `war.rs:113` |
+| **Fixed.** A great city without an avatar finds a diamond every single day. The setting says one in 4 days, and rounding makes it a certainty | `golems.rs:166` |
+| **Fixed.** Armies take as long as the walk to a clay deposit, but fight at the city | `war.rs:120,134` |
+| **Fixed.** An army that arrives only checks for a truce, so it attacks a city that has joined its own ruler meanwhile | `war.rs:142` |
+| **Fixed.** People away on trips still count as defenders, and as part of an army | `campaign.rs:134`, `war.rs:113` |
 | An avatar brings home hundreds of blocks from 2,500 away at once, but at most 4 from the city's own pit | `avatar.rs:162` |
 | A city spends clay on its wall and buys stone while its own found stone lies unused | `walls.rs:128`, `trade.rs:313` |
-| Breaking your own blocks within 26 blocks of a fire costs trust, even grass | `Cities.java:1392` |
-| Diamond, gold and other valuable blocks given at the fire are taken as plain stone | `Cities.java:1323` |
-| Dyeing a champion removes the champion's clay | `Rider.java:34` |
-| "You can always leave" is untrue at a gate if the city distrusts or hunts you | `Gates.java:179` |
-| Nothing checks for a player's builds when a city picks a spot for a house | `Builder.java:346` |
-| Someone killed in a raid leaves half their clay. In a robbery or outpost fight all of it is gone | `outpost.rs:519`, `trade.rs:567` |
+| **Fixed.** Breaking your own blocks within 26 blocks of a fire costs trust, even grass | `Cities.java:1392` |
+| **Fixed.** Diamond, gold and other valuable blocks given at the fire are taken as plain stone | `Cities.java:1323` |
+| **Fixed.** Dyeing a champion removes the champion's clay | `Rider.java:34` |
+| **Fixed.** "You can always leave" is untrue at a gate if the city distrusts or hunts you | `Gates.java:179` |
+| **Fixed.** Nothing checks for a player's builds when a city picks a spot for a house | `Builder.java:346` |
+| **Fixed.** Someone killed in a raid leaves half their clay. In a robbery or outpost fight all of it is gone | `outpost.rs:519`, `trade.rs:567` |
 | † Tents and drawings are mended for free, so they can be broken for endless pieces | `Repair.java:35` |
-| † A long wall keeps a hole for good if its land was not loaded when that stretch was built | `Walls.java:793` |
+| **Fixed.** † A long wall keeps a hole for good if its land was not loaded when that stretch was built | `Walls.java:793` |
 | † Taking an outpost's heap costs the city nothing | `Outposts.java:399` |
 | † If a city finds no room for its next house, it stops building but goes on paying clay | `Builder.java:209` |
 | † Food caravans to outposts have no effect. Nobody there needs them | `outpost.rs:304` |

@@ -940,9 +940,9 @@ final class Walls {
         for (int k = 0; k < stretch.columns.size(); k++) {
             Wall.Column c = stretch.columns.get(k);
             int hinge = stretch.hinges.get(k);
-            todo.add(() -> hang(level, w.faction(), c, hinge, 0));
+            todo.add(() -> hang(level, w.faction(), stretch, c, hinge, 0));
         }
-        for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), c, mine.old, 0));
+        for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), stretch, c, mine.old, 0));
     }
 
     /** Whether four columns in a row stand side by side, with room for a gate in the middle. */
@@ -984,13 +984,26 @@ final class Walls {
         if (best >= 0) Wall.gate(wall, best);
     }
 
-    private void hang(ServerLevel level, int faction, Wall.Column c, int hinge, int tries) {
-        if (!here(level, c)) return;
-        if (!Wall.hang(level, Wall.GREAT, c, hinge, false, Faction.of(faction), faction) && tries < 200) todo.add(() -> hang(level, faction, c, hinge, tries + 1));
+    /** Nobody is there to build it now. It is paid for, so {@link LongMend} puts it up later. */
+    static void later(LongWall.Stretch s, Wall.Column c) {
+        for (int i = 0; i < s.size(); i++) if (s.column(i).pos().equals(c.pos())) s.gaps.add(i);
     }
 
-    private void put(ServerLevel level, Site home, int faction, Wall.Column c, boolean old, int tries) {
-        if (c.gate() || !here(level, c) || Road.is(level.getBlockState(c.pos()))) return;
+    private void hang(ServerLevel level, int faction, LongWall.Stretch s, Wall.Column c, int hinge, int tries) {
+        if (!here(level, c)) {
+            later(s, c);
+            return;
+        }
+        if (!Wall.hang(level, Wall.GREAT, c, hinge, false, Faction.of(faction), faction) && tries < 200) todo.add(() -> hang(level, faction, s, c, hinge, tries + 1));
+    }
+
+    private void put(ServerLevel level, Site home, int faction, LongWall.Stretch s, Wall.Column c, boolean old, int tries) {
+        if (c.gate()) return;
+        if (!here(level, c)) {
+            later(s, c);
+            return;
+        }
+        if (Road.is(level.getBlockState(c.pos()))) return;
         if (old) {
             // It may or may not have been a tower.
             Wall.adopt(level, Wall.GREAT, c, faction);
@@ -998,7 +1011,7 @@ final class Walls {
             Wall.adopt(level, Wall.GREAT, c.with(Wall.TOWER), faction);
         }
         if (!Wall.raise(level, Wall.GREAT, c, stuff(home, Faction.of(faction), Wall.GREAT), faction, false) && tries < 200) {
-            todo.add(() -> put(level, home, faction, c, old, tries + 1));
+            todo.add(() -> put(level, home, faction, s, c, old, tries + 1));
         }
     }
 

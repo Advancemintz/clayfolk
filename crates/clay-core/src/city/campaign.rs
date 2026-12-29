@@ -99,7 +99,7 @@ impl City {
     }
 
     pub(super) fn party(&self, cfg: &Config) -> i64 {
-        self.pop * cfg.war.party_percent / 100
+        self.at_hand() * cfg.war.party_percent / 100
     }
     /// Pieces of clay for everyone's arms.
     fn arms_wanted(&self, cfg: &Config) -> i64 {
@@ -131,7 +131,7 @@ impl City {
         units * self.walled(cfg, self.trained(cfg, cfg.factions[self.faction].defense), them, 100) / 100 * self.cavalry(cfg) / 100 * self.championed(cfg) / 100
     }
     pub(super) fn defenders(&self, cfg: &Config) -> i64 {
-        (self.pop * (self.rallied(cfg) + self.heard_early(cfg)).min(100) + 99) / 100
+        (self.at_hand() * (self.rallied(cfg) + self.heard_early(cfg)).min(100) + 99) / 100
     }
 
     /// Clay that winning here would be worth.
@@ -320,7 +320,7 @@ impl City {
             self.totals.faced_down += 1;
             self.news.push(News::Withdrew { city: self.id, from: raid.from });
             let back = RaidBack { survivors: raid.party, golems: raid.golems, kit: raid.kit, dep: raid.dep, ..Default::default() };
-            return self.send_back(map, raid.from, back);
+            return self.send_back(raid.from, back);
         }
         let chance = self.gives_in(cfg, press, raid.goal);
         if raid.goal != Goal::Destroy && self.rng.percent(chance) {
@@ -348,7 +348,7 @@ impl City {
         let kept = goal == Goal::Rule;
         let pieces = if kept { self.bow(to); 0 } else { self.hand_over(dep, to) };
         let back = RaidBack { survivors: party.soldiers, golems: party.golems, hearts: party.hearts, loot: gift + dropped, dep, pieces, won: true, kept, kit, ..Default::default() };
-        self.send_back(map, to, back);
+        self.send_back(to, back);
         self.update_stage(cfg);
     }
 

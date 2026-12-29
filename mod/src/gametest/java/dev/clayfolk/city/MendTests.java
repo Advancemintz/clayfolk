@@ -92,6 +92,25 @@ public final class MendTests {
         return told[0];
     }
 
+    /** What could not go up as nobody was near is paid for already, so the city hears nothing of it. */
+    @GameTest(maxTicks = 100)
+    public void whatWasLeftOutOfALongWallGoesUpLater(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 7400, 15_600, 72);
+        LongWall w = TravelTests.wall(test, new Walls(Clayfolk.cities()), new ArrayList<>(), at);
+        int none = broken(level, w);
+        LongWall.Stretch s = w.stretches.getFirst();
+        for (int i = 4; i < 9; i++) {
+            Wall.remove(level, Wall.GREAT, s.column(i));
+            Walls.later(s, s.column(i));
+        }
+        test.assertTrue(broken(level, w) == none + 5 && gaps(w) == 5, gaps(w) + " of 5 are remembered");
+        int told = look(level, w, 0);
+        test.assertTrue(broken(level, w) == none && gaps(w) == 0, broken(level, w) + " holes instead of " + none);
+        test.assertTrue(told == 0, "they paid " + told + " pieces for it a second time");
+        test.succeed();
+    }
+
     /** The same for a wall in the open country, which is 80 blocks long, so 12 pieces a block. */
     @GameTest(maxTicks = 100)
     public void holesInLongWallsArePaidFor(GameTestHelper test) {

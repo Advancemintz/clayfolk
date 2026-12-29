@@ -82,7 +82,6 @@ public final class Clayfolk implements ModInitializer {
             if (admin && CITIES.paused()) net.player.sendSystemMessage(Component.literal(CITIES.describe()).withStyle(ChatFormatting.RED));
         });
         Packets.register();
-        Placed.register();
         Notes.register();
         dev.clayfolk.folk.Shrinking.register();
         dev.clayfolk.city.Visitors.register();
@@ -110,6 +109,7 @@ public final class Clayfolk implements ModInitializer {
             if (state.is(Blocks.LILY_PAD)) CITIES.dug(p.level(), pos);
             if (mat != null || clay || state.is(MiniContent.MINI_BLOCK) || state.is(FolkContent.HEARTH) || state.is(FolkContent.ALTAR)) CITIES.broken(p, pos, clay, mat);
         });
+        Placed.register(); // after the cities have asked whose it was
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (entity instanceof ServerPlayer p && !p.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) dev.clayfolk.folk.TabletItem.fallen(p);
             return true;

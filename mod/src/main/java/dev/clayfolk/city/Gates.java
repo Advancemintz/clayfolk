@@ -202,9 +202,9 @@ final class Gates {
         return false;
     }
 
-    /** The same at any time of day. At night only friends get in, and whoever is in already may leave. */
+    /** The same at any time of day. At night only friends get in. Whoever is in already may always leave. */
     static boolean welcome(CoreView.Relation r, boolean night, boolean inside) {
-        return welcome(r) && (!night || inside || r != null && r.trust() >= KNOWN);
+        return inside || welcome(r) && (!night || r != null && r.trust() >= KNOWN);
     }
 
     /** Whether the guards let a player in. Strangers may come and look. */

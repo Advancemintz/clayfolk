@@ -32,6 +32,8 @@ public class StainTests {
         }
         ItemStack red = new ItemStack(Items.DYE.pick(DyeColor.RED));
         test.assertTrue(CompanionItem.rider(craft(test, soldier(Faction.LIME.ordinal(), -1), red)).faction() == 0, "it cannot be stained again");
+        Rider crowned = CompanionItem.rider(craft(test, CompanionItem.stack(new Rider("Dab", -1, -1, 6).crowned()), red));
+        test.assertTrue(crowned.champion() && crowned.faction() == 0, "a champion lost the clay of one: " + crowned);
         test.assertTrue(craft(test, soldier(0, -1), red).isEmpty(), "wastes dye on one who is red");
         test.assertTrue(craft(test, soldier(3, 2), red).isEmpty(), "stains someone who has a city");
         test.assertTrue(craft(test, soldier(-1, -1), red, red).isEmpty() && craft(test, soldier(-1, -1), soldier(-1, -1), red).isEmpty(), "takes too much");

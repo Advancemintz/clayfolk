@@ -159,6 +159,7 @@ fn giants_and_avatars_can_be_left_out() {
 
     // And those that are there stay.
     let mut w = world(6, 1);
+    set(&mut w, r#","wars":0"#); // it might not come home from one
     go(&mut w, 5);
     w.act(Act::Shape { city: 0 });
     go(&mut w, 40);

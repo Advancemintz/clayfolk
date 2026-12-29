@@ -45,7 +45,7 @@ public record Rider(String name, int faction, int city, int health, boolean cham
     }
 
     public Rider withFaction(int f) {
-        return new Rider(name, f, city, health);
+        return new Rider(name, f, city, health, champion);
     }
 
     public Rider withHealth(int h) {

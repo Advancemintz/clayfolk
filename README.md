@@ -545,7 +545,7 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Small camps are fragile. Hunters visit at night, some spots are wilder than others, and a camp with fewer than 3 soldiers gives up.
 - Cities also build when their store is nearly full, not only when homes are full. Otherwise a camp losing people to hunters sat on its clay for days.
 - Factions raid more often than first planned, and rest 3 days between raids instead of 8.
-- Raiders send 60% of their soldiers and defenders field 40%, because raids almost never worked before.
+- Raiders send 50% of the soldiers they have at home and defenders field 40%, because raids almost never worked before.
 - Upkeep is 1 ball per soldier every 8 days, not 4.
 - Cities grow only if known clay will last: 30 days for a camp, 60 for a settlement, 90 for a village, 120 for a town and 90 for a city. Without this, almost every camp became a town.
 - A city needs 320 blocks of clay and 5 claimed deposits, not 220 and 2, so cities come late in a player's own progress and stay special.
@@ -559,18 +559,17 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 
 - Ordinary soldiers are drawn by each player's game and are not real mobs. Only ones dealing with a player, strays and companions are, which is what keeps large villages cheap.
 - When a camp has no player nearby, its buildings catch up quickly once someone arrives.
-- Roads between cities are not repaired. A wall only gets whole missing blocks back, for free.
+- Roads between cities are not repaired. A wall only gets whole missing blocks back, and the city pays for them.
 - A raid is decided by the simulation. The fight you see is a show of it.
 - Towns, cities and their districts use the same buildings as villages, only more of them.
 - In a thick forest a colossus walks through trunks if there is no way around. A pit more than 4 deep holds it.
 - An avatar copies a skin only while that player is or has been online with you. Until then it wears one of the game's standard skins.
-- An avatar cannot trade, and its work (bringing clay, going to war) happens in the simulation, not before your eyes.
-- Pieces come in three shapes. Stairs, windows and doors come later.
+- An avatar cannot trade, and it goes to war in the simulation, not before your eyes. What it digs near you is real.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
-- Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
+- Raids on a city without a finished gate are shown near the fire.
 - Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. Its gates stay shut to them. People who are boxed in with no way home wait half a day for somebody to open the wall, and then join the city that built it or die.
 - Envoys who meet an enemy on the way do not fight.
-- Boats come later. Defenders at a wall fight on foot, and digging with an axolotl or silverfish gains little.
+- Defenders at a wall fight on foot, and digging with an axolotl or silverfish gains little.
 - The 16 colours share four styles of building. Only roofs, cloth and flags differ.
 - The stalls in a town are for its own people. You trade by the fire, as before.
 - Clay people live in the Overworld only, and walk on the surface. They do not go into caves.

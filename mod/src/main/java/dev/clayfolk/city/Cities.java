@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -1384,9 +1385,11 @@ public final class Cities {
     }
 
     /** Plain full blocks that look right on a small house. */
-    private static boolean useful(Block b) {
+    static boolean useful(Block b) {
         var state = b.defaultBlockState();
-        return state.isSolidRender() && !(b instanceof net.minecraft.world.level.block.EntityBlock) && !state.is(BlockTags.DIRT) && b != Blocks.CLAY;
+        return state.isSolidRender() && !(b instanceof net.minecraft.world.level.block.EntityBlock) && !state.is(BlockTags.DIRT) && b != Blocks.CLAY
+                // Nobody means to have a block of diamond built into a hut.
+                && !state.is(BlockTags.BEACON_BASE_BLOCKS) && !state.is(ConventionalBlockTags.STORAGE_BLOCKS) && !state.is(ConventionalBlockTags.ORES);
     }
 
     void cheer(Site s) {
@@ -1445,6 +1448,7 @@ public final class Cities {
             return;
         }
         dug(level, pos);
+        if (Placed.was(level, pos) && !theirs(pos)) return;
         Outposts.Camp post = Outposts.broken(save.outposts, pos);
         if (post != null) {
             deed(player, post.site.city, "break", 1);
@@ -1461,6 +1465,13 @@ public final class Cities {
                 return;
             }
         }
+    }
+
+    /** Whether a city's house, wall or fire is here, whoever put something on it. */
+    private boolean theirs(BlockPos pos) {
+        for (Site s : sites()) if (s.owns(pos)) return true;
+        for (Outposts.Camp c : save.outposts) if (pos.equals(c.heap) || c.site.owns(pos)) return true;
+        return false;
     }
 
     /** A player hit or picked up one of the pictures. */
