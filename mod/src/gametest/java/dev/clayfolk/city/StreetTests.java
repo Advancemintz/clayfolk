@@ -94,15 +94,20 @@ public final class StreetTests {
      */
     static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there, double paved) {
         int parts = 4;
-        // A map remembers ways as they are asked for, so everyone who looks at the same time needs their own.
         byte[] body = map.write();
         Days all = java.util.stream.IntStream.range(0, parts).parallel().mapToObj(k -> {
             Streets own = Streets.read(body);
-            return days(test, own, here.on(own), there.on(Streets.read(body)), k, parts);
+            return days(test, own, own(here, own), own(there, Streets.read(body)), k, parts);
         }).reduce(new Days(0, 0, 0, 0, 0), Days::and);
         Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", all.slept, all.strolled, all.turned, all.street, all.steps);
         test.assertTrue(all.slept > 10_000 && all.strolled > 1000 && all.turned > 200, "too little happened: " + all);
         test.assertTrue(all.street > all.steps * paved, "off the streets: " + all.street + " of " + all.steps);
+    }
+
+    /** Maps and walls remember ways as they are asked for, so everyone who looks at the same time needs their own. */
+    private static Scene own(Scene c, Streets map) {
+        return new Scene(c.city(), c.faction(), c.stage(), c.center(), c.hiddenFrom(), c.hiddenUntil(), c.raining(), c.work(), c.wall(), c.homes(), c.routes(), c.marchFrom(), c.marchStart(), c.marchEnd(),
+                new Around(c.around().rounds, c.around().lines), c.detour(), c.bigs(), c.buckets(), c.mine(), c.works(), map);
     }
 
     private static Days days(GameTestHelper test, Streets map, Scene here, Scene there, int first, int each) {
