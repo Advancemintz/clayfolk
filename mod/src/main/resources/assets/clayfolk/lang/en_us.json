@@ -523,7 +523,6 @@
 	"message.clayfolk.small.present": "%s has something for you to drink",
 	"message.clayfolk.small.heavy": "They are as big as you are now",
 	"message.clayfolk.small.tight": "There is no room to grow here",
-<<<<<<< HEAD
 	"advancements.clayfolk.small.title": "Eye Level",
 	"advancements.clayfolk.small.description": "Be as small as they are, and have a city notice",
 	"advancements.clayfolk.guest.title": "Mind Your Head",
@@ -564,8 +563,7 @@
 	"notebook.clayfolk.heart": "I gave them something that beats. They held it with four hands.",
 	"notebook.clayfolk.why.side": "Is every city happy under that flag?",
 	"notebook.clayfolk.why.heart": "Could one of the big ones have a heart?",
-	"notebook.clayfolk.why.feast": "What do they do when things go well?"
-=======
+	"notebook.clayfolk.why.feast": "What do they do when things go well?",
 	"subtitles.clayfolk.voice.talk": "Clay people talk",
 	"subtitles.clayfolk.voice.greet": "Clay person greets",
 	"subtitles.clayfolk.voice.afraid": "Clay person squeaks",
@@ -579,5 +577,4 @@
 	"subtitles.clayfolk.wonder.toll": "Great bell tolls",
 	"options.clayfolk.voices": "Clay People",
 	"options.clayfolk.voices.about": "How loud the voices and the work of the clay people are"
->>>>>>> origin/claude/sounds
 }
