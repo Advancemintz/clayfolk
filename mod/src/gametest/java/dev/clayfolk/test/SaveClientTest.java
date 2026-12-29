@@ -43,6 +43,19 @@ public final class SaveClientTest implements FabricClientGameTest {
             NbtIo.writeCompressed(tag, file);
             untouched(game, save, file, Files.readAllBytes(file), "last played with Clayfolk 99.0.0", "save-newer");
             Play.check(!Files.exists(copy), "a copy, though nothing is broken");
+            Path before = file.resolveSibling("cities.dat.before-" + version());
+            Play.check(!Files.exists(before), "a copy, though no other version was here");
+            // One from before 0.17.0 names no version.
+            tag.getCompoundOrEmpty("data").remove("version");
+            NbtIo.writeCompressed(tag, file);
+            byte[] older = Files.readAllBytes(file);
+            for (int turn = 0; turn < 2; turn++) {
+                try (TestSingleplayerContext world = save.open()) {
+                    game.waitTicks(20);
+                    Play.check(!world.getServer().computeOnServer(s -> Clayfolk.cities().paused()), "an older world is paused");
+                }
+                Play.check(Arrays.equals(Files.readAllBytes(before), older), "opening " + turn + " kept no copy of the older save");
+            }
             Files.write(file, good);
         } catch (IOException e) {
             throw new AssertionError(e);
@@ -53,6 +66,10 @@ public final class SaveClientTest implements FabricClientGameTest {
             Play.check(now > people * 9 / 10, people + " people before, and " + now + " with the good file back");
         }
         Clayfolk.LOG.info("Save client test passed");
+    }
+
+    private static String version() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("clayfolk").orElseThrow().getMetadata().getVersion().getFriendlyString();
     }
 
     private static void untouched(ClientGameTestContext game, TestWorldSave save, Path file, byte[] bytes, String why, String picture) throws IOException {
