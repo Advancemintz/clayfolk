@@ -1,17 +1,152 @@
-# Audit and overhaul plan
+# Clayfolk overhaul: the plan
 
-Written 2026-12-29 against 0.18.0 in development (`9f096a1`). **A proposal: nothing in it has been built, and no game code has changed.** The decisions it waits for are in section 7.
+Agreed with the owner on 2026-12-29, after the audit at the end of this file. It replaces every older rule it contradicts, above all `HANDOFF.md` sections 5 and 16 ("orders, not movement") and the pacing targets for great cities. How far it has got is in section 12.
 
-How it was checked: the core and the server side were read almost completely, apart from a few building files that were only skimmed (`Marvel`, `TreeHome`, `Outline`, `Crowns`, and parts of `Bridges`, `Loans`, `Blueprint` and `Trees`). The core's tests pass. The limits were tested in the simulator and real mobs were timed on a server. Nobody played the game for this. Problems marked † were found by reading only, by one reader. The others were checked twice in the code.
+## 1. The rules everything follows
 
-## 1. The short version
+1. **If it is loaded, it is real.** Every clay, giant, animal and load near a player is a real mob or item. The simulation covers unloaded land only.
+2. **Nothing comes from nothing.** Every material is dug, cut, hunted, traded, stolen or given.
+3. **Nothing is decided in advance.** Battles, robberies and buildings turn out as they play out.
+4. **Need drives them.** Cities want to survive and grow. Permits, caps and most dice rolls go.
+5. **They know only what they have seen,** of other cities and of players.
 
-- **The simulation is sound, but much of what you see is not what happens.** Battles are decided first and acted out afterwards. House pieces and clay blocks appear and vanish on a counter, with a drawn worker nearby for show. Only avatars digging, and fights with players and wild animals, are real.
-- **Real mobs near players are feasible.** Some 150 to 200 at once per server is comfortable even on a weak machine, and villages and towns fit in that one for one. A great city of 300 to 600 people does not fit whole.
-- **Most limits are not there for speed.** They were pacing numbers, chosen to keep great cities rare. Many of them have no reason written down at all.
-- **The code repeats itself.** There are eight ways to send people somewhere, four fight loops, about 18 cooldown clocks and ten separate stores.
+## 2. Real clays
 
-## 2. Seeing it really happen
+- A mob made for crowds. Clays share their town's routes and use a light ground check on streets. Full collision only for fights and rough ground.
+- Under heavy load, distant clays think less often. They stay real.
+- Goal: 600 at once with smooth ticks, and a good frame rate where one computer runs both the world and the graphics. The mod is meant for single player first.
+- If the prototype cannot do it, the owner decides what next before anything is built on it.
+- Calcite (github.com/ellipog/calcite) was looked at and is out: a separate server that runs no Fabric mods and ticks all entities on one thread.
+
+## 3. Clay and the land
+
+- Cities live on Minecraft's own clay: rivers, lakes, swamps, lush caves. No invented deposits, and no clay from mud.
+- The mod adds clay to biomes, in land that has not been generated yet:
+
+| Where | Clay |
+|---|---|
+| Swamps | Bigger beds |
+| Plains, savanna | Lenses just under the grass, with small bare patches |
+| Forest, jungle, taiga | Small scattered banks |
+| Hills, mountains | Bands in cliffs and slopes |
+| Badlands, desert | Rare, deep, very large beds |
+
+- Some regions are rich and some poor. The simulation can know the large beds in advance, as the mod places them. Small vanilla patches are estimated from the biome until the land loads.
+- Whatever is dug, mined or cut is gone for good. Clays replant every tree with the same kind, and it has to grow back.
+- In unloaded land the simulation counts what they dig, and the holes are made when somebody comes, as for avatars today.
+- What a player placed is never taken for its material.
+
+## 4. The vault, the larder and the ledger
+
+- **One ledger for each city.** Every item is in the vault, being carried, built into something, or lost.
+- **The fire pit is the vault.** It grows with the city and its piles show how full it is. District fires are small branch stores.
+- **Whoever looks sees rough amounts,** such as "plenty of stone", not numbers.
+- **Everything is paid from it:** buildings, walls, roads, bridges, tents, tools, statues, avatars, upkeep. Building clay is a raw material like any other.
+- **Goods move by hand,** in and out. A carrier who is killed drops the load.
+- The Lighthouse takes copper and amethyst instead of glowstone. Books come from sugar cane and leather, gunpowder from creepers.
+
+| City | Vault | Who gets in |
+|---|---|---|
+| Camp, settlement | Open heap | Anyone |
+| Village | Covered and watched | Whoever gets past them |
+| Town and up | Locked, once a smith has mined the metal | Key holders, or whoever breaks it open |
+
+- **Keys** are real items, earned by trade, gifts and help. One allows a small share a day, or swaps of equal value. Taking more is theft. After a betrayal they change the lock, which costs metal. Anyone holding a key can use it, and whoever was given it gets the blame.
+- **Theft** is held against a player only if somebody saw it. Otherwise they know something is missing and post more guards.
+- Breaking in is always possible, slow and loud. Avatars and golems are much faster.
+
+**The larder** is a separate pile of clay at the fire, for eating.
+
+- A meter shows how long it lasts at the present rate, as on the tool cupboard in Rust. Giants eat too.
+- Every clay within range of a fire is fed from it by itself.
+- It is filled to a safe level before any clay goes into building. When it runs low, building stops and the city looks for clay.
+- When it is empty, work slows, people crack, and after some days they leave or crumble. Today's 5 days are the starting point.
+- It stays open even when the vault is locked. Players can add to it, which earns trust, or raid it, as rivals can.
+- **Out of range they live on what they carry,** about a day's worth. Today one ball lasts 8 days and a clay walks 2,400 blocks a day, so distance costs nothing. The total they eat stays the same.
+- **Supply camps** have a small larder, meter and range of their own: at far mines, along roads, on the way to a war. Caravans fill them. Cut off, the people beyond go home or starve. Long wars need them.
+
+## 5. How cities grow
+
+A city that is short of something takes the cheapest way to get it: work what is near, develop it (tools, deeper mines, roads, outposts), trade, raid, conquer and take in the people and stores, or move there.
+
+- Scouts, traders and travellers bring home what they saw of other vaults, and that goes out of date.
+- A great city is the normal end for any city that survives.
+- Still limited: work per tick, for speed, and one avatar at a time per great city. Giants eat every day.
+- Balance comes last, from what things cost, how fast clays gather and what their city eats.
+
+## 6. Battles
+
+- Decided by the clays still standing, their gear, training, walls and mounts. Better ore means better gear.
+- Not tactical: melee runs at the nearest enemy, archers stay back. A badly beaten side runs.
+- Players, golems and avatars swing a fight by their real health and damage, with no bonus.
+- Clays do not know which side a player is on. They remember who was hit, and survivors carry that home. Hitting both sides is remembered by both.
+- If the player leaves, the simulation goes on from that moment with the same strengths.
+- Raiders carry off what they can hold, and whoever stops them on the way home can take it back.
+
+## 7. Walls
+
+| Wall | Height | Players and avatars |
+|---|---|---|
+| Fence, earth, stone | Up to 1 1/4 blocks | Jump over |
+| Great wall | 1 1/2 blocks, as now | Build over it or break through |
+
+- To other clays every wall is a barrier: a gate, a ladder or a hole.
+- Jumping in is trespassing to a guard who sees it. Building over or breaking a great wall is an attack. Friends are welcome.
+- An avatar alone climbs or breaks in, whichever is quicker. Leading a raid it always breaks a gap for its soldiers. Golems smash through, and the colossus steps over. The invisible tall wall for giants goes.
+- Holes cost real material. Gates always open from the inside.
+
+## 8. Stealing from players
+
+- A game rule, on by default. Off, they never touch a player's builds or containers.
+- They come if they need something, a scout has seen that the player has it, and they do not value the player enough to trade first.
+- **Thieves** come quietly at night, through gaps or a half-block tunnel cut in small pieces, and take a few items each.
+- **An avatar** comes openly after a horn, through the wall at a player's mining speed, and takes all it can carry.
+- Harder blocks take longer, by the game's own rules for tools. Walls, light, hidden chests, animals, golems and traps all work, as it is played out for real. Allies may warn the player or post guards.
+- What is taken lies in their vault until they use it.
+- If the player is elsewhere, the base is loaded and the robbery happens there. Never while the world is closed.
+- On a server with this rule on, new players must accept a short agreement before they can play. Its text can be edited.
+
+## 9. Existing worlds
+
+- They keep opening, and each step is tested with saves of every version since 0.10.0.
+- Cities keep their people and buildings. Their stores move into the vault. Pits dug or in use stay.
+- New clay appears only in land not generated yet, so a fresh world shows it best.
+
+## 10. Order of work
+
+| Step | What | Done when |
+|---|---|---|
+| 1 | Prototype of 600 real clays | Smooth on the load test's weak server and in single player |
+| 2 | Bugs from the audit that nothing below replaces | Each has a test |
+| 3 | Clay in world generation | It is known how much a world holds |
+| 4 | Ledger, vault, larder, locks and keys | Every item is accounted for |
+| 5 | Real mining, hauling, building, replanting | Nothing appears without someone doing it |
+| 6 | Live battles, vault raids, breaches | Fights always end. Watched and unwatched ones turn out alike |
+| 7 | Stealing from players, and the agreement | A strong base holds and a weak one does not |
+| 8 | Real scouts, caravans, supply camps, armies | One can be followed between cities |
+| 9 | Growth by need, limits removed | Surviving cities become great by themselves |
+| 10 | Balance, and explaining it to new players | The owner has played it and likes it |
+
+The owner gets a playable build after each step from step 2 on. Duplicated code is merged as a step reaches it, see "Systems" below. Other feature work should pause from step 2 on, as it touches the same files.
+
+## 11. Risks
+
+- **Speed.** Hills, forests, crowds and frame rate.
+- **Clay may run short.** At today's rate 600 people eat about 19 blocks a day. If the world cannot bear that, the rate comes down. No clay is made up.
+- **Stuck clays.** Three of six test fights of 30 against 30 did not end in two minutes.
+- **Watched and unwatched drift apart.** Compared by a test at each step.
+
+## 12. Progress
+
+- Step 1: under way.
+
+---
+
+# The audit
+
+Written 2026-12-29 against 0.18.0 in development (`9f096a1`), before the plan above. `main` has changed since. The core and the server side were read almost completely, apart from a few building files that were only skimmed (`Marvel`, `TreeHome`, `Outline`, `Crowns`, and parts of `Bridges`, `Loans`, `Blueprint` and `Trees`). Nobody played the game for it. Problems marked † were found by reading only, by one reader.
+
+## A. What is real, and what it costs
 
 ### What is real today
 
@@ -29,7 +164,7 @@ How it was checked: the core and the server side were read almost completely, ap
 | Strays | Two separate populations: the core's bands, which are never seen, and mobs made up next to players |
 | Foxes and cats | Real ones hunt, but the core also kills people by dice and then puts a fox there to explain it |
 
-### What real mobs cost
+### What the mob of 0.18 costs
 
 Measured on a test server held to 2 processors at 2.3 GHz and 2 GB, on flat ground, with three cities loaded. A tick may take 50 ms. Two runs, 160 ticks each. "Slow ticks" is the time that 99 in 100 stay under.
 
@@ -47,19 +182,9 @@ Measured on a test server held to 2 processors at 2.3 GHz and 2 GB, on flat grou
 - **Not measured:** hills and forests, frame rate on a player's computer, network traffic, and several players at different cities.
 - **Fighting needs work.** Of six fights of 30 against 30, three were over in 8 to 13 seconds. The other three still had people on both sides after two minutes, probably because some never reached each other. Morale and a way out for the stuck are part of the job.
 
-### How it would work
+In a later run of 400 ticks each, 400 walking took 26 ms on average (99 in 100 under 82), 600 walking 33 (97) and 300 fighting 20 (33), against 11 (17) with none. Of what a walking mob costs, about three quarters was collision, finding paths and being pushed by others.
 
-1. **The core stays in charge of the books.** It decides who lives in a city, what they own and what they want. That keeps clay from being lost or doubled, and the world goes on where nobody is.
-2. **Near a player, a person becomes a real mob,** in the same spot and with the same number, tool and load. Picture and mob already share one model and the core already knows each person's place, so the swap should not show. They turn back when the player is well away.
-3. **Work is handed out as a ticket:** take 16 pieces from the store, lay these 16 in that wall. The piece appears when the mob lays it, and the core counts it then. A killed carrier drops what they had. If a mob is stuck or its chunk unloads, the ticket goes back to the core's timer.
-4. **A battle near a player is opened, not decided.** The real numbers come, up to the budget, and more follow from behind as people fall. The game reports the dead to the core, which ends the battle when a side breaks or surrenders. If everyone leaves, the core finishes it from the numbers at that moment.
-5. **Avatars, giants, mounts, strays, caravans, envoys and armies on the road** use the same rule.
-6. **Who gets to be real first:** anyone in a fight or dealing with a player, then carriers, builders and diggers close by, then everyone else. Past the budget, people are drawn as now and look the same.
-7. **Watched and unwatched places must grow and win alike,** or cities would do better or worse for having you near. A test compares the two.
-
-This replaces the rule in `HANDOFF.md` sections 5 and 16 that ordinary soldiers are never real mobs. Nothing about the core's speed or its fixed results changes.
-
-## 3. Why there are limits
+## B. Why there are limits
 
 They come from four places:
 
@@ -88,7 +213,7 @@ Each row removes one limit and leaves the rest. Average of 8 worlds after 300 da
 - **The first five rows do almost nothing.** The 100 camp cap is never even reached. Those can go. With 8 worlds, small differences are chance.
 - **The town and city gate is the one that keeps cities rare.** It is also the least natural: it counts outposts, which exist only for clay more than 300 blocks off. A town with rich clay next door can never be a city.
 - **Checking that clay will last is common sense, not a limit.** Without it everyone grows until they starve, and nothing great is ever built. It stays.
-- **With everything gone the world does not run away,** but great cities are eleven times as common. That is the real choice: see question 3.
+- **With everything gone the world does not run away,** but great cities are eleven times as common.
 
 ### What takes their place
 
@@ -111,7 +236,7 @@ Each row removes one limit and leaves the rest. Average of 8 worlds after 300 da
 | Camps and strays only within a square that grows 15 blocks a day | Land that players have really visited |
 | 45 buildings per district, 26 blocks around a fire, 8 districts inside the wall | Room on the land. The wall is planned again when the city outgrows it |
 | 3 long walls, 4 gates | Stone, and one gate for each road |
-| Bridges, roads, tents and statues for free | Wood, stone and labour, if you want that (question 4) |
+| Bridges, roads, tents and statues for free | Wood, stone and labour |
 | Stores that quietly lose what is over the top | Nobody fetches what there is no room for |
 
 ### What stays, and why
@@ -126,7 +251,7 @@ Each row removes one limit and leaves the rest. Average of 8 worlds after 300 da
 | Weapons that need know-how, trust for altars and letters | These are gameplay, but the game should tell you |
 | The 10,000 block map | Large work to lift. Today no clay people exist more than 5,000 blocks from the middle, and nothing says so |
 
-## 4. What is wrong today
+## C. What is wrong today
 
 ### Bugs
 
@@ -164,7 +289,7 @@ Each row removes one limit and leaves the rest. Average of 8 worlds after 300 da
 
 README says raiders send 60% (it is 50), that empires, wall patrols and stairs are still to come (they are in), that avatars' work happens out of sight (it is real) and that walls mend for free (they do not). HANDOFF says one wonder per city and nothing sets a ruler. Several numbers from `balance.toml` are copied by hand into Java, so changing the file makes the picture and the simulation disagree.
 
-## 5. Systems to bring together
+## D. Systems to bring together
 
 | System | Takes over from | Side |
 |---|---|---|
@@ -185,30 +310,3 @@ README says raiders send 60% (it is 50), that empires, wall patrols and stairs a
 `Cities.java`, 2,266 lines, is split along these lines: the link to the core, the tick loop, the map of places, news, the fire, the city card, founding, and test commands.
 
 **Old worlds must keep opening.** New saved fields get defaults, old queued events are converted once on loading, and `SaveTests` opens a save of every version since 0.10.0. The plans of standing buildings are never changed.
-
-## 6. Order of work
-
-Each step ends in something playable, and is finished only when its check passes.
-
-| Step | What | Finished when |
-|---|---|---|
-| 0. Repairs | The bugs in section 4, the fire's refusals, notices, the papers | Each has a test. Old saves open |
-| 1. Bring together | Party, Battle, Relations, Memory, Store, Bodies, Watching, Land rules, and the split of `Cities.java` | The simulator gives exactly the same worlds as before |
-| 2. Real battles | Raids, sieges, giants, avatars and strays fought by real mobs, with real numbers | Watched and unwatched battles are won equally often. Leaving halfway loses nobody. Fights end |
-| 3. Real work | Diggers first and timed again, then haulers, builders, wall builders, menders | No piece or block changes near a player without someone doing it. Same growth, watched or not |
-| 4. Real roads | Armies, caravans, envoys, robbers, runners and movers. One population of strays. Hunters that are really there | You can follow an army from one city to the other |
-| 5. Natural limits | Section 3, one group at a time, each measured in the simulator | As rare as you choose in question 3, for natural reasons |
-| 6. New player pass | What the game explains, settings for servers | Someone who has not read anything finds a camp and understands what it wants |
-
-- Step 1 has to come first: today an army has no people in it, only a number, so there is nobody to turn into mobs.
-- Step 5 comes after the real mobs, because it makes cities larger, and by then it is known how many can be real.
-- **Largest risks:** hills, forests and crowds may cost more than the flat test. Mobs get stuck where pictures do not. Watched and unwatched results may drift apart.
-
-## 7. Decisions needed
-
-1. **How many are real?** Recommended: everyone near a player, up to about 150 per player and 300 per server, both adjustable. Past that, people are drawn as now. The other choice is no ceiling, which means hitches at great cities.
-2. **May a player decide a battle by fighting in it?** Recommended: yes, as the fight would be real. A strong player could then save or doom a city.
-3. **How rare should great cities be?** You asked for them to be uncommon without a player's help, and now for nature to run its course. Recommended: remove the gates, and then make land, mud, food and giants' upkeep scarce enough that they stay uncommon, at about 3 to 5 in a world after 300 days. The other choice is to take whatever comes, perhaps 30.
-4. **Should everything cost real material?** Today roads, bridges, tents and statues are free, half of each house comes from nowhere, and clay deposits are swapped into the ground near you. Recommended: yes to materials, in step 5. Deposits become real clay already in the ground only in land not yet explored, so that old worlds keep theirs.
-
-Unless you say otherwise: a great city still has one avatar at a time, any city may build any wonder, and animals must really exist nearby to be tamed.
