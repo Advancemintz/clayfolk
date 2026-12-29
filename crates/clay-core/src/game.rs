@@ -33,6 +33,8 @@ pub enum Act {
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
+    /// They keep this day quiet, after a loss, and leave most of their work until the next.
+    Quiet { city: u32, day: u64 },
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
     /// Sends a fresh avatar out alone, with one from nowhere if there is none.
@@ -414,6 +416,11 @@ impl World {
                     if let Some(c) = self.living(c) {
                         self.cities[c].raining = raining;
                     }
+                }
+            }
+            Act::Quiet { city, day } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].quiet_day = day;
                 }
             }
             Act::Lone { from, to } => {

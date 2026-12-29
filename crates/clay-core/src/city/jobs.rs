@@ -160,7 +160,9 @@ impl City {
         let w = &cfg.work;
         let walk = |dist: i64| 2 * dist * w.ticks_per_block;
 
-        if self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
+        // Not if they are hungry, as nobody can live on that.
+        let quiet = self.quiet_day > 0 && self.now / day == self.quiet_day && self.hungry_days == 0;
+        if !quiet && self.jobs[Job::Scout as usize] < self.scouts_wanted(cfg) {
             let s = &cfg.scouting;
             let dist = s.min_distance + self.rng.below(s.max_distance * self.sight(cfg) / 100 - s.min_distance);
             return self.start(cfg, i, Job::Scout, 0, dist, walk(dist) * self.scout_time(cfg) / 100);
@@ -180,6 +182,10 @@ impl City {
         }
         if self.muster(cfg, i, room) {
             return;
+        }
+        if quiet {
+            self.set_job(i, Job::Rest);
+            return self.wake(i, self.now + w.idle_ticks as u64);
         }
         // New people come before new tools.
         if spare >= cfg.clay.soldier_pieces + tools::COST && let Some(what) = self.tool_wanted(cfg) {

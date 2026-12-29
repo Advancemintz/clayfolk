@@ -574,6 +574,9 @@ pub struct City {
     marching: bool,
     /// Set by the game. Raw clay hates rain, so work slows down.
     pub raining: bool,
+    /// The last day that was kept quiet, counted from 0.
+    #[serde(default)]
+    pub quiet_day: u64,
     war_target: Option<(u32, u32)>,
     raid_ready_at: u64,
     upkeep_due: i64,
@@ -712,7 +715,7 @@ impl City {
             queue: BinaryHeap::new(), seq: 0, now, soldiers: Soldiers::default(),
             pop: 0, births: 0, away: 0, jobs: [0; JOBS], stock,
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
-            known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false,
+            known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false, quiet_day: 0,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, routed_at: None, campaign: None, demand: None, backed: None, faced: None,

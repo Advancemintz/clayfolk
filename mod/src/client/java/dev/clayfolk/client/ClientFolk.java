@@ -190,6 +190,7 @@ public final class ClientFolk {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             for (City c : CITIES.values()) {
                 long now = level.getGameTime() + c.ahead;
+                times.put(c.scene, now);
                 for (Soldier s : people(c, now)) {
                     Key key = new Key(c.scene.city(), s.key());
                     Scene.Pose p = c.scene.pose(s, now);
@@ -197,7 +198,6 @@ public final class ClientFolk {
                     still.add(key);
                     Scene.Crew crew = Scene.Crew.of(s.tool());
                     if (crew == null) continue;
-                    times.put(c.scene, now);
                     hands.computeIfAbsent(c.scene, k -> new java.util.ArrayList<>()).add(new BigTools.Hand(s, crew, PICTURES.get(key), p.act()));
                 }
             }
@@ -220,7 +220,7 @@ public final class ClientFolk {
         for (Key k : List.copyOf(PICTURES.keySet())) if (!still.contains(k)) remove(k);
         BigTools.tick(level, hands, times::get);
         Moves.talk(PICTURES.values(), level.getGameTime());
-        Props.tick(level, player, level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of());
+        Props.tick(level, player, level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of(), times::get);
     }
 
     private static boolean show(ClientLevel level, LocalPlayer player, int faction, boolean raining, Soldier s, Key key, Scene.Pose p, long now) {

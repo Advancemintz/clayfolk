@@ -85,6 +85,28 @@ final class Moves {
                 m.rightArm.zRot = 0.08f;
                 m.leftArm.xRot = 0.1f;
             }
+            case DANCE -> {
+                // A hop on every beat, arms up, one knee and then the other.
+                float beat = look.beat * 0.25f, hop = Math.abs(Mth.sin(beat));
+                m.root().y -= hop * 1.6f;
+                m.rightArm.xRot = -2.5f + 0.5f * Mth.sin(beat);
+                m.leftArm.xRot = -2.5f - 0.5f * Mth.sin(beat);
+                m.rightArm.zRot = 0.35f;
+                m.leftArm.zRot = -0.35f;
+                m.rightLeg.xRot = -0.8f * Math.max(0, Mth.sin(beat));
+                m.leftLeg.xRot = -0.8f * Math.max(0, -Mth.sin(beat));
+                m.head.zRot = 0.12f * Mth.sin(beat);
+            }
+            case CHEER -> {
+                // Clapping, or one arm up if there is a torch in the other hand.
+                float clap = 0.25f + 0.25f * Mth.sin(look.beat * 0.5f);
+                arms(m, -1.35f, 0.55f - clap);
+                m.head.zRot = 0.08f * Mth.sin(look.beat * 0.25f);
+            }
+            case MOURN -> {
+                m.head.xRot += 0.6f;
+                arms(m, -0.55f, 0.6f);
+            }
             default -> {
                 if (look.hands) arms(m, -1.05f, 0.25f);
             }

@@ -428,6 +428,7 @@ public final class Cities {
     /** Lets time pass for the clay people alone. */
     public boolean skip(int days) {
         if (core == null) return false;
+        flush(); // what was asked for before happens before
         advance(days * DAY);
         return core != null;
     }
@@ -604,6 +605,8 @@ public final class Cities {
         for (Site s : sites()) {
             s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
             s.memory.weather(s.raining, clock);
+            Occasion begun = Occasion.think(s, clock);
+            if (begun != null && !s.ruin) near(s, 96, Component.translatable(begun.feast() ? "message.clayfolk.feast" : "message.clayfolk.quiet", s.name()));
             if (!s.ruin) ids.add(s.city);
         }
         act.add("cities", ids);
@@ -785,6 +788,14 @@ public final class Cities {
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
     }
 
+    /** A feast or a quiet day, if that is what this means to somebody. */
+    void occasion(String kind, JsonObject n) {
+        for (Site o : sites()) {
+            Boolean feast = o.ruin ? null : Occasion.of(kind, n, o.city);
+            if (feast != null && Occasion.plan(o.occasions, feast, clock) && !feast) cityAct("quiet", o.city, "day", clock / DAY + 1);
+        }
+    }
+
     void tell(JsonObject n) {
         int id = n.get("city").getAsInt();
         Site s = site(id);
@@ -816,6 +827,7 @@ public final class Cities {
             wakers.forget(id);
         }
         remember(kind, n);
+        occasion(kind, n);
         if (kind.equals("shut_in")) {
             int by = n.get("by").getAsInt();
             both(id, by, Component.translatable("message.clayfolk.shut_in", n.get("people").getAsInt(), name(id), name(by)));
