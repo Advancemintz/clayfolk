@@ -86,6 +86,111 @@ But fired clay can't go back on the Wheel. It can only break into shards. Every 
 - **Notes** from an interpreter, in the same broken words as now: "Wheel stop. King burn all. You small. Good. Come."
 - **Libraries** below hold the chronicle of that world, as the one above does.
 
+## 4b. Two other stories [Proposed]
+
+Either of these can take the place of the story in section 4. Only the story changes. The doors, the lands, the beings, the tiers, firing and glazing, the gear, the boss fights and their tricks, and everything in section 14 about the Overworld stay exactly as they are. The last table of this section shows that line by line.
+
+In all three stories the enemy is a fired army that takes people away to be fired, and there is one who can be broken or mended with gold.
+
+### Story B: The Sleeper
+
+**The legend.** The first clay person was shaped so big that it could not stand. It lay down and slept, and the Overworld settled on its back. The Underclay is the hollow it lies in, and its lands are parts of it: the marsh is where it sweats, the white heights are its teeth, and the Great Kiln is its **Heart**, which is still warm. Clay people are crumbs that fell off it and woke up by themselves.
+
+Now the Heart beats louder. Those who went too near came back baked hard and hearing it. They are **the Callers**, and they believe every crumb must come home, so the Sleeper is whole again and can stand. If it stands, everything on its back falls off. Long ago the first crumbs fled from that call, up through the cracks it made when it last turned over.
+
+Some clay people guess that giants are its kin, who did stand up. Nothing ever confirms it.
+
+| Already in the game | Why, in this story |
+|---|---|
+| Clay patches in rivers and swamps | Crumbs pushed up each time it stirs |
+| Strays appear naked and crumble after about 10 days alone | Crumbs that woke far from its warmth, and dry out |
+| Rain slows clay people and giants | They never went near the Heart, so they are unfired |
+| Towns make clay from mud | They remember that soft clay sticks together |
+| Wonders, altars and hearts | A golem's heart is a small copy of the one below |
+| The waking lump | A crumb that woke before anyone shaped it |
+
+| In section 4 | Here |
+|---|---|
+| The Wheel | The Heart |
+| The Kiln King | **The High Caller**, the first to walk into the Heart and come back |
+| The Legion | The Callers |
+| Firing a captured town | Carrying its people home to the Heart, where they bake and begin to hear it |
+| The Kaolin Court | The people of the Jaw, who live on its teeth and want it neither awake nor dead |
+| The Mended | Callers who were broken, mended with gold, and stopped hearing it |
+| The Unthrown | **The Tear**, one it shed in its sleep |
+| Old Crazing | **The Shed Skin**, all that flaked off when it turned, crawling home |
+| The Bottle Kiln | **The Cradle**, which carries crumbs to the Heart |
+| The Empress | **The Queen of the Jaw** |
+| The Crazing | The Turning |
+
+**Why the Callers come up.** Each boss you beat was one of the things keeping it still. It stirs, the Callers run out of time, and they go to fetch the crumbs that got furthest away: the ones above.
+
+**Endings.**
+- **Break:** you stop the Heart. The Sleeper never wakes. The Callers hear nothing and stand still for good. Its body slowly comes apart into soft clay, which wells up at the doors.
+- **Mend:** the Heart is cracked, and that is why it beats so hard. You close the cracks with gold. It beats slow and even, and the Sleeper sinks into deep sleep. The Callers become a people.
+- **Many hands:** burying the Heart again under soft clay. First clay is the wall of the Heart itself.
+
+**What it is about:** belonging. Is going home worth more than being your own?
+
+### Story C: The Debt
+
+**The legend.** Long ago a drought was drying the clay people to dust. Deep down they found **the Ember**, a fire that does not go out, and made a bargain with it: its heat to harden them through the dry years, and in return one of every hundred, handed over to it for good. The one who struck the bargain stayed by the fire to keep count. He is **the Tallyman**, and the fire will not let him break until the count is settled.
+
+The drought ended and the people stopped paying. When the Ember sent for what it was owed, they dug upward and ran, into a land of rain and giants, and made themselves forget. Those already handed over are **the Owed**: fired, hollow, and sent out to collect.
+
+Some clay people guess that a giant is what the Ember wanted all along. Nothing ever confirms it.
+
+| Already in the game | Why, in this story |
+|---|---|
+| Clay patches in rivers and swamps | What they threw up behind them as they dug their way out |
+| Strays appear naked and crumble after about 10 days alone | Runaways who gave up their names so they could not be counted |
+| Rain slows clay people and giants | They left before their turn in the fire |
+| Towns make clay from mud | The trick that got them through the drought the first time |
+| Wonders, altars and hearts | An altar is a copy of the place where the bargain was struck. A golem's heart is a borrowed ember |
+| The waking lump | Clay that was promised to the fire and never shaped |
+
+| In section 4 | Here |
+|---|---|
+| The Wheel | The hearth where the bargain was struck |
+| The Kiln King | **The Tallyman** |
+| The Legion | The Owed, and their collectors |
+| Firing a captured town | Collecting it: its people are handed to the fire |
+| The Kaolin Court | The rich, who pay their share in other people, so their own are never taken |
+| The Mended | The bought back: people ransomed from the fire with gold. Their seams are the receipt |
+| The Unthrown | **The Unclaimed**, clay that was promised and belongs to neither side |
+| Old Crazing | **The Long Flight**, all who broke while running, still running |
+| The Bottle Kiln | **The Strongbox**, a kiln on legs that collects |
+| The Empress | The same, and what you sway her to is paying nobody at all |
+| The Crazing | The Flight |
+
+**Why the Owed come up.** You got in the way of a collection. The count goes up with every boss, and the collectors go where the runaways' children live: above.
+
+**Endings.**
+- **Break:** you shatter the Tallyman and his count with him. Nobody knows any more who owes what. The Owed stand still for good, and the Ember sinks to coals. The deep clay it held as its pledge is let go and wells up at the doors.
+- **Mend:** every crack in him is a mark of the count. You fill each one with gold, and the debt is paid in gold and not in people. The Owed are free and become a people.
+- **Many hands:** carrying the count out of the hall, stone by stone. First clay is the pledge: the first clay ever handed over, kept under the hearth and never fired.
+
+**What it is about:** promises. Do you owe what was promised for you before you were made?
+
+### The Overworld is the same in all three
+
+| In section 14 | The Kiln King | The Sleeper | The Debt |
+|---|---|---|---|
+| Seeps open, with umber and steam | Cracks from the firing | Cracks from its turning | The tunnels of the flight |
+| Strays with fired patches | Fled a kiln | Fled the Heart | Fled a collection |
+| A city breaks through below iron | Yes | Yes | Yes |
+| Its murals start to show | A wheel | Someone asleep | A flame and rows of marks |
+| Rare clay in trade, wars over seeps, kilns in towns, better tools | Yes | Yes | Yes |
+| Kiln moths, gargoyles and wild lumps come up | Yes | Yes | Yes |
+| After your first boss: a dozen fired soldiers and a kiln wagon take a camp and fire its people | Firing parties | Callers | Collectors |
+| Cities that see one are readier for a truce | Yes | Yes | Yes |
+| Break ending: no more parties, seeps refill clay, more strays | The Wheel turns | The body turns to soft clay | The pledge is let go |
+| Mend ending: also caravans with ironclay, and gold mending at kilns above | The Legion trades | The Callers trade | The Owed trade |
+| Left alone: parties go on | Yes | Yes | Yes |
+| The three game rules | The same | The same | The same |
+
+**How they differ to play.** The Kiln King fits firing best, since the choice you make at every kiln is his. The Sleeper gives the biggest views and the most at stake above, since your whole world lies on its back. The Debt gives the saddest villain and the mend ending that makes most sense, since gold is what pays.
+
 ## 5. Getting there
 
 ### Being small
@@ -439,3 +544,4 @@ Each release is playable by itself and leaves the Overworld game as it is for an
 3. **Towns that grow, or towns that are placed.** I propose grown, like above. Placed towns are quicker to build and look the same every time.
 4. **How strong the gear is above.** I kept first clay just under netherite, so the dimension does not replace the Nether and the End.
 5. **Firing parties.** They make the Overworld more dangerous for camps you care about. They have a game rule, but the usual setting is yours to pick.
+6. **Which story.** The Kiln King (section 4), the Sleeper or the Debt (section 4b). The rest of the plan is the same for all three.
