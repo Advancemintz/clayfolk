@@ -208,3 +208,20 @@ fn altars_survive_saving_and_old_saves_still_load() {
     old.run_until(12 * DAY);
     assert!(balanced(&old));
 }
+
+#[test]
+fn an_altar_goes_on_without_avatars() {
+    let mut w = city(5);
+    raise(&mut w, Marvel::Bell);
+    w.act(Act::Shape { city: 0 });
+    assert_eq!(w.cities[0].moulding().map(|m| m.kind), Some(AVATAR));
+    w.act(serde_json::from_str(r#"{"act":"settings","avatars":false}"#).unwrap());
+    days(&mut w, 60);
+    let c = &w.cities[0];
+    assert!(c.moulding().is_none_or(|m| m.kind != AVATAR) && c.avatar().is_none() && c.totals.avatars == 0, "they shaped one all the same");
+    assert!(c.has_thing(Marvel::Bell), "nothing was made there");
+    // And when they may again, they do. The diamonds were not lost.
+    w.act(serde_json::from_str(r#"{"act":"settings"}"#).unwrap());
+    days(&mut w, 30);
+    assert_eq!(w.cities[0].totals.avatars, 1);
+}

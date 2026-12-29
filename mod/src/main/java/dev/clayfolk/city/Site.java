@@ -72,7 +72,12 @@ public final class Site {
 
         /** Drawings, statues, jetties and bridges between trees, which cost the city no clay, and a wonder, which is paid for by itself. */
         boolean art() {
-            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || Jetty.is(plan) || wonder();
+            return plan.startsWith("mural") || plan.equals(Builder.STATUE) || Bridges.is(plan) || Jetty.is(plan) || apart();
+        }
+
+        /** What the core keeps count of by itself, and not with the other buildings. */
+        boolean apart() {
+            return wonder() || Cradle.is(plan);
         }
 
         boolean wonder() {
@@ -192,6 +197,8 @@ public final class Site {
     long jettyAfter;
     /** Where the last statue stood, and when to look again for room for one. */
     BlockPos statue;
+    /** Where the colossus lay until just now. */
+    net.minecraft.world.phys.Vec3 pit;
     long statueAfter;
     /** When to look again for room for another district. */
     long openAfter;

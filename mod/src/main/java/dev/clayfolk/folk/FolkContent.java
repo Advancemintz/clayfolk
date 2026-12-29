@@ -34,6 +34,12 @@ public final class FolkContent {
     public static final DataComponentType<Letter> LETTER_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("letter"),
             DataComponentType.<Letter>builder().persistent(Letter.CODEC).networkSynchronized(Letter.STREAM_CODEC).build());
 
+    public static final DataComponentType<Note> NOTE_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("note"),
+            DataComponentType.<Note>builder().persistent(Note.CODEC).networkSynchronized(Note.STREAM_CODEC).build());
+
+    public static final DataComponentType<java.util.List<Rider>> POUCH_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("pouch"),
+            DataComponentType.<java.util.List<Rider>>builder().persistent(Rider.CODEC.listOf()).networkSynchronized(Rider.LIST_CODEC).build());
+
     public static final Block HEARTH = block("hearth", HearthBlock::new, BlockBehaviour.Properties.of()
             .strength(1).sound(BlockSoundSets.STONE).noOcclusion().lightLevel(s -> 12).pushReaction(PushReaction.IMMOVEABLE));
     public static final Block TRADE_MAT = block("trade_mat", TradeMatBlock::new, BlockBehaviour.Properties.of()
@@ -60,7 +66,9 @@ public final class FolkContent {
 
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
+    public static final Item POUCH = item("pouch", PouchItem::new, new Item.Properties().stacksTo(1));
     public static final Item LETTER = item("letter", LetterItem::new, new Item.Properties().stacksTo(1));
+    public static final Item NOTE = item("note", NoteItem::new, new Item.Properties().stacksTo(1));
     public static final Item NOTEBOOK = item("notebook", NotebookItem::new, new Item.Properties().stacksTo(1)
             .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.WRITTEN_BOOK_CONTENT, true)));
     /** Makes whoever drinks it as small as they are, see {@link Shrinking}. */
@@ -82,10 +90,14 @@ public final class FolkContent {
     public static final EntityType<GolemMob> BRUTE = entity("brute", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
             .sized(0.6f, 1).eyeHeight(0.85f).clientTrackingRange(6).updateInterval(3).noLootTable().noSave());
     public static final EntityType<GolemMob> GOLEM = entity("golem", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
-            .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable().noSave());
+            .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable());
     /** As tall as a player. */
     public static final EntityType<GolemMob> AVATAR = entity("avatar", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
             .sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).updateInterval(2).noLootTable().noSave());
+    public static final EntityType<GolemMob> COLOSSUS = entity("colossus", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
+            .sized(3, 8).eyeHeight(6.8f).clientTrackingRange(12).updateInterval(2).noLootTable());
+    public static final EntityType<ClayBoulder> CLAY_BOULDER = entity("clay_boulder", EntityType.Builder.<ClayBoulder>of(ClayBoulder::new, MobCategory.MISC)
+            .sized(0.8f, 0.8f).clientTrackingRange(8).updateInterval(5).noLootTable().noSave());
     public static final EntityType<ThrownRider> THROWN_RIDER = entity("thrown_soldier", EntityType.Builder.<ThrownRider>of(ThrownRider::new, MobCategory.MISC)
             .sized(0.3f, 0.3f).clientTrackingRange(4).updateInterval(5).noLootTable());
     public static final EntityType<TinyArrow> TINY_ARROW = entity("tiny_arrow", EntityType.Builder.<TinyArrow>of(TinyArrow::new, MobCategory.MISC)
@@ -99,6 +111,7 @@ public final class FolkContent {
         for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
             out.accept(COMPANION);
+            out.accept(POUCH);
             out.accept(SHRINKING_POTION);
             for (Marvel m : Marvel.values()) out.accept(thing(m));
             out.accept(NOTEBOOK);

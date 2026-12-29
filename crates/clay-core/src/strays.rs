@@ -49,7 +49,7 @@ impl World {
     /// How far from the middle of the map players have been so far.
     fn explored(&self) -> i64 {
         let w = &self.map.cfg.world;
-        (w.explored_start + w.explored_per_day * (self.now / w.day_ticks) as i64).min(w.size / 2)
+        (w.explored_start + w.explored_per_day * (self.now / w.day_ticks) as i64).min(w.size / 2).min(self.map.cfg.settings.reach)
     }
 
     pub(crate) fn explored_spot(&mut self) -> Pos {
@@ -84,8 +84,9 @@ impl World {
         let (s, w) = (self.map.cfg.strays.clone(), &self.map.cfg.world);
         let steps = (w.day_ticks / s.step_ticks) as i64;
         // Packs per day are spread evenly over the day's steps.
-        let mut packs = s.packs_per_day / steps;
-        packs += (self.rng.below(steps) < s.packs_per_day % steps) as i64;
+        let a_day = s.packs_per_day * self.map.cfg.settings.camps / 100;
+        let mut packs = a_day / steps;
+        packs += (self.rng.below(steps) < a_day % steps) as i64;
         for _ in 0..packs {
             if self.strays.bands.len() >= s.max_bands {
                 return;
@@ -150,7 +151,7 @@ impl World {
             .filter(|d| d.0 <= s.notice).min();
         let Some((_, city)) = near else { return false };
         let weak = self.cities[city as usize].population() <= b.members * s.bold_ratio;
-        let fight = weak && self.rng.percent(s.fight_percent);
+        let fight = weak && self.rng.percent(self.map.cfg.settings.fight(s.fight_percent));
         let (members, stock) = (std::mem::take(&mut b.members), std::mem::take(&mut b.stock));
         let kind = if fight {
             self.strays.totals.attacks += 1;
@@ -163,7 +164,7 @@ impl World {
     }
 
     fn meet_band(&mut self, bands: &mut [Band], i: usize, j: usize) {
-        if !self.rng.percent(self.map.cfg.strays.fight_percent) {
+        if !self.rng.percent(self.map.cfg.settings.fight(self.map.cfg.strays.fight_percent)) {
             let (n, stock) = (std::mem::take(&mut bands[j].members), std::mem::take(&mut bands[j].stock));
             let patience = bands[j].patience;
             bands[i].members += n;
@@ -195,7 +196,7 @@ impl World {
         let living = || self.cities.iter().filter(|c| c.collapsed_at.is_none());
         let mut clay = false;
         self.map.deposits_near(pos, w.camp_clay_max, |d| clay |= self.unclaimed(d) >= w.deposit_min_blocks * 64);
-        clay && self.map.is_land(pos) && living().count() < w.max_camps && living().all(|c| distance(c.pos, pos) >= w.camp_spacing)
+        clay && self.map.is_land(pos) && self.map.cfg.settings.room_for_camp(&self.map.cfg, living().count(), pos) && living().all(|c| distance(c.pos, pos) >= w.camp_spacing)
     }
 
     /// Which faction a new camp here belongs to. Some take after the nearest city.

@@ -47,6 +47,10 @@ final class Walls {
     private final Map<Site, Plan> plans = new HashMap<>();
     /** Columns of long walls to put up, a few each tick. */
     private final Deque<Runnable> todo = new ArrayDeque<>();
+    /** The next of their legs, while its way is being looked for. */
+    private Leg leg;
+    /** How long to look each tick. */
+    private static final long LEG_NANOS = 1_500_000;
 
     private record Known(Around around, LongPredicate shore, long when) {}
 
@@ -59,6 +63,7 @@ final class Walls {
     void clear() {
         plans.clear();
         todo.clear();
+        leg = null;
         arounds.clear();
     }
 
@@ -158,6 +163,12 @@ final class Walls {
     static LongWall longWall(List<LongWall> built, long key) {
         for (LongWall w : built) for (LongWall.Stretch s : w.stretches) for (Wall.Column c : s.columns) if (Wall.key(c.pos().getX(), c.pos().getZ()) == key) return w;
         return null;
+    }
+
+    /** Looks for holes in long walls, and fills those that were paid for. */
+    void mend(ServerLevel level, List<LongWall> built, CoreView view, LongMend.Report report) {
+        // While part of one is still going up, that part is no hole.
+        if (todo.isEmpty()) LongMend.work(level, cities, built, view.longWalls(), level.getGameTime(), report);
     }
 
     /** Opens up long walls that nobody looks after any more, near players, and lets them crumble. */
@@ -323,7 +334,7 @@ final class Walls {
     }
 
     /** Presents are used first: wood in the early walls, stone in the later ones. Great walls are mostly cobblestone, with the faction's own stone as trim. */
-    private static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
+    static Function<Character, Block> stuff(Site s, Faction folk, int tier) {
         return k -> {
             Block given = s == null ? null : Builder.given(s, tier <= Wall.EARTH);
             return given != null ? given : tier == Wall.GREAT && k == 'w' ? Blocks.COBBLESTONE : folk.material(k);
@@ -737,8 +748,9 @@ final class Walls {
 
     // ---- Between cities ----
 
-    /** Puts up a few columns of long wall. */
+    /** Looks further for the way of a long wall, or puts up a few columns. */
     void tick() {
+        if (leg != null && leg.look(LEG_NANOS)) leg = null;
         for (int i = 0; i < PER_TICK && !todo.isEmpty(); i++) todo.poll().run();
     }
 
@@ -747,9 +759,15 @@ final class Walls {
         while (!todo.isEmpty()) todo.poll().run();
     }
 
+    /** All of it at once, for tests. */
+    void finish() {
+        while (leg != null) if (leg.look(Long.MAX_VALUE)) leg = null;
+        flush();
+    }
+
     /** Plans the next leg of any long wall that a player could see. One at a time is plenty. */
     void extend(ServerLevel level, List<LongWall> built, List<CoreView.LongWall> all) {
-        if (!todo.isEmpty()) return;
+        if (!todo.isEmpty() || leg != null) return;
         for (CoreView.LongWall w : all) {
             if (!GreatWall.wanted(cities.view(), w)) continue;
             Vec3 a = cities.place(w.x0(), w.z0()), b = cities.place(w.x1(), w.z1());
@@ -762,7 +780,7 @@ final class Walls {
                 if (mine == null) mine = find(built, w);
                 mine.faction = w.faction();
                 if (mine.done.contains(i) || !cities.loaded(BlockPos.containing(mid), LEG)) continue;
-                if (leg(level, w, mine, i, from, to)) return;
+                if (begin(level, w, mine, i, from, to)) return;
             }
         }
     }
@@ -775,8 +793,8 @@ final class Walls {
         return l;
     }
 
-    /** Works out one leg. False if it has to wait for the city at that end to be built. */
-    private boolean leg(ServerLevel level, CoreView.LongWall w, LongWall mine, int i, Vec3 from, Vec3 to) {
+    /** Starts on one leg. False if it has to wait for the city at that end to be built. */
+    private boolean begin(ServerLevel level, CoreView.LongWall w, LongWall mine, int i, Vec3 from, Vec3 to) {
         Site[] ends = {cities.site(w.city()), cities.site(w.to())};
         boolean[] start = new boolean[2], end = new boolean[2];
         for (int k = 0; k < 2; k++) {
@@ -792,9 +810,11 @@ final class Walls {
             end[k] = near(s, to, 3);
             if (start[k] != end[k] && (s.edge() == null || !s.edge().finished())) return false;
         }
-        mine.done.add(i);
         boolean inside = start[0] || start[1], arriving = end[0] || end[1];
-        if (inside && arriving) return true;
+        if (inside && arriving) {
+            mine.done.add(i);
+            return true;
+        }
         Vec3 way = to.subtract(from).normalize();
         // Walls without gates stand there already. Keeping to them costs nothing.
         LongPredicate stands = !mine.old ? k -> false : k -> {
@@ -817,14 +837,80 @@ final class Walls {
         else land.shore = new Shore(level, null);
         for (Site s : ends) if (s != null && s.edge() != null) for (Wall.Column c : s.edge().columns) land.joins.add(Wall.key(c.pos().getX(), c.pos().getZ()));
         mine.posts.values().forEach(p -> land.joins.add(Wall.key(p.getX(), p.getZ())));
-        // A house in the way is worth a longer way round.
-        int off = built.isEmpty() ? 6 : LEG;
-        BlockPos a = inside ? null : post(land, mine, i, from, off), b = arriving ? null : post(land, mine, i + 1, to, off);
-        if (inside && b != null) a = nearest(ends[start[0] ? 0 : 1].edge(), b);
-        if (arriving && a != null) b = nearest(ends[end[0] ? 0 : 1].edge(), a);
-        List<BlockPos> path = a == null || b == null ? null : land.path(a, b, 3000);
-        if (path != null && land.shore != null && land.shore.leaks(path, beyond(path, way), free(land, path))) path = land.path(a, b, 3000);
-        if (path == null || path.size() > LEG * 5) return true; // there is no way through
+        leg = new Leg(level, w, mine, i, from, to, ends, inside ? ends[start[0] ? 0 : 1] : null, arriving ? ends[end[0] ? 0 : 1] : null, land, built.isEmpty() ? 6 : LEG);
+        return true;
+    }
+
+    /** One leg while it is being planned, which takes some ticks. Only then does it count as done. */
+    private final class Leg {
+        final ServerLevel level;
+        final CoreView.LongWall w;
+        final LongWall mine;
+        final int i;
+        final Vec3 from, to;
+        final Site[] ends;
+        /** The city it starts or ends at, if any. */
+        final Site inside, arriving;
+        final Wall.Surveyor land;
+        /** How far from the line its ends may be. */
+        final int off;
+        private BlockPos a, b;
+        private Wall.Surveyor.Trail trail;
+        private int stage;
+        private boolean again;
+
+        Leg(ServerLevel level, CoreView.LongWall w, LongWall mine, int i, Vec3 from, Vec3 to, Site[] ends, Site inside, Site arriving, Wall.Surveyor land, int off) {
+            this.level = level;
+            this.w = w;
+            this.mine = mine;
+            this.i = i;
+            this.from = from;
+            this.to = to;
+            this.ends = ends;
+            this.inside = inside;
+            this.arriving = arriving;
+            this.land = land;
+            this.off = off;
+        }
+
+        /** Goes on for a while. True once there is nothing left to do. */
+        boolean look(long nanos) {
+            // Land nobody can see now looks like no way through. It is begun again another time.
+            if (mine.left || !cities.loaded(BlockPos.containing(from.lerp(to, 0.5)), LEG)) return true;
+            switch (stage) {
+                case 0 -> a = inside != null ? null : post(land, mine, i, from, off);
+                case 1 -> b = arriving != null ? null : post(land, mine, i + 1, to, off);
+                case 2 -> {
+                    if (inside != null && b != null) a = nearest(inside.edge(), b);
+                    if (arriving != null && a != null) b = nearest(arriving.edge(), a);
+                    if (a == null || b == null) return done(null);
+                    trail = land.new Trail(a, b, 3000);
+                }
+                default -> {
+                    if (!trail.look(nanos)) return false;
+                    List<BlockPos> path = trail.way;
+                    if (!again && path != null && land.shore != null && land.shore.leaks(path, beyond(path, to.subtract(from).normalize()), free(land, path))) {
+                        again = true;
+                        trail = land.new Trail(a, b, 3000);
+                        return false;
+                    }
+                    return done(path);
+                }
+            }
+            stage++;
+            return false;
+        }
+
+        private boolean done(List<BlockPos> path) {
+            mine.done.add(i);
+            // Or else there is no way through.
+            if (path != null && path.size() <= LEG * 5) lay(level, w, mine, i, path, land, ends, arriving != null);
+            return true;
+        }
+    }
+
+    /** Works out what goes up along this path, and where its gates are. */
+    private void lay(ServerLevel level, CoreView.LongWall w, LongWall mine, int i, List<BlockPos> path, Wall.Surveyor land, Site[] ends, boolean arriving) {
         Set<Long> free = free(land, path);
         List<BlockPos> dry = path.stream().filter(p -> !free.contains(Wall.key(p.getX(), p.getZ()))).toList();
         List<Wall.Column> wall = Wall.join(dry, false);
@@ -835,7 +921,7 @@ final class Walls {
             d++;
         }
         // Their own people have to get through as well, and whoever comes to talk.
-        if (mine.old) reopen(level, wall, stands);
+        if (mine.old) reopen(level, wall, land.stands);
         else if (i % 2 == 0) {
             for (int k = 0; k < wall.size() / 2 - 1; k++) {
                 int at = wall.size() / 2 + (k % 2 == 0 ? k / 2 : -k / 2 - 1);
@@ -857,7 +943,6 @@ final class Walls {
             todo.add(() -> hang(level, w.faction(), c, hinge, 0));
         }
         for (Wall.Column c : wall.subList(0, last)) todo.add(() -> put(level, home, w.faction(), c, mine.old, 0));
-        return true;
     }
 
     /** Whether four columns in a row stand side by side, with room for a gate in the middle. */

@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -48,7 +49,9 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         BRUTE(4, 0.4, 0.25, 0.27, 1.1, 24),
         GOLEM(12, 1.2, 0.8, 0.23, 1.6, 36),
         /** The size of a player, and about a match for one in diamond armour. */
-        AVATAR(9, 0.7, 0.6, 0.3, 1.1, 24);
+        AVATAR(9, 0.7, 0.6, 0.3, 1.1, 24),
+        /** Eight blocks tall. How it walks and fights is in {@link Colossus}. */
+        COLOSSUS(18, 0, 1, 0.16, 1.1, 0);
 
         final double damage, knockback, footing, speed, step;
         final int rest;
@@ -71,6 +74,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
                 case BRUTE -> FolkContent.BRUTE;
                 case GOLEM -> FolkContent.GOLEM;
                 case AVATAR -> FolkContent.AVATAR;
+                case COLOSSUS -> FolkContent.COLOSSUS;
             };
         }
 
@@ -112,9 +116,16 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     private int until, nextBlow, hurtAt = -1000;
     /** Ticks until it shouts, or 0, and when it can again. */
     int breath, nextShout;
+    private final Colossus colossus;
 
     public GolemMob(EntityType<? extends GolemMob> type, Level level) {
         super(type, level);
+        colossus = type == FolkContent.COLOSSUS ? new Colossus(this) : null;
+    }
+
+    /** Null for all others. */
+    public Colossus colossus() {
+        return colossus;
     }
 
     /** Puts one in the world. Null if there is no room for it. */
@@ -122,7 +133,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         GolemMob m = kind.type().create(level, EntitySpawnReason.MOB_SUMMONED);
         if (m == null) return null;
         m.snapTo(at.x, Ground.feet(level, at.x, at.z, at.y), at.z, level.getRandom().nextFloat() * 360, 0);
-        if (!level.noCollision(m)) return null;
+        if (kind == Kind.COLOSSUS ? !Colossus.room(level, m.position()) : !level.noCollision(m)) return null;
         m.city = city;
         m.entityData.set(FACTION, faction);
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(most);
@@ -133,7 +144,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
     }
 
     public Kind kind() {
-        return getType() == FolkContent.BRUTE ? Kind.BRUTE : getType() == FolkContent.AVATAR ? Kind.AVATAR : Kind.GOLEM;
+        return getType() == FolkContent.BRUTE ? Kind.BRUTE : getType() == FolkContent.AVATAR ? Kind.AVATAR : getType() == FolkContent.COLOSSUS ? Kind.COLOSSUS : Kind.GOLEM;
     }
 
     public int getFaction() {
@@ -209,6 +220,73 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         return super.maxUpStep();
     }
 
+    @Override
+    public void travel(Vec3 input) {
+        if (colossus == null) super.travel(input);
+        else if (level() instanceof ServerLevel level) colossus.walk(level);
+    }
+
+    // ---- Its shoulders ----
+
+    /** Never: the simulation keeps them. It is not said of the whole type, as nobody may ride what is never saved. */
+    @Override
+    public boolean saveAsPassenger(net.minecraft.world.level.storage.ValueOutput out) {
+        return false;
+    }
+
+    /** Or it would leave the world together with a player who quits up there. */
+    @Override
+    public boolean hasExactlyOnePlayerPassenger() {
+        return false;
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity e) {
+        return Shoulders.room(this, e);
+    }
+
+    /** It carries them. They do not steer it. */
+    @Override
+    public LivingEntity getControllingPassenger() {
+        return null;
+    }
+
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity e, net.minecraft.world.entity.EntityDimensions size, float scale) {
+        return Shoulders.seat(this, Math.max(0, getPassengers().indexOf(e)), e instanceof Player);
+    }
+
+    /** It sets them down between its feet, as it is a long way to fall. */
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity e) {
+        return position();
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (colossus == null || hand != InteractionHand.MAIN_HAND || player.isSecondaryUseActive() || !player.getItemInHand(hand).isEmpty()) return super.mobInteract(player, hand);
+        if (player instanceof ServerPlayer p && !isFighting()) {
+            if (Clayfolk.cities().isFriend(p, city)) p.startRiding(this);
+            else p.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.clayfolk.shoulder"));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return colossus == null && super.isPushable();
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (colossus != null && (id == Colossus.STOMP || id == Colossus.HURL)) {
+            colossus.act = id;
+            colossus.actAt = tickCount;
+        } else {
+            super.handleEntityEvent(id);
+        }
+    }
+
     // ---- Fighting ----
 
     /** Goes for each of these in turn, for this many ticks at most. */
@@ -233,6 +311,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         return tickCount - hurtAt < 100;
     }
 
+    List<? extends LivingEntity> foes() {
+        return foes;
+    }
+
     private LivingEntity foe() {
         if (tickCount > until) return null;
         for (LivingEntity e : foes) {
@@ -250,6 +332,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         if (foe == null) {
             breath = 0;
             if (!foes.isEmpty()) standDown();
+            if (colossus != null) {
+                colossus.think(level, null);
+                return;
+            }
             if (post == null || busy) return;
             if (distanceToSqr(post) <= 9) {
                 if (friend == null) return;
@@ -265,6 +351,10 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         }
         setAggressive(true);
         if (!digging) Heart.shout(this, level, foe);
+        if (colossus != null) {
+            colossus.think(level, foe);
+            return;
+        }
         if (!digging) getLookControl().setLookAt(foe, 30, 30);
         if (digging) {
             // Whoever sent it moves it.
@@ -319,10 +409,20 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         if (level() instanceof ServerLevel level && !isRemoved() && !dead) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CLAY.defaultBlockState()), getX(), getY(0.5), getZ(),
                     40, getBbWidth() / 2, getBbHeight() / 3, getBbWidth() / 2, 0.05);
+            ejectPassengers();
             if (golem >= 0) Clayfolk.cities().golemFell(this);
             if (source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "kill", 1);
         }
         super.die(source);
+    }
+
+    @Override
+    protected void tickDeath() {
+        if (colossus == null || deathTime >= Colossus.GONE - 1) {
+            super.tickDeath();
+            return;
+        }
+        if (++deathTime == Colossus.FALLS && level() instanceof ServerLevel level) colossus.crash(level);
     }
 
     /** Dies where the simulation says it did. The clay is already accounted for. */
@@ -335,7 +435,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean byPlayer) {
-        if (remains > 0) spawnAtLocation(level, new ItemStack(Items.CLAY, remains));
+        for (int left = remains; left > 0; left -= 64) spawnAtLocation(level, new ItemStack(Items.CLAY, Math.min(left, 64)));
         if (heart() != null) spawnAtLocation(level, new ItemStack(heart().item));
     }
 
@@ -347,6 +447,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
             case BRUTE -> 0.9f;
             case GOLEM -> 0.5f;
             case AVATAR -> 0.7f;
+            case COLOSSUS -> 0.3f;
         };
     }
 

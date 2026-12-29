@@ -54,6 +54,21 @@ public final class MurmurClientTest implements FabricClientGameTest {
             Clayfolk.LOG.info("Audit sounds: in 1120 ticks {}, {} at once, with {} people about", heard, peak, about);
             check(about > 50 && heard.getOrDefault(Murmur.Kind.TALK, 0) > 10, "a town of " + about + " is silent: " + heard);
             check(peak <= Murmur.MOST, peak + " at once");
+            // Some days nobody has anything to build. Whoever does is heard.
+            server.runCommand("gamemode spectator @a");
+            int seen = 0;
+            for (int i = 0; i < 25 && seen < 5 && game.computeOnClient(mc -> Murmur.heard()).getOrDefault(Murmur.Kind.HAMMER, 0) == 0; i++) {
+                if (i == 4) server.runCommand("execute positioned " + c.getX() + " " + c.getY() + " " + c.getZ() + " run clayfolk grow 2");
+                net.minecraft.world.phys.Vec3 at = game.computeOnClient(mc -> ClientFolk.all().stream().filter(m -> m.act == Scene.Act.BUILD || m.act == Scene.Act.LAY).map(m -> m.position()).findFirst().orElse(null));
+                if (at != null) {
+                    seen++;
+                    server.runCommand("execute as @p run tp @s " + at.x + " " + (at.y + 2) + " " + (at.z + 3) + " 180 30");
+                }
+                game.waitTicks(40);
+            }
+            Clayfolk.LOG.info("Audit hammers: someone was building {} times, and {}", seen, game.computeOnClient(mc -> Murmur.heard()));
+            check(seen < 5 || game.computeOnClient(mc -> Murmur.heard()).containsKey(Murmur.Kind.HAMMER), "nobody was heard building");
+            server.runCommand("gamemode creative @a");
 
             // The slider is where the others are, and at nothing there is nothing.
             game.setScreen(() -> new SoundOptionsScreen(null, net.minecraft.client.Minecraft.getInstance().options));

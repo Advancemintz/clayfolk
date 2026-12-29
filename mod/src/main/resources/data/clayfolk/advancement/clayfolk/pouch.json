@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/pocket",
+	"display": {
+		"icon": {
+			"id": "clayfolk:pouch"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.pouch.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.pouch.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"pouch": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "pouch"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"pouch"
+		]
+	],
+	"sends_telemetry_event": false
+}

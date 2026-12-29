@@ -159,7 +159,7 @@ public final class JettyTests {
     }
 
     private static Scene scene(Site s, Streets map, Harbour h) {
-        return StreetTests.scene(s, map, 0, 0).with(new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, 0, 0));
+        return StreetTests.scene(s, map, 0, 0).with(new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, 0, 0, List.of()));
     }
 
     @GameTest
@@ -277,7 +277,7 @@ public final class JettyTests {
     }
 
     private static Works wet(Harbour h, long from, long until) {
-        return new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, from, until);
+        return new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, from, until, List.of());
     }
 
     /** At night and on a quiet day the boats lie at the jetty. */
@@ -286,7 +286,7 @@ public final class JettyTests {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
         Harbour h = harbour(Vec3.atBottomCenterOf(s.center));
-        Scene usual = scene(s, map, h), quiet = usual.with(new Works(null, null, List.of(), Map.of(), List.of(new Occasion(false, DAWN, List.of())), List.of(), h, null, 0, 0));
+        Scene usual = scene(s, map, h), quiet = usual.with(new Works(null, null, List.of(), Map.of(), List.of(new Occasion(false, DAWN, List.of())), List.of(), h, null, 0, 0, List.of()));
         for (int i = 0; i < 12; i++) {
             Soldier it = new Soldier(i, 1, Soldier.REST, -1, 0, DAWN, DAWN + 30_000);
             for (long now = DAWN; now < DAWN + 24_000; now += 20) {

@@ -1,6 +1,7 @@
 package dev.clayfolk.city;
 
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.test.Play;
 import java.util.List;
@@ -54,7 +55,16 @@ public final class HostClientTest implements FabricClientGameTest {
             // The other way round: a bigger rival comes and says what it wants.
             server.runCommand("execute as @p at @s run clayfolk wall stone");
             until(300, () -> site.ring() != null && site.ring().finished(), "a wall");
-            server.runOnServer(s -> cities().view().all().stream().filter(b -> b.alive() && b.id() != site.city).forEach(b -> cities().join(b.id(), 120)));
+            server.runOnServer(s -> cities().view().all().stream().filter(b -> b.alive() && b.id() != site.city).forEach(b -> {
+                cities().join(b.id(), 120);
+                // With one of these they walk at the head of their army.
+                com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                o.addProperty("act", "mould");
+                o.addProperty("city", b.id());
+                o.addProperty("kind", GolemMob.Kind.COLOSSUS.ordinal());
+                cities().send(o);
+            }));
+            game.waitTicks(20);
             server.runCommand("execute as @p at @s run clayfolk demand rule");
             game.waitTicks(20);
             for (int i = 0; server.computeOnServer(s -> city().demand() == null); i++) {
@@ -68,6 +78,8 @@ public final class HostClientTest implements FabricClientGameTest {
             view(mid.add(-out.x * 6 - out.z * 3, 2.5, -out.z * 6 + out.x * 3), mid.add(0, 0.3, 0), "army-front", 10);
             view(mid.add(out.scale(9)).add(-out.z * 6, 6, out.x * 6), fire, "army-behind", 10);
             screen("army-screen");
+            if (server.computeOnServer(s -> host().big() == null || host().big().kind() != GolemMob.Kind.COLOSSUS)) throw new AssertionError("their colossus stayed at home");
+            view(fire.add(out.scale(-3)).add(0, 5, 0), mid.add(0, 3, 0), "army-colossus", 10);
             // Somebody by the fire makes them step back.
             double before = server.computeOnServer(s -> middle(host().army()).distanceTo(fire));
             server.runCommand("gamemode creative @a");

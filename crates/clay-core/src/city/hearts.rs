@@ -4,7 +4,7 @@
 //! gives a golem something else: a blaze rod burns and bakes it from within, an
 //! echo shard lets it shout, and a heart of the sea keeps water out. Whoever
 //! holds the field picks up the hearts of the fallen.
-use super::golems::GOLEM;
+use super::golems::{COLOSSUS, GOLEM};
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,7 +52,7 @@ impl City {
     /// Once a day. A city comes across something fit for a heart now and then,
     /// and sets what it has into a golem that has none.
     pub(super) fn heart_day(&mut self, cfg: &Config) {
-        let wants = |g: &Golem| g.kind == GOLEM && g.heart.is_none();
+        let wants = |g: &Golem| matches!(g.kind, GOLEM | COLOSSUS) && g.heart.is_none();
         if !self.golems.iter().any(wants) {
             return;
         }

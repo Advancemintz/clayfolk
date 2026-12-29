@@ -97,7 +97,8 @@ final class Roads {
             return;
         }
         for (Site.Building b : s.buildings) {
-            if (!b.finished() || b.art() && !b.wonder() && !Jetty.is(b.plan) || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
+            // They walk to the colossus from the day its pit is there.
+            if (!b.finished() && !(Cradle.is(b.plan) && b.done > 0) || b.art() && !b.apart() && !Jetty.is(b.plan) || had.contains(b.corner) || !Builder.loaded(level, b)) continue;
             s.streets.add(new Road(b.corner, street(level, s, b), tier));
             return;
         }

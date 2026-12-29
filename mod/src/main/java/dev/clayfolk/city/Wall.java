@@ -10,6 +10,7 @@ import dev.clayfolk.mini.PieceGrid;
 import dev.clayfolk.mini.Shape;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -640,44 +641,84 @@ public final class Wall {
 
         /** The nearest usable spot within {@code r}, or null. */
         BlockPos near(int x, int z, int r) {
-            BlockPos best = null;
-            double least = Double.MAX_VALUE;
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    double d = dx * dx + dz * dz;
-                    if (d >= least || taken.contains(key(x + dx, z + dz))) continue;
-                    int y = stand(x + dx, z + dz);
-                    if (y == Ground.NONE) continue;
-                    least = d;
-                    best = new BlockPos(x + dx, y, z + dz);
-                }
+            // From the middle outwards, as that is mostly free. Looking costs far more than sorting.
+            for (int[] d : around(r)) {
+                if (taken.contains(key(x + d[0], z + d[1]))) continue;
+                int y = stand(x + d[0], z + d[1]);
+                if (y != Ground.NONE) return new BlockPos(x + d[0], y, z + d[1]);
             }
-            return best;
+            return null;
+        }
+
+        private static final Map<Integer, List<int[]>> AROUND = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private static List<int[]> around(int r) {
+            return AROUND.computeIfAbsent(r, Surveyor::sorted);
+        }
+
+        private static List<int[]> sorted(int r) {
+            List<int[]> out = new ArrayList<>();
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) out.add(new int[] {dx, dz});
+            out.sort(Comparator.comparingInt(d -> d[0] * d[0] + d[1] * d[1]));
+            return out;
         }
 
         /** Side by side steps from one spot to another, both included. Null if there is no way within {@code most} looks. */
         List<BlockPos> path(BlockPos from, BlockPos to, int most) {
-            record Node(long key, double cost, double guess) {}
-            Map<Long, Double> best = new HashMap<>();
-            Map<Long, Long> back = new HashMap<>();
-            PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
-            long start = key(from.getX(), from.getZ()), goal = key(to.getX(), to.getZ());
-            floors.put(start, from.getY());
-            floors.put(goal, to.getY()); // something of ours may stand at either end
-            if (start == goal) return new ArrayList<>(List.of(from));
-            Map<Long, Integer> tops = new HashMap<>(Map.of(start, from.getY()));
-            best.put(start, 0.0);
-            open.add(new Node(start, 0, 0));
-            for (int looks = 0; !open.isEmpty() && looks < most; looks++) {
-                Node n = open.poll();
-                if (n.cost > best.get(n.key)) continue;
-                int x = (int) (n.key >> 32), z = (int) n.key, y = tops.get(n.key);
-                if (n.key == goal) {
-                    List<BlockPos> out = new ArrayList<>();
-                    for (Long k = goal; k != null; k = back.get(k)) out.add(new BlockPos((int) (k >> 32), tops.get(k), (int) (long) k));
-                    Collections.reverse(out);
-                    return out;
+            Trail t = new Trail(from, to, most);
+            t.look(Long.MAX_VALUE);
+            return t.way;
+        }
+
+        private record Node(long key, double cost, double guess) {}
+
+        /** Looks for the same, a little at a time. */
+        final class Trail {
+            private final BlockPos to;
+            private final long start, goal;
+            private final int most;
+            private final Map<Long, Double> best = new HashMap<>();
+            private final Map<Long, Long> back = new HashMap<>();
+            private final Map<Long, Integer> tops = new HashMap<>();
+            private final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.cost + a.guess, b.cost + b.guess));
+            private int looks;
+            /** What was found, if anything, once it is done. */
+            List<BlockPos> way;
+
+            Trail(BlockPos from, BlockPos to, int most) {
+                this.to = to;
+                this.most = most;
+                start = key(from.getX(), from.getZ());
+                goal = key(to.getX(), to.getZ());
+                floors.put(start, from.getY());
+                floors.put(goal, to.getY()); // something of ours may stand at either end
+                tops.put(start, from.getY());
+                best.put(start, 0.0);
+                open.add(new Node(start, 0, 0));
+            }
+
+            /** Goes on for about {@code nanos}. True once it is done. */
+            boolean look(long nanos) {
+                long began = System.nanoTime();
+                int since = 0;
+                for (; !open.isEmpty() && looks < most; looks++) {
+                    // Always a few, or a slow machine would never get there.
+                    if (++since % 16 == 0 && System.nanoTime() - began > nanos) return false;
+                    Node n = open.poll();
+                    if (n.cost > best.get(n.key)) continue;
+                    if (n.key == goal) {
+                        way = new ArrayList<>();
+                        for (Long k = goal; k != null; k = back.get(k)) way.add(new BlockPos((int) (k >> 32), tops.get(k), (int) (long) k));
+                        Collections.reverse(way);
+                        return true;
+                    }
+                    step(n);
                 }
+                return true;
+            }
+
+            private void step(Node n) {
+                int x = (int) (n.key >> 32), z = (int) n.key, y = tops.get(n.key);
                 for (int[] d : SIDES) {
                     int nx = x + d[0], nz = z + d[1];
                     long k = key(nx, nz);
@@ -685,7 +726,7 @@ public final class Wall {
                     int h = k == goal ? to.getY() : stand(nx, nz);
                     if (h == Ground.NONE) continue;
                     if (shore == null && Math.abs(h - y) > 2) continue;
-                    double cost = n.cost + step(nx, nz, Math.abs(h - y)) + keep.cost(nx, nz);
+                    double cost = n.cost + Surveyor.this.step(nx, nz, Math.abs(h - y)) + keep.cost(nx, nz);
                     if (cost < best.getOrDefault(k, Double.MAX_VALUE)) {
                         best.put(k, cost);
                         back.put(k, n.key);
@@ -694,7 +735,6 @@ public final class Wall {
                     }
                 }
             }
-            return null;
         }
     }
 

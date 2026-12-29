@@ -72,7 +72,8 @@ final class CityScreen extends Screen {
         int brutes = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.BRUTE.ordinal()).count();
         if (card.golems().size() > (avatar ? 1 : 0)) {
             int golems = (int) card.golems().stream().filter(k -> k == GolemMob.Kind.GOLEM.ordinal()).count();
-            g.text(font, Component.translatable("screen.clayfolk.golems", brutes, golems), x + 8, y + HEIGHT - 20, INK, false);
+            boolean colossus = card.golems().contains(GolemMob.Kind.COLOSSUS.ordinal());
+            g.text(font, Component.translatable(colossus ? "screen.clayfolk.golems.colossus" : "screen.clayfolk.golems", brutes, golems), x + 8, y + HEIGHT - 20, INK, false);
         }
         if (!card.truces().isEmpty()) {
             Component truce = card.truces().size() == 1 ? Component.translatable("screen.clayfolk.truce", card.truces().getFirst()) : Component.translatable("screen.clayfolk.truces", card.truces().size());

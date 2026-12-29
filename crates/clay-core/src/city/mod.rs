@@ -11,8 +11,10 @@ mod callup;
 pub mod campaign;
 pub mod empire;
 mod giants;
+mod gather;
 pub mod gear;
 pub mod goods;
+pub mod colossus;
 pub mod golems;
 mod growth;
 pub mod hearts;
@@ -95,6 +97,8 @@ pub enum Kind {
     Scouted(Report),
     /// From a city that answers to this one.
     Tribute { from: u32, pieces: i64 },
+    /// Clay from a member of the empire, for the colossus.
+    Levy { from: u32, pieces: i64 },
     /// Time is up for whoever faces an army.
     Answer(Box<Raid>),
     Join { members: i64, stock: i64 },
@@ -273,10 +277,14 @@ pub enum Msg {
     Free,
     /// A new day for a city that answers to another.
     Homage,
+    /// A capital is at its colossus, or would like to start on one.
+    Pit,
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
     Refuge { reach: i64 },
+    /// Looking for a bigger town of friends to move into, though nothing is wrong at home.
+    Gather,
     /// Arrived at that friend's city, all of them.
     Merge { to: u32 },
     /// Someone to talk peace with that rival.
@@ -398,6 +406,16 @@ pub struct Totals {
     pub golems: u32,
     #[serde(default)]
     pub golems_fallen: u32,
+    #[serde(default)]
+    pub colossi: u32,
+    #[serde(default)]
+    pub colossi_fallen: u32,
+    /// Armies with a colossus at their head.
+    #[serde(default)]
+    pub colossi_led: u32,
+    /// Clay from others for one.
+    #[serde(default)]
+    pub levied: i64,
     #[serde(default)]
     pub avatars: u32,
     /// On either side of a fight here.
@@ -611,6 +629,9 @@ pub struct City {
     /// The avatar is out with the raiders.
     #[serde(default)]
     avatar_out: bool,
+    /// At the head of an army.
+    #[serde(default)]
+    colossus_out: bool,
     #[serde(default)]
     lone: Lone,
     #[serde(default)]
@@ -700,6 +721,10 @@ pub struct City {
     #[serde(default)]
     altar: altar::Altar,
     #[serde(default)]
+    pit: Option<colossus::Pit>,
+    #[serde(default)]
+    colossus_fell: Option<u64>,
+    #[serde(default)]
     watch: Watch,
     #[serde(default)]
     posts: Posts,
@@ -724,9 +749,9 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false, quiet_day: 0,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, colossus_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, old_lord: None, ranks: Vec::new(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), pit: None, colossus_fell: None, watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -846,6 +871,7 @@ impl City {
                 Kind::Rival { owner, dep, reason, room } => self.scheme(&map.cfg, owner, dep, reason, room),
                 Kind::Scouted(r) => self.scouted(r),
                 Kind::Tribute { from, pieces } => self.receive_tribute(from, pieces),
+                Kind::Levy { from, pieces } => self.receive_levy(&map.cfg, from, pieces),
                 Kind::Envoy { from, walk, gift } => self.envoy(&map.cfg, from, walk, gift),
                 Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
                 Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
@@ -930,7 +956,7 @@ impl City {
             Job::Dig => self.holdings[t].dig_reserved -= load,
             Job::Haul => self.holdings[t].haul_reserved -= load,
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_dropped(t, load),
-            Job::Build if gear::errand(t).is_some() => {}
+            Job::Build if t == colossus::PIT || gear::errand(t).is_some() => {}
             Job::Build if let Some(w) = mine::work_at(t) => self.mine_dropped(w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
                 self.carried -= load;
@@ -1016,7 +1042,7 @@ impl City {
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay() + self.altar_clay();
-        l.golems += self.golem_clay() + self.lump.clay;
+        l.golems += self.golem_clay() + self.lump.clay + self.pit_clay();
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
@@ -1027,7 +1053,7 @@ impl City {
         l.made += self.totals.made;
         for e in &self.queue {
             l.transit += match &e.0.kind {
-                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
+                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } | Kind::Levy { pieces, .. } => *pieces,
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
@@ -1060,6 +1086,7 @@ impl City {
                 add(v);
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
+            self.wall.links.iter().filter(|l| l.broken > 0).for_each(|l| add(l.broken));
             add(self.walled_in as i64);
             if self.wall.broken > 0 {
                 add(self.wall.broken);
@@ -1079,6 +1106,7 @@ impl City {
         self.feed_labour(add);
         self.feed_lump(add);
         self.feed_altar(add);
+        self.feed_pit(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);
@@ -1141,7 +1169,7 @@ impl City {
     /// How many can make clay from mud. There is only so much mud about, so big
     /// cities depend on real clay.
     fn makers(&self, cfg: &Config) -> i64 {
-        self.pop.min(cfg.clay.renew_people + self.districts as i64 * cfg.districts.renew_people) * cfg.clay.renew_worker_percent / 100
+        self.pop.min(cfg.clay.renew_people + self.districts as i64 * cfg.districts.renew_people) * cfg.clay.renew_worker_percent * gather::hands(cfg, self.stage) / 10_000
     }
     /// Clay the buildings need for so many districts.
     fn district_buildings(&self, cfg: &Config, n: u32) -> i64 {
