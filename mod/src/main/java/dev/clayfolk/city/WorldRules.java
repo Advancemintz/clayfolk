@@ -61,6 +61,28 @@ public final class WorldRules {
         }
     }
 
+    /** How many of the places where clay comes up from below are open. */
+    public enum Seeps implements StringRepresentable {
+        NONE(0), FEW(40), USUAL(100);
+
+        final int percent;
+
+        Seeps(int percent) {
+            this.percent = percent;
+        }
+
+        /** What to type in the command. */
+        @Override
+        public String toString() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        @Override
+        public String getSerializedName() {
+            return toString();
+        }
+    }
+
     /** With these the numbers in the balance file count: how many camps there may be, and the edge of the map. */
     static final int MOST = 100, FAR = 5000;
 
@@ -71,6 +93,10 @@ public final class WorldRules {
     public static final GameRule<Boolean> AVATARS = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("clay_avatars"));
     public static final GameRule<Integer> MOST_CAMPS = GameRuleBuilder.forInteger(MOST).range(0, MOST).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("most_camps"));
     public static final GameRule<Integer> CAMP_DISTANCE = GameRuleBuilder.forInteger(FAR).range(200, FAR).category(GameRuleCategory.MOBS).buildAndRegister(MiniContent.id("camp_distance"));
+
+    /** Whether the doors to the land under the map let anybody through. Nothing that is there goes away without it. */
+    public static final GameRule<Boolean> UNDERCLAY = GameRuleBuilder.forBoolean(true).category(GameRuleCategory.MISC).buildAndRegister(MiniContent.id("underclay"));
+    public static final GameRule<Seeps> NEW_SEEPS = GameRuleBuilder.forEnum(Seeps.USUAL).codec(StringRepresentable.fromEnum(Seeps::values)).category(GameRuleCategory.MISC).buildAndRegister(MiniContent.id("new_seeps"));
 
     private static final String USUAL = act().toString();
     /** What the core knows. It starts without any. */
@@ -106,6 +132,7 @@ public final class WorldRules {
         if (!rules.get(AVATARS)) o.addProperty("avatars", false);
         if (rules.get(MOST_CAMPS) < MOST) o.addProperty("most_camps", rules.get(MOST_CAMPS));
         if (rules.get(CAMP_DISTANCE) < FAR) o.addProperty("reach", rules.get(CAMP_DISTANCE));
+        if (rules.get(NEW_SEEPS) != Seeps.USUAL) o.addProperty("seeps", rules.get(NEW_SEEPS).percent);
         return o;
     }
 

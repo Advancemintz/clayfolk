@@ -73,6 +73,7 @@ public final class Clayfolk implements ModInitializer {
     public void onInitialize() {
         MiniContent.register();
         FolkContent.register();
+        dev.clayfolk.under.UnderContent.register();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();
@@ -95,6 +96,7 @@ public final class Clayfolk implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!server.tickRateManager().runsNormally()) return;
             dev.clayfolk.folk.Shrinking.tick(server);
+            dev.clayfolk.under.Travel.tick(server);
             CITIES.tick();
             watchForWaves(server);
         });

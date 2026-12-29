@@ -1,0 +1,272 @@
+"""Draws the textures of the Underclay's blocks and items. Everything is made here from numbers; nothing is copied."""
+import sys
+import numpy as np
+from PIL import Image
+
+OUT = sys.argv[1]
+N = 16
+
+
+def rng(name):
+    return np.random.default_rng(abs(hash(name)) % (2 ** 32) if False else sum(ord(c) * (i + 7) for i, c in enumerate(name)))
+
+
+def tile_noise(r, scale):
+    """Smooth noise that repeats at the edges, from -1 to 1."""
+    g = r.random((scale, scale))
+    big = np.zeros((N, N))
+    for y in range(N):
+        for x in range(N):
+            fx, fy = x * scale / N, y * scale / N
+            x0, y0 = int(fx), int(fy)
+            tx, ty = fx - x0, fy - y0
+            tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+            a, b = g[y0 % scale, x0 % scale], g[y0 % scale, (x0 + 1) % scale]
+            c, d = g[(y0 + 1) % scale, x0 % scale], g[(y0 + 1) % scale, (x0 + 1) % scale]
+            big[y, x] = (a + tx * (b - a)) * (1 - ty) + (c + tx * (d - c)) * ty
+    return big * 2 - 1
+
+
+def clay(name, base, blotch=0.10, grain=0.05, scale=4):
+    """The look of anything made of clay: soft blotches and a fine grain."""
+    r = rng(name)
+    v = 1 + blotch * tile_noise(r, scale) + blotch * 0.5 * tile_noise(r, 8) + grain * (r.random((N, N)) * 2 - 1)
+    return np.clip(np.array(base, float)[None, None, :] * v[:, :, None], 0, 255)
+
+
+def mix(img, colour, mask):
+    return img * (1 - mask[:, :, None]) + np.array(colour, float)[None, None, :] * mask[:, :, None]
+
+
+def save(name, img, alpha=None, kind='block'):
+    a = np.full((N, N), 255.0) if alpha is None else alpha
+    Image.fromarray(np.dstack([np.clip(img, 0, 255), a]).astype(np.uint8), 'RGBA').save(f'{OUT}/{kind}/{name}.png')
+
+
+UMBER, CLAY, MARL = (138, 78, 50), (160, 166, 179), (146, 134, 112)
+
+save('umber', clay('umber', UMBER, 0.13, 0.07))
+save('baked_umber', clay('baked', (163, 95, 60), 0.05, 0.03, 2))
+
+# Bricks: three courses, joints that do not line up.
+b = clay('bricks', (124, 62, 44), 0.08, 0.06)
+mortar = np.zeros((N, N))
+for row in range(4):
+    mortar[row * 4 + 3, :] = 1
+    for x in range(N):
+        if (x + (4 if row % 2 else 0)) % 8 == 7:
+            mortar[row * 4:row * 4 + 3, x] = 1
+shade = np.zeros((N, N))
+for row in range(4):
+    shade[row * 4, :] = 0.12
+    shade[row * 4 + 2, :] = -0.10
+b = b * (1 + shade[:, :, None])
+save('umber_bricks', mix(b, (84, 52, 42), mortar * 0.9))
+
+
+def streaks(name, base, colour, much):
+    r = rng(name)
+    img = clay(name, base, 0.07, 0.04)
+    m = np.zeros((N, N))
+    for _ in range(much):
+        x, y, w = r.integers(0, N), r.integers(0, N), r.integers(4, 9)
+        for i in range(w):
+            m[(y + i // 3) % N, (x + i) % N] = 0.55 + 0.4 * r.random()
+            if r.random() < 0.3:
+                m[(y + i // 3 + 1) % N, (x + i) % N] = 0.4
+    return mix(img, colour, m)
+
+
+save('streaked_clay', streaks('streaked', CLAY, UMBER, 6))
+wet = streaks('seep', (122, 128, 146), (132, 70, 44), 8)
+r = rng('gloss')
+gloss = (tile_noise(r, 4) > 0.45) * 0.35
+save('seep', mix(wet, (214, 222, 235), gloss))
+
+save('marl', clay('marl', MARL, 0.07, 0.05) * (1 + 0.04 * np.sin(np.arange(N) * 1.3)[:, None, None]))
+
+# Coiled clay: ropes of clay laid on each other, and a spiral where one is cut through.
+GREEN = (118, 134, 112)
+c = clay('coil', GREEN, 0.05, 0.04)
+band = np.array([0.16, 0.06, -0.06, -0.24] * 4)
+save('coiled_clay', c * (1 + band[:, None, None]))
+top = clay('coil_top', GREEN, 0.04, 0.03)
+sp = np.zeros((N, N))
+for i in range(400):
+    t = i / 400 * 5.5 * np.pi
+    rad = 0.5 + t * 0.42
+    x, y = 7.5 + rad * np.cos(t), 7.5 + rad * np.sin(t)
+    if 0 <= x < N and 0 <= y < N:
+        sp[int(y), int(x)] = 1
+save('coiled_clay_top', top * (1 - 0.26 * sp[:, :, None]))
+
+# Turf.
+turf = clay('turf', (110, 128, 102), 0.12, 0.08)
+r = rng('tufts')
+tuft = (r.random((N, N)) < 0.12) * 0.18
+save('clay_turf_top', turf * (1 + tuft[:, :, None]))
+side = clay('marl', MARL, 0.07, 0.05) * (1 + 0.04 * np.sin(np.arange(N) * 1.3)[:, None, None])
+m = np.zeros((N, N))
+for x in range(N):
+    depth = 2 + int(r.integers(0, 3))
+    m[:depth, x] = 1
+save('clay_turf_side', mix(side, (110, 128, 102), m) * (1 + 0.1 * (r.random((N, N, 1)) - 0.5) * m[:, :, None]))
+
+# Leatherhard: firm and smooth, with the marks of a tool.
+l = clay('leather', (170, 138, 94), 0.05, 0.03, 2)
+marks = np.zeros((N, N))
+for y in (3, 9, 13):
+    marks[y, :] = -0.07
+    marks[(y + 1) % N, :] = 0.05
+save('leatherhard', l * (1 + marks[:, :, None]))
+
+# Bone dry: pale, and cracked like a dry lake.
+d = clay('bonedry', (222, 211, 189), 0.04, 0.03)
+r = rng('cracks')
+pts = r.random((7, 2)) * N
+best = np.full((N, N), 99.0)
+second = np.full((N, N), 99.0)
+for y in range(N):
+    for x in range(N):
+        ds = sorted(min(abs(x - px), N - abs(x - px)) ** 2 + min(abs(y - py), N - abs(y - py)) ** 2 for px, py in pts)
+        best[y, x], second[y, x] = ds[0] ** 0.5, ds[1] ** 0.5
+edge = (second - best) < 0.9
+save('bonedry', mix(d, (150, 136, 112), edge * 0.8))
+
+# Shards: bits of pots of every colour of fired clay.
+r = rng('shards')
+pts = r.random((22, 2)) * N
+cols = [(176, 98, 58), (150, 84, 52), (198, 122, 70), (128, 66, 48), (186, 140, 100), (160, 104, 80)]
+img = np.zeros((N, N, 3))
+gap = np.zeros((N, N))
+for y in range(N):
+    for x in range(N):
+        ds = sorted((min(abs(x - px), N - abs(x - px)) ** 2 + min(abs(y - py), N - abs(y - py)) ** 2, i) for i, (px, py) in enumerate(pts))
+        img[y, x] = cols[ds[0][1] % len(cols)]
+        gap[y, x] = 1.0 if ds[1][0] ** 0.5 - ds[0][0] ** 0.5 < 0.55 else 0
+img = img * (1 + 0.08 * (r.random((N, N, 1)) - 0.5))
+save('shards', mix(img, (74, 50, 40), gap * 0.85))
+
+# Grog: clay with grit in it.
+g = clay('grog', (128, 112, 98), 0.07, 0.05)
+r = rng('grit')
+light = (r.random((N, N)) < 0.10) * 1.0
+dark = (r.random((N, N)) < 0.09) * 1.0
+save('grog', mix(mix(g, (214, 196, 170), light * 0.8), (62, 50, 44), dark * 0.8))
+
+# Ironclay: dark, red and heavy.
+ic = clay('ironclay', (112, 44, 36), 0.12, 0.06)
+r = rng('iron')
+fleck = (r.random((N, N)) < 0.07) * 1.0
+save('ironclay', mix(ic, (52, 36, 40), fleck * 0.75))
+
+# Kaolin: white, with a breath of blue.
+k = clay('kaolin', (240, 238, 232), 0.03, 0.015)
+r = rng('veins')
+vein = np.abs(tile_noise(r, 4)) < 0.08
+save('kaolin', mix(k, (196, 206, 222), vein * 0.6))
+
+# Taproot.
+bark = clay('root', (104, 78, 56), 0.06, 0.05)
+r = rng('bark')
+fib = np.zeros(N)
+for x in range(N):
+    fib[x] = (-0.16 if r.random() < 0.3 else 0.07 if r.random() < 0.3 else 0)
+save('taproot', bark * (1 + fib[None, :, None]))
+end = clay('root_top', (140, 108, 78), 0.04, 0.03)
+yy, xx = np.mgrid[0:N, 0:N]
+ring = np.sqrt((xx - 7.5) ** 2 + (yy - 7.5) ** 2)
+rings = ((ring.astype(int) % 3) == 0) * -0.14
+rim = (np.maximum(np.abs(xx - 7.5), np.abs(yy - 7.5)) > 6.6)
+save('taproot_top', mix(end * (1 + rings[:, :, None]), (104, 78, 56), rim * 1.0))
+
+# The crack, from above: rock with umber in it. Inside it is dark, and warm at the far end.
+rock = clay('crack', (112, 100, 92), 0.10, 0.07)
+r = rng('crackveins')
+v = np.abs(tile_noise(r, 4)) < 0.10
+save('crack', mix(rock, UMBER, v * 0.8))
+inside = np.zeros((N, N, 3))
+for y in range(N):
+    for x in range(N):
+        glow = max(0, 1 - np.hypot(x - 7.5, y - 9) / 9)
+        inside[y, x] = np.array((30, 18, 14)) + np.array((225, 130, 40)) * glow ** 1.6
+save('crack_inside', inside)
+
+# The same door from below: daylight coming through.
+r = rng('light')
+lt = np.zeros((N, N, 3))
+sw = tile_noise(r, 4)
+for y in range(N):
+    for x in range(N):
+        lt[y, x] = np.array((255, 240, 200)) * (0.9 + 0.1 * sw[y, x])
+save('crack_light', lt, np.clip(190 + 50 * sw, 120, 255))
+
+# Reeds: thin stalks with a knob on top, on nothing.
+r = rng('reed')
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+for x, top in ((2, 5), (5, 1), (8, 6), (10, 3), (13, 7)):
+    lean = int(r.integers(-1, 2))
+    for y in range(top, N):
+        px = x + (lean if y < top + 4 else 0)
+        px = min(N - 1, max(0, px))
+        shadev = 0.85 + 0.3 * r.random()
+        img[y, px] = np.array((122, 138, 104)) * shadev
+        al[y, px] = 255
+    for dy in range(3):
+        px = min(N - 1, max(0, x + lean))
+        img[top + dy, px] = np.array((150, 110, 78)) * (1 - 0.1 * dy)
+        al[top + dy, px] = 255
+        if px + 1 < N and dy == 1:
+            img[top + dy, px + 1] = (132, 96, 68)
+            al[top + dy, px + 1] = 255
+save('clay_reed', img, al)
+
+# A ball of umber, and a brick of it.
+ball = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('ball')
+for y in range(N):
+    for x in range(N):
+        dist = np.hypot(x - 7.5, y - 8)
+        if dist < 5.6:
+            lightv = 1.0 + 0.32 * ((7.5 - x) + (8 - y)) / 8 + 0.06 * (r.random() - 0.5)
+            col = np.array(UMBER) * lightv
+            if dist > 4.6:
+                col = np.array((84, 44, 30))
+            ball[y, x] = col
+            al[y, x] = 255
+ball[5, 5] = ball[5, 6] = (196, 132, 96)
+save('umber_ball', ball, al, 'item')
+brick = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+for y in range(N):
+    for x in range(N):
+        # A slab that leans, seen a little from above.
+        u, w = x - 1.5 + (y - 8) * 0.35, y
+        if 0 <= u < 13 and 5 <= w < 12:
+            top = w < 7
+            col = np.array((178, 100, 64)) if top else np.array((146, 78, 50))
+            col = col * (1 + 0.06 * (r.random() - 0.5))
+            if u < 1 or u >= 12 or w == 5 or w == 11:
+                col = np.array((92, 48, 34))
+            brick[y, x] = col
+            al[y, x] = 255
+save('umber_brick', brick, al, 'item')
+
+# A sheet of all of them, to look at.
+import glob, os
+files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
+names = {'umber', 'baked_umber', 'umber_bricks', 'streaked_clay', 'seep', 'marl', 'coiled_clay', 'coiled_clay_top', 'clay_turf_top', 'clay_turf_side', 'leatherhard', 'bonedry', 'shards', 'grog',
+         'ironclay', 'kaolin', 'taproot', 'taproot_top', 'crack', 'crack_inside', 'crack_light', 'clay_reed', 'umber_ball', 'umber_brick'}
+files = [f for f in files if os.path.basename(f)[:-4] in names]
+sheet = Image.new('RGBA', (6 * 104, ((len(files) + 5) // 6) * 104), (40, 40, 40, 255))
+for i, f in enumerate(files):
+    im = Image.open(f)
+    t = Image.new('RGBA', (32, 32))
+    for a in range(2):
+        for b2 in range(2):
+            t.paste(im, (a * 16, b2 * 16))
+    sheet.paste(t.resize((96, 96), Image.NEAREST), ((i % 6) * 104 + 4, (i // 6) * 104 + 4))
+sheet.save(sys.argv[2])
+print([os.path.basename(f)[:-4] for f in files])

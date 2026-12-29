@@ -72,6 +72,30 @@ public final class Shrinking {
         return e instanceof net.minecraft.world.entity.player.Player p && p.getScale() < SMALL;
     }
 
+    /** How many ticks of being small are left, or 0. */
+    public static int left(ServerPlayer p) {
+        var e = p.getEffect(EFFECT);
+        return e == null ? 0 : Math.max(0, e.getDuration());
+    }
+
+    /** Their own size at once, where everybody is that size. */
+    public static void big(ServerPlayer p) {
+        p.removeEffect(EFFECT);
+        let(p);
+    }
+
+    /** Small at once and for this long, as the potion would. */
+    public static void small(ServerPlayer p, int ticks) {
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(EFFECT, ticks, 0, false, false, true));
+        if (!shrunk(p)) shrink(p);
+    }
+
+    /** Moves them to the nearest place where they fit, if they do not fit where they are. */
+    public static void settle(ServerPlayer p) {
+        Vec3 at = p.level() instanceof ServerLevel level ? room(p, level) : null;
+        if (at != null) move(p, at);
+    }
+
     private static boolean shrunk(ServerPlayer p) {
         AttributeInstance a = p.getAttribute(Attributes.SCALE);
         return a != null && a.hasModifier(ID);

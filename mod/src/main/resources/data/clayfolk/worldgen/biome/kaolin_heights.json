@@ -1,0 +1,19 @@
+{
+	"attributes": {
+		"minecraft:visual/water_fog_color": "#aab4bc",
+		"minecraft:visual/water_fog_end_distance": {
+			"argument": 0.3,
+			"modifier": "multiply"
+		},
+		"minecraft:visual/sky_color": "#c4c8cc",
+		"minecraft:visual/fog_color": "#e2e4e4"
+	},
+	"carvers": [],
+	"downfall": 0.4,
+	"effects": {
+		"water_color": "#cfd6dc"
+	},
+	"features": [],
+	"has_precipitation": true,
+	"temperature": 0.0
+}

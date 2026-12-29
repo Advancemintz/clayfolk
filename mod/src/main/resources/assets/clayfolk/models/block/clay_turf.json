@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/cube_bottom_top",
+	"textures": {
+		"top": "clayfolk:block/clay_turf_top",
+		"side": "clayfolk:block/clay_turf_side",
+		"bottom": "clayfolk:block/marl"
+	}
+}

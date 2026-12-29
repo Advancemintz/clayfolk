@@ -12,6 +12,7 @@
 		],
 		"fabric-gametest": [
 			"dev.clayfolk.test.CoreTests",
+			"dev.clayfolk.under.UnderTests",
 			"dev.clayfolk.test.MiniTests",
 			"dev.clayfolk.test.FolkTests",
 			"dev.clayfolk.folk.StainTests",

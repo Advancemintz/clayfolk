@@ -1,0 +1,16 @@
+{
+	"variants": {
+		"axis=x": {
+			"model": "clayfolk:block/taproot_horizontal",
+			"x": 90,
+			"y": 90
+		},
+		"axis=y": {
+			"model": "clayfolk:block/taproot"
+		},
+		"axis=z": {
+			"model": "clayfolk:block/taproot_horizontal",
+			"x": 90
+		}
+	}
+}

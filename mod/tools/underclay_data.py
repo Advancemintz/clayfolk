@@ -1,0 +1,227 @@
+"""Writes the small files each new block and item needs."""
+import json, os, sys
+
+R = sys.argv[1]  # .../src/main/resources
+A, D = f'{R}/assets/clayfolk', f'{R}/data/clayfolk'
+
+
+def put(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(obj, f, indent='\t')
+        f.write('\n')
+
+
+def item_model(name, model):
+    put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:model', 'model': model}})
+
+
+def cube(name):
+    put(f'{A}/blockstates/{name}.json', {'variants': {'': {'model': f'clayfolk:block/{name}'}}})
+    put(f'{A}/models/block/{name}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': f'clayfolk:block/{name}'}})
+    item_model(name, f'clayfolk:block/{name}')
+
+
+def pillar(name):
+    put(f'{A}/blockstates/{name}.json', {'variants': {
+        'axis=x': {'model': f'clayfolk:block/{name}_horizontal', 'x': 90, 'y': 90},
+        'axis=y': {'model': f'clayfolk:block/{name}'},
+        'axis=z': {'model': f'clayfolk:block/{name}_horizontal', 'x': 90}}})
+    tex = {'end': f'clayfolk:block/{name}_top', 'side': f'clayfolk:block/{name}'}
+    put(f'{A}/models/block/{name}.json', {'parent': 'minecraft:block/cube_column', 'textures': tex})
+    put(f'{A}/models/block/{name}_horizontal.json', {'parent': 'minecraft:block/cube_column_horizontal', 'textures': tex})
+    item_model(name, f'clayfolk:block/{name}')
+
+
+for n in ('umber', 'baked_umber', 'umber_bricks', 'streaked_clay', 'seep', 'marl', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin'):
+    cube(n)
+pillar('coiled_clay')
+pillar('taproot')
+
+put(f'{A}/blockstates/clay_turf.json', {'variants': {'': {'model': 'clayfolk:block/clay_turf'}}})
+put(f'{A}/models/block/clay_turf.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': {'top': 'clayfolk:block/clay_turf_top', 'side': 'clayfolk:block/clay_turf_side', 'bottom': 'clayfolk:block/marl'}})
+item_model('clay_turf', 'clayfolk:block/clay_turf')
+
+put(f'{A}/blockstates/clay_reed.json', {'variants': {'': {'model': 'clayfolk:block/clay_reed'}}})
+put(f'{A}/models/block/clay_reed.json', {'parent': 'minecraft:block/cross', 'textures': {'cross': 'clayfolk:block/clay_reed'}})
+put(f'{A}/models/item/clay_reed.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'clayfolk:block/clay_reed'}})
+item_model('clay_reed', 'clayfolk:item/clay_reed')
+
+for n in ('umber_ball', 'umber_brick'):
+    put(f'{A}/models/item/{n}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{n}'}})
+    item_model(n, f'clayfolk:item/{n}')
+
+# The crack: a block with a hole in its north side, 8 wide, 12 tall and 12 deep.
+out, ins = '#rock', '#inside'
+
+
+def face(tex, uv):
+    return {'texture': tex, 'uv': uv}
+
+
+elements = [
+    # Left and right of the hole.
+    {'from': [0, 0, 0], 'to': [4, 16, 12], 'faces': {'north': face(out, [12, 0, 16, 16]), 'west': face(out, [0, 0, 12, 16]), 'east': face(ins, [4, 0, 16, 16]), 'up': face(out, [0, 0, 4, 12]), 'down': face(out, [0, 4, 4, 16])}},
+    {'from': [12, 0, 0], 'to': [16, 16, 12], 'faces': {'north': face(out, [0, 0, 4, 16]), 'east': face(out, [4, 0, 16, 16]), 'west': face(ins, [0, 0, 12, 16]), 'up': face(out, [12, 0, 16, 12]), 'down': face(out, [12, 4, 16, 16])}},
+    # Over it.
+    {'from': [4, 12, 0], 'to': [12, 16, 12], 'faces': {'north': face(out, [4, 0, 12, 4]), 'down': face(ins, [4, 4, 12, 16]), 'up': face(out, [4, 0, 12, 12])}},
+    # Behind it.
+    {'from': [0, 0, 12], 'to': [16, 16, 16], 'faces': {'north': face(ins, [0, 0, 16, 16]), 'south': face(out, [0, 0, 16, 16]), 'west': face(out, [12, 0, 16, 16]), 'east': face(out, [0, 0, 4, 16]), 'up': face(out, [0, 12, 16, 16]), 'down': face(out, [0, 0, 16, 4])}},
+    # Its floor, thin, so that the hole is dark all round.
+    {'from': [4, 0, 0], 'to': [12, 0.05, 12], 'faces': {'up': face(ins, [4, 0, 12, 12]), 'down': face(out, [4, 4, 12, 16])}},
+]
+put(f'{A}/models/block/crack.json', {'parent': 'minecraft:block/block', 'textures': {'rock': 'clayfolk:block/crack', 'inside': 'clayfolk:block/crack_inside', 'particle': 'clayfolk:block/crack'}, 'elements': elements})
+put(f'{A}/blockstates/crack.json', {'variants': {
+    'facing=north': {'model': 'clayfolk:block/crack'}, 'facing=east': {'model': 'clayfolk:block/crack', 'y': 90},
+    'facing=south': {'model': 'clayfolk:block/crack', 'y': 180}, 'facing=west': {'model': 'clayfolk:block/crack', 'y': 270}}})
+item_model('crack', 'clayfolk:block/crack')
+
+light = {d: {'texture': '#all', 'uv': [0, 0, 16, 16]} for d in ('north', 'south', 'east', 'west', 'up', 'down')}
+put(f'{A}/models/block/crack_light.json', {'parent': 'minecraft:block/block', 'textures': {'all': 'clayfolk:block/crack_light', 'particle': 'clayfolk:block/crack_light'},
+                                            'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'shade': False, 'light_emission': 15, 'faces': light}]})
+put(f'{A}/blockstates/crack_light.json', {'variants': {'': {'model': 'clayfolk:block/crack_light'}}})
+
+
+# What they drop.
+def drops(block, item=None, count=1, silk=False):
+    entry = {'type': 'minecraft:item', 'name': f'clayfolk:{item or block}'}
+    if count > 1:
+        entry['modifier'] = [{'type': 'minecraft:set_count', 'count': count}, {'type': 'minecraft:explosion_decay'}]
+    pool = {'entries': [entry], 'rolls': 1}
+    if silk:
+        pool['entries'] = [{'type': 'minecraft:alternatives', 'children': [{'type': 'minecraft:item', 'condition': 'minecraft:tool/can_silk_touch', 'name': f'clayfolk:{block}'}, entry]}]
+    elif count == 1:
+        pool['condition'] = {'type': 'minecraft:survives_explosion'}
+    put(f'{D}/loot_table/blocks/{block}.json', {'type': 'minecraft:block', 'pools': [pool], 'random_sequence': f'clayfolk:blocks/{block}'})
+
+
+drops('umber', 'umber_ball', 4, True)
+for n in ('baked_umber', 'umber_bricks', 'marl', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin', 'coiled_clay', 'taproot', 'clay_reed'):
+    drops(n)
+# Turf comes off as the marl under it, unless it is lifted whole.
+put(f'{D}/loot_table/blocks/clay_turf.json', {'type': 'minecraft:block', 'pools': [{'entries': [{'type': 'minecraft:alternatives', 'children': [
+    {'type': 'minecraft:item', 'condition': 'minecraft:tool/can_silk_touch', 'name': 'clayfolk:clay_turf'}, {'type': 'minecraft:item', 'name': 'clayfolk:marl'}]}], 'rolls': 1}],
+    'random_sequence': 'clayfolk:blocks/clay_turf'})
+
+
+# Clay with umber in it gives mostly clay.
+def clayish(block, umber):
+    balls = [{'type': 'minecraft:item', 'name': 'minecraft:clay_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': 4 - umber}, {'type': 'minecraft:explosion_decay'}]}]
+    pools = [{'entries': [{'type': 'minecraft:alternatives', 'children': [{'type': 'minecraft:item', 'condition': 'minecraft:tool/can_silk_touch', 'name': f'clayfolk:{block}'}] + balls}], 'rolls': 1}]
+    pools.append({'condition': {'type': 'minecraft:inverted', 'term': 'minecraft:tool/can_silk_touch'}, 'entries': [
+        {'type': 'minecraft:item', 'name': 'clayfolk:umber_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': umber}, {'type': 'minecraft:explosion_decay'}]}], 'rolls': 1})
+    put(f'{D}/loot_table/blocks/{block}.json', {'type': 'minecraft:block', 'pools': pools, 'random_sequence': f'clayfolk:blocks/{block}'})
+
+
+clayish('streaked_clay', 1)
+clayish('seep', 1)
+
+# What digs them.
+MC = f'{R}/data/minecraft/tags/block'
+put(f'{MC}/mineable/shovel.json', {'values': ['clayfolk:umber', 'clayfolk:streaked_clay', 'clayfolk:seep', 'clayfolk:marl', 'clayfolk:clay_turf', 'clayfolk:bonedry', 'clayfolk:shards']})
+put(f'{MC}/mineable/pickaxe.json', {'values': ['clayfolk:baked_umber', 'clayfolk:umber_bricks', 'clayfolk:leatherhard']})
+put(f'{MC}/mineable/axe.json', {'values': ['clayfolk:coiled_clay', 'clayfolk:taproot']})
+put(f'{MC}/supports_vegetation.json', {'values': ['clayfolk:clay_turf']})
+put(f'{MC}/dragon_immune.json', {'values': ['clayfolk:crack', 'clayfolk:crack_light']})
+put(f'{MC}/wither_immune.json', {'values': ['clayfolk:crack', 'clayfolk:crack_light']})
+# For the loops that are to come: what each of them digs.
+put(f'{D}/tags/block/needs_umber_loop.json', {'values': ['clayfolk:grog']})
+put(f'{D}/tags/block/needs_grog_loop.json', {'values': ['clayfolk:ironclay']})
+put(f'{D}/tags/block/needs_ironclay_loop.json', {'values': ['clayfolk:kaolin']})
+
+
+# Recipes, and being told of them.
+def recipe(name, obj, has, category='building_blocks'):
+    put(f'{D}/recipe/{name}.json', obj)
+    put(f'{D}/advancement/recipes/{category}/{name}.json', {
+        'parent': 'minecraft:recipes/root',
+        'criteria': {'has_it': {'conditions': {'items': [{'items': has}]}, 'trigger': 'minecraft:inventory_changed'},
+                     'has_the_recipe': {'conditions': {'recipes': f'clayfolk:{name}'}, 'trigger': 'minecraft:recipe_unlocked'}},
+        'requirements': [['has_the_recipe', 'has_it']],
+        'rewards': {'recipes': [f'clayfolk:{name}']}})
+
+
+def square(of, result):
+    return {'type': 'minecraft:crafting_shaped', 'category': 'building', 'key': {'#': of}, 'pattern': ['##', '##'], 'result': {'id': result}}
+
+
+def smelt(of, result, kind='blocks'):
+    return {'type': 'minecraft:smelting', 'category': kind, 'cookingtime': 200, 'experience': 0.35, 'ingredient': of, 'result': {'id': result}}
+
+
+recipe('umber', square('clayfolk:umber_ball', 'clayfolk:umber'), 'clayfolk:umber_ball')
+recipe('umber_bricks', square('clayfolk:umber_brick', 'clayfolk:umber_bricks'), 'clayfolk:umber_brick')
+recipe('baked_umber', smelt('clayfolk:umber', 'clayfolk:baked_umber'), 'clayfolk:umber')
+recipe('umber_brick', smelt('clayfolk:umber_ball', 'clayfolk:umber_brick', 'misc'), 'clayfolk:umber_ball', 'misc')
+# The potion: an awkward potion and a ball of umber.
+put(f'{D}/recipe/brewing/shrinking_potion.json', {'type': 'minecraft:brewing', 'input': {'item': 'minecraft:potion', 'potion_contents': {'potions': 'minecraft:awkward'}},
+                                                   'output': {'id': 'clayfolk:shrinking_potion'}, 'reagent': {'item': 'clayfolk:umber_ball'}})
+
+# The land.
+put(f'{D}/dimension/underclay.json', {'type': 'clayfolk:underclay', 'generator': {'type': 'clayfolk:underclay', 'biome_source': {'type': 'clayfolk:underclay'}}})
+put(f'{D}/dimension_type/underclay.json', {
+    'ambient_light': 0.0,
+    'attributes': {
+        'minecraft:audio/ambient_sounds': {'mood': {'block_search_extent': 8, 'offset': 2.0, 'sound': 'minecraft:ambient.cave', 'tick_delay': 6000}},
+        'minecraft:gameplay/bed_rule': {'can_set_spawn': 'always', 'can_sleep': 'when_dark', 'error_message': {'translate': 'block.minecraft.bed.no_sleep'}},
+        'minecraft:gameplay/respawn_anchor_works': False,
+        'minecraft:gameplay/nether_portal_spawns_piglin': False,
+        'minecraft:gameplay/can_start_raid': False,
+        'minecraft:gameplay/can_pillager_patrol_spawn': False,
+        'minecraft:visual/ambient_light_color': '#0d0a08',
+        'minecraft:visual/cloud_color': '#ccd9c9b0',
+        'minecraft:visual/cloud_height': 236.33,
+        'minecraft:visual/fog_color': '#d6c4a4',
+        'minecraft:visual/has_sky_occluder': True,
+        'minecraft:visual/sky_color': '#b99a72'},
+    'coordinate_scale': 1.0, 'default_clock': 'minecraft:overworld', 'has_ceiling': False, 'has_ender_dragon_fight': False, 'has_skylight': True,
+    'height': 320, 'infiniburn': '#minecraft:infiniburn_overworld', 'logical_height': 320, 'min_y': 0, 'monster_spawn_block_light_limit': 0,
+    'monster_spawn_light_level': {'type': 'minecraft:uniform', 'max_inclusive': 7, 'min_inclusive': 0}, 'timelines': '#minecraft:in_overworld'})
+
+
+def biome(name, temperature, downfall, rain, water, sky=None, fog=None, water_fog='#8a7d66'):
+    attributes = {'minecraft:visual/water_fog_color': water_fog, 'minecraft:visual/water_fog_end_distance': {'argument': 0.3, 'modifier': 'multiply'}}
+    if sky:
+        attributes['minecraft:visual/sky_color'] = sky
+    if fog:
+        attributes['minecraft:visual/fog_color'] = fog
+    put(f'{D}/worldgen/biome/{name}.json', {'attributes': attributes, 'carvers': [], 'downfall': downfall, 'effects': {'water_color': water}, 'features': [], 'has_precipitation': rain, 'temperature': temperature})
+
+
+SLIP = '#b5a58c'
+biome('slipmarsh', 0.8, 0.9, True, SLIP, fog='#cfc3ac')
+biome('coil_downs', 0.7, 0.7, True, SLIP)
+biome('leatherhard_steppe', 1.2, 0.2, False, SLIP, sky='#c2a070', fog='#dcc49a')
+biome('bonedry_flats', 2.0, 0.0, False, SLIP, sky='#cdb48c', fog='#e6d8ba')
+biome('shardwastes', 2.0, 0.0, False, '#a8866a', sky='#c09468', fog='#d9b48a')
+biome('kilnlands', 2.0, 0.0, False, '#a8755a', sky='#c2814e', fog='#d99a62')
+biome('kaolin_heights', 0.0, 0.4, True, '#cfd6dc', sky='#c4c8cc', fog='#e2e4e4', water_fog='#aab4bc')
+biome('great_kiln', 2.0, 0.0, False, '#a8755a', sky='#a8552e', fog='#c26a38')
+biome('glaze_grottos', 0.8, 0.4, False, SLIP)
+
+# Words.
+lang_path = f'{A}/lang/en_us.json'
+text = open(lang_path).read()
+words = {
+    'block.clayfolk.umber': 'Umber', 'block.clayfolk.baked_umber': 'Baked Umber', 'block.clayfolk.umber_bricks': 'Umber Bricks', 'block.clayfolk.streaked_clay': 'Streaked Clay',
+    'block.clayfolk.seep': 'Seep', 'block.clayfolk.crack': 'Crack', 'block.clayfolk.crack_light': 'Light from Above', 'block.clayfolk.marl': 'Marl', 'block.clayfolk.coiled_clay': 'Coiled Clay',
+    'block.clayfolk.clay_reed': 'Clay Reed', 'block.clayfolk.clay_turf': 'Clay Turf', 'block.clayfolk.leatherhard': 'Leatherhard Clay', 'block.clayfolk.bonedry': 'Bone Dry Clay',
+    'block.clayfolk.shards': 'Shards', 'block.clayfolk.grog': 'Grog', 'block.clayfolk.ironclay': 'Ironclay', 'block.clayfolk.kaolin': 'Kaolin', 'block.clayfolk.taproot': 'Taproot',
+    'item.clayfolk.umber_ball': 'Umber Ball', 'item.clayfolk.umber_brick': 'Umber Brick',
+    'message.clayfolk.door.shut': 'The crack is shut.', 'message.clayfolk.door.down': 'The Underclay',
+    'gamerule.clayfolk.underclay': 'Cracks lead to the Underclay',
+    'gamerule.clayfolk.underclay.description': 'Without this nobody gets down through a crack. Whoever is below can still come up, and nothing that is there goes away.',
+    'gamerule.clayfolk.new_seeps': 'Seeps',
+    'gamerule.clayfolk.new_seeps.description': 'How many of the places are open where clay and clay people come up from below. With none, wandering clay people turn up anywhere, as they used to. A seep that somebody has found stays.',
+    'gamerule.clayfolk.new_seeps.none': 'None', 'gamerule.clayfolk.new_seeps.few': 'Few', 'gamerule.clayfolk.new_seeps.usual': 'Usual',
+    'biome.clayfolk.slipmarsh': 'Slipmarsh', 'biome.clayfolk.coil_downs': 'Coil Downs', 'biome.clayfolk.leatherhard_steppe': 'Leatherhard Steppe', 'biome.clayfolk.bonedry_flats': 'Bonedry Flats',
+    'biome.clayfolk.shardwastes': 'Shardwastes', 'biome.clayfolk.kilnlands': 'Kilnlands', 'biome.clayfolk.kaolin_heights': 'Kaolin Heights', 'biome.clayfolk.great_kiln': 'The Great Kiln',
+    'biome.clayfolk.glaze_grottos': 'Glaze Grottos',
+}
+have = json.loads(text)
+new = {k: v for k, v in words.items() if k not in have}
+if new:
+    end = text.rstrip().rstrip('}').rstrip()
+    lines = ',\n'.join(f'\t{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}' for k, v in new.items())
+    open(lang_path, 'w').write(end + ',\n' + lines + '\n}\n')
+print(len(new), 'new words')

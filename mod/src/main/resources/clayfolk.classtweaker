@@ -10,3 +10,7 @@ accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	activeL
 accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	layers	[Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
 # To tell a save that could not be read from one that was never there.
 accessible	method	net/minecraft/world/level/storage/SavedDataStorage	getDataFile	(Lnet/minecraft/resources/Identifier;)Ljava/nio/file/Path;
+# The server that runs the tests has no worlds but the usual three, so the tests open the land under the map themselves.
+accessible	field	net/minecraft/server/MinecraftServer	levels	Ljava/util/Map;
+accessible	field	net/minecraft/server/MinecraftServer	executor	Ljava/util/concurrent/Executor;
+accessible	field	net/minecraft/server/MinecraftServer	storageSource	Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;

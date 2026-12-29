@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:block/cube_column_horizontal",
+	"textures": {
+		"end": "clayfolk:block/taproot_top",
+		"side": "clayfolk:block/taproot"
+	}
+}

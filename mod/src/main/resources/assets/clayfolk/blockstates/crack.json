@@ -1,0 +1,19 @@
+{
+	"variants": {
+		"facing=north": {
+			"model": "clayfolk:block/crack"
+		},
+		"facing=east": {
+			"model": "clayfolk:block/crack",
+			"y": 90
+		},
+		"facing=south": {
+			"model": "clayfolk:block/crack",
+			"y": 180
+		},
+		"facing=west": {
+			"model": "clayfolk:block/crack",
+			"y": 270
+		}
+	}
+}

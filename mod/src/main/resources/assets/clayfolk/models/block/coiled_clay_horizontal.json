@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:block/cube_column_horizontal",
+	"textures": {
+		"end": "clayfolk:block/coiled_clay_top",
+		"side": "clayfolk:block/coiled_clay"
+	}
+}

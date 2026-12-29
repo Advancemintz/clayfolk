@@ -1,0 +1,9 @@
+{
+	"type": "clayfolk:underclay",
+	"generator": {
+		"type": "clayfolk:underclay",
+		"biome_source": {
+			"type": "clayfolk:underclay"
+		}
+	}
+}
