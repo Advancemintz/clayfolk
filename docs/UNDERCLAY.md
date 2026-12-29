@@ -1,0 +1,441 @@
+# The Underclay: a clay dimension for Clayfolk
+
+Plan only, written 2026-12-29 against version 0.18.0. Nothing here is built.
+
+Labels, as in `HANDOFF.md`:
+- **[User]**: you asked for this.
+- **[Proposed]**: my suggestion. Safe to change.
+
+Every number is a starting guess for the simulator to correct.
+
+## 1. In short
+
+Under the Overworld lies the land the clay people came from. The only way in is a crack no taller than they are, so you have to be their size to go through. Down there everything is clay: the ground, the plants, the animals, the towns and the things that want to kill you. A king who fears breaking is firing that whole world hard, piece by piece, and what he does is the reason clay and strays turn up in your rivers at all.
+
+You go down small, find rarer clays, learn to fire and glaze, make better clay people and gear, beat four bosses for the keys to the Great Kiln, and decide what happens to the king. What you do below changes the cities above.
+
+## 2. What you asked for
+
+1. **[User]** A whole clay dimension.
+2. **[User]** You must shrink to clay person size to enter the portal.
+3. **[User]** A whole ecosystem of clay beings, bosses and villages, all made from clay.
+4. **[User]** Tiers of rare clay found only there, which give better clay people and equipment.
+5. **[User]** An RPG fantasy story behind all of it.
+6. **[User]** The clay shows up in the Overworld too.
+
+## 3. Rules this changes
+
+- `README.md` says clay people live in the Overworld only, and `PLAN.md` leaves other dimensions out on purpose. This plan reverses both.
+- **Players stay a mystery, not gods.** The story has a maker nobody can name. Some clay people guess that giants are that maker. Nothing ever confirms it.
+- **Nothing new breaks your builds.** The avatar's hunt stays the only exception. Nothing from below breaks, takes or fires a block you placed.
+- **Still no dialogue menu.** The story is told in murals, tablets, broken notes and what you see happen.
+
+## 4. The story [Proposed]
+
+### The legend
+
+Under the world lies the clay that everything small was made from. In the middle of it stands the **Wheel**. While it turned, clay was never used up. Whatever broke was soaked soft again and thrown again as someone new. Nobody down there knows who turned it first.
+
+One potter feared breaking more than anything. He found that fire makes clay hard for good: rain can't soften it, and time can't change it. He walked into his own kiln and came out as the **Kiln King**. Then he began to fire his people, his towns and the ground itself, so that nothing would ever break again.
+
+But fired clay can't go back on the Wheel. It can only break into shards. Every firing left less soft clay, the Wheel slowed, and one day it stood still. The heat cracked the roof of the world. They call that **the Crazing**. Soft clay and frightened people squeezed up through the cracks into a land of rain and giants, and forgot where they came from.
+
+### What that explains in the mod you already have
+
+| Already in the game | Why, in the story |
+|---|---|
+| Clay patches in rivers and swamps | Soft clay that came up through the cracks |
+| Strays appear naked and crumble after about 10 days alone | Refugees from below, who dry out away from the Wheel |
+| Rain slows clay people and giants | They are all unfired |
+| Towns make clay from mud | A half-remembered way of soaking clay soft again |
+| Wonders, altars and hearts | Skills from below that they can no longer explain |
+| The waking lump | A tame piece of the wild clay that crawls around down there |
+
+### Who is down there
+
+| Who | What they are | What they want |
+|---|---|---|
+| **The Unfired** | Soft clay people, in the 16 colours you know | To live, change and be thrown again |
+| **The Legion** | Fired, pale orange, all alike. Many stand in rows in pits until called | To fire everything. They do not hate. They obey |
+| **The Kaolin Court** | White porcelain nobles under the **Empress** | Perfection. They break whatever is flawed |
+| **The Mended** | Broken people put back together with gold seams | To prove that fired things can still be healed |
+| **Sherdlings** | Shards of the dead that got up again | Nothing. They wander and cut |
+| **The Kiln King** | The first to fire himself | That nothing breaks, ever |
+
+### What you do
+
+| Act | Where | What happens |
+|---|---|---|
+| 0. Something is coming up | Overworld | Coloured clay in the pits. Strays with fired patches. A city's mine breaks through. You find a way to be small and go down |
+| 1. The wet lands | Slipmarsh, Throwing Downs | You meet the Unfired, reach the town of Coilhaven, learn firing and find umber. The marsh is being dried out. You stop what is doing it |
+| 2. The broken | Shardwastes | Fields of the dead from the first firings. You find grog and the Mended, and put down the thing the shards have become |
+| 3. The fire | Kilnlands | Legion country. You free captives before they are fired, find ironclay and stop the walking kiln |
+| 4. The white court | Kaolin Heights | The Empress may be an enemy or an ally. You find kaolin |
+| 5. The Great Kiln | The middle of the world | Four cones open the door. You face the Kiln King, and then the Wheel |
+
+### Endings
+
+- **Break him.** The King shatters, the Legion stands still for good, and the Wheel turns again.
+- **Mend him.** If the Mended trust you, you can close his cracks with gold instead of striking. He stays fired, but he stops. The Legion becomes a people. This is harder and gives more.
+- **Leave it.** Nothing forces you to finish. The Legion keeps coming up for clay, and the Overworld learns to live with that.
+
+### How the story is told
+
+- **Murals** in towns, like the ones that already show what a village thinks of you.
+- **Old memory tablets** in ruins. The field notebook copies each into a page.
+- **Notes** from an interpreter, in the same broken words as now: "Wheel stop. King burn all. You small. Good. Come."
+- **Libraries** below hold the chronicle of that world, as the one above does.
+
+## 5. Getting there
+
+### Being small
+
+The shrinking potion exists (`Shrinking.java`), but only dear friends of a town get one. Two more ways [Proposed]:
+
+| Way | For whom |
+|---|---|
+| A trusted town brings you a potion, as now | Friends |
+| Brew one: an awkward potion and a ball of umber from a seep | Anyone who finds a seep |
+| A town with a door keeps a cup by it for players it trusts | Friends, later on |
+
+### Doors
+
+A door is a crack two pieces wide and three tall, about half a block by three quarters. A full-size player cannot fit. There is no rule that checks your size: the hole is simply too small.
+
+| Door | Where | Who can use it |
+|---|---|---|
+| **Seep** | A clay patch where coloured clay wells up and steam rises. Rare. In old worlds they open over time at clay the simulation already knows about, so no new land is needed | Anyone small. Strays come out of them |
+| **Breach** | A city's own mine. Below iron there is a fourth layer, and breaking through it opens a door at the bottom of the shaft | The city's people, and players it does not want gone |
+
+Seeps never open within 32 blocks of anything you built.
+
+### One piece up here is one block down there
+
+This is the main design choice. **[Proposed]**
+
+Below, the world is built four times as big. A hut that is 8 pieces wide above is 8 blocks wide below. Clay people are drawn at your height. You get your normal size, reach and speed back the moment you arrive, so mining, building and fighting work as they always do. You still feel small, because everyone is your size and a flower is a tree.
+
+The other way would be to keep you at a quarter size in a world made of mini blocks. That needs 64 pieces per block of land, which the game can't draw or save for a whole world, and digging at 40% reach is no fun for hours.
+
+- The potion's clock stops while you are below.
+- Coming back up, you step out small with the time you had left, and grow when there is room, as now.
+- Things you carry keep their count. Nothing is multiplied or divided at a door.
+- You come out at the same x and z you went in. **[Proposed]**
+- Beds work below. If you die without one, you wake at the door you came in by, full size, in the Overworld.
+
+## 6. The land
+
+**The sky** is the underside of the Overworld, so high it reads as a sky. Roots hang from it. Every crack shows as a point of light, so the stars are doors, and a star chart from Coilhaven shows which is which.
+
+**Day and night** are the Firing and the Cooling: the glow of the Great Kiln rises and sinks.
+
+**Weather** matters to anyone made of clay, so to your companions and to every town:
+
+| Weather | Where | What it does |
+|---|---|---|
+| Slip rain | Wet lands | Softens the unfired. They go indoors |
+| Kiln wind | Dry and hot lands | Dries the unfired. They slow down unless water is near |
+| Dust storm | Bonedry Flats | Nobody sees far. Sherdlings walk |
+| Ash fall | Kilnlands | The Legion marches under it |
+
+**The lands** follow the real stages of pottery, from wet to fired:
+
+| Land | Looks like | Who lives there | Clay found |
+|---|---|---|---|
+| **Slipmarsh** | Rivers of liquid clay, reed beds, houses on stilts | Unfired fishers | Umber |
+| **Throwing Downs** | Green-grey hills with spiral ridges, forests of coiled clay, fields | Most Unfired towns, and Coilhaven | Umber |
+| **Leatherhard Steppe** | Firm carved canyons, pictures scratched into the cliffs | Unfired nomads on urnbacks | A little grog |
+| **Bonedry Flats** | Pale cracked ground that crumbles under you | Almost nobody | None |
+| **Shardwastes** | A sea of broken pots, some as big as hills | Sherdlings, scavengers, the Mended | Grog |
+| **Kilnlands** | Fired orange terraces, smoking bottle kilns, forts | The Legion | Ironclay |
+| **Kaolin Heights** | White cliffs and thin porcelain spires, cold | The Kaolin Court | Kaolin |
+| **Glaze Grottos** | Caves under every land, with pools of coloured glaze | Beetles, moths, things in jars | What glazes are made from |
+| **The Great Kiln** | One place, in the middle | The Kiln King | First clay, under it |
+
+Lands get drier and hotter towards the Great Kiln, so the way in is also the way up the tiers.
+
+## 7. The ecosystem
+
+Clay goes round: **slip** (wet) is shaped, dries, breaks, and soaks back to slip. Firing takes clay out of that round for good. Fired things only ever become shards. That is why the Shardwastes grow and the marsh shrinks, and it is the whole quarrel of the story.
+
+| Being | Made of | Does | To you |
+|---|---|---|---|
+| **Slipworm** | Wet clay | Eats mud and leaves clay balls behind. Everything starts with it | Harmless. Farmed |
+| **Potbelly** | A round pot on four legs | Grazes on reeds in herds and carries water inside | Herded by the Unfired. Gives slip |
+| **Urnback** | A tortoise under a great urn | Walks slowly and carries loads | Pack animal and mount |
+| **Clay pigeon** | Thin fired discs | Flocks. Shatters at one hit | Scouts ride them. Good target practice |
+| **Glaze beetle** | A shiny shell | Feeds at glaze pools | Its shell is a glaze colour |
+| **Kiln moth** | Ash and thin clay | Flies to any fire | Leads you to kilns. Puts torches out |
+| **Sherd crab** | A crab in a broken cup | Cleans up shards and grinds them to grog | Shy. Pinches |
+| **Wild lump** | Clay nobody shaped | Creeps towards warmth and swallows small things | The slime of this world. Tamed, it is the waking lump |
+| **Crackhound** | Sharp shards in a pack | Hunts potbellies and lone people | The wolf of this world |
+| **Lurking jar** | A jar like any other | Waits, then bites | Check before you open |
+| **Steamer** | A kettle with legs | Spits steam from far off | Dries your companions |
+| **Gargoyle** | A fired roof spout with wings | Carries people off to the Kilnlands | The fox of this world, and worse |
+| **Sherdling** | Shards of someone dead | Walks, mostly in dust storms | Cuts. Falls apart and gets up again unless its shards are soaked |
+
+Hunters take one or two people and leave, as predators do above. Unfired towns tame urnbacks, pigeons and potbellies with the rules that mounts already have (`city/animals.rs`).
+
+## 8. Peoples and towns
+
+Towns below are not placed by the map. They start as camps and grow by the same simulation as above, with the same wars, truces, trade, empires and giants. Ruins, kilns, forts and boss halls are placed by the map.
+
+| Town | Built like |
+|---|---|
+| **Unfired** | Things thrown on a wheel: jar houses, bowl roofs, a teapot for an inn with smoke from the spout, towers of coiled clay |
+| **Marsh** | The same on stilts over the slip |
+| **Scavenger** | Inside one huge cracked urn, with ladders up the break |
+| **Legion fort** | Fired brick, square, every one the same, around a bottle kiln |
+| **Kaolin Court** | White, thin and tall. Nothing is mended. Flawed things are swept off the cliff |
+| **The Mended** | One monastery of shards joined with gold |
+| **Coilhaven** | The hub: a single coil of clay wound up into a hill, with a street along the top of it |
+
+### You are their size now
+
+Above, you trade at the fire because the stalls are too small for you. Below, a town works the way a town in an RPG does:
+
+| Place | What you do there |
+|---|---|
+| Stalls | Buy and sell at trade mats |
+| Potter | Have a clay person shaped, mended or reshaped |
+| Kiln master | Have people and gear fired |
+| Glazier | Buy and apply glazes |
+| Smith | Tools and armour |
+| Inn | A bed, and gossip in pictures |
+| Board | Bounties on beasts with names |
+| Colosseum | Fight in the bouts yourself |
+| Library | Read the chronicle. Hand in old tablets |
+
+### What they make of you
+
+- You are no giant here. They call you something like "the small giant".
+- **Sister towns.** A city above that has a door has a town of its own colour at the bottom of the shaft. It thinks of you what the city above does.
+- Everyone else has only heard rumors, which travel between the two worlds through doors and are sometimes wrong, as now.
+- Each town still picks an approach and changes it when it fails. The Court can be swayed. The Legion cannot, while the King stands.
+
+### The Legion's wars
+
+The Legion counts as one more faction, with one more goal besides a deposit, ruling and destroying: **to fire**. A town it takes is not ruled or emptied. Its people are walked to a kiln and come out as Legion. You can stop the march, break the kiln wagon, or free them at the kiln before the fire is lit.
+
+## 9. Tiers of clay
+
+**[User]** Rare clays that only the Underclay has. The five below are **[Proposed]**.
+
+| Tier | Clay | Looks | Found | To dig it you need | What it is known for |
+|---|---|---|---|---|---|
+| 0 | Clay | Grey | Overworld | Anything | The clay you know |
+| 1 | **Umber** | Red-brown | Wet lands, and seeps above | Any shovel | Sturdy. The first step |
+| 2 | **Grog** | Speckled, gritty | Shardwastes | An umber loop | Tough. Shrugs off blasts and falls |
+| 3 | **Ironclay** | Dark red, heavy | Kilnlands | A grog loop | Strong. Hits hard |
+| 4 | **Kaolin** | White, lets light through | Kaolin Heights | An ironclay loop | Light, fast, sharp |
+| 5 | **First clay** | Dark, with slow moving lights | Under the Wheel only | A kaolin loop | Remembers. A handful per world |
+
+A **loop** is a potter's digging tool. Each clay needs a loop of the one before, as each layer of a city's mine needs the pick from the one before.
+
+Each tier gives blocks, bricks, tiles and a ball, like clay. Raw blocks are soft and quick to dig. Next to a lit kiln or lava they slowly fire hard, so you can build soft, shape it with the chisel, and then fire the whole thing.
+
+## 10. Firing and glazing
+
+One new block, the **kiln**, does for clay people and clay gear what a furnace does for ore. It takes fuel and several minutes.
+
+| State | How | Good | Bad |
+|---|---|---|---|
+| **Raw** | As shaped | Mended with a clay ball. Can still be dyed, reshaped and made champion | Rain and water weaken it |
+| **Fired** | Once through the kiln | Rain does nothing. Tougher and stronger | Can never change again. Only gold mends it, and it costs more |
+| **Glazed** | Fired again with a glaze | One power, below | The same, and one glaze for life |
+
+So you decide what someone should be before you fire them. That is the King's bargain, in small.
+
+A fired companion that was mended shows gold seams. A knocked-out companion still drops as an item and is never lost, whatever it is made of.
+
+| Glaze | Made from | Power |
+|---|---|---|
+| **Celadon** (pale green) | Glaze pool, heart of the sea | Water heals instead of harms |
+| **Tenmoku** (black-brown) | Glaze pool, blaze rod | Burns what it hits. Fire does nothing to it |
+| **Cobalt** (deep blue) | Glaze pool, echo shard | A shout that stuns |
+| **Ash** (grey-green) | Kiln moth ash | Beasts take no notice of it |
+| **Crackle** (white, fine cracks) | Shards, gunpowder | Half damage from blasts, and some goes back |
+| **Lustre** (gold sheen) | Beetle shell, gold | Better trades and more loot |
+
+The first three are the hearts that golems already have, so a glazed golem and a golem with a heart can share code.
+
+## 11. Better clay people
+
+A soldier of a tier is crafted like the one you know: a ball of that clay above a block of it. Staining with dye still works.
+
+| Clay | Companion | In a city's army |
+|---|---|---|
+| Clay | As now | As now |
+| Umber | Half as much health again. Carries more | Worth 1.5 soldiers |
+| Grog | Takes half from blasts and falls. Never knocked out by a throw, and hits harder when thrown | Worth 2. Fusers barely hurt it |
+| Ironclay | Hits twice as hard. Walks slower | Worth 3. The best shields and pikes |
+| Kaolin | Fast. Shoots far. Thin until fired | Worth 3. The best bows and scouts |
+| First clay | Changes between sword, bow, shield and pike when you ask. Writes notes from the first day. One per player | Not for armies |
+
+New kinds of people you meet below, and can win over as companions:
+
+| Kind | Does |
+|---|---|
+| **Potter** | Mends those near it |
+| **Kiln warden** | Carries fire. Keeps the kiln wind off others |
+| **Glazier** | Gives a glaze's power to others for a while |
+| **Mended** | Fired, but heals slowly by itself. Gold seams |
+
+Giants:
+
+| Giant | Raised by | What is new |
+|---|---|---|
+| Fired brute and golem | Any city with a kiln and umber | Rain does nothing. Cannot be mended with clay |
+| **Standing legionary** | The Legion only | A player's height, fired. Waits in rows in a pit and wakes when called |
+| **Kiln golem** | Legion forts, and empires above late on | A golem with a firebox in its chest. Burns, and fires the fallen into Legion |
+
+The pouch gets a fired version that holds eight.
+
+## 12. Equipment
+
+Everything here works at full size in the Overworld too.
+
+**Armour** is made of tiles fired in a kiln. It protects well for what it costs, and it cracks: it wears faster than metal, and the cracks show. Raw clay of the same tier mends it.
+
+| Set | About as good as | Its own thing |
+|---|---|---|
+| Umber | Iron | Cheap to mend |
+| Grog | Iron | Half damage from blasts and falls |
+| Ironclay | Diamond | Heavy. You are a little slower and hard to push |
+| Porcelain (kaolin) | Between iron and diamond | Light and fast. Shards fly at whoever hits you |
+| First clay | Just under netherite | Mends itself while you stand on clay or mud |
+
+**The potter's tools** are the named gear, one from each act:
+
+| Tool | Is | Does | Above as well |
+|---|---|---|---|
+| **The Wire** | A sword | Extra damage to anything of clay | Splits a block into pieces in one stroke, like a chisel |
+| **The Rib** | A shield | Turns blows aside | Smooths cracks: mends mini pieces and raw clay blocks |
+| **The Sponge** | A water carrier | Squeezed over a hot fired enemy, it cracks them. Puts fires out | Soaks up water and slip |
+| **The Needle** | A spear you throw | Pins what it hits for a moment | Comes back to your hand |
+| **The Loop** | A digger | Digs every clay fast, and the tier above its own | The same |
+
+Smaller things: a **gold mending kit** for fired people and gear, a **cone finder** that points to the nearest boss hall, and the **star chart** of doors.
+
+## 13. Bosses
+
+Fired things have one real weakness, and it is real pottery: heat them, then hit them with cold water, and they crack. Most Legion fights use it.
+
+| Boss | Where | What it is | The trick | Leaves |
+|---|---|---|---|---|
+| **The Unthrown** | Slipmarsh | A lake of wet clay that nobody ever shaped. Swallows you, and splits into wild lumps | It can't be cut while wet. Lure it onto dry ground or under the drying towers until it stiffens | The wet cone |
+| **Old Crazing** | Shardwastes | A serpent made of everyone who ever broke | Each part gets up again unless you knock it into a slip pool to soak | The shard cone. The Mended's trust |
+| **The Bottle Kiln** | Kilnlands | A kiln on legs that swallows the unfired and spits out Legion | Put its fire out with water, then strike. Those you free fight beside you | The ember cone |
+| **The Empress of Kaolin** | Kaolin Heights | A duellist in a hall of mirrors, with doubles | Break the right one. Beat her three times without killing her court and she changes her mind about you | The white cone, or she walks with you to the Kiln |
+| **The Kiln King** | The Great Kiln | See below | See below | An ending |
+
+Smaller ones: a **glazed knight** for each glaze, each guarding its pool. The **general** of a standing legion in his pit. The **roost mother** of the gargoyles. A **lurking jar** the size of a house.
+
+**The Kiln King** has three parts:
+1. **Fired.** Nothing hurts him. Cool the floor vents with slip or the Sponge until he crazes.
+2. **Crazed.** Light shows through his cracks. Now he can be hurt. He also calls the standing legion out of the walls.
+3. **Overfired.** He heats the hall until he starts to slump. Glaze runs across the floor. Finish it, or mend him: use the gold mending kit on each of his cracks while your friends hold the Legion off.
+
+**The Wheel** is not a fight. It takes many hands to start. Every town below and city above that trusts you sends people, and the more come, the sooner it turns. First clay wells up under it once it does.
+
+## 14. The Overworld
+
+**[User]** The clay shows up above.
+
+### Before you ever go down
+
+- **Seeps** open: a patch of red-brown clay, steam, more strays than usual, some of them with fired patches on their skin.
+- **A city breaks through** at the bottom of its mine. Its fire tells you, if it trusts you. Its murals start to show a wheel.
+- **Umber** comes up in its mine from then on, a little at a time.
+
+### While you play
+
+| What | How |
+|---|---|
+| **Rare clay is traded** | It joins gunpowder, glowstone, books, gold and copper as a thing caravans carry. Cities with no door buy it. Robbers want it, and so might you |
+| **A new reason for war** | Cities fight over a seep the way they fight over a clay pit |
+| **Kilns** | A town with umber builds a kiln. From then on it can fire soldiers and giants that rain does not slow, and fire its wall so that blasts do half as much |
+| **Better tools** | After flint, copper and iron, their smiths make tools of the tiers that reach them |
+| **Things come up** | Kiln moths around doors. Now and then a gargoyle. A wild lump in a pit |
+| **Firing parties** | Once you have beaten a boss, the Legion starts to come up through doors: a dozen fired soldiers and a kiln wagon, to take a camp and fire its people. Bigger with each act |
+| **Old enemies stand together** | Cities that see a firing party are much readier for a truce |
+| **Your own gear** | Tiered companions, the fired pouch, armour, the potter's tools and glazes all work above |
+
+A great city with a door, a kiln and umber is much stronger than one without. It should be as rare as an avatar: about one per world by day 400 without a player's help.
+
+### After the ending
+
+| Ending | Above |
+|---|---|
+| **Broke him** | No more firing parties. Seeps slowly refill the clay around them, so clay becomes renewable near a door. More strays, in every colour |
+| **Mended him** | The same, and the Legion trades. A Legion caravan sometimes comes up with ironclay. Fired clay people can be mended with gold at any kiln above |
+| **Left it** | Firing parties go on. An empire may wall its doors in |
+
+### Rules for your world
+
+| Game rule | Values | What it does |
+|---|---|---|
+| `clayfolk:underclay` | `true`, `false` | Whether doors open at all |
+| `clayfolk:firing_parties` | `none`, `few`, `usual` | How often the Legion comes up |
+| `clayfolk:new_seeps` | `none`, `few`, `usual` | How many wild doors open |
+
+With `clay_wars` on `peaceful` there are no firing parties.
+
+## 15. How it gets built
+
+### Core (Rust)
+
+- **A second world.** `clay-ffi` holds one `World` today. It becomes two, each with its own map, cities and random streams. The core still knows nothing about Minecraft: to it the Underclay is a second map with different numbers.
+- **Doors** join a city in one world to a city in the other. Messages through a door are delivered next tick in a fixed order, like messages between cities, so the same seed still gives the same result on 1, 4 and 8 threads.
+- **Rare clays as goods.** `Good` in `city/goods.rs` is saved as a list so that kinds can be added at the end. The five clays go there. The clay ledger stays as it is.
+- **Fired clay counts as used up** in the ledger. That is what it means in the story as well.
+- **New files:** `city/door.rs`, `city/kiln.rs` (firing and glazes), `city/legion.rs` (the seventeenth faction and the goal to fire). `city/mine.rs` gets its fourth layer.
+- **New balance sections:** `[underclay]`, `[tiers]`, `[kilns]`, `[legion]`, `[doors]`.
+- `clay-sim` gets `--below` to survey both worlds together.
+
+### Mod (Java)
+
+- **`Cities` per world.** It takes `server.overworld()` once in `start`. It becomes one object per world, each with its own `ClaySave` in that dimension's data folder. Most code already asks `cities.level()`, which helps.
+- **Scale.** `Scene`, `Blueprint`, `Builder`, `Streets`, `Walls` and the renderers get one number: 1 above, 4 below. Below, a piece of a blueprint is placed as a whole block and people are drawn at a player's height. The 15 building plans work at once. New plans give the jar and teapot houses.
+- **`Shrinking`.** Today it removes the effect on any change of world. It stops the clock when you go through a door and starts it again when you come back.
+- **The land** is data: a dimension, its lands, and what grows there. Ruins, forts and boss halls are placed structures. To be checked against Fabric API for 26.4.1 before any of it is pinned.
+- **Door block** and its teleport. Seeps are found by the core, which already knows where clay is.
+- **Animals and bosses** are real mobs. Bosses follow `GolemMob` and `Colossus`: one health bar, no parts to break off.
+- **Kiln, loop, armour, the potter's tools, glazes, tiered soldiers:** items and blocks in `FolkContent`, with new fields at the end of `Rider`.
+
+### Limits to keep
+
+- Under 2 ms a tick for both worlds together at 5,000 soldiers.
+- A world nobody is in costs almost nothing and catches up when someone comes.
+- Worlds from 0.18.0 open. Seeps come to them over time.
+- If the core can't load, the land below still works, and its towns pause.
+
+### Tests
+
+- A full-size player cannot pass a door. A small one can, arrives full size, and comes back small with the time that was left.
+- No seep within 32 blocks of placed blocks. No firing party breaks or fires a placed block.
+- Both worlds: same result on 1, 4 and 8 threads, and the ledger balances with fired clay as used up.
+- A fired companion ignores rain, refuses a clay ball and takes gold. A knocked-out one always drops.
+- Each boss can be beaten with the gear of its own act. The King can be both broken and mended.
+- Surveys of 60 worlds over 400 days: great cities above stay near 4, about 1 city with a door and a kiln per world, and the Unfired are not wiped out below by day 400 with nobody playing.
+- Pictures I look at: each land, each kind of town, each boss, a seep, a breach, a firing party above.
+
+## 16. Build order
+
+| Release | Name | What you can do when it is done |
+|---|---|---|
+| **0.19** | The door | Find a seep, brew the potion, go down, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
+| **0.20** | Life below | Unfired towns grow at four times the size, with stalls, potter and inn. Kilns and firing. Umber and grog people. The first animals. Sister towns and rumors through doors |
+| **0.21** | The Legion | Shardwastes and Kilnlands. The Legion and its firing wars. The Mended and gold mending. Armour. The Unthrown, Old Crazing and the Bottle Kiln |
+| **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, firing parties |
+| **0.23** | The Great Kiln | The Kiln King, both endings, the Wheel, first clay, and what each ending does above |
+
+Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
+
+## 17. For you to decide
+
+1. **One piece is one block (section 5).** Everything else rests on it. The other way is a far smaller dimension.
+2. **The name.** "The Underclay" is a working name. Others: the Kilnlands, the Slip, Wheelhome.
+3. **Towns that grow, or towns that are placed.** I propose grown, like above. Placed towns are quicker to build and look the same every time.
+4. **How strong the gear is above.** I kept first clay just under netherite, so the dimension does not replace the Nether and the End.
+5. **Firing parties.** They make the Overworld more dangerous for camps you care about. They have a game rule, but the usual setting is yours to pick.
