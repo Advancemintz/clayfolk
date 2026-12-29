@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CollectionTag;
@@ -21,8 +22,15 @@ import net.minecraft.nbt.Tag;
 
 /** What becomes of saved cities when versions change or files break. */
 public final class SaveTests {
-    private static final String[] OLD = {"0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0"};
     private static final int DAY = 24_000;
+
+    /** Every version whose save is kept, as each file in the folder counts. */
+    private static List<String> versions() throws IOException {
+        Path folder = FabricLoader.getInstance().getModContainer("clayfolk-test").orElseThrow().findPath("old").orElseThrow();
+        try (var files = Files.list(folder)) {
+            return files.map(f -> f.getFileName().toString()).filter(f -> f.endsWith(".dat")).map(f -> f.substring(0, f.length() - 4)).sorted().toList();
+        }
+    }
 
     /** Each was made and saved by that version's own game. */
     static CompoundTag old(String version) throws IOException {
@@ -43,7 +51,7 @@ public final class SaveTests {
     private static void kept(GameTestHelper test, Tag was, Tag is, String at) {
         if (was instanceof CompoundTag a && is instanceof CompoundTag b) {
             for (String k : a.keySet()) {
-                if (at.isEmpty() && k.equals("core")) continue;
+                if (at.isEmpty() && (k.equals("core") || k.equals("version"))) continue;
                 // Long walls from before there were gates are gone over once more, to give them some.
                 if (at.startsWith(".long_walls[") && k.equals("done") && !a.contains("stretches")) continue;
                 if (!b.contains(k) && a.get(k) instanceof CollectionTag c && c.isEmpty()) continue;
@@ -63,7 +71,9 @@ public final class SaveTests {
             return;
         }
         String config = Cities.readBalance();
-        for (String version : OLD) {
+        List<String> versions = versions();
+        test.assertTrue(versions.containsAll(List.of("0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0")), "saves are missing, only " + versions);
+        for (String version : versions) {
             CompoundTag was = old(version);
             ClaySave save = read(test, was);
             test.assertTrue(save.wrong == null, version + ": " + save.wrong);
