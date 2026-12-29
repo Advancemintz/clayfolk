@@ -571,6 +571,7 @@ public final class Cities {
         JsonArray ids = new JsonArray();
         for (Site s : sites()) {
             s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
+            s.memory.weather(s.raining, clock);
             if (!s.ruin) ids.add(s.city);
         }
         act.add("cities", ids);
@@ -747,7 +748,7 @@ public final class Cities {
         Around around = walls.around(level, longWalls(), s);
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, Map.copyOf(s.routes),
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), s.map(level.getGameTime()));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
     }
 
     void tell(JsonObject n) {
