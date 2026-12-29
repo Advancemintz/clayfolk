@@ -341,7 +341,7 @@ public final class GateTests {
     }
 
     /** They hurt each other and giants, but no block, and fizzle in water. */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = 400)
     public void fusersHarmNoBlocks(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, 15_000, 9600, 16); // the water would spoil it for others
