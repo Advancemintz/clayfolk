@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints the animals of the land below, soft and baked, the sherdling, Old Crazing, and their spawn eggs.
+"""Paints the animals of the land below, soft and baked, the sherdling, Old Crazing, the Bottle Kiln, and their spawn eggs.
 
   python3 tools/underclay_beasts.py src/main/resources/assets/clayfolk/textures [sheet.png]
 
@@ -420,10 +420,63 @@ p = Shards('old_crazing_part', 64, 32, (LENGTH, BLADE))
 p.shade_down(LENGTH, 0.25)
 p.save()
 
+# The Bottle Kiln: courses of brick, bands of iron, soot round its neck, and a fire door in front.
+# Its fire is a picture of its own, laid over while it burns.
+BRICK, MORTAR, IRON, SOOT = (158, 84, 60), (96, 62, 52), (66, 62, 64), (40, 34, 32)
+BELLY, SHOULDER, NECK, LEG = (0, 0, 24, 16, 24), (0, 40, 16, 8, 16), (96, 0, 8, 12, 8), (96, 20, 5, 10, 5)
+p = Picture('bottle_kiln', 128, 64)
+fire = np.zeros((64, 128, 4))
+for part in (BELLY, SHOULDER, NECK, LEG):
+    p.box(part, BRICK, 0.05)
+    for side, (x, y, w, h) in p.faces(part).items():
+        for j in range(h):
+            for i in range(w):
+                # Courses three high, every other one set half a brick along.
+                if j % 3 == 2 or (i + (j // 3 % 2) * 3) % 6 == 5:
+                    p.rgb[y + j, x + i] = np.array(MORTAR, float) * (0.9 + 0.2 * p.r.random()) * (1.0 if side != 'bottom' else 0.7)
+p.band(BELLY, 1, IRON, 0.9)
+p.band(BELLY, 14, IRON, 0.9)
+p.band(SHOULDER, 6, IRON, 0.9)
+p.shade_down(LEG, 0.35)
+# Soot, heavier towards the top of the neck, and all over its mouth.
+for side in ('right', 'front', 'left', 'back'):
+    fx, fy, w, h = p.faces(NECK)[side]
+    for j in range(h):
+        p.rgb[fy + j, fx:fx + w] = p.rgb[fy + j, fx:fx + w] * (j / h * 0.8 + 0.2) + np.array(SOOT, float) * (1 - (j / h * 0.8 + 0.2))
+fx, fy, w, h = p.faces(NECK)['top']
+p.rgb[fy:fy + h, fx:fx + w] = np.array(SOOT) * 0.8
+p.rgb[fy + 2:fy + h - 2, fx + 2:fx + w - 2] = (12, 10, 10)
+fire[fy + 2:fy + h - 2, fx + 2:fx + w - 2] = (255, 150, 40, 255)
+# The fire door: an arch, with eyes over it that are holes into the fire.
+fx, fy, w, h = p.faces(BELLY)['front']
+DOOR = ['..######..', '.########.', '##########', '##########', '##########', '##########', '##########', '##########']
+for j, row in enumerate(DOOR):
+    for i, ch in enumerate(row):
+        if ch == '#':
+            x, y = fx + 7 + i, fy + 6 + j
+            rim = j == 0 or row[i - 1] != '#' if i > 0 else True
+            rim = rim or i == len(row) - 1 or row[i + 1] != '#' or (j > 0 and DOOR[j - 1][i] != '#')
+            p.rgb[y, x] = IRON if rim else (16, 12, 12)
+            if not rim:
+                heat = j / (len(DOOR) - 1)
+                fire[y, x] = (255, 110 + 130 * heat * (0.7 + 0.3 * p.r.random()), 30 + 90 * heat * p.r.random(), 255)
+for ex in (5, 16):
+    p.rgb[fy + 3:fy + 5, fx + ex:fx + ex + 3] = (16, 12, 12)
+    fire[fy + 3:fy + 5, fx + ex:fx + ex + 3] = (255, 220, 120, 255)
+# Light leaks between the courses round the belly.
+for side in ('right', 'left', 'back'):
+    fx, fy, w, h = p.faces(BELLY)[side]
+    for j in range(5, h - 2, 3):
+        for i in range(2, w - 2):
+            if p.r.random() < 0.3:
+                fire[fy + j, fx + i] = (255, 120, 30, 200)
+p.save()
+Image.fromarray(np.clip(fire, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/bottle_kiln_glow.png')
+
 # ---- Spawn eggs: the animal's own two colours on the shape of an egg. ----
 EGG = ['.....####.....', '....######....', '...########...', '..##########..', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....']
 for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP),
-                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60))):
+                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60)), ('bottle_kiln', (158, 84, 60), (255, 150, 40))):
     r = rng(name + 'egg')
     rgb, a = np.zeros((16, 16, 3)), np.zeros((16, 16))
     for y, row in enumerate(EGG):
@@ -440,7 +493,7 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
 
 if len(sys.argv) > 2:
     names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
-             'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow']
+             'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow', 'bottle_kiln', 'bottle_kiln_glow']
     rows = (len(names) + 3) // 4
     sheet = Image.new('RGBA', (4 * 264, rows * 264 + 72), (70, 90, 70, 255))
     for i, n in enumerate(names):

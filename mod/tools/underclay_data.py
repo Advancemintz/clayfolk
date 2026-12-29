@@ -363,6 +363,14 @@ put(f'{D}/loot_table/entities/old_crazing.json', {'type': 'minecraft:entity', 'p
     'random_sequence': 'clayfolk:entities/old_crazing'})
 flat('old_crazing_spawn_egg')
 
+# ---- The Bottle Kiln ----
+# It leaves the ember cone, always, and the bricks it was built of.
+put(f'{D}/loot_table/entities/bottle_kiln.json', {'type': 'minecraft:entity', 'pools': [
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:ember_cone'}]},
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'minecraft:brick', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 12, 'max': 24}}]}]}],
+    'random_sequence': 'clayfolk:entities/bottle_kiln'})
+flat('bottle_kiln_spawn_egg')
+
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
 tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires', 'clayfolk:kiln')
@@ -459,6 +467,8 @@ words['entity.clayfolk.steam'] = 'Steam'
 words['entity.clayfolk.old_crazing'] = 'Old Crazing'
 words['entity.clayfolk.old_crazing_part'] = 'Old Crazing'
 words['item.clayfolk.old_crazing_spawn_egg'] = 'Old Crazing Spawn Egg'
+words['entity.clayfolk.bottle_kiln'] = 'The Bottle Kiln'
+words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 

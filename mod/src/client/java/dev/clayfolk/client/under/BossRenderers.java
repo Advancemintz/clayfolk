@@ -3,6 +3,7 @@ package dev.clayfolk.client.under;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.under.boss.Bosses;
+import dev.clayfolk.under.boss.BottleKiln;
 import dev.clayfolk.under.boss.OldCrazing;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -32,9 +33,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
 /**
- * Draws Old Crazing: its head, and each length of its body. Where a box lies on its picture is written here as x, y, width,
+ * Draws Old Crazing, its head and each length of its body, and the Bottle Kiln. Where a box lies on its picture is written here as x, y, width,
  * height and depth, and {@code tools/underclay_beasts.py}, which paints the pictures, has the same numbers.
- * While one is up, light shows in its cracks. A heap is dark.
+ * While one is up, light shows in its cracks. A heap is dark, and so is a kiln whose fire is out.
  */
 final class BossRenderers {
     private BossRenderers() {}
@@ -132,6 +133,40 @@ final class BossRenderers {
         }
     }
 
+    // ---- The Bottle Kiln: a round belly of brick on four legs, drawn in to a neck, with a fire door in front. ----
+    static final class Kiln extends EntityModel<State> {
+        static final int[] BELLY = {0, 0, 24, 16, 24}, SHOULDER = {0, 40, 16, 8, 16}, NECK = {96, 0, 8, 12, 8}, LEG = {96, 20, 5, 10, 5};
+        private final ModelPart body;
+        private final ModelPart[] legs = new ModelPart[4];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            PartDefinition body = root.addOrReplaceChild("body", box(BELLY, -12, -16, -12), PartPose.offset(0, 14, 0));
+            body.addOrReplaceChild("shoulder", box(SHOULDER, -8, -8, -8), PartPose.offset(0, -16, 0));
+            body.addOrReplaceChild("neck", box(NECK, -4, -12, -4), PartPose.offset(0, -24, 0));
+            for (int i = 0; i < 4; i++) root.addOrReplaceChild("leg" + i, box(LEG, -2.5f, 0, -2.5f), PartPose.offset(i % 2 == 0 ? -8 : 8, 14, i < 2 ? -8 : 8));
+            return LayerDefinition.create(mesh, 128, 64);
+        }
+
+        Kiln(ModelPart root) {
+            super(root);
+            body = root.getChild("body");
+            for (int i = 0; i < 4; i++) legs[i] = root.getChild("leg" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed);
+            for (int i = 0; i < 4; i++) legs[i].xRot = Mth.cos(s.walkAnimationPos * 0.5f + (i == 0 || i == 3 ? 0 : Mth.PI)) * 0.6f * go;
+            // It rocks as it walks, and heaves when it tramples.
+            body.zRot = Mth.sin(s.walkAnimationPos * 0.5f) * 0.05f * go;
+            body.xRot = Mth.sin(s.bite * Mth.PI) * 0.35f;
+            body.y += Mth.sin(s.ageInTicks * 0.08f) * 0.4f;
+        }
+    }
+
     /** The light in the cracks. */
     private static final class Glow<M extends EntityModel<State>> extends RenderLayer<State, M> {
         private final Identifier glow;
@@ -150,9 +185,11 @@ final class BossRenderers {
     private static final class Renderer<T extends Mob, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
         private final Identifier picture;
         private final BiConsumer<T, State> tell;
+        private final float size;
 
-        Renderer(EntityRendererProvider.Context context, M model, float shadow, String name, BiConsumer<T, State> tell) {
+        Renderer(EntityRendererProvider.Context context, M model, float shadow, float size, String name, BiConsumer<T, State> tell) {
             super(context, model, shadow);
+            this.size = size;
             picture = MiniContent.id("textures/entity/beast/" + name + ".png");
             this.tell = tell;
             addLayer(new Glow<>(this, name));
@@ -175,6 +212,11 @@ final class BossRenderers {
             tell.accept(mob, state);
         }
 
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(size, size, size);
+        }
+
         /** A heap does not turn red and fall over when it is taken in: it is gone. */
         @Override
         protected float getFlipDegrees() {
@@ -183,9 +225,14 @@ final class BossRenderers {
     }
 
     private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, Supplier<LayerDefinition> layer, float shadow, BiConsumer<T, State> tell) {
+        draw(name, type, model, layer, shadow, 1, tell);
+    }
+
+    /** {@code size} is how many times as big as its model it is drawn. */
+    private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, Supplier<LayerDefinition> layer, float shadow, float size, BiConsumer<T, State> tell) {
         ModelLayerLocation where = new ModelLayerLocation(MiniContent.id(name), "main");
         ModelLayerRegistry.registerModelLayer(where, layer::get);
-        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, name, tell);
+        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, size, name, tell);
         Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id(name), renderer);
     }
 
@@ -195,5 +242,7 @@ final class BossRenderers {
             s.heap = m.heap();
             s.wave = m.getId() * 0.7f;
         });
+        // A kiln whose fire is out is as dark as a heap.
+        draw("bottle_kiln", Bosses.BOTTLE_KILN, Kiln::new, Kiln::layer, 1.4f, 1.25f, (BottleKiln m, State s) -> s.heap = !m.lit());
     }
 }

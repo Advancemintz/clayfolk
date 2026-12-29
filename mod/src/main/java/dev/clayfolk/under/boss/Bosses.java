@@ -28,7 +28,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
-/** The bosses of the land below as mobs, and when they wake. So far there is Old Crazing, who lies in the {@link Lair}. */
+/**
+ * The bosses of the land below as mobs, and when they wake. Old Crazing lies in the {@link Lair} and wakes by itself.
+ * The Bottle Kiln is only a mob here: whoever builds the Legion's forts puts it in one.
+ */
 public final class Bosses {
     private Bosses() {}
 
@@ -39,7 +42,9 @@ public final class Bosses {
 
     public static final EntityType<OldCrazing> OLD_CRAZING = entity("old_crazing", EntityType.Builder.of(OldCrazing::new, MobCategory.MONSTER).sized(1.3f, 1.4f).eyeHeight(0.9f).clientTrackingRange(10));
     public static final EntityType<OldCrazing.Part> PART = entity("old_crazing_part", EntityType.Builder.of(OldCrazing.Part::new, MobCategory.MISC).sized(1.1f, 1.1f).eyeHeight(0.6f).noSave().noSummon().clientTrackingRange(10));
+    public static final EntityType<BottleKiln> BOTTLE_KILN = entity("bottle_kiln", EntityType.Builder.of(BottleKiln::new, MobCategory.MONSTER).sized(2.0f, 3.6f).eyeHeight(1.6f).fireImmune().clientTrackingRange(10));
     public static final Item OLD_CRAZING_EGG = UnderContent.item("old_crazing_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(OLD_CRAZING));
+    public static final Item BOTTLE_KILN_EGG = UnderContent.item("bottle_kiln_spawn_egg", SpawnEggItem::new, new Item.Properties().spawns(BOTTLE_KILN));
 
     private static <T extends Entity> EntityType<T> entity(String name, EntityType.Builder<T> builder) {
         ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(name));
@@ -64,8 +69,12 @@ public final class Bosses {
     public static void register() {
         FabricDefaultAttributeRegistry.register(OLD_CRAZING, OldCrazing.attributes());
         FabricDefaultAttributeRegistry.register(PART, OldCrazing.partAttributes());
+        FabricDefaultAttributeRegistry.register(BOTTLE_KILN, BottleKiln.attributes());
         ServerTickEvents.END_LEVEL_TICK.register(Bosses::tick);
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(out -> out.accept(OLD_CRAZING_EGG));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(out -> {
+            out.accept(OLD_CRAZING_EGG);
+            out.accept(BOTTLE_KILN_EGG);
+        });
     }
 
     /** Where Old Crazing lies in this world: the middle of the floor of its lair. Null if this is not the land below. */

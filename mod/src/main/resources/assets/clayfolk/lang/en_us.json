@@ -846,5 +846,7 @@
 	"entity.clayfolk.old_crazing": "Old Crazing",
 	"entity.clayfolk.old_crazing_part": "Old Crazing",
 	"item.clayfolk.old_crazing_spawn_egg": "Old Crazing Spawn Egg",
-	"message.clayfolk.mended_rest": "Old Crazing is at rest. Whoever did that is one of us"
+	"message.clayfolk.mended_rest": "Old Crazing is at rest. Whoever did that is one of us",
+	"entity.clayfolk.bottle_kiln": "The Bottle Kiln",
+	"item.clayfolk.bottle_kiln_spawn_egg": "Bottle Kiln Spawn Egg"
 }
