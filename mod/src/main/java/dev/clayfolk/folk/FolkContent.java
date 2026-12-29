@@ -107,6 +107,7 @@ public final class FolkContent {
 
     public static void register() {
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id("stain"), StainRecipe.SERIALIZER);
+        Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id("dip"), DipRecipe.SERIALIZER);
         FabricDefaultAttributeRegistry.register(SOLDIER, SoldierMob.attributes());
         for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {

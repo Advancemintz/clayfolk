@@ -138,6 +138,12 @@ public class ClayPeopleTests {
         test.assertTrue(glazed.glazed() == Glaze.COBALT && glazed.dippedIn() == null && glazed.baked() && !glazed.fires() && !glazed.takesGlaze() && glazed.health() == 10, "fired again, they are " + glazed);
         test.assertTrue(Rider.CODEC.parse(JsonOps.INSTANCE, Rider.CODEC.encodeStart(JsonOps.INSTANCE, dipped).getOrThrow()).getOrThrow().equals(dipped)
                 && Rider.CODEC.parse(JsonOps.INSTANCE, Rider.CODEC.encodeStart(JsonOps.INSTANCE, glazed).getOrThrow()).getOrThrow().equals(glazed), "a glaze is forgotten in an item");
+        // Dipping is done in a crafting grid, with a jar of the glaze.
+        ItemStack out = craft(test, 2, CompanionItem.stack(baked), new ItemStack(Glaze.COBALT.jar()));
+        test.assertTrue(out.is(FolkContent.COMPANION) && CompanionItem.rider(out).equals(dipped), "a baked one and a jar of cobalt made " + (out.isEmpty() ? "nothing" : CompanionItem.rider(out).toString()));
+        test.assertTrue(craft(test, 2, CompanionItem.stack(soft), new ItemStack(Glaze.COBALT.jar())).isEmpty() && craft(test, 2, CompanionItem.stack(dipped), new ItemStack(Glaze.ASH.jar())).isEmpty()
+                && craft(test, 2, CompanionItem.stack(glazed), new ItemStack(Glaze.ASH.jar())).isEmpty() && craft(test, 3, CompanionItem.stack(baked), new ItemStack(Glaze.ASH.jar()), new ItemStack(Glaze.ASH.jar())).isEmpty(),
+                "someone soft, dipped or glazed was dipped, or two jars were taken");
         // The kiln takes the dipped one, and not the one who is only baked.
         ItemStack held = CompanionItem.stack(dipped);
         test.assertTrue(dev.clayfolk.under.Baking.takes(held) && !dev.clayfolk.under.Baking.takes(CompanionItem.stack(baked)) && !dev.clayfolk.under.Baking.takes(CompanionItem.stack(glazed)), "the kiln takes the wrong people");
@@ -184,9 +190,11 @@ public class ClayPeopleTests {
                 if (!zombie.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)) return;
                 test.assertTrue(zombie.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS) && !clay.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS), "the shout stunned the wrong ones");
                 // Celadon: water heals them.
-                level.setBlock(celadon.blockPosition(), Blocks.WATER.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+                test.setBlock(new BlockPos(2, 2, 2), Blocks.WATER);
                 stage[0] = 1;
             } else if (stage[0] == 1) {
+                // Held where the water is: the others push, and water carries.
+                celadon.snapTo(at.x, at.y, at.z);
                 if (celadon.getHealth() < 6) return;
                 int leather = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(fell, fell).inflate(4), i -> i.getItem().is(Items.BEEF) || i.getItem().is(Items.LEATHER)).stream().mapToInt(i -> i.getItem().getCount()).sum();
                 // A cow leaves one to three beef. Twice over, that is two at the least.
