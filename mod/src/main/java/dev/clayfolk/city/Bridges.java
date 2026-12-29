@@ -178,6 +178,7 @@ final class Bridges {
     /** Whether its tree has not been felled. A lookout stands on the leaves above the trunk. */
     private static boolean stands(ServerLevel level, Site.Building b) {
         TreeHome home = TreeHome.of(b.plan);
+        if (home.kind() == TreeHome.Kind.CROWN) return Crowns.stands(level, b);
         for (int y = 0; y < home.level(); y++) {
             for (int x = 1; x <= home.wide(); x++) {
                 for (int z = 1; z <= home.wide(); z++) {

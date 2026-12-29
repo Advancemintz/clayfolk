@@ -33,6 +33,8 @@ pub enum Act {
     /// A player dug clay out of a deposit.
     Mine { deposit: u32, pieces: i64, #[serde(default)] player: Option<String> },
     Rain { cities: Vec<u32>, raining: bool },
+    /// They keep this day quiet, after a loss, and leave most of their work until the next.
+    Quiet { city: u32, day: u64 },
     /// For trying things out: one city marches on another at once. With a `goal`
     /// it stops outside first and says what it wants.
     /// Sends a fresh avatar out alone, with one from nowhere if there is none.
@@ -42,8 +44,12 @@ pub enum Act {
     War { from: u32, to: u32, goal: Goal, days: u64 },
     /// A player stands by a city that faces an army.
     Stand { city: u32 },
+    /// A player stands with the army of its old ruler outside a city that broke away.
+    March { city: u32, player: String },
     /// For trying things out: a city answers to another from now on, and this is how unhappy it is about that, from 0 to 100.
     Swear { city: u32, to: u32, #[serde(default)] unrest: i64 },
+    /// For trying things out: a city breaks away from the one it answers to.
+    Rebel { city: u32 },
     /// A player tells a city to break away from the one it answers to, or to stay with it.
     Side { city: u32, player: String, free: bool },
     /// For trying things out: a truce between two rivals.
@@ -419,6 +425,11 @@ impl World {
                     }
                 }
             }
+            Act::Quiet { city, day } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].quiet_day = day;
+                }
+            }
             Act::Lone { from, to } => {
                 let (Some(a), Some(b)) = (self.living(from), self.living(to)) else { return };
                 if a != b && let Some(dep) = self.cities[b].any_deposit() {
@@ -465,9 +476,20 @@ impl World {
                     self.cities[c].back(cfg.campaigns.giant_units, until);
                 }
             }
+            Act::March { city, player } => {
+                if self.living(city).is_some() {
+                    self.join_ranks(city, &player);
+                }
+            }
             Act::Swear { city, to, unrest } => {
                 if self.living(city).is_some() && self.living(to).is_some() {
                     self.swear(city, to, unrest);
+                }
+            }
+            Act::Rebel { city } => {
+                if self.living(city).is_some() {
+                    self.rebel(city);
+                    self.deliver();
                 }
             }
             Act::Side { city, player, free } => {

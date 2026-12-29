@@ -16,7 +16,9 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.16.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about.
+Put `clayfolk-0.17.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+
+If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
 A new world starts with a camp some 60 to 110 blocks from where you begin. Look for a column of smoke.
 
@@ -131,6 +133,10 @@ They also wall in their cities, at their own size. A better stage brings a bette
 
 ![A town through the day](docs/images/town-life.png)
 
+**A potion that makes you small.** Dear friends of a town are sometimes brought one. For five minutes you are as small as they are, and can walk their streets and go in at their doors. Curious ones come to look at you. Those who hate you see their chance.
+
+**Finding out.** There is an advancements tab for Clayfolk. A book and a ball of clay make a field notebook, which writes down what you have seen of them by itself.
+
 **Streets.** People keep to the right of their streets and walk around houses and each other. Everyone has a pace and a place of their own, by the fire or beside a street.
 
 **Walls that fit the land.** No two cities have the same outline. Where a river, lake or cliff is near enough, the wall ends in a tower and the water or cliff does the rest. A wall that already stands keeps its shape, and the next one gets the new kind.
@@ -192,29 +198,60 @@ People climb up one by one at dusk and come down in the morning, and a few stay 
 
 ![An avatar being shaped, and walking](docs/images/avatar.png)
 
-- It takes 100 blocks of clay and 8 diamonds. A great city comes across a diamond about every 4 days, takes some from cities it raids, and takes yours at the fire. The city's screen shows how far along it is.
+- It is made at the altar of a finished wonder, from 100 blocks of clay and 8 diamonds. A great city comes across a diamond now and then, takes some from cities it raids, and takes yours at the fire. The city's screen shows how far along it is.
 - It is about a match for a player in diamond armour.
-- What it does depends on what the city thinks of you. It walks with a player the city trusts, fights monsters near them, and now and then has a present. It hunts one the city hates, up to 96 blocks from home.
-- The rest of the time it guards the city, brings home clay and goes along on raids. It leaves creepers alone.
-- It never breaks blocks. You can knock pieces off the statue, but they are put back, and the city minds.
+- What it does depends on what the city thinks of you. It walks with a player the city trusts, fights monsters near them, and now and then has a present. It hunts one the city hates.
+- The rest of the time it guards the city and goes along on raids. It leaves creepers alone.
+- **It digs for real,** as fast as you would with the same tools, and carries as much as your whole inventory. It fells trees and plants them again, digs stone out of hills, and for iron, gold and diamonds digs its own stairs down with torches in them. It stays 16 blocks away from anything a player built.
+- **It may go out alone,** without an army or a warning, and wipe out a camp, a village or a town that has clay worth taking. Great cities can beat it.
+- **It may come for you** if its city hates you. A horn sounds at night, about three minutes before. It comes as far as 512 blocks and breaks through walls and doors at a player's speed, also yours. The blocks drop. It never touches chests or beds, and never comes while you are offline, in creative or on peaceful. Hurt it badly, get 72 blocks away, or hold out until dawn, and it goes home and rests for days.
+- You can knock pieces off the statue, but they are put back, and the city minds.
+- **To protect your land:** `/gamerule clayfolk:avatar_breaks_blocks false` stops it breaking anything on a hunt, and `/gamerule clayfolk:avatar_digging 0` stops it digging. With `mob_griefing` off it does neither.
 - A city that loses its avatar waits 30 days before starting another, and needs the clay and diamonds again. Raiders who win while one is being shaped set it back 3 days.
 
-**Every great city also builds one wonder.** It goes up in the open over about 20 days, takes 160 clay blocks, and needs 16 of a rare thing. The city comes across one every two days or so. You can hurry it by giving some at the fire (crouch to give a whole stack).
+**Great cities build wonders.** One goes up in the open over about 20 days, takes 160 clay blocks, and needs 16 of a rare thing. The city comes across one every two days or so. You can hurry it by giving some at the fire (crouch to give a whole stack).
 
-For now the wonder depends on the faction. Each kind belongs to four colours:
+Any city can build any wonder. It picks the one it needs most: a threatened one the bell, a warlike one the colosseum. With 5, 8 and 11 districts it may add another, so the greatest can have all four.
 
-| Factions | Wonder | Needs | What it does once finished |
-|---|---|---|---|
-| Red, black, purple, blue | Great Bell | Copper ingots | Rings when raiders come, so more people defend the city |
-| Orange, yellow, pink, magenta | Lighthouse | Glowstone dust | Its scouts look farther. At night its beam shows you the way from up to 400 blocks |
-| Brown, green, gray, lime | Colosseum | Gold ingots | Better fighters. By day two of them fight for practice while you watch |
-| White, light gray, light blue, cyan | Library | Books | Readier to make peace. Use an empty book on it for a copy of the chronicle of your world |
+| Wonder | Needs | What it does once finished |
+|---|---|---|
+| Great Bell | Copper ingots | Rings when raiders come, so more people defend the city |
+| Lighthouse | Glowstone dust | Its scouts look farther. At night its beam shows you the way from up to 400 blocks |
+| Colosseum | Gold ingots | Better fighters. By day two of them fight for practice while you watch |
+| Library | Books | Readier to make peace. Use an empty book on it for a copy of the chronicle of your world |
 
 ![The four wonders](docs/images/wonders.png)
 
 - A city works on its avatar or its wonder, never on both at once.
 - Raiders who win knock some of it down, and so can you. It gets mended. With less than half of it standing it stops working.
 - The chronicle tells of towns and cities, raids, truces, avatars and wonders, starting from this version.
+
+**Every finished wonder has an altar.** Avatars are shaped there, and each wonder has one thing of its own that is made on it:
+
+| Wonder | Thing | For the city | For you |
+|---|---|---|---|
+| Bell | Listening ear | Hears raiders early, so more people turn out | Put it on a wall. It tells you about monsters within 40 blocks and gives a redstone signal |
+| Lighthouse | Waking lump | Digs clay by itself for 4 days | Digs a clay ball every 20 seconds into a chest beside it, for about 4 days |
+| Colosseum | Champion's clay | Makes one soldier much stronger | Makes your companion bigger, tougher and stronger, for good |
+| Library | Memory tablet | New people are ready in half the time | Keeps your experience if you die carrying it. Read it to get that back |
+
+![A city makes a memory tablet on its altar, and its avatar beside it](docs/images/altar.png)
+
+If the city trusts you (25 or more), right-click the altar with 4 clay and 4 of what its wonder needs, and come back after 20 minutes. If it doesn't, you are chased off. Raiders who win carry off what the city has made there, but never what is yours.
+
+**Golems can have a heart.** Give a town a blaze rod, an echo shard or a heart of the sea. A heart of fire burns whoever it hits, one of echo shouts, and both fire and sea stay strong in the rain. Without one, rain and water make giants slow and weak. A golem that falls leaves its heart.
+
+![Golems with no heart, fire, echo and sea](docs/images/giant-hearts.png)
+
+**Empires.** A city that is taken over answers to its new ruler and flies its flag. It grows unhappy when it is hungry, neglected, beaten or ruled by strangers, and one day it may break away, and others with it. If an unhappy one trusts you, give it a banner at its fire: the ruler's colour asks it to stay, any other tells it to go.
+
+**The Great Wall.** An empire of three or more cities walls its whole border in one line, mostly of cobblestone, with gates for friends. It keeps 6 blocks away from anything you built. When an empire falls, its wall slowly crumbles.
+
+**Feasts and quiet days.** The day after a won war, a new district or a peace, people dance around the fires until late. The day after a lost raid nobody trades, and people clear the rubble.
+
+![A feast after dark](docs/images/feast.png)
+
+**A hole in a wall weakens it,** and mending it takes stone, wood or clay.
 
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.
 
@@ -300,6 +337,11 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
 | `/clayfolk giant <brute, golem or avatar>` | Has the nearest camp raise a clay giant |
+| `/clayfolk craft <wonder>` | Gives the nearest city what is made at the altar of the `bell`, `lighthouse`, `colosseum` or `library` |
+| `/clayfolk hunt` | The avatar of the nearest city comes for you, if that city hates you |
+| `/clayfolk lone` | An avatar comes to raid the nearest camp, all alone |
+| `/clayfolk empire` | The nearest camp answers to a rival |
+| `/clayfolk rebel` | The nearest city that answers to another breaks away, if it dares |
 | `/clayfolk wonder` | Gives the nearest camp its finished wonder. Add `start` to have it begin instead |
 | `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |

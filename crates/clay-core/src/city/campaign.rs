@@ -279,11 +279,14 @@ impl City {
         let until = self.now + cfg.campaigns.demand_ticks;
         let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
         let (from, goal, party, might) = (raid.from, raid.goal, raid.party, force.units(cfg) * raid.attack / 100);
-        self.demand = Some(Demand { from, goal, until, party, might });
+        self.ranks.clear();
+        let demand = Demand { from, goal, until, party, might };
+        self.demand = Some(demand);
+        let back = self.won_back_by(&demand);
         let kit = &raid.kit;
         self.news.push(News::Demand {
             city: self.id, from, goal, party, golems: force.golems.iter().map(|g| g.kind).collect(), until,
-            arms: kit.mix, garrison: self.garrison(cfg), fusers: kit.fusers, engine: kit.engine,
+            arms: kit.mix, garrison: self.garrison(cfg), fusers: kit.fusers, engine: kit.engine, back,
         });
         self.at(until, Kind::Answer(Box::new(Raid { golems: force.golems, ..raid })));
     }
@@ -307,7 +310,7 @@ impl City {
             return self.defend(map, raid);
         }
         let force = Force { soldiers: raid.party, golems: raid.golems, ..Default::default() };
-        let might = force.units(cfg) * raid.attack * edge(cfg, &raid.kit.mix, &self.garrison(cfg)) / 10_000;
+        let might = (force.units(cfg) + self.in_their_ranks(cfg)) * raid.attack * edge(cfg, &raid.kit.mix, &self.garrison(cfg)) / 10_000;
         let press = might * 100 / self.might_against(cfg, &force).max(1);
         let raid = Raid { golems: force.golems, ..raid };
         if press < cfg.campaigns.turn_percent {

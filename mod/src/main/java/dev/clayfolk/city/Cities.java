@@ -134,7 +134,8 @@ public final class Cities {
             int threads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
             String config = readBalance();
             size = mapSize(config);
-            save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
+            save = new ClaySave(); // in case the real one cannot be read
+            save = SaveGuard.read(level);
             labour = new AvatarWork(this, this::cityAct, save.digs);
             hunts = new Hunts(this, save.grudges);
             boolean fresh = save.core.length == 0;
@@ -146,6 +147,7 @@ public final class Cities {
             clock = core.status().wantedTick();
             Clayfolk.LOG.info("Clayfolk core started at day {}", clock / DAY);
         } catch (IOException | IllegalStateException e) {
+            save.freeze();
             pause(e.getMessage(), e);
         }
     }
@@ -265,7 +267,7 @@ public final class Cities {
         c.close();
     }
 
-    private static String readBalance() throws IOException {
+    static String readBalance() throws IOException {
         try (InputStream in = Cities.class.getResourceAsStream("/clayfolk/balance.toml")) {
             if (in == null) throw new IOException("This Clayfolk jar does not include its balance file");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -428,6 +430,7 @@ public final class Cities {
     /** Lets time pass for the clay people alone. */
     public boolean skip(int days) {
         if (core == null) return false;
+        flush(); // what was asked for before happens before
         advance(days * DAY);
         return core != null;
     }
@@ -605,6 +608,8 @@ public final class Cities {
         for (Site s : sites()) {
             s.raining = raining && loaded(s.center, 0) && level.isRainingAt(s.center.above(8));
             s.memory.weather(s.raining, clock);
+            Occasion begun = Occasion.think(s, clock);
+            if (begun != null && !s.ruin) near(s, 96, Component.translatable(begun.feast() ? "message.clayfolk.feast" : "message.clayfolk.quiet", s.name()));
             if (!s.ruin) ids.add(s.city);
         }
         act.add("cities", ids);
@@ -786,6 +791,14 @@ public final class Cities {
                 from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
     }
 
+    /** A feast or a quiet day, if that is what this means to somebody. */
+    void occasion(String kind, JsonObject n) {
+        for (Site o : sites()) {
+            Boolean feast = o.ruin ? null : Occasion.of(kind, n, o.city);
+            if (feast != null && Occasion.plan(o.occasions, feast, clock) && !feast) cityAct("quiet", o.city, "day", clock / DAY + 1);
+        }
+    }
+
     void tell(JsonObject n) {
         int id = n.get("city").getAsInt();
         Site s = site(id);
@@ -817,6 +830,7 @@ public final class Cities {
             wakers.forget(id);
         }
         remember(kind, n);
+        occasion(kind, n);
         if (kind.equals("shut_in")) {
             int by = n.get("by").getAsInt();
             both(id, by, Component.translatable("message.clayfolk.shut_in", n.get("people").getAsInt(), name(id), name(by)));
@@ -867,9 +881,10 @@ public final class Cities {
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
-                near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
+                near(s, 128, Component.translatable("message.clayfolk.demand." + (n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString()), name(n.get("from").getAsInt()), s.name()));
                 director.demand(s, n);
             }
+            case "in_ranks" -> Ranks.told(this, n);
             case "withdrew" -> {
                 near(s, 128, Component.translatable("message.clayfolk.withdrew", name(n.get("from").getAsInt()), s.name()));
                 director.answered(id, false);

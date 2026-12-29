@@ -42,7 +42,8 @@ final class Host {
     private final List<SoldierMob> army = new ArrayList<>(), guards = new ArrayList<>();
     private GolemMob big;
     private Rig engine;
-    private boolean wary;
+    private boolean wary, cheered;
+    private Ranks ranks;
     private long leaving, backed;
 
     private Host(Cities cities, Site s, int from, Vec3 gate, Vec3 out) {
@@ -72,6 +73,7 @@ final class Host {
         }
         if (gate == null) return null;
         Host h = new Host(cities, s, d.from(), gate, to);
+        if (d.back()) h.ranks = new Ranks();
         int ticks = (int) Math.clamp(d.until() - cities.view().now(), 0, 24_000) + 1800;
         int[] mix = Troops.mix(news, "arms");
         // They stand at the back.
@@ -197,6 +199,12 @@ final class Host {
             Found.mark(p, "stand");
             if (backed == 0) p.sendOverlayMessage(Component.translatable("message.clayfolk.stand", site.name()));
         }
+        if (ranks != null) {
+            ranks.look(cities, level, site, spot(wary ? STAND + BACK : STAND, 0), reach, now);
+            boolean joined = c != null && c.demand() != null && c.demand().joined();
+            if (joined && !cheered) cheer(level);
+            cheered = joined;
+        }
         if (with && now - backed >= BACKED) {
             backed = now;
             cities.stand(site.city);
@@ -204,6 +212,12 @@ final class Host {
         if (with == wary) return;
         wary = with;
         for (int i = 0; i < army.size(); i++) army.get(i).post = post(i);
+    }
+
+    /** They are glad of whoever has come to stand with them. */
+    void cheer(ServerLevel level) {
+        for (int i = 0; i < army.size(); i += 2) if (army.get(i).isAlive()) army.get(i).wave(level);
+        level.playSound(null, BlockPos.containing(spot(STAND, 0)), SoundEvents.NOTE_BLOCK_BASEDRUM.value(), SoundSource.HOSTILE, 2, 1.2f);
     }
 
     private static void vanish(ServerLevel level, LivingEntity m) {

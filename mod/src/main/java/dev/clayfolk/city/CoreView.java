@@ -62,7 +62,11 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     /** An army at the gates, which waits until then. {@code might} is how strong it is, and {@code home} how strong the city. */
-    public record Demand(int from, String goal, long until, int party, int might, int home) {}
+    public record Demand(int from, String goal, long until, int party, int might, int home, boolean back, boolean joined) {
+        public Demand(int from, String goal, long until, int party, int might, int home) {
+            this(from, goal, until, party, might, home, false, false);
+        }
+    }
 
     /** The animals it rides, how many it has room for, and the one it is breaking in, if any. */
     public record Stable(List<Beast> beasts, int stalls, Taming taming) {
@@ -305,7 +309,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         Demand demand = null;
         if (!o.get("demand").isJsonNull()) {
             JsonArray a = o.getAsJsonArray("demand");
-            demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5));
+            demand = new Demand(i(a, 0), a.get(1).getAsString(), l(a, 2), i(a, 3), i(a, 4), i(a, 5), a.get(6).getAsBoolean(), a.get(7).getAsBoolean());
         }
         List<Beast> beasts = new ArrayList<>();
         for (JsonElement e : o.getAsJsonArray("beasts")) beasts.add(new Beast(e.getAsJsonObject().get("id").getAsInt(), Critter.of(e.getAsJsonObject().get("kind").getAsString())));

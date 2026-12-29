@@ -32,7 +32,9 @@ public final class Props {
     private static final double[][] LUMPS = {{0, 0, 0}, {0.17, 0, 0.03}, {0.07, 0, 0.16}, {-0.12, 0, 0.12}, {-0.15, 0, -0.06}, {0.03, 0, -0.17}, {0.06, 0.13, 0.05}, {-0.06, 0.13, 0.02}, {0.02, 0.13, -0.08}, {0, 0.25, 0}};
     private static final Item[] GOODS = {Items.APPLE, Items.BREAD, Items.BRICK, Items.CLAY_BALL, Items.WHEAT, Items.FLOWER_POT, Items.COPPER_INGOT, Items.STRING, Items.CARROT};
 
-    private record Key(int city, boolean stall, int number) {}
+    private enum What { HEAP, STALL, TORCH }
+
+    private record Key(int city, What what, int number) {}
 
     /** {@code look} is all that it depends on. */
     private record Shown(Object look, List<Display> parts) {}
@@ -48,12 +50,17 @@ public final class Props {
         SHOWN.clear();
     }
 
-    /** How many stalls or heaps can be seen, for tests. */
-    public static int count(boolean stalls) {
-        return (int) SHOWN.keySet().stream().filter(k -> k.stall == stalls).count();
+    /** Those that stand around a feast. */
+    public static int torches() {
+        return (int) SHOWN.keySet().stream().filter(k -> k.what == What.TORCH).count();
     }
 
-    static void tick(ClientLevel level, Entity player, Iterable<Scene> scenes) {
+    /** How many stalls or heaps can be seen, for tests. */
+    public static int count(boolean stalls) {
+        return (int) SHOWN.keySet().stream().filter(k -> k.what == (stalls ? What.STALL : What.HEAP)).count();
+    }
+
+    static void tick(ClientLevel level, Entity player, Iterable<Scene> scenes, java.util.function.Function<Scene, Long> time) {
         Set<Key> still = new HashSet<>();
         for (Scene c : scenes) {
             c.works().heaps().forEach((i, high) -> {
@@ -61,7 +68,7 @@ public final class Props {
                 if (r == null) return;
                 Vec3 at = Works.heap(r);
                 if (!near(level, player, at)) return;
-                Key k = new Key(c.city(), false, i);
+                Key k = new Key(c.city(), What.HEAP, i);
                 still.add(k);
                 put(level, k, new Heap(at, high), () -> heap(level, at, high));
             });
@@ -69,10 +76,19 @@ public final class Props {
             for (int i = 0; i < stalls.size(); i++) {
                 Streets.Stall s = stalls.get(i);
                 if (!near(level, player, s.table())) continue;
-                Key k = new Key(c.city(), true, i);
+                Key k = new Key(c.city(), What.STALL, i);
                 still.add(k);
                 int n = i;
                 put(level, k, s, () -> stall(level, s, c.faction(), n));
+            }
+            Long now = time.apply(c);
+            List<Vec3> torches = now == null ? List.of() : c.torches(now);
+            for (int i = 0; i < torches.size(); i++) {
+                Vec3 at = torches.get(i);
+                if (!near(level, player, at)) continue;
+                Key k = new Key(c.city(), What.TORCH, i);
+                still.add(k);
+                put(level, k, at, () -> torch(level, at));
             }
         }
         SHOWN.entrySet().removeIf(e -> {
@@ -102,6 +118,15 @@ public final class Props {
         Vec3 on = new Vec3(at.x, Ground.feet(level, at.x, at.z, at.y), at.z);
         int n = Math.min(LUMPS.length, high * 2 - (high < Works.HIGHEST ? 1 : 2));
         for (int i = 0; i < n; i++) add(level, out, on, Items.CLAY, LUMPS[i][0], LUMPS[i][1] + 0.07, LUMPS[i][2], new Quaternionf().rotationY(i * 0.9f), 0.17f, 0.14f, 0.17f);
+        return out;
+    }
+
+    /** On a pole as high as they are. */
+    private static List<Display> torch(ClientLevel level, Vec3 at) {
+        List<Display> out = new ArrayList<>();
+        Vec3 on = new Vec3(at.x, Ground.feet(level, at.x, at.z, at.y), at.z);
+        add(level, out, on, Items.STRIPPED_SPRUCE_LOG, 0, 0.3, 0, new Quaternionf(), 0.05f, 0.6f, 0.05f);
+        for (int k = 0; k < 2; k++) add(level, out, on, Items.TORCH, 0, 0.72, 0, new Quaternionf().rotationY(k * (float) Math.PI / 2), 0.4f, 0.4f, 0.4f);
         return out;
     }
 
