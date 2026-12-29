@@ -107,7 +107,11 @@ public final class HeartClientTest extends Play {
         run("execute at @p run clayfolk giant golem");
         // They set it in on the next day.
         run("clayfolk skip 2");
-        waitFor(1200, () -> golem(site) != null && server(p -> golem(site).heart()) == Heart.ECHO, "it beats in their golem");
+        try {
+            waitFor(1200, () -> golem(site) != null && server(p -> golem(site).heart()) == Heart.ECHO, "it beats in their golem");
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + ": hearts in store " + view(site).gems().hearts() + ", golems " + view(site).golems() + ", march " + view(site).march());
+        }
         // It moves when they build on the spot where it stands, so wait until they are done.
         int[] up = {0, 0};
         waitFor(6000, () -> {
