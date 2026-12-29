@@ -30,7 +30,7 @@ public final class TravelTests {
         long x = (long) (at.getX() - zero.x), z = (long) (at.getZ() - zero.z);
         for (int i = 0; i < 20; i++) {
             walls.extend(test.getLevel(), built, List.of(new CoreView.LongWall(100_001, OWN, 100_002, x - 40, z, x + 40, z, 100, 100)));
-            walls.flush();
+            walls.finish();
         }
         Steps.leave(p);
         return built.getFirst();

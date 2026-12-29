@@ -65,6 +65,8 @@ public final class Cities {
     private static final int LAND_CELLS = 100, LOOK_EVERY = 10, DAY = 24_000;
     /** The most time a tick may spend on catching up with buildings, and on one of the {@link #bigJobs}. */
     private static final long BUILD_NANOS = 1_500_000, SLICE_NANOS = 1_000_000;
+    /** The same for finding out where everyone in a city is. The first time all their ways have to be found, which takes far longer. */
+    private static final long LOOK_NANOS = 4_000_000;
     /** What a great city is called, after the stages. */
     private static final int GREAT = 5;
     /** From this much trust on they speak about their plans. */
@@ -163,7 +165,10 @@ public final class Cities {
         new MiniBlockEntity(BlockPos.ZERO, MiniContent.MINI_BLOCK.defaultBlockState());
         // Made, but never put in the world.
         FolkContent.SOLDIER.create(level, EntitySpawnReason.LOAD);
-        EntityTypes.FOX.create(level, EntitySpawnReason.LOAD);
+        for (Critter k : Critter.values()) k.make(level);
+        for (GolemMob.Kind k : GolemMob.Kind.values()) k.type().create(level, EntitySpawnReason.LOAD);
+        EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.LOAD);
+        EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.LOAD);
         return CoreView.parse(insist(() -> core.view("{\"cities\":[0],\"spots\":[],\"range\":0}")));
     }
 
@@ -1530,13 +1535,18 @@ public final class Cities {
         return b != null && b.alive() && b.x() == x && b.z() == z && !nowhere.contains(city);
     }
 
-    /** Everyone who can be seen in a city right now. */
+    /** Everyone who can be seen in a city right now, or as many as there is time for. */
     Map<Soldier, Vec3> visible(Site s) {
         CoreView.City c = view.cities().get(s.city);
         Map<Soldier, Vec3> out = new HashMap<>();
         if (c == null) return out;
         Scene scene = scene(s, c);
-        for (Soldier it : c.soldiers()) {
+        List<Soldier> all = c.soldiers();
+        // From anyone on, so that if time is always short it is not always the same people who are left out.
+        int from = all.isEmpty() ? 0 : level.getRandom().nextInt(all.size());
+        long until = System.nanoTime() + LOOK_NANOS;
+        for (int i = 0; i < all.size() && System.nanoTime() < until; i++) {
+            Soldier it = all.get((from + i) % all.size());
             if (struck.contains(it.key())) continue;
             Vec3 at = place(scene.pose(it, clock), s);
             if (at != null) out.put(it, at);
