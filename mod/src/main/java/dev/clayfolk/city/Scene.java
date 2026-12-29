@@ -229,6 +229,10 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** Where they live. When a district opens some move there, and everyone else stays. */
     private Home home(Soldier s) {
+        return home(homes, s);
+    }
+
+    static Home home(List<Home> homes, Soldier s) {
         Home best = homes.getFirst();
         if (homes.size() == 1) return best;
         int most = Integer.MIN_VALUE;

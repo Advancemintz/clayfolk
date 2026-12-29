@@ -15,7 +15,7 @@ final class Life {
     private static final double OUTING = 1200;
     /** Until when it is morning, and from when it is evening. */
     static final int NOON = 4000, EVENING = 8500;
-    /** Those with the lowest numbers keep the stalls, and the next ones the gates. */
+    /** How many keep the stalls. They come first in the {@link Roster}, and then those at the gates. */
     static final int KEEPERS = 4;
     /** Ticks to pick something up or put it down. */
     static final int LIFT = 16;
@@ -34,7 +34,7 @@ final class Life {
         long dawn = now - Math.floorMod(now, Scene.DAY);
         Occasion today = Occasion.on(c.works().occasions(), dawn);
         // On a quiet day nobody trades.
-        Pose trade = today != null && !today.feast() && s.index() < KEEPERS ? null : keeper(c, s, home, base, passed, all, now);
+        Pose trade = today != null && !today.feast() && c.works().duty(s) < KEEPERS ? null : keeper(c, s, home, base, passed, all, now);
         if (trade != null) return trade;
         if (today != null && !today.feast()) return Feast.mourn(c, today, s, home, base, now, ready, end);
         if (today != null && end > dawn + Occasion.BEGINS) {
@@ -176,7 +176,8 @@ final class Life {
 
     /** One of the few who keep a stall or a gate all day, or null. */
     private static Pose keeper(Scene c, Soldier s, Scene.Home home, Vec3 base, double passed, double all, long now) {
-        int i = s.index();
+        int i = c.works().duty(s);
+        if (i < 0) return null;
         if (i < KEEPERS) {
             List<Streets.Stall> stalls = c.stalls();
             if (i >= stalls.size()) return null;
