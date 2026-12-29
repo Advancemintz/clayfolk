@@ -48,6 +48,11 @@ final class Seeps {
     /** The well: how wide it is at each height above its floor. */
     private static final double[] WIDE = {3.3, 3.3, 3.3, 2.4};
     private static final int WALL = 4;
+    /**
+     * With the King below broken, soft clay grows back down there and more of it leaks up: ticks from one block of
+     * clay that wells up by a seep to the next, while a player is near it, and how far from the seep it may come up.
+     */
+    static final int WELLS_UP = 1200, WELLS = 3;
     /** Ticks until one that found no room is tried again. */
     private static final int AGAIN = 2400;
 
@@ -86,6 +91,41 @@ final class Seeps {
             laying = new Laying(level, s.id(), at, cities.sites().stream().map(site -> site.center).toList());
             return;
         }
+    }
+
+    /**
+     * Clay wells up by every seep that a player is near: one block each, where somebody dug a hollow or where the
+     * ground is earth, sand or gravel. So what is dug away by a seep comes again, slowly.
+     */
+    void wellUp(ServerLevel level, List<Laid> laid) {
+        for (Laid l : laid) {
+            if (l.breach()) continue;
+            boolean near = false;
+            for (ServerPlayer p : level.players()) near |= !p.isSpectator() && Math.hypot(p.getX() - l.top.getX(), p.getZ() - l.top.getZ()) < NEAR;
+            if (near && cities.loaded(l.top, WELLS + 1)) wellUp(level, l.top, level.getRandom());
+        }
+    }
+
+    /** One block of clay by this seep, if there is a place for it among a few that are tried. The place, or null. */
+    static BlockPos wellUp(ServerLevel level, BlockPos seep, RandomSource random) {
+        for (int tries = 0; tries < 8; tries++) {
+            int dx = random.nextInt(WELLS * 2 + 1) - WELLS, dz = random.nextInt(WELLS * 2 + 1) - WELLS;
+            if (dx == 0 && dz == 0 || dx * dx + dz * dz > WELLS * WELLS + 1) continue;
+            int y = Ground.top(level, seep.getX() + dx, seep.getZ() + dz);
+            if (y == Ground.NONE) continue;
+            // The top of the ground there: in a hollow below the seep clay fills it up, and level with it earth turns to clay.
+            BlockPos ground = new BlockPos(seep.getX() + dx, y - 1, seep.getZ() + dz), at = y - 1 < seep.getY() ? ground.above() : ground;
+            if (y - 1 > seep.getY() + 1 || y - 1 < seep.getY() - 6 || Placed.is(level, at)) continue;
+            BlockState is = level.getBlockState(at);
+            boolean room = at == ground ? is.is(net.minecraft.tags.BlockTags.DIRT) || is.is(net.minecraft.tags.BlockTags.SAND) || is.is(Blocks.GRAVEL) || is.is(Blocks.MUD)
+                    : (is.isAir() || is.canBeReplaced()) && !level.getBlockState(ground).is(UnderContent.SEEP);
+            if (!room) continue;
+            level.setBlock(at, Blocks.CLAY.defaultBlockState(), Block.UPDATE_ALL);
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, Blocks.CLAY.defaultBlockState()), at.getX() + 0.5, at.getY() + 1.05, at.getZ() + 0.5, 8, 0.25, 0.05, 0.25, 0.02);
+            level.playSound(null, at, net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.8f);
+            return at;
+        }
+        return null;
     }
 
     /** A little more of the one being laid. When it is done it is added to {@code laid} and true is returned. */

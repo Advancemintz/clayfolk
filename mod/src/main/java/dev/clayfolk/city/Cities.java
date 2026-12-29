@@ -511,6 +511,7 @@ public final class Cities {
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 40 == 31) seeps.think(level, save.seeps, view.seeps());
+            if (now % Seeps.WELLS_UP == 173 && WorldRules.acts.applyAsInt(level.getServer()) >= 5) seeps.wellUp(level, save.seeps);
             if (now % 20 == 9) parties.think(level, view.parties());
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
