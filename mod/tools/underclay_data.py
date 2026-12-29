@@ -227,6 +227,8 @@ for c in CLAYS:
         cube(n)
         drops(n)
         tag(f'{MC}/block/mineable/pickaxe', f'clayfolk:{n}')
+        # The game takes a block for solid only if this tag says so: without it rain falls through a roof of it.
+        tag(f'{MC}/block/blocks_motion_no_leaves', f'clayfolk:{n}')
     shapes(f'{c}_bricks')
     shapes(f'{c}_tiles')
     for n in (f'{c}_ball', f'{c}_brick', f'raw_{c}_tile', f'{c}_tile'):
@@ -296,6 +298,7 @@ put(f'{A}/blockstates/kiln.json', {'variants': {f'facing={d},lit={lit}': dict({'
 item_model('kiln', 'clayfolk:block/kiln')
 drops('kiln')
 tag(f'{MC}/block/mineable/pickaxe', 'clayfolk:kiln')
+tag(f'{MC}/block/blocks_motion_no_leaves', 'clayfolk:kiln')
 tag(f'{D}/tags/item/kiln_bakes', *BAKED)
 recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 'minecraft:furnace'}, 'clayfolk:kiln', 1, 'misc'), 'clayfolk:umber_brick', 'decorations')
 
@@ -318,6 +321,18 @@ for c in ('umber', 'grog'):
         tag(f'{MC}/item/{where}_armor', f'clayfolk:{name}')
     tag(f'{D}/tags/item/repairs_{c}_armor', f'clayfolk:{c}_ball')
 put(f'{D}/recipe/mend_clay_armour.json', {'type': 'clayfolk:mending'})
+
+# ---- The soft animals ----
+BEASTS = {'slipworm': ('Slipworm', 0, 2), 'potbelly': ('Potbelly', 1, 3), 'urnback': ('Urnback', 2, 5), 'clay_pigeon': ('Clay Pigeon', 0, 1), 'marsh_hound': ('Marsh Hound', 0, 2), 'wild_lump': ('Wild Lump', 1, 3)}
+# A saddle goes only on those this tag names.
+tag(f'{MC}/entity_type/can_equip_saddle', 'clayfolk:urnback')
+for name, (said, least, most) in BEASTS.items():
+    # They are clay, and clay is what is left of them.
+    put(f'{D}/loot_table/entities/{name}.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'minecraft:clay_ball', 'modifier': [
+        {'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': least, 'max': most}},
+        {'type': 'minecraft:enchanted_count_increase', 'enchantment': 'minecraft:looting', 'count': {'type': 'minecraft:uniform', 'min': 0.0, 'max': 1.0}}]}]}],
+        'random_sequence': f'clayfolk:entities/{name}'})
+    flat(f'{name}_spawn_egg')
 
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
@@ -399,6 +414,9 @@ for c in CLAYS:
 for c in ('umber', 'grog'):
     for piece in PIECES:
         words[f'item.clayfolk.{c}_{piece}'] = f'{HARD[c]} {piece.capitalize()}'
+for name, (said, _, _) in BEASTS.items():
+    words[f'entity.clayfolk.{name}'] = said
+    words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 

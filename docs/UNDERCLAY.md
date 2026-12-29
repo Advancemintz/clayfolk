@@ -373,6 +373,19 @@ A baked animal cannot be tamed. Broken and then mended with gold, it comes back 
 
 Hunters take one or two people and leave, as predators do above. Soft towns tame urnbacks, pigeons, potbellies and hounds with the rules that mounts already have (`city/animals.rs`).
 
+As built: six of the soft animals live in the Slipmarsh and on the Coil Downs, and nowhere else yet. All of them leave balls of clay when they die.
+
+- **Slipworm.** Every four to eight minutes it leaves a ball where it is: of plain clay on mud and seep, of umber, grog, ironclay or kaolin when it lies on that. It takes nothing out of the ground. Two that are fed mud have young.
+- **Potbelly.** Walks in a herd behind its first. A bucket held to a full one comes back full of water, and the pot on its back is empty for five minutes, less in rain or standing in water. It gives water and not slip, because slip cannot be carried yet. It eats clay reed.
+- **Urnback.** Tamed, saddled, loaded with a chest and led as a donkey is, and fed clay reed. Its rider sits on the lid of the urn. It goes a little slower than a walk, has the armour of an iron chestplate and is hard to push.
+- **Clay pigeon.** Flocks, flies up when someone comes within six blocks, and breaks at any hit. Nobody rides one yet.
+- **Marsh hound.** A pack hunts potbellies and a companion that walks about. After one kill the whole pack has had enough for ten minutes. It leaves players alone until one of it is hit; then all of it turns. Players cannot tame it. Other code can name more prey with `MarshHound.alsoHunts`.
+- **Wild lump.** Harmless. It creeps to the nearest fire, lava or lit kiln within eight blocks and sits up beside it. It swallows what lies on the ground within six blocks, nine kinds of thing at most, and gives it all back when it dies. Held out a gold ingot, it takes it, and one time in three it comes to rest as a waking lump.
+
+How many there are: every ten seconds, for each player below, one spot between 24 and 64 blocks away is tried. A herd is born there only on firm dry ground of those two lands, not within six blocks of anything built, with fewer than 8 wild animals within 56 blocks of the spot and fewer than 24 within 128 blocks of the player. A wild animal farther than 128 blocks from every player is gone. So nobody has more than 29 wild animals in the sixteen by sixteen chunks around them, one to nine chunks, and a server has no more than that for each player below. A test stands in one place for eight hours of tries and counts 27, and never more than 9 within three by three chunks. An animal that was fed, tamed, named, or has swallowed something is somebody's: it stays and is not counted.
+
+Left for later: glaze beetle, kiln moth, sherd crab and lurking jar; towns that tame; hounds that hunt lone clay people; scouts on pigeons; the baked animals.
+
 ## 8. Peoples and towns
 
 Towns below are not placed by the map. They start as camps and grow by the same simulation as above, with the same wars, truces, trade, empires and giants. Ruins, kilns, forts and boss halls are placed by the map.

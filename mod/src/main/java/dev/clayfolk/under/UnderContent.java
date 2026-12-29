@@ -80,6 +80,7 @@ public final class UnderContent {
         Clays.register();
         Baking.register();
         Armour.register();
+        dev.clayfolk.under.beast.Beasts.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Block b : c.hard()) out.accept(b);
         });
@@ -100,7 +101,7 @@ public final class UnderContent {
         return item(name, make, new Item.Properties());
     }
 
-    static Item item(String name, Function<Item.Properties, Item> make, Item.Properties properties) {
+    public static Item item(String name, Function<Item.Properties, Item> make, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
         return Registry.register(BuiltInRegistries.ITEM, key, make.apply(properties.setId(key)));
     }

@@ -14,5 +14,6 @@ public final class UnderClient {
     public static void register() {
         MenuScreens.ScreenConstructor<KilnMenu, KilnScreen> kiln = KilnScreen::new;
         Registry.register(BuiltInClientRegistries.MENU_SCREEN, MiniContent.id("kiln"), kiln);
+        BeastRenderers.register();
     }
 }
