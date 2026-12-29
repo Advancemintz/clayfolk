@@ -103,6 +103,7 @@
 			"dev.clayfolk.under.BottleKilnClientTest",
 			"dev.clayfolk.under.GrottoClientTest",
 			"dev.clayfolk.under.CaveBeastClientTest",
+			"dev.clayfolk.under.RareArmourClientTest",
 			"dev.clayfolk.city.SeepClientTest",
 			"dev.clayfolk.towns.TownClientTest",
 			"dev.clayfolk.under.PeopleClientTest",

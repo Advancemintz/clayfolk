@@ -461,17 +461,44 @@ def tiled(name, h, w, base, joint, on, step=4):
     return img
 
 
-for c in ('umber', 'grog'):
+def studs(img, on, step, colour):
+    """Ironclay: a stud in the middle of every other plate."""
+    h, w = on.shape
+    for y in range(step // 2, h, step):
+        for x in range(step // 2 + (y // step % 2) * step, w, step * 2):
+            if on[y, x]:
+                img[y, x] = colour
+    return img
+
+
+def lined(img, on, colour, much=0.5):
+    """Porcelain: a thin line of blue just inside the edge of every piece, as on a plate."""
+    edge = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
+    inner = on & ~edge
+    second = inner & ~(np.roll(inner, 1, 0) & np.roll(inner, -1, 0) & np.roll(inner, 1, 1) & np.roll(inner, -1, 1))
+    return mix(img, colour, second * much)
+
+
+# Ironclay is laid in larger plates with studs. Porcelain is all but smooth, with a blue line.
+STEP = {'umber': (3, 4), 'grog': (3, 4), 'ironclay': (4, 5), 'kaolin': (3, 4)}
+STUD, LINE = (150, 96, 84), (70, 104, 176)
+for c in ('umber', 'grog', 'ironclay', 'kaolin'):
     base, joint = PALETTE[c][1], PALETTE[c][3]
+    if c == 'kaolin':
+        joint = (204, 210, 222)
     for piece, rows in SHAPES.items():
         on = np.zeros((N, N), bool)
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 on[y + 1, x] = ch == '#'
-        img = tiled(f'{c}_{piece}', N, N, base, joint, on, 3)
+        img = tiled(f'{c}_{piece}', N, N, base, joint, on, STEP[c][0])
+        if c == 'ironclay':
+            img = studs(img, on, STEP[c][0], STUD)
+        if c == 'kaolin':
+            img = lined(img, on, LINE)
         # A dark rim, so that the piece stands out in a slot.
         rim = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
-        img = mix(img, darker(joint, 0.8), rim * 0.9)
+        img = mix(img, darker(joint, 0.8) if c != 'kaolin' else (120, 132, 156), rim * 0.9)
         for look, word in enumerate(('', '_cracked', '_crazed')):
             save(f'{c}_{piece}{word}', *worn_look(f'{c}_{piece}', img, on, look), kind='item')
 
@@ -503,7 +530,15 @@ for c in ('umber', 'grog'):
     belt[27:29, 0:16] = 0.85
     for kind, on, shade in (('humanoid', outer, dark), ('humanoid_leggings', legs, belt)):
         os.makedirs(f'{OUT}/entity/equipment/{kind}', exist_ok=True)
-        img = tiled(f'{c}_{kind}', H, W, base, joint, on) * shade[:, :, None]
+        img = tiled(f'{c}_{kind}', H, W, base, joint, on, STEP[c][1])
+        if c == 'ironclay':
+            img = studs(img, on, STEP[c][1], STUD)
+        if c == 'kaolin':
+            # The darker rims of the others are blue here.
+            img = mix(img, LINE, (shade < 0.75) * 0.75)
+            img = img * np.where(shade < 0.75, 1, 0.5 + 0.5 * shade)[:, :, None]
+        else:
+            img = img * shade[:, :, None]
         for look, word in enumerate(('', '_cracked', '_crazed')):
             save(f'{c}{word}', *worn_look(f'{c}_{kind}', img, on, look), kind=f'entity/equipment/{kind}')
 

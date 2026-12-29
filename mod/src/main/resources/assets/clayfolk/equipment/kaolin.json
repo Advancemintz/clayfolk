@@ -1,0 +1,14 @@
+{
+	"layers": {
+		"humanoid": [
+			{
+				"texture": "clayfolk:kaolin"
+			}
+		],
+		"humanoid_leggings": [
+			{
+				"texture": "clayfolk:kaolin"
+			}
+		]
+	}
+}

@@ -555,6 +555,8 @@ Everything here works at full size in the Overworld too.
 
 As built: armour of umber and of grog. A piece is made of baked tiles of its clay in the shape iron takes. Both guard exactly as iron does. Umber lasts about half as long as iron and grog two thirds. A piece looks whole until it is a third worn, cracked after that, and crazed from two thirds, in the hand and on the body. A ball of its own clay mends it in any crafting grid, at no other cost, and the piece keeps its name and what is enchanted on it: a ball of umber mends half a piece, a ball of grog a quarter. An anvil takes the same ball. Each piece of grog takes an eighth off the harm of a blast or a fall, after all else has had its part, so the four take off half. Ironclay, porcelain and first clay are not built.
 
+As built in 0.22: armour of ironclay and of porcelain, made, worn out and mended as the other two are. Ironclay guards exactly as diamond does, toughness and all, and lasts two thirds as long. Each piece makes its wearer three in a hundred slower and takes 0.15 off how far a blow throws them, so a whole set is an eighth slower and is thrown less than half as far. A ball of ironclay mends a quarter of a piece. Porcelain is made of baked kaolin. It guards 18 where iron guards 15 and diamond 20, with half of diamond's toughness, and lasts less than half as long as iron. Each piece makes its wearer three in a hundred faster, an eighth in a whole set. When somebody strikes the wearer by hand, shards fly at them: one point of harm for each piece worn. Arrows, blasts and magic set no shards off. A ball of kaolin mends a third of a piece. Armour of first clay is not built.
+
 **The potter's tools** are the named gear, one from each act:
 
 | Tool | Is | Does | Above as well |

@@ -50,6 +50,7 @@ public final class ClayArmourItem extends Item {
     @SuppressWarnings("deprecation")
     public void appendHoverText(ItemStack piece, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
         if (set == Armour.GROG) lines.accept(Component.translatable("item.clayfolk.grog_armour.eases").withStyle(ChatFormatting.BLUE));
+        if (set.sharp) lines.accept(Component.translatable("item.clayfolk.kaolin_armour.shards").withStyle(ChatFormatting.BLUE));
         lines.accept(Component.translatable("item.clayfolk.clay_armour.mends", Component.translatable(set.clay.ball.getDescriptionId())).withStyle(ChatFormatting.GRAY));
     }
 }

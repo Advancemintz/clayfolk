@@ -309,7 +309,8 @@ recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 
 # ---- Armour of baked tiles ----
 PIECES = {'helmet': ('head', ['###', '# #']), 'chestplate': ('chest', ['# #', '###', '###']), 'leggings': ('leg', ['###', '# #', '# #']), 'boots': ('foot', ['# #', '# #'])}
 LOOKS = ['', '_cracked', '_crazed']
-for c in ('umber', 'grog'):
+ARMOURS = ('umber', 'grog', 'ironclay', 'kaolin')
+for c in ARMOURS:
     for look in LOOKS:
         # What is worn on the body, for each look. Leggings have a sheet of their own, as in the game.
         put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': [{'texture': f'clayfolk:{c}{look}'}], 'humanoid_leggings': [{'texture': f'clayfolk:{c}{look}'}]}})
@@ -497,7 +498,7 @@ for c in CLAYS:
     words[f'item.clayfolk.raw_{c}_tile'] = f'Raw {SAID[c]} Tile'
     words[f'item.clayfolk.{c}_tile'] = f'{HARD[c]} Tile'
     words[f'item.clayfolk.{c}_loop'] = f'{HARD[c]} Loop'
-for c in ('umber', 'grog'):
+for c in ARMOURS:
     for piece in PIECES:
         words[f'item.clayfolk.{c}_{piece}'] = f'{HARD[c]} {piece.capitalize()}'
 for name, (said, _, _) in BEASTS.items():
@@ -517,6 +518,7 @@ words['entity.clayfolk.bottle_kiln'] = 'The Bottle Kiln'
 words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
+words['item.clayfolk.kaolin_armour.shards'] = 'Shards fly at whoever strikes you'
 for g, (said, does) in GLAZES.items():
     words[f'item.clayfolk.{g}_glaze_jar'] = f'Jar of {said} Glaze'
     words[f'item.clayfolk.glaze_jar.{g}'] = does

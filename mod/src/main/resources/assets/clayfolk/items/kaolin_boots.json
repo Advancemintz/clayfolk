@@ -1,0 +1,26 @@
+{
+	"model": {
+		"type": "minecraft:range_dispatch",
+		"property": "minecraft:damage",
+		"entries": [
+			{
+				"threshold": 0.333,
+				"model": {
+					"type": "minecraft:model",
+					"model": "clayfolk:item/kaolin_boots_cracked"
+				}
+			},
+			{
+				"threshold": 0.666,
+				"model": {
+					"type": "minecraft:model",
+					"model": "clayfolk:item/kaolin_boots_crazed"
+				}
+			}
+		],
+		"fallback": {
+			"type": "minecraft:model",
+			"model": "clayfolk:item/kaolin_boots"
+		}
+	}
+}

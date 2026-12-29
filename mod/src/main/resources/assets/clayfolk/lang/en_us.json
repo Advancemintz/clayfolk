@@ -876,5 +876,14 @@
 	"entity.clayfolk.sherd_crab": "Sherd Crab",
 	"item.clayfolk.sherd_crab_spawn_egg": "Sherd Crab Spawn Egg",
 	"entity.clayfolk.lurking_jar": "Lurking Jar",
-	"item.clayfolk.lurking_jar_spawn_egg": "Lurking Jar Spawn Egg"
+	"item.clayfolk.lurking_jar_spawn_egg": "Lurking Jar Spawn Egg",
+	"item.clayfolk.ironclay_helmet": "Ironclay Helmet",
+	"item.clayfolk.ironclay_chestplate": "Ironclay Chestplate",
+	"item.clayfolk.ironclay_leggings": "Ironclay Leggings",
+	"item.clayfolk.ironclay_boots": "Ironclay Boots",
+	"item.clayfolk.kaolin_helmet": "Porcelain Helmet",
+	"item.clayfolk.kaolin_chestplate": "Porcelain Chestplate",
+	"item.clayfolk.kaolin_leggings": "Porcelain Leggings",
+	"item.clayfolk.kaolin_boots": "Porcelain Boots",
+	"item.clayfolk.kaolin_armour.shards": "Shards fly at whoever strikes you"
 }
