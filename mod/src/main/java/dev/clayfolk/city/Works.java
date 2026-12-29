@@ -56,10 +56,13 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         Map<Integer, Integer> heaps = new HashMap<>();
         for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
         List<Streets.Nook> posts = s.ring() == null ? List.of() : posts(s.ring(), fire);
-        List<Vec3> places = new ArrayList<>(java.util.Collections.nCopies(Life.KEEPERS, fire));
+        Streets map = s.map(now);
+        List<Streets.Stall> stalls = map.stalls(homes.getFirst().fire());
+        List<Vec3> places = new ArrayList<>();
+        for (int i = 0; i < Life.KEEPERS; i++) places.add(i < Math.min(Life.stalls(c.stage()), stalls.size()) ? stalls.get(i).seller() : null);
         // Also without a jetty, or the guards would move to other gates when there is one.
         places.addAll(java.util.Collections.nCopies(Harbour.PLACES, m.harbour == null ? null : m.harbour.shore()));
-        for (Streets.Nook p : posts) places.add(p.at());
+        for (Streets.Nook p : posts) places.add(map.blocked(p.at().x, p.at().z) ? null : p.at());
         List<Roster.Duty> roster = m.roster.of(c.soldiers(), homes, places, clock);
         return new Works(store, m.water, posts, heaps, List.copyOf(s.occasions), List.copyOf(s.sights), m.harbour, roster, m.wetFrom, m.wetUntil);
     }
@@ -117,6 +120,11 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
     /** What this person keeps while they are free, as a place in {@link #roster}, or -1. */
     int duty(Soldier s) {
         return Roster.duty(roster, s);
+    }
+
+    /** The same without a list, for tests. */
+    Works byNumber() {
+        return new Works(store, water, posts, heaps, occasions, sights, harbour, null, wetFrom, wetUntil);
     }
 
     void write(FriendlyByteBuf b) {

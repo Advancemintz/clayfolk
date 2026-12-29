@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/friend",
+	"display": {
+		"icon": {
+			"id": "clayfolk:shrinking_potion"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.small.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.small.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"small": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "small"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"small"
+		]
+	],
+	"sends_telemetry_event": false
+}

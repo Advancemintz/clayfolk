@@ -34,19 +34,19 @@ public final class Notes {
     record Chapter(String name, List<String> about) {}
 
     static final List<Chapter> CHAPTERS = List.of(
-            new Chapter("people", List.of("smoke", "person", "role.scout", "role.guard", "role.archer", "role.shield", "role.pike", "role.warrior", "role.fuser", "role.envoy", "city", "tree", "army")),
-            new Chapter("giants", List.of("brute", "golem", "avatar", "like", "hunted")),
+            new Chapter("people", List.of("smoke", "person", "role.scout", "role.guard", "role.archer", "role.shield", "role.pike", "role.warrior", "role.fuser", "role.envoy", "city", "tree", "army", "empire", "feast", "quiet")),
+            new Chapter("giants", List.of("brute", "golem", "avatar", "heart.fire", "heart.echo", "heart.sea", "like", "hunted")),
             new Chapter("animals", List.of("rider", "animal.chicken", "animal.rabbit", "animal.cat", "animal.fox", "animal.frog", "animal.spider", "animal.bee", "animal.axolotl", "animal.silverfish")),
-            new Chapter("walls", List.of("wall.1", "wall.2", "wall.3", "wall.4", "wall.long", "gate")),
-            new Chapter("wonders", List.of("wonder.bell", "wonder.lighthouse", "wonder.colosseum", "wonder.library", "history")),
-            new Chapter("me", List.of("wave", "gift", "trade", "friend", "letter", "nosy", "stand", "colour", "stomp")));
+            new Chapter("walls", List.of("wall.1", "wall.2", "wall.3", "wall.4", "wall.long", "wall.great", "gate")),
+            new Chapter("wonders", List.of("wonder.bell", "wonder.lighthouse", "wonder.colosseum", "wonder.library", "history", "made.bell", "made.lighthouse", "made.colosseum", "made.library")),
+            new Chapter("me", List.of("wave", "gift", "trade", "friend", "letter", "nosy", "stand", "side", "ranks", "heart", "colour", "small", "guest", "stomp")));
 
     /** Something to wonder about, once they have found {@code after} and until they find {@code until}. */
     record Question(String after, String until) {}
 
     static final List<Question> QUESTIONS = List.of(new Question("smoke", "person"), new Question("person", "wave"), new Question("person", "gift"), new Question("gift", "trade"), new Question("person", "tree"),
             new Question("person", "golem"), new Question("gift", "gate"), new Question("person", "rider"), new Question("person", "colour"), new Question("golem", "avatar"), new Question("gate", "letter"),
-            new Question("city", "wonder"), new Question("friend", "stand"), new Question("wonder.library", "history"));
+            new Question("city", "wonder"), new Question("friend", "stand"), new Question("friend", "small"), new Question("empire", "side"), new Question("golem", "heart"), new Question("city", "feast"), new Question("small", "guest"), new Question("wonder.library", "history"));
 
     private static final int WONDERED = 3, CITIES = 40;
     /** About what fits on a page of a book. */

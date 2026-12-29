@@ -183,6 +183,16 @@ adv('wonder','city','minecraft:bell','Built by Small Hands','See a finished wond
 adv('wonders','wonder','minecraft:spyglass','The Grand Tour','See all four of the wonders',*['wonder.'+x for x in W],frame='challenge')
 adv('history','wonder','minecraft:written_book','A Small History','Have a library copy its chronicle into a book of yours','history')
 adv('altar','wonder','minecraft:amethyst_shard','Not Made by You','Hold something that is only made at an altar',criteria=holds('#clayfolk:from_altars'))
+adv('small','friend','clayfolk:shrinking_potion','Eye Level','Be as small as they are, and have a city notice','small')
+adv('guest','small','minecraft:oak_door','Mind Your Head','Step inside one of their houses','guest',frame='goal')
+adv('feast','city','minecraft:torch','Late Tonight','Be there while a city dances','feast')
+adv('quiet','feast','minecraft:candle','Hat Off','Be there on the quiet day after a lost raid','quiet')
+adv('empire','city','minecraft:white_banner','Under One Flag','See the flag of an empire','empire')
+adv('great','empire','minecraft:stone_bricks','All the Way Round','See the wall of an empire that has closed its border','wall.great',frame='goal')
+adv('side','empire','minecraft:writable_book','A Word in Their Ear','Lay a banner at the fire of a city that is unhappy with its ruler','side')
+adv('ranks','side','minecraft:iron_helmet','In the Front Row','Stand with an army that has come to bring a city back','ranks',frame='goal')
+adv('heart','giant','minecraft:blaze_rod','Something That Beats','Give a town a heart for its next golem','heart')
+adv('made','altar','minecraft:amethyst_cluster','One From Each','Take something you had made from the altar of each of the four wonders',*['made.'+x for x in W],frame='challenge')
 adv('stomp','person','minecraft:iron_boots','Watch Your Feet','You felt that, and so did they','stomp',hidden=True)
 # Those that this version has.
 dw('tags/item/from_altars.json',{'values':[{'id':'clayfolk:'+x,'required':False} for x in('listening_ear','waking_lump','champion_clay','memory_tablet')]})
@@ -199,16 +209,20 @@ for k,v in {
 'smoke':'Smoke, from a fire no bigger than my hand.','person':'They are made of clay. They walk, and they carry things.','role.scout':'Some go out alone and look at everything.','role.guard':'Some walk around at the edge and look outwards.',
 'role.archer':'Some have bows. The arrows sting.','role.shield':'Some hide behind a shield as big as they are.','role.pike':'Some carry very long sticks, the pointed end first.','role.warrior':'Some have swords, and like to show them.',
 'role.fuser':'One carried something that hissed. I kept away.','role.envoy':'Some come to talk, or whatever it is they do.','city':'They have cities. Real ones, with streets.','tree':'Some live up in the trees.','army':'They stood in rows, with drums, and waited.',
+'empire':'Several of their cities fly the same flag.','feast':'They dance! With torches, half the night.','quiet':'Today nobody worked. They stood there and were quiet, so I was too.',
+'heart.fire':'One has fire in its chest. It has baked quite hard.','heart.echo':'One can shout. My ears hurt from it.','heart.sea':'One has something blue in its chest, and the rain runs off it.',
+'wall.great':'The long walls meet. They go all the way round a whole country.',
+'made.bell':'Their bell altar made me an ear that listens.','made.lighthouse':'The altar by the lighthouse made me a lump of clay that wants to wake up.','made.colosseum':'The altar at the arena made me clay for a champion.','made.library':'The altar in the library made me a tablet that remembers.',
 'brute':'One comes up to my waist. The others work around it.','golem':'One is far taller than I am. Its steps shake the grass.','avatar':'One is exactly as tall as I am. It looked back at me.','like':'It has my face. They made it have my face.','hunted':'It came after me. It did not get tired.',
 'rider':'They ride! They hold on with both hands.','animal.chicken':'A chicken that follows them home.','animal.rabbit':'A rabbit that waits to be told.','animal.cat':'A cat of theirs. It does as it likes.','animal.fox':'A fox that did not eat anybody.','animal.frog':'A frog, and it lets them sit on it.',
 'animal.spider':'A spider. They are braver than I am.','animal.bee':'A bee. So they can fly, a little.','animal.axolotl':'An axolotl, for the water.','animal.silverfish':'A silverfish, on their side for once.',
 'wall.1':'A fence of sticks. I can step over it.','wall.2':'A wall of earth and logs.','wall.3':'A wall of stone. It must have taken them ages.','wall.4':'A wall too high for me to jump.','wall.long':'A wall across open land, with no city behind it.','gate':'They opened a gate for me.',
 'wonder.bell':'A tower with a great bell.','wonder.lighthouse':'A lighthouse. I could find my way home by it.','wonder.colosseum':'An arena, with seats all around.','wonder.library':'A hall full of books. Tiny books.','history':'I have a copy of their history. It is mostly about each other.',
 'wave':'I crouched, and one of them waved back.','gift':'I gave them something at their fire.','trade':'I took what was on the mat and left what they wanted.','friend':'I think I have friends down there.','letter':'I carried a letter for them.','nosy':'I read a letter that was not for me. They noticed.',
-'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','stomp':'I did not look where I stepped. I am sorry.',
+'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','side':'I left a banner at their fire. They knew what I meant.','ranks':'I stood with an army. A giant looks different from behind, I think.','heart':'I gave them something that beats. They held it with four hands.','small':'I was as small as they are. The grass was up to my neck.','guest':'I have been in one of their houses. I did not touch anything.','stomp':'I did not look where I stepped. I am sorry.',
 'why.person':'Who made that smoke?','why.wave':'Would they be less afraid if I crouched?','why.gift':'If I held something out to their fire, would they take it?','why.trade':'Is there anything of mine that they want?','why.tree':'Why do some of them look up at the trees?',
 'why.golem':'What is all that clay for?','why.gate':'Would they ever let me in?','why.rider':'Do they walk everywhere?','why.colour':'What if I made a few myself, all in one colour?','why.avatar':'They keep looking at how tall I am. Why?','why.letter':'How does one city know about the next?',
-'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
+'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.small':'What does it look like from down there?','why.guest':'Would I fit through one of their doors now?','why.side':'Is every city happy under that flag?','why.heart':'Could one of the big ones have a heart?','why.feast':'What do they do when things go well?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
 dw('recipe/notebook.json',{'type':'minecraft:crafting_shapeless','category':'misc','ingredients':['minecraft:book','minecraft:clay_ball'],'result':{'id':'clayfolk:notebook'}})
 dw('advancement/recipes/misc/notebook.json',{'parent':'minecraft:recipes/root','criteria':{'has_clay':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':'minecraft:clay_ball'}]}},
  'has_the_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipes':'clayfolk:notebook'}}},'requirements':[['has_the_recipe','has_clay']],'rewards':{'recipes':['clayfolk:notebook']}})
@@ -238,4 +252,20 @@ draw(FLASK,FI,'textures/item/shrinking_potion.png')
 # a big outline, and a small figure in it
 MAN=['..................','......dddddd......','......d....d......','......d....d......','......dddddd......','....dd......dd....','....d........d....','....d...aa...d....','....d...aa...d....','....d..aaaa..d....','....dd.aaaa.dd....','......d.aa.d......','......d.aa.d......','......d.aa.d......','......d.aa.d......','......da..ad......','......dddddd......','..................']
 draw(MAN,{'d':(0x6d,0x74,0x86,150),'a':(0xc2,0xc8,0xd4,255)},'textures/mob_effect/shrunk.png')
+# What they sound like: the game's own sounds, higher and softer. For each the sound, its volume and its pitch.
+SOUNDS={
+'voice.talk':('Clay people talk',[('entity.villager.ambient',.33,1.8),('entity.villager.ambient',.33,1.9),('entity.parrot.ambient',.37,1.75),('entity.wandering_trader.ambient',.15,1.85)]),
+'voice.greet':('Clay person greets',[('entity.parrot.ambient',.75,1.85),('entity.villager.yes',.45,1.9)]),
+'voice.afraid':('Clay person squeaks',[('entity.villager.no',.37,1.9),('entity.allay.hurt',.25,1.25)]),
+'voice.dance':('Clay people sing',[('entity.villager.celebrate',.35,1.9),('entity.parrot.ambient',.6,1.9),('entity.villager.ambient',.5,1.7)]),
+'voice.mourn':('Clay person sighs',[('entity.villager.no',.15,1.4),('entity.villager.ambient',.27,1.35)]),
+'work.hammer':('Tiny hammers tap',[('block.wood.hit',.24,1.7),('block.mud_bricks.hit',.24,1.6),('block.decorated_pot.hit',.21,1.8)]),
+'work.dig':('Tiny shovels dig',[('block.gravel.hit',.24,1.5),('block.mud.hit',.2,1.4)]),
+'work.sweep':('Tiny broom sweeps',[('item.brush.brushing.generic',.7,1.5)]),
+'market.murmur':('Tiny market bustles',[('entity.villager.trade',.2,1.8),('block.decorated_pot.insert',.15,1.6),('block.barrel.open',.08,1.85)]),
+'giant.step':('Clay giant walks',[('entity.iron_golem.step',1,1)]),
+'wonder.toll':('Great bell tolls',[('block.bell.use',.083,.65)])}
+w('sounds.json',{k:{'subtitle':'subtitles.clayfolk.'+k,'sounds':[{'name':'minecraft:'+n,'type':'event','volume':v,'pitch':p} for n,v,p in s]} for k,(t,s) in SOUNDS.items()})
+for k,(t,s) in SOUNDS.items(): L['subtitles.clayfolk.'+k]=t
+L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about':'How loud the voices and the work of the clay people are'})
 w('lang/en_us.json',L)

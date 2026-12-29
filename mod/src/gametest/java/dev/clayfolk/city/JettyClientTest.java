@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.client.Boats;
 import dev.clayfolk.client.ClientFolk;
+import dev.clayfolk.client.Murmur;
 import dev.clayfolk.test.Play;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -125,11 +126,15 @@ public final class JettyClientTest implements FabricClientGameTest {
         look(boat.add(1.2, 0.9, 1.2), boat.add(0, 0.2, 0));
         picture("boats-" + name + "-near");
         check(count(true) == 2, count(true) + " boats");
+        // Close enough to hear them.
+        game.runOnClient(mc -> Murmur.forget());
         for (int i = 0; i < 60 && doing(Scene.Act.ROW) == 0; i++) game.waitTicks(20);
         if (doing(Scene.Act.ROW) == 0) return;
         Vec3 now = game.computeOnClient(mc -> ClientFolk.all().stream().filter(m -> m.act == Scene.Act.ROW).findFirst().orElseThrow().position());
         look(now.add(1.3, 1, 1.3), now.add(0, 0.2, 0));
         picture("boats-" + name + "-rowing");
+        for (int i = 0; i < 10 && doing(Scene.Act.ROW) > 0; i++) game.waitTicks(10);
+        check(game.computeOnClient(mc -> Murmur.heard()).containsKey(Murmur.Kind.ROW), "no oars are heard");
     }
 
     /** From both boats, and at least two from the jetty. */

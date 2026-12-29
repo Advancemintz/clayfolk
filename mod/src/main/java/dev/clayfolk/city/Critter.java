@@ -13,6 +13,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.entity.animal.bee.Bee;
@@ -107,6 +109,28 @@ public enum Critter {
         return level.addFreshEntity(m) ? m : null;
     }
 
+    /** Frogs move as if they always swam, and then the last step after a path is never taken. On land they walk like others. */
+    private static final class Hops extends SmoothSwimmingMoveControl {
+        private final MoveControl land;
+
+        Hops(Mob m) {
+            super(m, 85, 10, 0.02f, 0.1f, true);
+            land = new MoveControl(m);
+        }
+
+        @Override
+        public void setWantedPosition(double x, double y, double z, double speed) {
+            super.setWantedPosition(x, y, z, speed);
+            land.setWantedPosition(x, y, z, speed);
+        }
+
+        @Override
+        public void tick() {
+            if (mob.isInWater()) super.tick();
+            else land.tick();
+        }
+    }
+
     /** They are only saved under a rider who is saved. The core knows about the rest. */
     private Mob make(ServerLevel level) {
         return switch (this) {
@@ -135,6 +159,10 @@ public enum Critter {
                 }
             };
             case FROG -> new Frog(EntityTypes.FROG, level) {
+                {
+                    moveControl = new Hops(this);
+                }
+
                 @Override
                 public boolean shouldBeSaved() {
                     return isVehicle() && super.shouldBeSaved();

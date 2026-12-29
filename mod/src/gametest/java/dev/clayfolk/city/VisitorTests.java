@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import dev.clayfolk.Clayfolk;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.Shrinking;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.mini.Cell;
@@ -196,9 +197,13 @@ public final class VisitorTests {
                 shut.append(plan).append(" at ").append(Math.round((from - z) * 100)).append(", ");
                 break;
             }
+            Vec3 in = new Vec3(x, y, to), out = new Vec3(x, y, from), over = new Vec3(x, at.getY() + b.blueprint().height() / 4.0 + 0.1, to);
+            // A store is a yard with walls, and has no roof.
+            if (Visitors.indoors(level, b, in) == plan.equals("store")) shut.append(plan).append(" is taken for something else, ");
+            if (Visitors.indoors(level, b, out) || Visitors.indoors(level, b, over) || Visitors.indoors(level, b, new Vec3(at.getX() + 0.1, y, to))) shut.append(plan).append(" goes on outside, ");
             for (BlockPos c : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(7, 8, 7))) level.setBlock(c, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
-        test.assertTrue(shut.isEmpty(), "no way into " + shut);
+        test.assertTrue(shut.isEmpty(), "wrong: " + shut);
         test.succeed();
     }
 
@@ -235,6 +240,7 @@ public final class VisitorTests {
             }
             if (step[0] == 1) {
                 test.assertTrue(cities.visitors().came(s, p) >= 0, "nobody noticed");
+                test.assertTrue(Found.has(p, "small") && !Found.has(p, "guest"), "found the wrong thing");
                 p.removeEffect(Shrinking.EFFECT);
                 step[0]++;
             }

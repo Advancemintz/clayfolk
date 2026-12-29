@@ -34,7 +34,7 @@ final class Moves {
         look.act = mob.puppet ? mob.act : Act.IDLE;
         look.hands = mob.puppet && mob.carries;
         look.beat = mob.tickCount + partial + (mob.getId() & 63) * 5;
-        look.stroke = (mob.level().getGameTime() + partial) * Boats.STROKE;
+        look.stroke = Boats.stroke(mob.level().getGameTime() + (double) partial);
         look.speaks = mob.speaks;
     }
 

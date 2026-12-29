@@ -22,8 +22,8 @@ final class Roster {
 
     /** Ticks between looks, and until everyone who can see them knows. */
     private static final int LOOK = 200, HEARD = 40;
-    /** The farthest that anyone lives from what they keep. */
-    static final double FAR = 40;
+    /** The farthest that anyone lives from what they keep. From further off a rest is too short to go there and back. */
+    static final double FAR = 28;
 
     private List<Duty> duties = List.of();
     private long looked = Long.MIN_VALUE;
@@ -47,7 +47,8 @@ final class Roster {
         Set<Integer> taken = new HashSet<>();
         for (int i = 0; i < places.size(); i++) {
             Duty d = i < duties.size() ? duties.get(i) : Duty.NOBODY;
-            boolean stays = places.get(i) != null && free.containsKey(d.index) && taken.add(d.index);
+            // Places move when a wall grows.
+            boolean stays = places.get(i) != null && free.containsKey(d.index) && Scene.home(homes, free.get(d.index)).off(places.get(i)) <= FAR && taken.add(d.index);
             out.add(stays ? d : Duty.NOBODY);
         }
         for (int i = 0; i < out.size(); i++) {
@@ -58,8 +59,8 @@ final class Roster {
                 if (taken.contains(s.index())) continue;
                 double off = Scene.home(homes, s).off(places.get(i));
                 if (off > FAR) continue;
-                // Rather someone who is likely to be free for long than someone who lives next to it.
-                double bad = off / 8 - Math.min(4, still.get(s.key())[0]) * 2;
+                // Rather someone who is likely to be free for long than someone who lives a little closer.
+                double bad = off / 4 - Math.min(4, still.get(s.key())[0]);
                 if (bad >= least) continue;
                 least = bad;
                 best = s;

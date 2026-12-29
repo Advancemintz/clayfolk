@@ -140,6 +140,7 @@ public final class ClientFolk {
 
     private static void clear() {
         BigTools.clear();
+        Murmur.clear();
         Props.clear();
         Boats.clear();
         CITIES.clear();
@@ -228,6 +229,7 @@ public final class ClientFolk {
         BigTools.tick(level, hands, times::get);
         Moves.talk(PICTURES.values(), level.getGameTime());
         List<Scene> scenes = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? CITIES.values().stream().map(c -> c.scene).toList() : List.of();
+        Murmur.tick(level, player, PICTURES.values(), scenes, times::get);
         Props.tick(level, player, scenes, times::get);
         Boats.tick(level, player, scenes, anglers);
     }
@@ -285,7 +287,10 @@ public final class ClientFolk {
         if (p.carry() == Scene.Carry.POT || p.carry() == Scene.Carry.FULL_POT) balance(m, dev.clayfolk.city.Fine.shown(p.carry(), s), p.carry() == Scene.Carry.FULL_POT);
         else if (p.carry() != Scene.Carry.LOAD) hold(m, EquipmentSlot.HEAD, p.carry() == Scene.Carry.FLAG ? Items.BANNER.pick(DyeColor.WHITE) : raining ? FolkContent.LEAF_HAT : null); // flown over the head, to be seen from afar
         boolean busy = p.act() == Scene.Act.BUILD;
-        if (busy && Math.floorMod(now + s.hash(13), 14) == 0) m.swingForAttack(InteractionHand.MAIN_HAND);
+        if (busy && Math.floorMod(now + s.hash(13), 14) == 0) {
+            m.swingForAttack(InteractionHand.MAIN_HAND);
+            Murmur.hammer(m);
+        }
         return true;
     }
 

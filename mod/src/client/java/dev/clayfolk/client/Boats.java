@@ -27,7 +27,7 @@ public final class Boats {
     private static final int FIRST_ID = Integer.MIN_VALUE + 700_000;
     private static final double SEEN = 72;
     /** Radians in a tick. */
-    static final float STROKE = 0.22f;
+    private static final double STROKE = 0.22;
     /** Where an oar goes over the side, and how much of it is outside. */
     private static final float ROWLOCK = 0.21f, HIGH = 0.19f, OUT = 0.24f;
 
@@ -74,7 +74,9 @@ public final class Boats {
                     d.setPos(at);
                     d.setYRot(turn);
                 }
-                oars(parts, in != null && in.act == Scene.Act.ROW ? level.getGameTime() * STROKE : Float.NaN);
+                boolean rows = in != null && in.act == Scene.Act.ROW;
+                oars(parts, rows ? stroke(level.getGameTime()) : Float.NaN);
+                if (rows && stroke(level.getGameTime()) < STROKE) Murmur.row(in.mob);
             }
         }
         for (Angler a : anglers) {
@@ -105,6 +107,11 @@ public final class Boats {
         for (int k = 0; k < 4; k++) out.add(add(level, at, k % 2 == 0 ? Items.STRIPPED_SPRUCE_LOG : Items.OAK_PLANKS));
         for (Display d : out) d.snapTo(at.x, at.y, at.z, turn, 0);
         return out;
+    }
+
+    /** How far into a stroke everyone at the oars is, from 0 to a whole turn. */
+    static float stroke(double time) {
+        return (float) (time * STROKE % (2 * Math.PI));
     }
 
     /** {@code beat} is how far into a stroke they are, or NaN if the oars lie in the boat. */

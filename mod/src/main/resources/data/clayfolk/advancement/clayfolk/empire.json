@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/city",
+	"display": {
+		"icon": {
+			"id": "minecraft:white_banner"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.empire.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.empire.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"empire": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "empire"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"empire"
+		]
+	],
+	"sends_telemetry_event": false
+}

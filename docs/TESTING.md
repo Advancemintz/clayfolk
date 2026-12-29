@@ -77,7 +77,7 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 0.16.0 (daily life, natural walls, colours, streets, rumors) was checked with 224 core tests, 179 server tests in the normal, packaged and paused modes, the two-player test, the load test, and the Street, Folk, Road, Tree, Bridge, Trade, Wall, Siege, Letter, Rumor, Visuals, Host, Repair, Outpost, Supply, Mini, Wild, Loan, Shut, Night and Outline client tests. Stain, Animal, War, District, Envoy, Start and Mine passed just before daily life was merged. In the load test the mean was 9.9 ms a tick with three cities in view and 11.0 with war parties out. Clayfolk used 1.3 ms a tick on average, up from about 0.5 in 0.14.0, and 47 ms at most.
 
-0.17.0 (avatars that dig, raid and hunt, altars, hearts, empires and their Great Wall, advancements, the field notebook, the shrinking potion, feasts) was checked with 283 core tests, 248 server tests in the normal, packaged and paused modes, the load test and the play tests listed below. In 60 worlds of 400 days there were 4.4 great cities, 0.9 avatars and 2.5 finished wonders each, and war a tenth of the time. In the load test the mean was 10.2 ms a tick with three cities and 1,035 people in view and 11.9 with war parties out. Clayfolk used 1.4 ms a tick on average and 59 ms at most, for planning a long wall.
+0.17.0 (avatars that dig, raid and hunt, altars, hearts, empires and their Great Wall, advancements, the field notebook, the shrinking potion, feasts) was checked with 283 core tests, 255 server tests in the normal, packaged and paused modes, the load test, the two-player test and 31 play tests. Real worlds made by each version from 0.10.0 to 0.16.0 were opened in it, played for 20 days, saved and opened again. Version 0.16.0 itself replaces the cities of a world from 0.15.0 or older that has two or more walls. In 60 worlds of 400 days there were 4.4 great cities, 0.9 avatars and 2.5 finished wonders each, and war a tenth of the time. In the load test the mean was 10.2 ms a tick with three cities and 1,035 people in view and 11.9 with war parties out. Clayfolk used 1.4 ms a tick on average and 59 ms at most, for planning a long wall.
 
 ## Running them
 
@@ -105,6 +105,21 @@ CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
 `CLAYFOLK_TWO=dedicated` hosts on a dedicated server instead. It needs `eula=true` in `mod/build/run/clientGameTest/eula.txt`, which means you accept Minecraft's EULA. This variant has not been run.
 
 Until 0.15.0 a short name such as `Avatar` picked nothing, and the run still passed. Play tests of the changes merged on 28 December 2026 were therefore only really run at the end, all together. They turned up one fault: an avatar rarely came for a player its city hated.
+
+## With every release: keep its save
+
+`SaveTests` opens a real save of every version since 0.10.0. Whatever a version saved must still be there, and its cities must go on. That caught 0.17.0 refusing all worlds from before 0.16.0. So once a version is final, and before the version number goes up, keep a save made by it:
+
+```sh
+cd mod
+CLAYFOLK_KEEP=$PWD/src/gametest/resources/old CLAYFOLK_ONLY=KeepSaveClientTest ./gradlew runClientGameTest   # about 3 minutes
+```
+
+That plays a world with a bit of everything and writes `<version>.dat`, about 40 KB. Commit it: `SaveTests` takes every file in that folder. Never replace or change one that is there, even if a test fails on it, as players have worlds like it.
+
+- When something new is saved, add a command for it to `BUILD` or `BUSY` in `KeepSaveClientTest`, or the kept save will not hold it.
+- A field that is new needs a default for older saves. The default must not be a stream, an iterator or anything else that is used up or changed.
+- If something is meant to change on opening, let `SaveTests.kept` allow just that, and say why there.
 
 ## By hand
 

@@ -1,0 +1,212 @@
+{
+	"voice.talk": {
+		"subtitle": "subtitles.clayfolk.voice.talk",
+		"sounds": [
+			{
+				"name": "minecraft:entity.villager.ambient",
+				"type": "event",
+				"volume": 0.33,
+				"pitch": 1.8
+			},
+			{
+				"name": "minecraft:entity.villager.ambient",
+				"type": "event",
+				"volume": 0.33,
+				"pitch": 1.9
+			},
+			{
+				"name": "minecraft:entity.parrot.ambient",
+				"type": "event",
+				"volume": 0.37,
+				"pitch": 1.75
+			},
+			{
+				"name": "minecraft:entity.wandering_trader.ambient",
+				"type": "event",
+				"volume": 0.15,
+				"pitch": 1.85
+			}
+		]
+	},
+	"voice.greet": {
+		"subtitle": "subtitles.clayfolk.voice.greet",
+		"sounds": [
+			{
+				"name": "minecraft:entity.parrot.ambient",
+				"type": "event",
+				"volume": 0.75,
+				"pitch": 1.85
+			},
+			{
+				"name": "minecraft:entity.villager.yes",
+				"type": "event",
+				"volume": 0.45,
+				"pitch": 1.9
+			}
+		]
+	},
+	"voice.afraid": {
+		"subtitle": "subtitles.clayfolk.voice.afraid",
+		"sounds": [
+			{
+				"name": "minecraft:entity.villager.no",
+				"type": "event",
+				"volume": 0.37,
+				"pitch": 1.9
+			},
+			{
+				"name": "minecraft:entity.allay.hurt",
+				"type": "event",
+				"volume": 0.25,
+				"pitch": 1.25
+			}
+		]
+	},
+	"voice.dance": {
+		"subtitle": "subtitles.clayfolk.voice.dance",
+		"sounds": [
+			{
+				"name": "minecraft:entity.villager.celebrate",
+				"type": "event",
+				"volume": 0.35,
+				"pitch": 1.9
+			},
+			{
+				"name": "minecraft:entity.parrot.ambient",
+				"type": "event",
+				"volume": 0.6,
+				"pitch": 1.9
+			},
+			{
+				"name": "minecraft:entity.villager.ambient",
+				"type": "event",
+				"volume": 0.5,
+				"pitch": 1.7
+			}
+		]
+	},
+	"voice.mourn": {
+		"subtitle": "subtitles.clayfolk.voice.mourn",
+		"sounds": [
+			{
+				"name": "minecraft:entity.villager.no",
+				"type": "event",
+				"volume": 0.15,
+				"pitch": 1.4
+			},
+			{
+				"name": "minecraft:entity.villager.ambient",
+				"type": "event",
+				"volume": 0.27,
+				"pitch": 1.35
+			}
+		]
+	},
+	"work.hammer": {
+		"subtitle": "subtitles.clayfolk.work.hammer",
+		"sounds": [
+			{
+				"name": "minecraft:block.wood.hit",
+				"type": "event",
+				"volume": 0.24,
+				"pitch": 1.7
+			},
+			{
+				"name": "minecraft:block.mud_bricks.hit",
+				"type": "event",
+				"volume": 0.24,
+				"pitch": 1.6
+			},
+			{
+				"name": "minecraft:block.decorated_pot.hit",
+				"type": "event",
+				"volume": 0.21,
+				"pitch": 1.8
+			}
+		]
+	},
+	"work.dig": {
+		"subtitle": "subtitles.clayfolk.work.dig",
+		"sounds": [
+			{
+				"name": "minecraft:block.gravel.hit",
+				"type": "event",
+				"volume": 0.24,
+				"pitch": 1.5
+			},
+			{
+				"name": "minecraft:block.mud.hit",
+				"type": "event",
+				"volume": 0.2,
+				"pitch": 1.4
+			}
+		]
+	},
+	"work.sweep": {
+		"subtitle": "subtitles.clayfolk.work.sweep",
+		"sounds": [
+			{
+				"name": "minecraft:item.brush.brushing.generic",
+				"type": "event",
+				"volume": 0.7,
+				"pitch": 1.5
+			}
+		]
+	},
+	"work.row": {
+		"subtitle": "subtitles.clayfolk.work.row",
+		"sounds": [
+			{
+				"name": "minecraft:entity.boat.paddle_water",
+				"type": "event",
+				"volume": 0.3,
+				"pitch": 1.7
+			}
+		]
+	},
+	"market.murmur": {
+		"subtitle": "subtitles.clayfolk.market.murmur",
+		"sounds": [
+			{
+				"name": "minecraft:entity.villager.trade",
+				"type": "event",
+				"volume": 0.2,
+				"pitch": 1.8
+			},
+			{
+				"name": "minecraft:block.decorated_pot.insert",
+				"type": "event",
+				"volume": 0.15,
+				"pitch": 1.6
+			},
+			{
+				"name": "minecraft:block.barrel.open",
+				"type": "event",
+				"volume": 0.08,
+				"pitch": 1.85
+			}
+		]
+	},
+	"giant.step": {
+		"subtitle": "subtitles.clayfolk.giant.step",
+		"sounds": [
+			{
+				"name": "minecraft:entity.iron_golem.step",
+				"type": "event",
+				"volume": 1,
+				"pitch": 1
+			}
+		]
+	},
+	"wonder.toll": {
+		"subtitle": "subtitles.clayfolk.wonder.toll",
+		"sounds": [
+			{
+				"name": "minecraft:block.bell.use",
+				"type": "event",
+				"volume": 0.083,
+				"pitch": 0.65
+			}
+		]
+	}
+}
