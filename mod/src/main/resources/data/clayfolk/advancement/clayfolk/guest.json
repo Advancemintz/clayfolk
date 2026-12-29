@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/small",
+	"display": {
+		"icon": {
+			"id": "minecraft:oak_door"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.guest.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.guest.description"
+		},
+		"frame": "goal"
+	},
+	"criteria": {
+		"guest": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "guest"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"guest"
+		]
+	],
+	"sends_telemetry_event": false
+}

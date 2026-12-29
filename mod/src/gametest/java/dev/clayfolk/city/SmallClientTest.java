@@ -82,6 +82,7 @@ public final class SmallClientTest implements FabricClientGameTest {
             if (!inside) throw new AssertionError("no way in at the door, at " + server.computeOnServer(s -> me().position()));
             game.waitTicks(5);
             game.takeScreenshot("small-inside");
+            until(10, () -> dev.clayfolk.folk.Found.has(me(), "guest"), "the advancement");
             face(server.computeOnServer(s -> me().position()), out, 5);
             game.waitTicks(5);
             game.takeScreenshot("small-looking-out");

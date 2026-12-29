@@ -359,4 +359,48 @@ public final class GateTests {
             test.succeedWhen(() -> test.assertTrue(wet.isRemoved(), "a wet fuse still burns"));
         });
     }
+
+    /** Two with bows and a wall between them do not wait for ever. */
+    @GameTest(maxTicks = 1100)
+    public void archersFindAWayRound(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 15_400, 9600, 24);
+        WallTests.fill(level, at.offset(0, 0, -6), 1, 4, 13, net.minecraft.world.level.block.Blocks.STONE);
+        List<SoldierMob> both = new java.util.ArrayList<>();
+        WallTests.ready(test, at, 16, () -> {
+            for (int side : new int[] {-1, 1}) both.add(SoldierMob.send(level, Vec3.atBottomCenterOf(at.offset(side * 3, 0, 0)), SoldierMob.Role.ARCHER, side < 0 ? 1 : RIVAL, side < 0 ? -3 : -2, false));
+            both.get(0).fight(both.get(1));
+            both.get(1).fight(both.get(0));
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(both.stream().filter(SoldierMob::isAlive).count() == 1, "still " + both);
+            both.forEach(SoldierMob::discard);
+        });
+    }
+
+    /** Whatever they ride, they get near enough to hit somebody. */
+    @GameTest(maxTicks = 500)
+    public void ridersOfAllKindsHit(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 15_800, 9600, 48);
+        java.util.Map<Critter, List<SoldierMob>> pairs = new java.util.EnumMap<>(Critter.class);
+        WallTests.ready(test, at, 46, () -> {
+            for (Critter k : Critter.values()) {
+                Vec3 p = Vec3.atBottomCenterOf(at.offset(k.ordinal() * 10 - 40, 0, 0));
+                SoldierMob m = SoldierMob.send(level, p, SoldierMob.Role.WARRIOR, RIVAL, -2, false), foe = SoldierMob.send(level, p.add(3, 0, 1), SoldierMob.Role.SCOUT, 1, -3, false);
+                Stables.ride(level, m, k);
+                foe.setNoAi(true);
+                m.fight(foe);
+                pairs.put(k, List.of(m, foe));
+            }
+        });
+        test.succeedWhen(() -> {
+            test.assertTrue(!pairs.isEmpty(), "not begun");
+            pairs.forEach((k, p) -> test.assertTrue(!p.get(1).isAlive(), "nobody was hit from a " + k));
+            pairs.values().forEach(p -> {
+                if (p.get(0).getVehicle() != null) p.get(0).getVehicle().discard();
+                p.get(0).discard();
+            });
+        });
+    }
 }
