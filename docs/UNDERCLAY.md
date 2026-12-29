@@ -723,10 +723,24 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 | **0.20**, built | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
 | **0.21**, built | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
 | **0.22**, built | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
-| **0.23** | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
+| **0.23**, built | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
 | **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
+
+**What 0.23 built differently, and what it left.**
+
+- **The Great Kiln** is a round hall 41 blocks across and 15 high under a cone, with a stack on top, 47 high in all. It is put up when a player comes within 200 blocks. Its brick, floor and door cannot be broken by any hand, so the four cones are the only way in. Twelve of the Legion stand asleep in the wall. The red glow that can be seen from anywhere is not built: it glows as far as its embers show.
+- **The door** has four seats beside it, one for each cone. A cone goes in once, and the fourth opens the door for good. Any player can set them.
+- **The ending is a fifth act** for the core, which is how the Overworld hears of it: no more kiln parties, and those on the way are gone. Every deposit within 300 blocks of an open seep gets 32 pieces a day back, up to what it had when the world began. In four worlds over 400 days that was 5,300 to 7,300 blocks of clay, where a world starts with about 50,000. Half of the strays who find nobody now go home again where they used to crumble.
+- **By a seep above**, one block of clay wells up every minute while a player is near, within three blocks of it: a hollow that was dug fills up, and earth, sand and gravel turn to clay.
+- **Below, when he breaks:** every one of the Legion stands still where it is and cannot be woken, by a call or a blow. Forts are not manned again and whoever is in a pen walks out. The fire of every drying tower goes out, and nobody marches on a town. Those who were being led off turn round. Every town below hears of it as of a great gift. All of this happens where a player is to see it, as everything of the Legion does.
+- **The Great Kiln goes dark** and the floor over the First Pool cracks. What shut the stack falls in, so the sky looks down the stack onto the pool. That is not in the plan: without it nobody could see the work.
+- **Opening the First Pool** is work that is counted, not people who carry things. Two come whoever trusts the players, and one more for every town below and city above that trusts one of them as a friend, up to sixteen. Each hand breaks or fills one block in six seconds, 477 blocks of floor and then 340 of slip, while a player is in the hall. Two hands take about 40 minutes and sixteen about five. A player can break the cracked floor as well. Whom a town trusts is only known while a player is near it, so the count is kept from then on.
+- **First clay** is 21 blocks at the bottom of the pool, one world's worth. The hands leave it where it is, under the slip.
+- **Clay people rise from the open pool** every half minute while a player is there, walk out by the door and are gone. They are only seen: nothing counts them. The first to rise are not the ones the marsh lost.
+- **Someone of first clay** rises once for each player who comes to the open pool, and is not made in a crafting grid. They have 20 health, are never baked or glazed, and take up sword, bow, shield and pike in turn when the one they walk with crouches and turns to them. They come with a note of eight lines that says what happened. Carried above, they write about a city on the first day, where another companion has to learn for days first, and take no side.
+- **Not built:** the kiln wind dropping, the slip rain coming back, dried land soaking soft again, and the mend ending with everything that needs gold.
 
 **What 0.22 built differently, and what it left.**
 
