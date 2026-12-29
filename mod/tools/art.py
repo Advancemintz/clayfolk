@@ -183,6 +183,8 @@ adv('wonder','city','minecraft:bell','Built by Small Hands','See a finished wond
 adv('wonders','wonder','minecraft:spyglass','The Grand Tour','See all four of the wonders',*['wonder.'+x for x in W],frame='challenge')
 adv('history','wonder','minecraft:written_book','A Small History','Have a library copy its chronicle into a book of yours','history')
 adv('altar','wonder','minecraft:amethyst_shard','Not Made by You','Hold something that is only made at an altar',criteria=holds('#clayfolk:from_altars'))
+adv('small','friend','clayfolk:shrinking_potion','Eye Level','Be as small as they are, and have a city notice','small')
+adv('guest','small','minecraft:oak_door','Mind Your Head','Step inside one of their houses','guest',frame='goal')
 adv('stomp','person','minecraft:iron_boots','Watch Your Feet','You felt that, and so did they','stomp',hidden=True)
 # Those that this version has.
 dw('tags/item/from_altars.json',{'values':[{'id':'clayfolk:'+x,'required':False} for x in('listening_ear','waking_lump','champion_clay','memory_tablet')]})
@@ -205,10 +207,10 @@ for k,v in {
 'wall.1':'A fence of sticks. I can step over it.','wall.2':'A wall of earth and logs.','wall.3':'A wall of stone. It must have taken them ages.','wall.4':'A wall too high for me to jump.','wall.long':'A wall across open land, with no city behind it.','gate':'They opened a gate for me.',
 'wonder.bell':'A tower with a great bell.','wonder.lighthouse':'A lighthouse. I could find my way home by it.','wonder.colosseum':'An arena, with seats all around.','wonder.library':'A hall full of books. Tiny books.','history':'I have a copy of their history. It is mostly about each other.',
 'wave':'I crouched, and one of them waved back.','gift':'I gave them something at their fire.','trade':'I took what was on the mat and left what they wanted.','friend':'I think I have friends down there.','letter':'I carried a letter for them.','nosy':'I read a letter that was not for me. They noticed.',
-'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','stomp':'I did not look where I stepped. I am sorry.',
+'stand':'I stood by them when an army came.','colour':'I made some of them myself, and they lit a fire.','small':'I was as small as they are. The grass was up to my neck.','guest':'I have been in one of their houses. I did not touch anything.','stomp':'I did not look where I stepped. I am sorry.',
 'why.person':'Who made that smoke?','why.wave':'Would they be less afraid if I crouched?','why.gift':'If I held something out to their fire, would they take it?','why.trade':'Is there anything of mine that they want?','why.tree':'Why do some of them look up at the trees?',
 'why.golem':'What is all that clay for?','why.gate':'Would they ever let me in?','why.rider':'Do they walk everywhere?','why.colour':'What if I made a few myself, all in one colour?','why.avatar':'They keep looking at how tall I am. Why?','why.letter':'How does one city know about the next?',
-'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
+'why.wonder':'What do they build when they have everything?','why.stand':'What would I do if somebody attacked them?','why.small':'What does it look like from down there?','why.guest':'Would I fit through one of their doors now?','why.history':'Would they write in an empty book of mine?'}.items(): L['notebook.clayfolk.'+k]=v
 dw('recipe/notebook.json',{'type':'minecraft:crafting_shapeless','category':'misc','ingredients':['minecraft:book','minecraft:clay_ball'],'result':{'id':'clayfolk:notebook'}})
 dw('advancement/recipes/misc/notebook.json',{'parent':'minecraft:recipes/root','criteria':{'has_clay':{'trigger':'minecraft:inventory_changed','conditions':{'items':[{'items':'minecraft:clay_ball'}]}},
  'has_the_recipe':{'trigger':'minecraft:recipe_unlocked','conditions':{'recipes':'clayfolk:notebook'}}},'requirements':[['has_the_recipe','has_clay']],'rewards':{'recipes':['clayfolk:notebook']}})

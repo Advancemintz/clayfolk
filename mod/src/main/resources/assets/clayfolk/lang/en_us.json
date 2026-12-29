@@ -522,5 +522,13 @@
 	"message.clayfolk.small.fierce": "%s sees how small you are, and picks up its weapons",
 	"message.clayfolk.small.present": "%s has something for you to drink",
 	"message.clayfolk.small.heavy": "They are as big as you are now",
-	"message.clayfolk.small.tight": "There is no room to grow here"
+	"message.clayfolk.small.tight": "There is no room to grow here",
+	"advancements.clayfolk.small.title": "Eye Level",
+	"advancements.clayfolk.small.description": "Be as small as they are, and have a city notice",
+	"advancements.clayfolk.guest.title": "Mind Your Head",
+	"advancements.clayfolk.guest.description": "Step inside one of their houses",
+	"notebook.clayfolk.small": "I was as small as they are. The grass was up to my neck.",
+	"notebook.clayfolk.guest": "I have been in one of their houses. I did not touch anything.",
+	"notebook.clayfolk.why.small": "What does it look like from down there?",
+	"notebook.clayfolk.why.guest": "Would I fit through one of their doors now?"
 }
