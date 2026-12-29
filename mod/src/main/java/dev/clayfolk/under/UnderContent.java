@@ -79,6 +79,7 @@ public final class UnderContent {
         });
         Clays.register();
         Baking.register();
+        Armour.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Block b : c.hard()) out.accept(b);
         });

@@ -777,5 +777,15 @@
 	"item.clayfolk.ironclay_loop": "Ironclay Loop",
 	"item.clayfolk.kaolin_loop": "Porcelain Loop",
 	"block.clayfolk.kiln": "Kiln",
-	"container.clayfolk.kiln": "Kiln"
+	"container.clayfolk.kiln": "Kiln",
+	"item.clayfolk.umber_helmet": "Umber Helmet",
+	"item.clayfolk.umber_chestplate": "Umber Chestplate",
+	"item.clayfolk.umber_leggings": "Umber Leggings",
+	"item.clayfolk.umber_boots": "Umber Boots",
+	"item.clayfolk.grog_helmet": "Grog Helmet",
+	"item.clayfolk.grog_chestplate": "Grog Chestplate",
+	"item.clayfolk.grog_leggings": "Grog Leggings",
+	"item.clayfolk.grog_boots": "Grog Boots",
+	"item.clayfolk.grog_armour.eases": "-12.5% Harm from Blasts and Falls",
+	"item.clayfolk.clay_armour.mends": "Mends with %s in a crafting grid"
 }

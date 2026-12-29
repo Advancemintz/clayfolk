@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"#": "clayfolk:umber_tile"
+	},
+	"pattern": [
+		"###",
+		"# #",
+		"# #"
+	],
+	"result": {
+		"id": "clayfolk:umber_leggings"
+	}
+}

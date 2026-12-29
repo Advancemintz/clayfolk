@@ -3,7 +3,8 @@
 	"package": "dev.clayfolk.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"BlockItemMixin"
+		"BlockItemMixin",
+		"GrogArmourMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

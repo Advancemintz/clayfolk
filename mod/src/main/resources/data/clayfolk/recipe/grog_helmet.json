@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"#": "clayfolk:grog_tile"
+	},
+	"pattern": [
+		"###",
+		"# #"
+	],
+	"result": {
+		"id": "clayfolk:grog_helmet"
+	}
+}
