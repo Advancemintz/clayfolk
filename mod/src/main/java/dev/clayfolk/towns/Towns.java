@@ -487,6 +487,26 @@ public final class Towns {
     }
 
     /** Someone saw a player do something. A sister town's city above hears of it too. */
+    /**
+     * Somebody did the Soft a good turn far from any town: freed one of theirs from the Legion, or broke a fort.
+     * The towns of that colour hear of it as of a gift, or all towns for -1. If no town has that colour, the nearest hears.
+     */
+    public void thank(ServerPlayer player, int faction, int weight) {
+        if (view == null || level == null) return;
+        CoreView.Brief nearest = null;
+        boolean any = false;
+        for (CoreView.Brief b : view.all()) {
+            if (!b.alive()) continue;
+            if (faction < 0 || b.faction() == faction) {
+                deed(player, b.id(), "gift", weight);
+                any = true;
+            }
+            double far = Math.hypot(worldX(b.x()) - player.getX(), worldZ(b.z()) - player.getZ());
+            if (nearest == null || far < Math.hypot(worldX(nearest.x()) - player.getX(), worldZ(nearest.z()) - player.getZ())) nearest = b;
+        }
+        if (!any && nearest != null) deed(player, nearest.id(), "gift", weight);
+    }
+
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         if (core == null) return;
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);

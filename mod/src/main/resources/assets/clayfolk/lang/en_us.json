@@ -809,5 +809,9 @@
 	"item.clayfolk.shard_cone": "Shard Cone",
 	"item.clayfolk.ember_cone": "Ember Cone",
 	"item.clayfolk.white_cone": "White Cone",
-	"tooltip.clayfolk.cone": "One of four that seal the Great Kiln"
+	"tooltip.clayfolk.cone": "One of four that seal the Great Kiln",
+	"entity.clayfolk.legionary": "Legionary",
+	"entity.clayfolk.captive": "Captive",
+	"message.clayfolk.freed": "Free. The %s towns will hear of this",
+	"message.clayfolk.fort_broken": "The fort is broken. The towns will hear of this"
 }

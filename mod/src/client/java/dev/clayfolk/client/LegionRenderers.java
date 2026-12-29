@@ -1,0 +1,88 @@
+package dev.clayfolk.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.clayfolk.legion.Captive;
+import dev.clayfolk.legion.Legionary;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.resources.Identifier;
+
+/** Draws the Legion and those it holds: clay people at the size you are below. */
+final class LegionRenderers {
+    private static final float SCALE = 0.9375f;
+
+    static final class State extends HumanoidRenderState {
+        int faction, look;
+        boolean standing;
+    }
+
+    private LegionRenderers() {}
+
+    /** Pale orange, every one. Those who stand in their rows hold still. */
+    static final class OfLegion extends HumanoidMobRenderer<Legionary, State, HumanoidModel<State>> {
+        OfLegion(EntityRendererProvider.Context context) {
+            super(context, new HumanoidModel<>(SoldierRenderer.bare(context.bakeLayer(SoldierRenderer.LAYER))), 0.5f);
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return ClaySkins.legion(state.look);
+        }
+
+        @Override
+        public void extractRenderState(Legionary mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            state.look = mob.look();
+            state.standing = mob.standing();
+            if (state.standing) {
+                // Nothing about them moves.
+                state.walkAnimationPos = 0;
+                state.walkAnimationSpeed = 0;
+                state.ageInTicks = 0;
+                state.yRot = 0;
+                state.xRot = 0;
+            }
+        }
+
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(SCALE, SCALE, SCALE);
+        }
+    }
+
+    /** Someone of the Soft, in the colour of the town they were taken from. */
+    static final class OfCaptive extends HumanoidMobRenderer<Captive, State, HumanoidModel<State>> {
+        OfCaptive(EntityRendererProvider.Context context) {
+            super(context, new HumanoidModel<>(SoldierRenderer.bare(context.bakeLayer(SoldierRenderer.LAYER))), 0.5f);
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return ClaySkins.person(state.faction, state.look);
+        }
+
+        @Override
+        public void extractRenderState(Captive mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            state.faction = mob.getFaction();
+            state.look = mob.look();
+        }
+
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(SCALE, SCALE, SCALE);
+        }
+    }
+}

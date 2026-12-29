@@ -82,6 +82,7 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.under.UnderContent.register();
         dev.clayfolk.towns.TownContent.register();
         dev.clayfolk.folk.CompanionItem.kiln();
+        dev.clayfolk.legion.LegionContent.register();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();
@@ -139,6 +140,7 @@ public final class Clayfolk implements ModInitializer {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if (TOWNS.herdFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (dev.clayfolk.legion.Forts.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
                 CITIES.hunterKilled(p, entity);
             }
@@ -257,6 +259,18 @@ public final class Clayfolk implements ModInitializer {
                                 if (to == null) return fail(c.getSource(), TOWNS.describe(p));
                                 p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY(), to.getZ() + 0.5, java.util.Set.of(), 180, 0, false);
                                 return say(c.getSource(), "This is the nearest town below. It is built as you watch");
+                            }))
+                            .then(Commands.literal("fort").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                // From where they stand if they are below, and else from the middle of the Kilnlands.
+                                boolean there = p.level() == TOWNS.level();
+                                int x = there ? p.getBlockX() : (int) (g.lands().kilnX * 0.87), z = there ? p.getBlockZ() : (int) (g.lands().kilnZ * 0.87);
+                                net.minecraft.core.BlockPos to = dev.clayfolk.legion.Forts.nearest(g.lands(), x, z, 6);
+                                if (to == null) return fail(c.getSource(), "There is no fort of the Legion within 2,500 blocks of there");
+                                net.minecraft.core.BlockPos out = to.offset(0, 12, dev.clayfolk.legion.Fort.REACH + 30);
+                                p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), "A fort of the Legion stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
                             .then(Commands.literal("skip").then(Commands.argument("days", IntegerArgument.integer(1, 60)).executes(c -> {
                                 int days = IntegerArgument.getInteger(c, "days");

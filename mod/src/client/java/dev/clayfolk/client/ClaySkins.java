@@ -105,6 +105,15 @@ public final class ClaySkins {
         return out;
     }
 
+    /** The colour of the Legion: every colour washed off, and then baked. */
+    static final int LEGION = 0xE89A5C;
+
+    /** One of the Legion. All of them are the same pale orange, and only the thumb marks differ. */
+    static Identifier legion(int look) {
+        int l = Math.floorMod(look, LOOKS);
+        return MADE.computeIfAbsent("legion_" + l, k -> upload(shaped(LEGION, l, false, 0, true), 0, 0));
+    }
+
     /** Umber is red-brown and grog is grey with grit in it. Baking turns any clay towards brick and makes it hard at the edges. */
     public static int[] body(int faction, int look, boolean giant, int clay, boolean baked) {
         int color = color(faction);
@@ -112,6 +121,10 @@ public final class ClaySkins {
         if (clay == 1) color = mix(color, 0x8A4B2E, much);
         if (clay == 2) color = mix(color, 0x857B70, much);
         if (baked) color = mix(color, 0xB4552B, 0.35);
+        return shaped(color, look, giant, clay, baked);
+    }
+
+    private static int[] shaped(int color, int look, boolean giant, int clay, boolean baked) {
         float[] light = new float[SIZE * SIZE];
         RandomSource random = RandomSource.create(look * 31L + (giant ? 7 : 1));
         shape(light, HEAD);

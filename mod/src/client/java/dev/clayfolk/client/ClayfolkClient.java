@@ -27,6 +27,8 @@ public final class ClayfolkClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(SoldierRenderer.LAYER, SoldierRenderer::layer);
         draw("soldier", FolkContent.SOLDIER, SoldierRenderer::new);
         draw("dweller", dev.clayfolk.towns.TownContent.DWELLER, DwellerRenderer::new);
+        draw("legionary", dev.clayfolk.legion.LegionContent.LEGIONARY, LegionRenderers.OfLegion::new);
+        draw("captive", dev.clayfolk.legion.LegionContent.CAPTIVE, LegionRenderers.OfCaptive::new);
         draw("brute", FolkContent.BRUTE, x -> new GolemRenderer(x, GolemMob.Kind.BRUTE));
         draw("golem", FolkContent.GOLEM, x -> new GolemRenderer(x, GolemMob.Kind.GOLEM));
         ModelLayerRegistry.registerModelLayer(ColossusRenderer.LAYER, ColossusRenderer::layer);
