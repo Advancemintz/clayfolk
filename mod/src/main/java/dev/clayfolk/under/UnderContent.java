@@ -80,6 +80,7 @@ public final class UnderContent {
         Clays.register();
         Baking.register();
         Armour.register();
+        Glaze.register();
         Cones.register();
         Crazing.register();
         dev.clayfolk.under.beast.Beasts.register();

@@ -22,6 +22,7 @@
 			"dev.clayfolk.under.BakedTests",
 			"dev.clayfolk.under.OldCrazingTests",
 			"dev.clayfolk.under.BottleKilnTests",
+			"dev.clayfolk.under.GlazeTests",
 			"dev.clayfolk.city.SeepTests",
 			"dev.clayfolk.towns.TownTests",
 			"dev.clayfolk.folk.ClayPeopleTests",

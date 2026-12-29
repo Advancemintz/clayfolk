@@ -851,5 +851,18 @@
 	"item.clayfolk.bottle_kiln_spawn_egg": "Bottle Kiln Spawn Egg",
 	"message.clayfolk.kiln_out": "The Bottle Kiln is out. Nobody will be baked in it again, and every town below will hear who did it",
 	"message.clayfolk.mended_kiln": "The Bottle Kiln walks in a fort %s blocks to the %s. Bring water",
-	"message.clayfolk.mended_kiln_out": "The Bottle Kiln is out. We did not think to see it"
+	"message.clayfolk.mended_kiln_out": "The Bottle Kiln is out. We did not think to see it",
+	"item.clayfolk.celadon_glaze_jar": "Jar of Celadon Glaze",
+	"item.clayfolk.glaze_jar.celadon": "Water heals",
+	"item.clayfolk.tenmoku_glaze_jar": "Jar of Tenmoku Glaze",
+	"item.clayfolk.glaze_jar.tenmoku": "Fire does nothing, and it burns",
+	"item.clayfolk.cobalt_glaze_jar": "Jar of Cobalt Glaze",
+	"item.clayfolk.glaze_jar.cobalt": "A shout that stuns",
+	"item.clayfolk.ash_glaze_jar": "Jar of Ash Glaze",
+	"item.clayfolk.glaze_jar.ash": "Beasts take no notice",
+	"item.clayfolk.crackle_glaze_jar": "Jar of Crackle Glaze",
+	"item.clayfolk.glaze_jar.crackle": "Blasts do less, and some goes back",
+	"item.clayfolk.lustre_glaze_jar": "Jar of Lustre Glaze",
+	"item.clayfolk.glaze_jar.lustre": "More loot",
+	"item.clayfolk.glaze_jar.use": "Dip something baked in it, then fire it in a kiln"
 }

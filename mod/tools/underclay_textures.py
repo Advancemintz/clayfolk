@@ -530,6 +530,41 @@ for name, col, dot in (('wet', (126, 142, 122), (86, 104, 96)), ('shard', (190, 
         img[y, x] = dot
     save(name + '_cone', np.clip(img, 0, 255), al, 'item')
 
+# ---- Glazes ----
+# The six glazes, with the colours that under/Glaze.java has. Change both together.
+GLAZES = {'celadon': (0xA9, 0xC9, 0xA4), 'tenmoku': (0x3A, 0x24, 0x16), 'cobalt': (0x1F, 0x3F, 0x9E), 'ash': (0x8A, 0x94, 0x78), 'crackle': (0xEC, 0xE6, 0xD6), 'lustre': (0xD9, 0xA9, 0x3A)}
+JAR = ['', '', '.....######', '.....#cccc#', '......#nn#', '.....##nn##', '....#gggggg#', '...#gggggggg#', '...#gggggggg#', '...#bggggggb#', '...#bbbbbbbb#', '...#bbbbbbbb#', '....#bbbbbb#', '.....######']
+
+
+def jar_item(glaze):
+    """A small jar of pale stoneware with a cloth tied over it. The glaze has run down from its neck."""
+    r = rng('jar')
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    body, rim, cloth = (206, 190, 164), (92, 74, 60), (150, 120, 88)
+    for y, row in enumerate(JAR):
+        for x, ch in enumerate(row):
+            if ch == '.':
+                continue
+            lightv = (1.12 if x < 7 else 0.86 if x > 9 else 1.0) * (1 + 0.05 * (r.random() - 0.5))
+            col = {'#': rim, 'c': cloth, 'n': body, 'b': body, 'g': glaze}[ch]
+            img[y, x] = np.array(col) * (lightv if ch != '#' else 1)
+            al[y, x] = 255
+    # It runs unevenly, and shines.
+    for x, y in ((5, 9), (8, 9), (9, 10)):
+        img[y, x] = np.array(glaze) * 0.9
+    img[7, 5] = np.minimum(255, np.array(glaze) * 1.5 + 40)
+    return np.clip(img, 0, 255), al
+
+
+for name, col in GLAZES.items():
+    img, al = jar_item(col)
+    if name == 'crackle':
+        # Fine cracks, which is all that tells it from the jar.
+        for x, y in ((6, 6), (6, 7), (7, 8), (9, 7), (10, 8), (10, 6)):
+            img[y, x] = (120, 112, 100)
+    save(f'{name}_glaze_jar', img, al, kind='item')
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
