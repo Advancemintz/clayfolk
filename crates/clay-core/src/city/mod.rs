@@ -11,6 +11,7 @@ mod callup;
 pub mod campaign;
 pub mod empire;
 mod giants;
+mod gather;
 pub mod gear;
 pub mod goods;
 pub mod golems;
@@ -277,6 +278,8 @@ pub enum Msg {
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
     Refuge { reach: i64 },
+    /// Looking for a bigger town of friends to move into, though nothing is wrong at home.
+    Gather,
     /// Arrived at that friend's city, all of them.
     Merge { to: u32 },
     /// Someone to talk peace with that rival.
@@ -1142,7 +1145,7 @@ impl City {
     /// How many can make clay from mud. There is only so much mud about, so big
     /// cities depend on real clay.
     fn makers(&self, cfg: &Config) -> i64 {
-        self.pop.min(cfg.clay.renew_people + self.districts as i64 * cfg.districts.renew_people) * cfg.clay.renew_worker_percent / 100
+        self.pop.min(cfg.clay.renew_people + self.districts as i64 * cfg.districts.renew_people) * cfg.clay.renew_worker_percent * gather::hands(cfg, self.stage) / 10_000
     }
     /// Clay the buildings need for so many districts.
     fn district_buildings(&self, cfg: &Config, n: u32) -> i64 {

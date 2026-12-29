@@ -100,7 +100,7 @@ impl City {
     }
 
     /// Free to pack up: everyone is home and nothing is under way.
-    fn free_to_go(&self) -> bool {
+    pub(super) fn free_to_go(&self) -> bool {
         self.pop > 0 && self.away == 0 && self.births == 0 && !self.claiming && !self.marching
             && self.jobs[Job::Shut as usize] == 0
     }

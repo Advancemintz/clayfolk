@@ -271,7 +271,7 @@ L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about
 # What whoever runs the world can choose.
 for k,(t,d) in {
 'new_camps':('New clay camps','How many wandering clay people turn up and start camps. With none, no new camps appear by themselves. Those that players make always do, and so do the first ones of a new world.'),
-'clay_wars':('Wars between clay cities','Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Fewer of them grow great, as nobody takes another\'s clay. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.'),
+'clay_wars':('Wars between clay cities','Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Small camps near a bigger town of friends move in there instead, but not camps that know a player. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.'),
 'avatar_hunts':('Avatars hunt players','Whether the avatar of a city that hates a player comes for them at night. Never in a world with peaceful cities. It still defends itself and its city.'),
 'clay_giants':('Cities shape clay giants','Brutes and golems. Without this they shape no new ones. Those that are there stay.'),
 'clay_avatars':('Cities shape avatars','Without this they shape no new ones. One that is being shaped goes back into the store. Those that are there stay.'),

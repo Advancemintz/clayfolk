@@ -176,3 +176,41 @@ fn nonsense_does_no_harm() {
     set(&mut w, r#","camps":9000000000000000000,"wars":9000000000000000000,"reach":9000000000000000000"#);
     go(&mut w, 20);
 }
+
+/// Without wars, small places move in with bigger ones, and great cities still come about.
+#[test]
+fn peace_brings_great_cities_too() {
+    let mut w = world(3, 4);
+    set(&mut w, r#","wars":0"#);
+    go(&mut w, 400);
+    assert_eq!(sum(&w, |t| t.raids_sent), 0);
+    assert!(sum(&w, |t| t.merged) > 0, "nobody moved in with anybody");
+    assert!(w.cities.iter().any(|c| c.great_at.is_some()), "no great city");
+}
+
+/// Somebody who has made friends with a camp finds it where it was.
+#[test]
+fn a_camp_that_knows_a_player_stays() {
+    let moved = |known: bool| {
+        let mut c = Config::parse(BALANCE).unwrap();
+        (c.peace.join_percent, c.peace.reach) = (0, 100_000);
+        // Nobody leaves out of need: only the wish to live together is left.
+        c.status.poor = -1;
+        let mut w = World::new(c, 5, 2);
+        set(&mut w, r#","wars":0"#);
+        go(&mut w, 60);
+        let before: Vec<u32> = w.cities.iter().filter(|c| c.collapsed_at.is_none() && c.bound_for().is_none() && c.stage <= 1).map(|c| c.id).collect();
+        assert!(before.len() > 5);
+        if known {
+            for &id in &before {
+                w.act(serde_json::from_str(&format!(r#"{{"act":"deed","city":{id},"player":"p","deed":"seen"}}"#)).unwrap());
+            }
+        }
+        // Only now do they begin to look.
+        w.map.cfg.peace.join_percent = 100;
+        go(&mut w, 15);
+        before.iter().filter(|&&id| w.cities[id as usize].totals.merged > 0 || w.cities[id as usize].bound_for().is_some()).count()
+    };
+    assert!(moved(false) > 0);
+    assert_eq!(moved(true), 0);
+}
