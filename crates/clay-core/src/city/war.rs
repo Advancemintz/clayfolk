@@ -19,6 +19,8 @@ struct Assault {
     terms: Option<Goal>,
     mix: arms::Mix,
     opening: Opening,
+    /// Soldiers that whoever stands with them is worth.
+    help: i64,
 }
 
 impl City {
@@ -177,9 +179,10 @@ impl City {
         let mix = kit.mix;
         let riders = animals::mounted(cfg, kit.mounts.iter(), start);
         let attack = attack * animals::against_pikes(cfg, riders, &self.garrison(cfg)) / riders;
+        let help = if offered { self.in_their_ranks(cfg) } else { 0 };
         // For next time.
         let came = Foe { mix, giants: (party.units(cfg) - start) * 100 / party.units(cfg).max(1), guard: 0 };
-        let (mut party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening });
+        let (mut party, fallen, end) = self.battle(cfg, Some(from), party, Assault { attack, way, fooled, terms, mix, opening, help });
         self.faced = Some(came);
         dropped += fallen + kit.thin(party.soldiers, start);
         if end == End::Held {
@@ -280,7 +283,7 @@ impl City {
     /// A city that was `fooled` opened its gate, so its wall is no help.
     /// With `terms`, it can still give in to what the attackers want.
     fn battle(&mut self, cfg: &Config, from: Option<u32>, mut them: Force, how: Assault) -> (Force, i64, End) {
-        let Assault { attack, way, fooled, mut terms, mix, opening } = how;
+        let Assault { attack, way, fooled, mut terms, mix, opening, help } = how;
         let skill = self.trained(cfg, cfg.factions[self.faction].defense) * self.championed(cfg) / 100 * animals::against_pikes(cfg, self.cavalry(cfg), &mix) / 100;
         let skill = if self.on_guard() { skill * (100 + cfg.living.ready_percent) / 100 } else { skill };
         let defense = if fooled { skill } else { self.walled(cfg, skill, &them, opening.guard) };
@@ -308,7 +311,7 @@ impl City {
         while holds(a, a0) && holds(d, d0) {
             // Each clash fells one soldier, or hurts a golem as much as that.
             // Numbers and skill set the odds.
-            let ours = self.rng.below(a * attack + (d + backing) * defense) < a * attack;
+            let ours = self.rng.below((a + help) * attack + (d + backing) * defense) < (a + help) * attack;
             if ours && self.ally_falls(d + self.helpers(self.now)) {
                 backing -= 1;
                 continue;
@@ -326,7 +329,7 @@ impl City {
             (a, d) = (them.units(cfg), us.units(cfg));
             // Once it goes badly, they think again.
             if d * 100 < d0 * cfg.campaigns.waver_percent && let Some(goal) = terms.take()
-                && self.loses_heart(cfg, a * attack * 100 / ((d + backing) * defense).max(1), goal)
+                && self.loses_heart(cfg, (a + help) * attack * 100 / ((d + backing) * defense).max(1), goal)
             {
                 yielded = Some(goal);
                 break;

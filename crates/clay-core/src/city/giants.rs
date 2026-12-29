@@ -6,6 +6,9 @@ use serde::Serialize;
 /// number, generation, job, holding, load, start, end, tool in hand
 type Person = (u32, u32, u8, u32, i64, u64, u64, u8);
 
+/// The parts of a demand, as listed where it is used.
+type Outside = (u32, super::campaign::Goal, u64, i64, i64, i64, bool, bool);
+
 /// A city as the game sees it.
 #[derive(Serialize)]
 pub struct CityView<'a> {
@@ -77,7 +80,8 @@ pub struct CityView<'a> {
     /// The same weapons for those at home.
     garrison: super::arms::Mix,
     /// An army at the gates: whose, what for, until when it waits, how many came, how strong they are and how strong the city is.
-    demand: Option<(u32, super::campaign::Goal, u64, i64, i64, i64)>,
+    /// Then whether it broke away from them before, and whether a player stands with them.
+    demand: Option<Outside>,
     status: super::status::Status,
     relations: &'a [Relation],
 }
@@ -120,7 +124,7 @@ impl City {
             campaign: self.campaign().map(|c| (c.target, c.reason, c.goal, c.since, c.leaves, self.armed(&map.cfg))),
             kit: self.campaign().map(|c| (self.mix(&map.cfg, c.foe.as_ref()), c.kit.fusers, c.kit.engine)),
             garrison: self.garrison(&map.cfg),
-            demand: self.demand().map(|d| (d.from, d.goal, d.until, d.party, d.might, self.might_home(&map.cfg))),
+            demand: self.demand().map(|d| (d.from, d.goal, d.until, d.party, d.might, self.might_home(&map.cfg), self.won_back_by(d), self.in_their_ranks(&map.cfg) > 0)),
             status: self.status(&map.cfg),
             relations: &self.relations,
         }

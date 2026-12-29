@@ -243,6 +243,12 @@ If the city trusts you (25 or more), right-click the altar with 4 clay and 4 of 
 
 **Empires.** A city that is taken over answers to its new ruler and flies its flag. It grows unhappy when it is hungry, neglected, beaten or ruled by strangers, and one day it may break away, and others with it. If an unhappy one trusts you, give it a banner at its fire: the ruler's colour asks it to stay, any other tells it to go.
 
+**The Great Wall.** An empire of three or more cities walls its whole border in one line, mostly of cobblestone, with gates for friends. It keeps 6 blocks away from anything you built. When an empire falls, its wall slowly crumbles.
+
+**Feasts and quiet days.** The day after a won war, a new district or a peace, people dance around the fires until late. The day after a lost raid nobody trades, and people clear the rubble.
+
+![A feast after dark](docs/images/feast.png)
+
 **A hole in a wall weakens it,** and mending it takes stone, wood or clay.
 
 Broken homes get rebuilt piece by piece, as they were, and it costs the camp the clay that was lost. Raiders who win wreck up to a fifth of the homes, and those are rebuilt too. Whatever you put in a gap stays there.

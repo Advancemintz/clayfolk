@@ -457,3 +457,104 @@ fn those_who_asked_them_to_stay_are_not_to_blame() {
     assert_eq!(w.cities[1].overlord, None);
     assert!(!news(&w, |n| matches!(n, News::Blamed { .. })) && trust(&w, 0, "ann") == liked);
 }
+
+/// A city that broke away, with an army of its old ruler outside that `ann` is a friend of.
+fn besieged(seed: u64, people_there: i64) -> Option<World> {
+    let mut w = four(seed, |c| {
+        quiet(c);
+        (c.empires.win_back_percent, c.empires.dare_percent, c.empires.courage_percent) = (100, 0, 0);
+    });
+    people(&mut w, 0, people_there);
+    w.act(Act::Swear { city: 1, to: 0, unrest: 100 });
+    befriend(&mut w, 0, "ann");
+    for _ in 0..15 * 24 {
+        days_part(&mut w);
+        if w.cities[1].demand().is_some() {
+            return Some(w);
+        }
+    }
+    None
+}
+
+fn march(w: &mut World, player: &str) {
+    w.act(Act::March { city: 1, player: player.into() });
+}
+
+fn in_ranks(w: &World) -> usize {
+    w.news.as_ref().unwrap().iter().filter(|n| matches!(n, News::InRanks { city: 1, from: 0, .. })).count()
+}
+
+#[test]
+fn friends_of_the_old_ruler_can_stand_with_its_army() {
+    let mut w = (0..20).find_map(|s| besieged(s, 60)).expect("no army ever came");
+    assert!(news(&w, |n| matches!(n, News::Demand { city: 1, from: 0, back: true, .. })));
+    let (liked, feared) = (trust(&w, 0, "ann"), trust(&w, 1, "ann"));
+    march(&mut w, "ben");
+    assert_eq!(in_ranks(&w), 0, "a stranger");
+    march(&mut w, "ann");
+    march(&mut w, "ann");
+    assert_eq!(in_ranks(&w), 1, "told more than once");
+    assert!(trust(&w, 0, "ann") > liked && trust(&w, 1, "ann") < feared, "nobody minds");
+    let after = trust(&w, 0, "ann");
+    march(&mut w, "ann");
+    assert_eq!(trust(&w, 0, "ann"), after, "thanked twice for one war");
+
+    let ask = clay_core::game::Ask { cities: vec![1], spots: vec![], range: 100 };
+    let flags = |w: &mut World| { let v = serde_json::to_value(w.view(&ask)).unwrap(); (v["cities"][0]["demand"][6].clone(), v["cities"][0]["demand"][7].clone()) };
+    assert_eq!(flags(&mut w), (json!(true), json!(true)));
+    // Saved, and an old save does without.
+    let mut again = edited(&w, |_| {});
+    assert_eq!(again.fingerprint(), w.fingerprint());
+    assert_eq!(flags(&mut again).1, json!(true));
+    let mut old = edited(&w, |v| { let c = v["cities"][1].as_object_mut().unwrap(); c.remove("ranks"); c.remove("old_lord"); });
+    assert_eq!(flags(&mut old), (json!(false), json!(false)));
+
+    // Any other army is none of their business.
+    let mut w = four(3, |c| { quiet(c); c.empires.courage_percent = 0; });
+    people(&mut w, 0, 100);
+    befriend(&mut w, 0, "ann");
+    w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days: 1 });
+    for _ in 0..8 * 24 {
+        days_part(&mut w);
+        if w.cities[1].demand().is_some() {
+            break;
+        }
+    }
+    assert!(w.cities[1].demand().is_some(), "no army came");
+    march(&mut w, "ann");
+    assert_eq!(in_ranks(&w), 0);
+}
+
+#[test]
+fn a_giant_in_the_ranks_helps_to_bring_them_back() {
+    let run = |with: bool| {
+        let (mut came, mut back) = (0, 0);
+        for seed in 0..30 {
+            let Some(mut w) = besieged(seed, 40) else { continue };
+            came += 1;
+            while w.cities[1].demand().is_some() {
+                if with {
+                    march(&mut w, "ann");
+                }
+                w.run_until(w.now + 100);
+                assert!(balanced(&w));
+            }
+            days(&mut w, 1);
+            back += (w.cities[1].overlord == Some(0)) as i32;
+        }
+        (came, back)
+    };
+    let (alone, helped) = (run(false), run(true));
+    println!("alone {alone:?}, helped {helped:?}");
+    assert!(alone.0 >= 10 && alone.0 == helped.0);
+    assert!(helped.1 >= alone.1 + alone.0 / 4, "alone {alone:?}, helped {helped:?}");
+}
+
+#[test]
+fn a_city_can_be_made_to_break_away_at_once() {
+    let mut w = empire(5, 0, |c| c.empires.dare_percent = 10_000);
+    w.act(Act::Rebel { city: 1 });
+    w.act(Act::Rebel { city: 0 });
+    assert_eq!([1, 2].map(|i: usize| w.cities[i].overlord), [None, Some(0)]);
+    assert!(balanced(&w));
+}

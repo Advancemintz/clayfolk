@@ -108,19 +108,19 @@ impl World {
             me.bond.cause = cause;
         }
         if unrest >= 100 && old && !busy {
-            self.rise(from, top);
+            self.rise(from, top, false);
         }
     }
 
     /// Breaks away with whoever else has had enough, if together they stand a chance.
-    fn rise(&mut self, from: u32, top: u32) {
+    fn rise(&mut self, from: u32, top: u32, surely: bool) {
         let cfg = &self.map.cfg;
         let c = &cfg.empires;
         let mut rebels: Vec<u32> = self.vassals(top).filter(|v| v.id == from || v.bond.unrest >= c.join_unrest && v.standing()).map(|v| v.id).collect();
         // They count on the giants who told them to.
         let giants = self.behind(&rebels);
         let ours = rebels.iter().map(|&r| self.cities[r as usize].might_home(cfg)).sum::<i64>() + giants.len() as i64 * cfg.campaigns.giant_units;
-        if ours * 100 < self.cities[top as usize].might_away(cfg) * c.dare_percent {
+        if !surely && ours * 100 < self.cities[top as usize].might_away(cfg) * c.dare_percent {
             return;
         }
         let (until, now) = (self.now + c.pact_days * cfg.world.day_ticks, self.now);
@@ -130,6 +130,7 @@ impl World {
             let me = &mut self.cities[r as usize];
             me.wind(now);
             me.go_free();
+            me.old_lord = Some(top);
             me.quarrel(top);
             me.totals.rebelled += 1;
             // They stay friends for a while, whatever their colours.
@@ -214,11 +215,19 @@ impl World {
         }
     }
 
+    /// For trying things out: it breaks away now, whatever its chances.
+    pub(crate) fn rebel(&mut self, who: u32) {
+        if let Some(top) = self.cities[who as usize].overlord {
+            self.rise(who, top, true);
+        }
+    }
+
     fn serve(&mut self, who: u32, top: u32, unrest: i64) {
         let now = self.now;
         let c = &mut self.cities[who as usize];
         c.overlord = Some(top);
         c.sides.clear();
+        c.old_lord = None;
         c.bond = Bond::new(now, unrest);
     }
 }
