@@ -45,6 +45,9 @@ public final class Ending {
      */
     static void darken(ServerLevel level, GreatSave save, Great g) {
         if (save.dark || !g.built()) return;
+        // If it was said by command that he is broken, he still stands there. Then he breaks now.
+        dev.clayfolk.under.boss.KilnKing king = Hall.king(level, g);
+        if (king != null) king.kill(level);
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         BlockState out = GreatContent.EMBERS.defaultBlockState().setValue(GreatContent.Embers.LIT, false), cracked = GreatContent.CRACKED.defaultBlockState();
         for (int lx = -Great.OUT; lx <= Great.OUT; lx++) {

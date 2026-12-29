@@ -92,5 +92,6 @@ public final class GreatContent {
         });
         // With the King broken, the fire is out in every one of the Legion, wherever they are.
         dev.clayfolk.legion.Legionary.out = Great::ended;
+        Hall.register();
     }
 }

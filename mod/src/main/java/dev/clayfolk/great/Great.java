@@ -154,6 +154,7 @@ public final class Great {
             if (near && g.build(level, 60)) save.setDirty();
         } else if (close && now % 40 == 17 && Ground.loaded(level, g.at.getX(), g.at.getZ())) {
             g.people(level);
+            Hall.throne(level, save, g);
             if (save.open) g.unseal(level);
         }
         if (g.built() && close && Ground.loaded(level, g.at.getX(), g.at.getZ())) Pool.tick(level, save, g, now);

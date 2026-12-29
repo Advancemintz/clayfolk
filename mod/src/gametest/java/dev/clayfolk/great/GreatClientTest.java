@@ -83,8 +83,13 @@ public final class GreatClientTest implements FabricClientGameTest {
             server.runCommand("gamemode spectator @a");
             eyes(mid.add(-14, 9, 12), mid.add(6, 0, -4));
             shot("hall");
-            eyes(mid.add(0, 1.2, 0), mid.add(3, 30, 3));
+            eyes(mid.add(0, 1.2, 6), mid.add(3, 30, 3));
             shot("hall-cone-from-below");
+            // The King stands in the middle of it, and has lit his vents.
+            if (!server.computeOnServer(s -> Hall.king(below(s), g) != null)) throw new AssertionError("no King in his hall");
+            eyes(mid.add(7, 2.2, 11), mid.add(0, 3.2, 0));
+            shot("kiln-king-in-his-hall");
+            Clayfolk.LOG.info("Great Kiln client test: the King is in part {} and {} of his vents burn", server.computeOnServer(s -> Hall.king(below(s), g).part()), server.computeOnServer(s -> Hall.king(below(s), g).burning()));
             // One of those who stand in the wall, from close by.
             java.util.List<Double> who = server.computeOnServer(s -> g.legion(below(s)).stream().findFirst().map(x -> java.util.List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
             Vec3 w = new Vec3(who.get(0), who.get(1), who.get(2));
@@ -98,6 +103,7 @@ public final class GreatClientTest implements FabricClientGameTest {
             eyes(mid.add(0, 1.7, Great.HALL - 2.5), mid.add(0, 0, 0));
             server.runCommand("execute as @p run clayfolk below ending");
             until(200, s -> Great.save(below(s)).dark && Pool.hands(below(s), g).size() >= Pool.FIRST_HANDS, "for the hall to go dark and the first hands to come");
+            until(200, s -> Hall.king(below(s), g) == null, "for the King to be gone from his hall");
             server.runOnServer(s -> {
                 for (int k = 0; k < 9; k++) Great.save(below(s)).friends.add("b" + k);
             });

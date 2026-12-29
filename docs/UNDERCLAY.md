@@ -1,6 +1,6 @@
 # The Underclay: a clay dimension for Clayfolk
 
-Written 2026-12-29 against version 0.18.0. The first four releases of section 16 are built: the door in 0.19.0, life below in 0.20.0, the Legion in 0.21.0 and courts and colours in 0.22.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
+Written 2026-12-29 against version 0.18.0. The five releases of section 16 are built: the door in 0.19.0, life below in 0.20.0, the Legion in 0.21.0, courts and colours in 0.22.0 and the Great Kiln in 0.23.0. Mending with gold, which comes after them, is plan. Where what was built differs from the plan, section 16 says so.
 
 Labels, as in `HANDOFF.md`:
 - **[User]**: you asked for this.
@@ -744,6 +744,7 @@ Each release is playable by itself and leaves the Overworld game as it is for an
 **What 0.23 built differently, and what it left.**
 
 - **The Great Kiln** is a round hall 41 blocks across and 15 high under a cone, with a stack on top, 47 high in all. It is put up when a player comes within 200 blocks. Its brick, floor and door cannot be broken by any hand, so the four cones are the only way in. Twelve of the Legion stand asleep in the wall. The red glow that can be seen from anywhere is not built: it glows as far as its embers show.
+- **The Kiln King** is in the hall from the moment it is put up, as the Empress is in hers. Section 13 has his fight as built. He calls the twelve who sleep in the wall, two at a time, and when all are awake he calls more of the Legion from nowhere. Nobody has fought him by hand.
 - **The door** has four seats beside it, one for each cone. A cone goes in once, and the fourth opens the door for good. Any player can set them.
 - **The ending is a fifth act** for the core, which is how the Overworld hears of it: no more kiln parties, and those on the way are gone. Every deposit within 300 blocks of an open seep gets 32 pieces a day back, up to what it had when the world began. In four worlds over 400 days that was 5,300 to 7,300 blocks of clay, where a world starts with about 50,000. Half of the strays who find nobody now go home again where they used to crumble.
 - **By a seep above**, one block of clay wells up every minute while a player is near, within three blocks of it: a hollow that was dug fills up, and earth, sand and gravel turn to clay.
