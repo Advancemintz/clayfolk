@@ -147,7 +147,7 @@ fn giants_and_avatars_can_be_left_out() {
     assert_eq!(sum(&w, |t| t.golems) , sum(&w, |t| t.avatars));
 
     // One that is being shaped goes back into the store, with its diamonds.
-    let c = w.cities.iter().find(|c| c.collapsed_at.is_none() && c.moulding().is_none()).unwrap().id;
+    let c = w.cities.iter().find(|c| c.collapsed_at.is_none() && c.moulding().is_none() && c.avatar().is_none()).unwrap().id;
     w.act(Act::Give { city: c, pieces: 200 * BLOCK });
     w.act(Act::Shape { city: c });
     assert_eq!(w.cities[c as usize].moulding().unwrap().kind, AVATAR);
@@ -158,10 +158,14 @@ fn giants_and_avatars_can_be_left_out() {
     assert!(w.cities[c as usize].avatar().is_none());
 
     // And those that are there stay.
-    let mut w = world(6, 1);
-    go(&mut w, 5);
-    w.act(Act::Shape { city: 0 });
-    go(&mut w, 40);
+    // Not every camp is still where it was 45 days on: some move and leave the work behind.
+    let mut w = (6..16).map(|seed| {
+        let mut w = world(seed, 1);
+        go(&mut w, 5);
+        w.act(Act::Shape { city: 0 });
+        go(&mut w, 40);
+        w
+    }).find(|w| !w.cities[0].golems().is_empty()).expect("no camp finished its avatar");
     let had = w.cities[0].golems().len();
     set(&mut w, r#","avatars":false,"giants":false"#);
     go(&mut w, 1);
@@ -191,12 +195,13 @@ fn peace_brings_great_cities_too() {
 /// Somebody who has made friends with a camp finds it where it was.
 #[test]
 fn a_camp_that_knows_a_player_stays() {
-    let moved = |known: bool| {
+    let moved = |seed: u64, known: bool| {
         let mut c = Config::parse(BALANCE).unwrap();
         (c.peace.join_percent, c.peace.reach) = (0, 100_000);
-        // Nobody leaves out of need: only the wish to live together is left.
+        // Nobody leaves out of need, or because too few of them are left: only the wish to live together is left.
         c.status.poor = -1;
-        let mut w = World::new(c, 5, 2);
+        c.predators.give_up_below = 0;
+        let mut w = World::new(c, seed, 2);
         set(&mut w, r#","wars":0"#);
         go(&mut w, 60);
         let before: Vec<u32> = w.cities.iter().filter(|c| c.collapsed_at.is_none() && c.bound_for().is_none() && c.stage <= 1).map(|c| c.id).collect();
@@ -211,6 +216,8 @@ fn a_camp_that_knows_a_player_stays() {
         go(&mut w, 15);
         before.iter().filter(|&&id| w.cities[id as usize].totals.merged > 0 || w.cities[id as usize].bound_for().is_some()).count()
     };
-    assert!(moved(false) > 0);
-    assert_eq!(moved(true), 0);
+    // Not in every world does a camp want to move in those few days.
+    let (free, known): (usize, usize) = (5..9).map(|seed| (moved(seed, false), moved(seed, true))).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+    assert!(free > 0, "nobody moved");
+    assert_eq!(known, 0);
 }

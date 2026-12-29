@@ -23,6 +23,7 @@ section!(Config {
     #[serde(default)] living: Living,
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
+    #[serde(default)] doors: Doors,
     factions: Vec<Faction>,
     /// Not from the file: the game sends these.
     #[serde(skip)] settings: crate::settings::Settings,
@@ -666,6 +667,27 @@ impl Default for MineCfg {
     }
 }
 
+// Ways down to the land under the map. This section may be left out of the file too.
+section!(Doors {
+    spacing: i64, first_within: i64, stray_range: i64, stray_percent: i64,
+    breach_stage: usize, breach_trips: i64, umber_find: i64, umber_keep: i64,
+});
+
+impl Default for Doors {
+    fn default() -> Self {
+        Doors {
+            spacing: 1500,      // one seep for each square with sides this long. 0 for none
+            first_within: 1000, // of the middle of the map there is always one
+            stray_range: 800,   // strays come up at a seep this near to where they would have appeared
+            stray_percent: 80,  // of them, if there is one
+            breach_stage: 4,    // a mine below iron is dug on from this stage. 5 for never
+            breach_trips: 900,  // below iron, until it breaks through
+            umber_find: 1,      // brought up each time after that
+            umber_keep: 32,     // before they stop
+        }
+    }
+}
+
 // Clay that gets up and looks for more in the mine. This section may be left out of the file too.
 section!(WakingCfg { crystals: i64, clay_blocks: i64, stock_blocks: i64, days: u64, find_pieces: i64 });
 
@@ -897,6 +919,7 @@ impl Config {
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.doors.spacing >= 0 && self.doors.first_within > 0 && self.doors.stray_range >= 0 && (0..=100).contains(&self.doors.stray_percent) && self.doors.breach_trips > 0 && self.doors.umber_find > 0 && self.doors.umber_keep >= 0, "door settings are wrong"),
             (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),

@@ -1,4 +1,4 @@
-//! Soldiers who belong to no city. They appear in explored land, wander, and
+//! Soldiers who belong to no city. They come up at a seep near explored land, or anywhere in it, wander, and
 //! may join a city, fight, band together, found a camp or die out.
 use crate::city::{City, Kind};
 use crate::news::News;
@@ -91,7 +91,8 @@ impl World {
             if self.strays.bands.len() >= s.max_bands {
                 return;
             }
-            let pos = self.explored_spot();
+            let spot = self.explored_spot();
+            let pos = self.rise_at(spot);
             let members = 1 + self.rng.below(s.pack_max);
             let stock = members * s.carry_pieces;
             self.strays.add(pos, members, stock, s.patience_steps, NOBODY);

@@ -156,6 +156,8 @@ pub enum News {
     Slept { city: u32 },
     /// Their mine has reached something new.
     Struck { city: u32, ore: crate::city::mine::Ore },
+    /// Their mine went on below iron and broke through to the land under the map.
+    Breach { city: u32 },
     /// A tool that a player lent them broke at last.
     GearWorn { city: u32, gear: crate::city::gear::Gear },
     /// A player took it from the last of its crew.

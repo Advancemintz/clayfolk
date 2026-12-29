@@ -67,13 +67,14 @@ fn grown(seed: u64) -> bool {
     for t in 1..5 {
         assert!(news.iter().any(|n| matches!(n, News::Wall { tier, .. } if *tier == t)), "no wall of kind {t}");
     }
-    let long: Vec<_> = w.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c.id, l.to))).collect();
+    let long: Vec<_> = w.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c.id, l.to, l.end))).collect();
     assert!(!long.is_empty(), "no long walls");
-    for (a, b) in &long {
+    for (a, b, end) in &long {
         // Cities of one ruler build to each other too, whatever their faction.
         let (x, y) = (&w.cities[*a as usize], &w.cities[*b as usize]);
         assert!(x.faction == y.faction || x.totals.bowed + y.totals.bowed > 0);
-        assert!(a != b && !long.contains(&(*b, *a)), "built twice");
+        // A wall to where a friend used to live stays, and they may build a new one from where they live now.
+        assert!(a != b && (*end != y.pos || !long.contains(&(*b, *a, x.pos))), "built twice");
     }
     whole
 }

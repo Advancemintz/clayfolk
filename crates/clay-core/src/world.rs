@@ -32,6 +32,8 @@ pub struct Map {
     grid: Vec<Vec<u32>>,
     side: i64,
     pub land: Option<Land>,
+    /// Where clay from below leaks up, see `doors`.
+    pub seeps: Vec<Pos>,
 }
 
 /// Which parts of the map are dry, as a square of `side` x `side` cells.
@@ -48,7 +50,7 @@ impl Map {
         for (i, d) in deposits.iter().enumerate() {
             grid[(d.pos.0 / CELL + d.pos.1 / CELL * side) as usize].push(i as u32);
         }
-        Map { cfg, deposits, grid, side, land }
+        Map { cfg, deposits, grid, side, land, seeps: Vec::new() }
     }
     /// True everywhere unless the game has said otherwise.
     pub fn is_land(&self, p: Pos) -> bool {
@@ -119,6 +121,9 @@ struct Saved {
     rng: Rng,
     arrived: i64,
     strays: Strays,
+    /// Missing in worlds from before there were any. They get theirs when they are opened.
+    #[serde(default)]
+    seeps: Option<Vec<Pos>>,
 }
 
 impl World {
@@ -150,7 +155,8 @@ impl World {
                 Deposit { pos, pieces: blocks * 64, danger: rng.below(101) }
             })
             .collect();
-        let map = Map::new(cfg, deposits, land);
+        let mut map = Map::new(cfg, deposits, land);
+        map.seeps = crate::doors::seeps(&map, seed);
         let claims = map.deposits.iter().map(|d| Claim { owner: NOBODY, ground: d.pieces }).collect();
         let pool = pool(threads);
         let mut w = World {
@@ -208,11 +214,12 @@ impl World {
             rng: &'a Rng,
             arrived: i64,
             strays: &'a Strays,
+            seeps: &'a [Pos],
         }
         serde_json::to_vec(&Ref {
             deposits: &self.map.deposits, land: &self.map.land, cities: &self.cities, now: self.now,
             events: self.events, claims: &self.claims, seq: self.seq, start: self.start, seed: self.seed,
-            rng: &self.rng, arrived: self.arrived, strays: &self.strays,
+            rng: &self.rng, arrived: self.arrived, strays: &self.strays, seeps: &self.map.seeps,
         }).map_err(|e| e.to_string())
     }
 
@@ -221,8 +228,10 @@ impl World {
         if s.claims.len() != s.deposits.len() || s.cities.iter().any(|c| c.faction >= cfg.factions.len()) {
             return Err("the saved cities do not match this version".into());
         }
+        let mut map = Map::new(cfg, s.deposits, s.land);
+        map.seeps = s.seeps.unwrap_or_else(|| crate::doors::seeps(&map, s.seed));
         Ok(World {
-            map: Map::new(cfg, s.deposits, s.land), cities: s.cities, now: s.now, events: s.events, claims: s.claims,
+            map, cities: s.cities, now: s.now, events: s.events, claims: s.claims,
             seq: s.seq, start: s.start, pool: pool(threads), parallel_events: PARALLEL_EVENTS, last_step: 0,
             seed: s.seed, rng: s.rng, arrived: s.arrived, strays: s.strays, news: None,
         })

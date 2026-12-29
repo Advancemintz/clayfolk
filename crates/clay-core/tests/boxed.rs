@@ -288,7 +288,10 @@ fn a_moving_camp_stops_or_gives_up() {
             assert!(c.collapsed_at.is_none() && c.pos == (700, 800), "they are at {:?}", c.pos);
             stopped += 1;
         } else {
-            assert!(c.collapsed_at.is_some() && c.totals.gave_up + c.totals.shut_in > 0);
+            if w.cities[by as usize].collapsed_at.is_some() {
+                continue; // whose wall it was is gone too, so the gates are open
+            }
+            assert!(c.collapsed_at.is_some() && c.totals.gave_up + c.totals.shut_in > 0, "seed {seed}: city {city} is still there");
             gone += 1;
         }
         assert!(balanced(&w));

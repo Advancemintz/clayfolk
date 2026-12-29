@@ -708,3 +708,14 @@ rest_days = 60      # after losing one, before they start another
 give_blocks = 20    # the most that one city adds in a day
 hands = 20          # who shape it at the same time
 shift_ticks = 2000
+
+# Ways down to the land under the map: seeps where strays come up, and what a city finds below iron.
+[doors]
+spacing = 1500       # one seep for each square with sides this long. 0 for none
+first_within = 1000  # of the middle of the map there is always one
+stray_range = 800    # strays come up at a seep this near to where they would have appeared
+stray_percent = 80   # of them, if there is one
+breach_stage = 4     # a mine below iron is dug on from this stage. 5 for never
+breach_trips = 900   # below iron, until it breaks through
+umber_find = 1       # brought up each time after that
+umber_keep = 32      # before they stop

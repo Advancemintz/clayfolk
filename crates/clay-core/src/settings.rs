@@ -20,18 +20,20 @@ pub struct Settings {
     pub most_camps: usize,
     /// No strays or new camps farther than this from the middle of the map, to each side.
     pub reach: i64,
+    /// How many of the seeps are open, in percent. With none, strays turn up anywhere, as they did before there were seeps.
+    pub seeps: i64,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { camps: 100, wars: 100, giants: true, avatars: true, most_camps: usize::MAX, reach: i64::MAX }
+        Settings { camps: 100, wars: 100, giants: true, avatars: true, most_camps: usize::MAX, reach: i64::MAX, seeps: 100 }
     }
 }
 
 impl Settings {
     /// The same, with nothing that makes no sense.
     pub(crate) fn checked(self) -> Self {
-        Settings { camps: self.camps.clamp(0, 1000), wars: self.wars.clamp(0, 1000), reach: self.reach.max(1), ..self }
+        Settings { camps: self.camps.clamp(0, 1000), wars: self.wars.clamp(0, 1000), reach: self.reach.max(1), seeps: self.seeps.clamp(0, 100), ..self }
     }
     pub fn peaceful(&self) -> bool {
         self.wars == 0

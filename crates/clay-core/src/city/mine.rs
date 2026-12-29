@@ -3,7 +3,12 @@
 //! layer needs a pick made from the one above it: flint with bare hands, copper
 //! with a flint pick, and iron with a copper one. A smith makes the tools at a
 //! tiny anvil. None of this has any clay in it.
+//!
+//! Below iron there is one more layer, and it is not rock. A city that digs on breaks through to the land under
+//! the map (see `doors`). From then on a little umber comes up, which is a clay of that land and is kept with
+//! the goods, not counted with the clay of this one.
 use super::*;
+use super::goods::Good;
 use super::tools::{TOOLS, Tool};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -36,7 +41,17 @@ pub struct Mine {
     /// Under way now: picks, and tools by grade and kind.
     picks: i64,
     making: [[i64; TOOLS]; ORES],
+    /// Trips that went on below iron.
+    #[serde(default)]
+    pub below: i64,
+    /// Whether that broke through.
+    #[serde(default)]
+    pub breach: bool,
 }
+
+/// What someone brings up who went on below iron, and after the breach, in place of the grade of an ore. See `waking::CRYSTAL`.
+const ON: usize = waking::CRYSTAL + 1;
+const UMBER: usize = ON + 1;
 
 pub(super) enum Work {
     Down,
@@ -82,7 +97,16 @@ impl City {
         if !deeper && self.wants_crystals(cfg) && m.ore[here - 1] >= c.tool_ore {
             here = waking::CRYSTAL;
         } else if !deeper && m.ore[here - 1] >= c.keep {
-            return false;
+            // Nothing they need from the rock. Big cities with iron picks dig on.
+            let d = &cfg.doors;
+            let bottom = m.depth >= c.layers[ORES - 1] && m.pick >= ORES && d.spacing > 0;
+            if bottom && m.breach && self.goods.count(Good::Umber) < d.umber_keep {
+                here = UMBER;
+            } else if bottom && !m.breach && self.stage >= d.breach_stage {
+                here = ON;
+            } else {
+                return false;
+            }
         }
         let ticks = c.trip_ticks * (100 - c.pick_percent * m.pick as i64) / 100;
         let load = (m.pick * 10 + here) as i64;
@@ -132,6 +156,15 @@ impl City {
         match w {
             Work::Wake => self.woken(cfg),
             Work::Down if load % 10 == waking::CRYSTAL as i64 => self.lump.crystals = (self.lump.crystals + 1).min(2 * cfg.waking.crystals),
+            Work::Down if load % 10 == UMBER as i64 => _ = self.goods.add(Good::Umber, cfg.doors.umber_find),
+            Work::Down if load % 10 == ON as i64 => {
+                // Several may be down at once, and only one of them is the first through.
+                self.mine.below = (self.mine.below + 1).min(cfg.doors.breach_trips);
+                if !self.mine.breach && self.mine.below >= cfg.doors.breach_trips {
+                    self.mine.breach = true;
+                    self.news.push(News::Breach { city: self.id });
+                }
+            }
             Work::Down => {
                 let (here, before) = ((load % 10) as usize, layer(cfg, self.mine.depth));
                 self.mine.ore[here - 1] = (self.mine.ore[here - 1] + cfg.mines.find).min(2 * cfg.mines.keep);
@@ -181,8 +214,19 @@ impl City {
         m.ore[at - 1] = m.ore[at - 1].max(cfg.mines.keep);
     }
 
+    /// For trying things out: an iron mine that has broken through, with a little umber.
+    pub(crate) fn grant_breach(&mut self, cfg: &Config) {
+        self.grant_mine(cfg, cfg.mines.layers[ORES - 1]);
+        if !self.mine.breach {
+            self.mine.below = cfg.doors.breach_trips;
+            self.mine.breach = true;
+            self.news.push(News::Breach { city: self.id });
+        }
+        self.goods.add(Good::Umber, cfg.doors.umber_find);
+    }
+
     pub(super) fn feed_mine(&self, add: &mut impl FnMut(i64)) {
         let m = &self.mine;
-        [m.depth, m.pick as i64, m.picks, m.spent].into_iter().chain(m.ore).chain(m.making.into_iter().flatten()).for_each(add);
+        [m.depth, m.pick as i64, m.picks, m.spent, m.below, m.breach as i64].into_iter().chain(m.ore).chain(m.making.into_iter().flatten()).for_each(add);
     }
 }

@@ -10,8 +10,10 @@ pub enum Good {
     Books,
     Gold,
     Copper,
+    /// A clay from the land under the map. It is not clay of this one, so it is counted here.
+    Umber,
 }
-pub const GOODS: usize = 5;
+pub const GOODS: usize = 6;
 /// No city keeps more than this of any of them.
 const MOST: i64 = 640;
 

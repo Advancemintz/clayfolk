@@ -120,6 +120,8 @@ pub enum Act {
     },
     /// For trying things out: a village has dug this much deeper, and has ore and picks for what it found.
     Sink { city: u32, depth: i64 },
+    /// For trying things out: a village has an iron mine that broke through to the land under the map.
+    Breach { city: u32 },
     /// For trying things out: a lump of clay gets up.
     Wake { city: u32 },
     /// For trying things out: they have what is made at that altar.
@@ -206,6 +208,8 @@ pub struct View<'a> {
     fires: Vec<u32>,
     envoys: Vec<Trip>,
     outposts: Vec<PostView>,
+    /// Every open seep: number, x, z
+    seeps: Vec<(u32, i64, i64)>,
     news: Vec<News>,
 }
 
@@ -317,6 +321,7 @@ impl World {
                     city: c.id, faction: c.faction, id: p.id, ware: p.ware, deposit: p.dep.map_or(-1, i64::from), x: p.pos.0, z: p.pos.1, home: c.pos,
                     clay: p.clay, most: self.map.cfg.outposts.pieces, open: p.open(), waiting: c.waiting(p), crew: c.crew_there(p.id),
                 }).collect(),
+            seeps: self.map.open_seeps().map(|s| (s.0, s.1.0, s.1.1)).collect(),
             news,
         }
     }
@@ -742,6 +747,12 @@ impl World {
             Act::Sink { city, depth } => {
                 if let Some(c) = self.living(city) {
                     self.cities[c].grant_mine(&self.map.cfg, depth);
+                }
+            }
+            Act::Breach { city } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].grant_breach(&self.map.cfg);
+                    self.deliver();
                 }
             }
             Act::Tools { city, tool, count, grade } => {
