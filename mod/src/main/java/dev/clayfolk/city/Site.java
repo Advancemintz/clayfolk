@@ -120,13 +120,14 @@ public final class Site {
             More.CODEC.forGetter(More::of)).apply(i, Site::new));
 
     /** The rest of what is saved, as one codec takes no more than 16 fields. Add new ones here, as optional fields. */
-    private record More(Optional<Ring> outer, List<Occasion> occasions) {
+    private record More(Optional<Ring> outer, List<Occasion> occasions, List<Sight> sights) {
         static final MapCodec<More> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Ring.CODEC.optionalFieldOf("outer").forGetter(More::outer),
-                Occasion.CODEC.listOf().optionalFieldOf("occasions", List.of()).forGetter(More::occasions)).apply(i, More::new));
+                Occasion.CODEC.listOf().optionalFieldOf("occasions", List.of()).forGetter(More::occasions),
+                Sight.CODEC.listOf().optionalFieldOf("sights", List.of()).forGetter(More::sights)).apply(i, More::new));
 
         static More of(Site s) {
-            return new More(Optional.ofNullable(s.outer), List.copyOf(s.occasions));
+            return new More(Optional.ofNullable(s.outer), List.copyOf(s.occasions), List.copyOf(s.sights));
         }
     }
 
@@ -158,6 +159,8 @@ public final class Site {
     Ring outer;
     /** Feasts and quiet days, today and soon. */
     final List<Occasion> occasions;
+    /** Wonders and the like that everybody wants to see. */
+    final List<Sight> sights;
 
     // Not saved.
     long hiddenFrom, hiddenUntil;
@@ -192,7 +195,7 @@ public final class Site {
 
     Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
          String mural, Map<Block, Integer> donated, List<String> volunteers, List<Ring> rings, List<Road> streets) {
-        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), new More(Optional.empty(), List.of()));
+        this(city, faction, center, coreX, coreZ, buildings, planned, ruin, mural, donated, volunteers, rings, streets, 0, List.of(), new More(Optional.empty(), List.of(), List.of()));
     }
 
     private Site(int city, int faction, BlockPos center, long coreX, long coreZ, List<Building> buildings, int planned, boolean ruin,
@@ -201,6 +204,7 @@ public final class Site {
         this.quarters = new ArrayList<>(quarters);
         this.outer = more.outer.orElse(null);
         this.occasions = new ArrayList<>(more.occasions);
+        this.sights = new ArrayList<>(more.sights);
         this.razed = razed;
         this.city = city;
         this.faction = faction;
