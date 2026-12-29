@@ -58,7 +58,7 @@ public final class MurmurClientTest implements FabricClientGameTest {
             server.runCommand("gamemode spectator @a");
             int seen = 0;
             for (int i = 0; i < 25 && seen < 5 && game.computeOnClient(mc -> Murmur.heard()).getOrDefault(Murmur.Kind.HAMMER, 0) == 0; i++) {
-                if (i % 5 == 4) server.runCommand("clayfolk skip 3");
+                if (i == 4) server.runCommand("execute positioned " + c.getX() + " " + c.getY() + " " + c.getZ() + " run clayfolk grow 2");
                 net.minecraft.world.phys.Vec3 at = game.computeOnClient(mc -> ClientFolk.all().stream().filter(m -> m.act == Scene.Act.BUILD || m.act == Scene.Act.LAY).map(m -> m.position()).findFirst().orElse(null));
                 if (at != null) {
                     seen++;
