@@ -159,6 +159,11 @@ public final class Great {
         if (g.built() && close && Ground.loaded(level, g.at.getX(), g.at.getZ())) Pool.tick(level, save, g, now);
     }
 
+    /** Whether a place is inside the stack: where the floor is that shuts it, and the fire in its top. */
+    static boolean flue(int lx, int dy, int lz) {
+        return dy > NECK && dy <= TOP && Math.sqrt(lx * lx + lz * lz) <= OUT + 0.5 - (NECK - HIGH) * 0.9 - 3;
+    }
+
     /** Whether the King of this world has been broken. Asked of any level of the world. */
     public static boolean ended(ServerLevel level) {
         ServerLevel below = level.dimension() == UnderContent.UNDERCLAY ? level : level.getServer().getLevel(UnderContent.UNDERCLAY);

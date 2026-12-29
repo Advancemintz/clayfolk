@@ -13,7 +13,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
-/** Goes to the Great Kiln in a real game, waits for it to be put up, sets the four cones in its door, and takes pictures outside and in the hall. */
+/**
+ * Goes to the Great Kiln in a real game, waits for it to be put up, sets the four cones in its door, and takes
+ * pictures outside and in the hall. Then the King is broken by command: the hall goes dark, hands open the First
+ * Pool, and somebody of first clay rises from it.
+ */
 public final class GreatClientTest implements FabricClientGameTest {
     private ClientGameTestContext game;
     private TestSingleplayerContext world;
@@ -89,6 +93,70 @@ public final class GreatClientTest implements FabricClientGameTest {
             shot("legion-in-the-wall");
             eyes(mid.add(5, 5, 5), mid.add(0, -0.5, 0));
             shot("hall-floor");
+            // The King is broken. The hall goes dark, the floor over the pool cracks, and hands come to open it.
+            server.runCommand("gamemode creative @a");
+            eyes(mid.add(0, 1.7, Great.HALL - 2.5), mid.add(0, 0, 0));
+            server.runCommand("execute as @p run clayfolk below ending");
+            until(200, s -> Great.save(below(s)).dark && Pool.hands(below(s), g).size() >= Pool.FIRST_HANDS, "for the hall to go dark and the first hands to come");
+            server.runOnServer(s -> {
+                for (int k = 0; k < 9; k++) Great.save(below(s)).friends.add("b" + k);
+            });
+            until(400, s -> Pool.hands(below(s), g).size() >= 11, "for the hands of nine towns");
+            game.waitTicks(200);
+            Clayfolk.LOG.info("Great Kiln client test: {} hands, {} of {} places of the pool done", server.computeOnServer(s -> Pool.hands(below(s), g).size()), server.computeOnServer(s -> Pool.done(below(s), g)), Pool.CELLS.size());
+            shot("hall-dark-hands-at-work");
+            server.runCommand("gamemode spectator @a");
+            eyes(mid.add(-9, 6, 9), mid.add(1, 0, -1));
+            shot("pool-lid-breaking");
+            // On with the work, quicker than anyone could watch: the floor is gone and the bowl is dry.
+            server.runOnServer(s -> {
+                ServerLevel level = below(s);
+                int left = (int) Pool.CELLS.stream().filter(c -> level.getBlockState(g.at.offset(c)).is(GreatContent.CRACKED)).count();
+                Pool.work(level, Great.save(level), g, left * Pool.BLOCK);
+            });
+            game.waitTicks(20);
+            shot("pool-dry-first-clay");
+            eyes(mid.add(0, 4, 0.5), mid.add(0, -5, 0));
+            shot("first-clay-from-above");
+            server.runOnServer(s -> Pool.work(below(s), Great.save(below(s)), g, 150 * Pool.BLOCK));
+            game.waitTicks(20);
+            eyes(mid.add(-9, 6, 9), mid.add(1, 0, -1));
+            shot("pool-half-full");
+            server.runOnServer(s -> Pool.work(below(s), Great.save(below(s)), g, 400 * Pool.BLOCK));
+            if (!server.computeOnServer(s -> Great.poolOpen(below(s)))) throw new AssertionError("the pool is not open after all the work");
+            game.waitTicks(30);
+            shot("pool-open-hands-leave");
+            // Somebody of first clay rises for the player who comes to the pool.
+            server.runCommand("gamemode creative @a");
+            eyes(mid.add(0, 1.7, Great.POOL + 5), mid.add(0, 0.5, 0));
+            until(200, s -> Great.save(below(s)).risen.size() == 1, "for somebody of first clay to rise");
+            game.waitTicks(6);
+            shot("first-clay-rises");
+            // They walk up to the player and hop into their hand, as any companion does who is not told to wait.
+            until(200, s -> s.getPlayerList().getPlayers().getFirst().getInventory().contains(st -> st.is(dev.clayfolk.folk.FolkContent.COMPANION) && dev.clayfolk.folk.CompanionItem.rider(st).clay() == dev.clayfolk.folk.Rider.FIRST), "for the one of first clay to come to hand");
+            String holds = server.computeOnServer(s -> {
+                var inv = s.getPlayerList().getPlayers().getFirst().getInventory();
+                StringBuilder all = new StringBuilder();
+                for (int k = 0; k < inv.getContainerSize(); k++) if (!inv.getItem(k).isEmpty()) all.append(inv.getItem(k).getHoverName().getString()).append(", ");
+                return all.toString();
+            });
+            Clayfolk.LOG.info("Great Kiln client test: the player holds {}", holds);
+            // One who stands still, by daylight down the stack, with each thing they take up.
+            server.runCommand("gamemode spectator @a");
+            Vec3 stands = mid.add(1.5, 0, Great.POOL + 1.5);
+            server.runOnServer(s -> {
+                var m = dev.clayfolk.folk.SoldierMob.companion(below(s), stands, new dev.clayfolk.folk.Rider("Eld", -1, -1, 20, false, null, dev.clayfolk.folk.Rider.FIRST, false), null);
+                m.setNoAi(true);
+                m.setYRot(20);
+                m.yBodyRot = m.yHeadRot = 20;
+            });
+            for (String arms : new String[] {"sword", "bow", "shield", "pike"}) {
+                double tall = server.computeOnServer(s -> (double) below(s).getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, new net.minecraft.world.phys.AABB(g.at).inflate(30), m -> m.clay() == dev.clayfolk.folk.Rider.FIRST).getFirst().getBbHeight());
+                eyes(stands.add(tall * 0.9, tall * 0.9, tall * 1.9), stands.add(0, tall * 0.55, 0));
+                game.waitTicks(10);
+                shot("first-clay-" + arms);
+                server.runOnServer(s -> below(s).getEntitiesOfClass(dev.clayfolk.folk.SoldierMob.class, new net.minecraft.world.phys.AABB(g.at).inflate(30), m -> m.clay() == dev.clayfolk.folk.Rider.FIRST).forEach(m -> m.rearm(null)));
+            }
         }
         Clayfolk.LOG.info("GreatClientTest passed");
     }

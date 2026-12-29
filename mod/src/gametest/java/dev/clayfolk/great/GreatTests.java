@@ -242,6 +242,8 @@ public class GreatTests {
                     if (below.getBlockState(q).getValue(GreatContent.Embers.LIT)) lit++;
                 }
                 test.assertTrue(save.dark && lit == 0 && embers > 100, lit + " of " + embers + " embers still burn");
+                // What shut the stack is gone, and no more of it: the sky looks in on the middle of the floor.
+                test.assertTrue(at(below, at, 0, Great.NECK + 1, 0).isAir() && at(below, at, 0, Great.TOP, 0).isAir() && below.canSeeSky(at.above()) && !below.canSeeSky(at.offset(Great.POOL + 2, 1, 0)) && at(below, at, 4, Great.TOP, 0).is(GreatContent.EMBERS), "the stack is not open to the sky, or more than the stack is");
                 test.assertTrue(at(below, at, Great.HALL + 2, 3, 0).is(GreatContent.BRICK) && at(below, at, Great.POOL + 2, 0, 0).is(GreatContent.FLOOR) && at(below, at, Great.POOL + 1, -1, 0).is(GreatContent.BRICK), "more than the pool cracked");
                 // Two came, because nobody is known to trust anyone, and they have begun on the middle of the floor.
                 test.assertTrue(Pool.hands(below) == Pool.FIRST_HANDS && Pool.hands(below, g).size() == Pool.FIRST_HANDS, Pool.hands(below, g).size() + " hands came for " + Pool.hands(below));
