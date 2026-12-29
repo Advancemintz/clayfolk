@@ -95,8 +95,10 @@ pub enum News {
     Preparing { city: u32, target: u32, reason: Reason, goal: Goal, days: u64 },
     /// Gave up on it before it began.
     CalledOff { city: u32, target: u32 },
-    /// An army with these golems stands outside and waits until then for an answer.
-    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64, arms: Mix, garrison: Mix, fusers: i64, engine: Option<Engine> },
+    /// An army with these golems stands outside and waits until then for an answer. `back` if it broke away from them before.
+    Demand { city: u32, from: u32, goal: Goal, party: i64, golems: Vec<usize>, until: u64, arms: Mix, garrison: Mix, fusers: i64, engine: Option<Engine>, back: bool },
+    /// This player stands with the army from its old ruler.
+    InRanks { city: u32, from: u32, player: String },
     /// It left again without a fight.
     Withdrew { city: u32, from: u32 },
     /// Gave in to what the army wanted. `fought` if only after losing people.

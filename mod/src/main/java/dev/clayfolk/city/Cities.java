@@ -866,9 +866,10 @@ public final class Cities {
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
-                near(s, 128, Component.translatable("message.clayfolk.demand." + n.get("goal").getAsString(), name(n.get("from").getAsInt()), s.name()));
+                near(s, 128, Component.translatable("message.clayfolk.demand." + (n.get("back").getAsBoolean() ? "back" : n.get("goal").getAsString()), name(n.get("from").getAsInt()), s.name()));
                 director.demand(s, n);
             }
+            case "in_ranks" -> Ranks.told(this, n);
             case "withdrew" -> {
                 near(s, 128, Component.translatable("message.clayfolk.withdrew", name(n.get("from").getAsInt()), s.name()));
                 director.answered(id, false);

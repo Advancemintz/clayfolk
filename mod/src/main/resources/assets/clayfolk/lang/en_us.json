@@ -247,6 +247,8 @@
 	"message.clayfolk.called_off": "%s has put its weapons away",
 	"message.clayfolk.demand.deposit": "An army from %s is outside %s and wants its clay",
 	"message.clayfolk.demand.rule": "An army from %s is outside %s and wants to rule it",
+	"message.clayfolk.demand.back": "An army from %1$s is outside to bring back %2$s. A friend of %1$s could stand with it",
+	"message.clayfolk.ranks": "You stand with the army of %s. %s has seen you",
 	"message.clayfolk.demand.destroy": "An army from %s has come to tear down %s",
 	"message.clayfolk.withdrew": "The army from %s has left %s without a fight",
 	"message.clayfolk.yielded": "%s has given in to %s",
