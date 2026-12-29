@@ -305,7 +305,7 @@ They can ally, trade, fight over clay, split in civil wars and leave ruins. Firs
 - He can pass through small gaps, pull levers, fetch items, act as a diplomat or spy, and found a city at a new deposit.
 - He is the first one brave enough to approach you. His city may call him a hero, a madman or a kidnapping victim. He can later act as a biased interpreter.
 - He gains skills from how you treat him. He never becomes a Fuser.
-- Later: a pouch of five soldiers.
+- A pouch of five soldiers. **Built** in 0.18.0.
 - He is in the first playable version (section 18).
 
 ## 14. Player relationships
@@ -392,6 +392,8 @@ In the mod, `View.envoys` lists trips near players. `Envoys.java` finds the way 
 **Built in 0.16.0: daily life.** Java only. `Streets.java` is a map of a town with ways through it, `Life.java` is free time, `Errand.java` joins several walks into one, and `Works.java` holds where the store, water and gate posts are. Everyone's place is worked out from the time and their number on the server and on every client, and never sent. On the client, `Moves.java` has the movements and `Props.java` the heaps and stalls.
 
 **Built in 0.17.0.** In the core: `avatar.rs` (what an avatar digs and owes), `lone.rs` (avatars that raid alone), `altar.rs` and `waking.rs` (things made at a wonder's altar), `hearts.rs` (golems' hearts, rain), `empire.rs` (unrest, rebellion, heirs, taking a side) and the Great Wall along an empire's border. In the mod: `AvatarWork.java` and `Breaker.java` (real digging at a player's speed), `Hunts.java` (an avatar after a player, the only thing that breaks a player's blocks), `Altars.java`, `Heart.java`, `Shrinking.java` and `Visitors.java` (a player as small as they are), `Found.java`, `Sights.java` and `Notes.java` (advancements and the field notebook).
+
+**Built in 0.18.0.** In the core: `colossus.rs` (the pit, clay from the empire, at the head of an army), `settings.rs` (the world's game rules), `gather.rs` (peaceful worlds grow together) and holes in long walls. In the mod: `Colossus.java`, `Cradle.java` (the pit), `Shoulders.java` (who rides on giants), `PouchItem.java`, `Interpreters.java` and `Note.java`, `WorldRules.java`, `LongMend.java`, `Sight.java` and `Escort.java` (crowds, and helpers for an avatar with a load), `Murmur.java` and `Loudness.java` (sounds of a town).
 
 ## 14d. Trade, letters and wonders
 

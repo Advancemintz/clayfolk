@@ -68,6 +68,9 @@ pub struct CityView<'a> {
     lump: &'a super::waking::Lump,
     /// What lies on the altars, and what they have from them.
     altar: &'a super::altar::Altar,
+    /// The colossus that is being made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pit: Option<super::colossus::PitView>,
     overlord: Option<u32>,
     /// How it feels about that.
     bond: Option<&'a super::empire::Bond>,
@@ -100,7 +103,7 @@ impl City {
                 (i, h.dep, p.0, p.1, h.ground, h.pile, h.shut.is_some())
             }).collect(),
             blocked: self.block.is_some(),
-            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golems.health[g.kind], g.remains(), g.heart)).collect(),
+            golems: self.golems.iter().map(|g| (g.id, g.kind, g.health, map.cfg.golem_health(g.kind), g.remains(), g.heart)).collect(),
             hearts: self.hearts(),
             gems: (self.gems, map.cfg.golems.gems),
             labour: self.avatar().map(|_| (self.avatar_wants(&map.cfg), self.mine.pick, self.labour.stairs, self.labour.owed)),
@@ -118,6 +121,7 @@ impl City {
             mine: self.mine(),
             lump: self.lump(),
             altar: self.altar(),
+            pit: self.pit_view(&map.cfg),
             overlord: self.overlord,
             bond: self.overlord.map(|_| self.bond()),
             told_by: self.told_by(&map.cfg, self.now).collect(),

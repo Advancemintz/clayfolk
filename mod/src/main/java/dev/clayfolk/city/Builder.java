@@ -497,7 +497,7 @@ final class Builder {
     }
 
     /** Takes a building's own pieces away, leaving anything else. */
-    private static void clear(ServerLevel level, Site.Building b) {
+    static void clear(ServerLevel level, Site.Building b) {
         Blueprint bp = b.blueprint();
         for (int i = 0; i < b.done && i < bp.parts().size(); i++) remove(level, cell(b, bp.turned(bp.parts().get(i), b.turns)));
     }

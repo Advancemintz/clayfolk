@@ -2,8 +2,10 @@ package dev.clayfolk.city;
 
 import com.mojang.serialization.JsonOps;
 import dev.clayfolk.Clayfolk;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -66,6 +68,60 @@ public final class MendTests {
         level.setBlockAndUpdate(r.columns.get(gate + 7 < n ? gate + 7 : 7).pos(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         round(level, walls, s, told);
         test.assertTrue(told > 0 && r.gaps.isEmpty(), "still wants to fill " + r.gaps);
+        test.succeed();
+    }
+
+    private static int broken(ServerLevel level, LongWall w) {
+        int n = 0;
+        for (LongWall.Stretch s : w.stretches) for (int i = 0; i < s.size(); i++) if (Wall.holed(level, Wall.GREAT, s.column(i))) n++;
+        return n;
+    }
+
+    private static int gaps(LongWall w) {
+        return w.stretches.stream().mapToInt(s -> s.gaps.size()).sum();
+    }
+
+    /** Looks at all of a long wall, and longer, with that much still to be brought. */
+    private int look(ServerLevel level, LongWall w, long broken) {
+        int[] told = {0};
+        for (int i = 0; i < 60; i++) {
+            List<Long> l = w.line;
+            CoreView.LongWall v = new CoreView.LongWall(w.owner(), w.faction, w.other(), l.get(2), l.get(3), l.get(4), l.get(5), 960, 960, broken + told[0]);
+            LongMend.work(level, Clayfolk.cities(), List.of(w), List.of(v), clock += 10, (city, to, pieces) -> told[0] += pieces);
+        }
+        return told[0];
+    }
+
+    /** The same for a wall in the open country, which is 80 blocks long, so 12 pieces a block. */
+    @GameTest(maxTicks = 100)
+    public void holesInLongWallsArePaidFor(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 7400, 12_400, 72);
+        LongWall w = TravelTests.wall(test, new Walls(Clayfolk.cities()), new ArrayList<>(), at);
+        // Its last tower belongs to whatever comes next, and here nothing does.
+        int none = broken(level, w);
+        test.assertTrue(none <= 1 && look(level, w, 0) == 0 && gaps(w) == 0, "a new wall has " + none + " holes, " + gaps(w) + " known");
+
+        LongWall.Stretch s = w.stretches.stream().filter(x -> !x.columns.isEmpty()).findFirst().orElseThrow();
+        List<Integer> hit = List.of(3, 4, 9, s.wall.size());
+        for (int i : hit) Wall.remove(level, Wall.GREAT, s.column(i));
+        Wall.unhang(level, Wall.GREAT, s.columns.getFirst());
+        test.assertTrue(broken(level, w) == 4 + none, "4 holes make " + broken(level, w));
+        int told = look(level, w, 0);
+        test.assertTrue(told == 48 && s.gaps.equals(new TreeSet<>(hit)), "told of " + told + " pieces, for " + s.gaps);
+        test.assertTrue(broken(level, w) == 4 + none, "mended before anyone brought anything");
+
+        LongWall back = LongWall.CODEC.parse(JsonOps.INSTANCE, LongWall.CODEC.encodeStart(JsonOps.INSTANCE, w).getOrThrow()).getOrThrow();
+        test.assertTrue(back.stretches.get(w.stretches.indexOf(s)).gaps.equals(s.gaps) && look(level, back, told) == 0, "forgot what was asked for");
+
+        test.assertTrue(look(level, w, 24) == 0 && broken(level, w) == 2 + none, broken(level, w) + " holes left with half of it there");
+        test.assertTrue(look(level, w, 0) == 0 && broken(level, w) == none && gaps(w) == 0, broken(level, w) + " holes left with all of it there");
+        test.assertTrue(Wall.isGate(level.getBlockState(s.columns.getFirst().pos())), "the gate was not hung again");
+
+        // Nobody mends one that is left.
+        w.left = true;
+        Wall.remove(level, Wall.GREAT, s.column(3));
+        test.assertTrue(look(level, w, 0) == 0 && gaps(w) == 0 && broken(level, w) == 1 + none, "an abandoned wall is looked after");
         test.succeed();
     }
 }

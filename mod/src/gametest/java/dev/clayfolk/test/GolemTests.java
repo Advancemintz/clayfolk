@@ -119,7 +119,12 @@ public final class GolemTests {
     /** The simulation keeps them. Saving the mob as well would make two. */
     @GameTest
     public void giantsAreNotSavedTwice(GameTestHelper test) {
-        for (Kind k : Kind.values()) test.assertTrue(!k.type().canSerialize(), k + " would be saved with the chunk");
+        for (Kind k : Kind.values()) {
+            GolemMob m = k.type().create(test.getLevel(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            // This is what the game asks for each mob in a chunk that it writes down.
+            var out = net.minecraft.world.level.storage.TagValueOutput.createWithoutContext(net.minecraft.util.ProblemReporter.DISCARDING);
+            test.assertTrue(!m.save(out) && out.buildResult().isEmpty(), k + " would be saved with the chunk");
+        }
         test.succeed();
     }
 

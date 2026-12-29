@@ -1,6 +1,6 @@
 //! Clay giants: who makes them, what they cost and how they fight and die.
 use clay_core::city::siege::Way;
-use clay_core::city::golems::{AVATAR, BRUTE, GOLEM};
+use clay_core::city::golems::{AVATAR, BRUTE, COLOSSUS, GOLEM};
 use clay_core::game::{Act, Ask};
 use clay_core::news::News;
 use clay_core::{BLOCK, Config, World};
@@ -222,7 +222,7 @@ fn the_game_can_see_them() {
 #[test]
 fn the_balance_file_matches_the_defaults() {
     let mut old: toml::Table = toml::from_str(BALANCE).unwrap();
-    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors", "lone", "avatar", "hearts", "empires", "waking", "altars", "sides"] {
+    for section in ["golems", "walls", "siege", "status", "diplomacy", "wonders", "boxed", "trade", "letters", "campaigns", "arms", "posts", "tools", "gear", "mines", "supply", "animals", "alliances", "tribute", "living", "rumors", "lone", "avatar", "hearts", "empires", "waking", "altars", "sides", "peace", "colossus"] {
         assert!(old.remove(section).is_some(), "no [{section}]");
     }
     let old = Config::parse(&toml::to_string(&old).unwrap()).unwrap();
@@ -241,4 +241,25 @@ fn the_balance_section_is_optional() {
     };
     assert_eq!(Config::parse(&section("[40, 150, 160]")).unwrap().golems.cost_blocks, [9, 41, 100]);
     assert!(Config::parse(&section("[0, 150, 160]")).is_err());
+}
+
+/// It is worth more than any other, is mended with clay, and stays at home.
+#[test]
+fn a_colossus_guards_its_city() {
+    let mut w = rivals(1);
+    w.act(Act::Mould { city: 0, kind: COLOSSUS });
+    assert!(balanced(&w));
+    let g = w.cities[0].golems()[0];
+    assert_eq!((g.kind, g.health, g.clay, g.remains()), (COLOSSUS, 400, 150 * BLOCK, 75 * BLOCK));
+    w.act(Act::Raid { from: 0, to: 1, way: Some(Way::Gate), goal: None });
+    w.run_until(w.now + 100);
+    assert_eq!(w.cities[0].golems().len(), 1, "it went along");
+    w.act(Act::Wound { city: 0, golem: 0, health: 100 });
+    w.run_until(w.now + 2 * DAY);
+    assert!(w.cities[0].golems()[0].health > 100 && balanced(&w));
+    w.act(Act::Fell { city: 0, golem: 0 });
+    assert!(w.cities[0].golems().is_empty() && balanced(&w));
+    // Harder to beat than a city with a golem.
+    let (golem, colossus) = (wins(Some(GOLEM), Some(GOLEM)), wins(Some(GOLEM), Some(COLOSSUS)));
+    assert!(colossus.0 < golem.0, "raiders beat {golem:?} with a golem and {colossus:?} with a colossus");
 }

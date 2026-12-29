@@ -61,7 +61,11 @@ final class Altars {
                 if (now < after.getOrDefault(key, 0L)) continue;
                 after.put(key, now + AGAIN);
                 altar = find(level, s, w.kind(), b);
-                if (altar == null && b.finished()) altar = put(level, s, w.kind(), b);
+                if (altar == null && b.finished()) {
+                    altar = put(level, s, w.kind(), b);
+                    // Now it is really done, which can be long after the news of it.
+                    if (altar != null) Sight.plan(level, s, b.corner, b.blueprint().blocksX(b.turns), b.blueprint().blocksZ(b.turns), b.door().at(), cities.clock());
+                }
                 if (altar == null) continue;
                 known.put(key, altar.getBlockPos());
             }

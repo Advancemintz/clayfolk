@@ -190,6 +190,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
         /** At a feast, and on a quiet day. */
         DANCE, CHEER, MOURN,
+        /** Looking at something new. */
+        GAZE, POINT,
         /** On a bridge from one tree to another. */
         CROSS;
 
@@ -356,7 +358,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         // The last place on the way that is still on the map.
         double edge = 0;
         Walk w = null;
-        for (double d = Math.min(30, to.route().length() - 2); d >= 6 && w == null; d -= 4) {
+        for (double d = Math.min(42, to.route().length() - 2); d >= 6 && w == null; d -= 4) {
             Vec3 at = to.route().along(d / to.route().length());
             if (!streets.covers(at.x, at.z) || streets.blocked(at.x, at.z)) continue;
             Vec3 fire = Vec3.atBottomCenterOf(home.fire), goal = new Vec3(at.x, fire.y, at.z);
@@ -475,6 +477,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     private Pose build(Soldier s, Home home, Vec3 base, long now, double t) {
         if (s.target() == Fine.DOWN) return mining(s, home, base, now);
+        if (s.target() == Cradle.PIT) return Life.shaping(this, s, home, base, now);
         if (s.target() <= Fine.SMITH) return smithing(s, home, base, now, t);
         // Next to the wall's come those for each tool. Shaped by the fire, from a lump of clay.
         Tool making = Tool.held(MAKING - s.target());

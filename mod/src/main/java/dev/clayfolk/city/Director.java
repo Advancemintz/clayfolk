@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Shoulders;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -48,8 +49,10 @@ final class Director {
     private static final int REST = 900, STUDY_TIME = 900, WAIT = 1500, FIGHT = 1200, WARN = 600;
     /** How near a player must be to see the clay giants, and the trust below which they are sent just to scare. */
     private static final int GOLEM_NEAR = 48, HATED = -40;
-    /** An avatar is seen from further off, walks with those trusted this much, and hunts enemies this near its city. */
-    private static final int AVATAR_NEAR = 96, FRIEND = 40, HUNT = 96;
+    /** An avatar and a colossus are seen from further off, and an avatar hunts enemies this near its city. */
+    private static final int AVATAR_NEAR = 96, HUNT = 96;
+    /** Trust from which on they do someone real favours. */
+    static final int FRIEND = 40;
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
@@ -218,9 +221,9 @@ final class Director {
             Map<Integer, GolemMob> out = golems.computeIfAbsent(s.city, k -> new HashMap<>());
             for (CoreView.Golem g : c.golems()) {
                 GolemMob m = out.get(g.id());
-                if (m == null && !near && g.kind() != GolemMob.Kind.AVATAR.ordinal()) continue;
+                if (m == null && !near && g.kind() < GolemMob.Kind.AVATAR.ordinal()) continue;
                 // Someone built on the spot where it stood: find it another.
-                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
+                if (m != null && !m.isRemoved() && !m.isFighting() && !m.busy && m.colossus() == null && !level.noCollision(m, m.getBoundingBox().deflate(0.1))) {
                     m.discard();
                     out.remove(g.id());
                     m = null;
@@ -239,7 +242,7 @@ final class Director {
             CoreView.City c = seen.get(e.getKey());
             e.getValue().values().removeIf(m -> {
                 if (m.isRemoved() || !m.isAlive()) return true;
-                double range = m.kind() == GolemMob.Kind.AVATAR ? GolemMob.ROAM + 32 : GOLEM_NEAR + 32;
+                double range = m.kind() == GolemMob.Kind.AVATAR || m.colossus() != null ? GolemMob.ROAM + 32 : GOLEM_NEAR + 32;
                 boolean watched = s != null && c != null && c.march() == null
                         && level.players().stream().anyMatch(p -> s.distanceTo(p.getX(), p.getZ()) < range);
                 if (watched && c.golems().stream().anyMatch(g -> g.id() == m.golem)) return false;
@@ -268,6 +271,12 @@ final class Director {
     /** Stands one up on open ground near the fire. */
     private GolemMob raise(ServerLevel level, Site s, CoreView.Golem g) {
         GolemMob.Kind kind = GolemMob.Kind.of(g.kind());
+        if (kind == GolemMob.Kind.COLOSSUS) {
+            CoreView.City c = cities.view().cities().get(s.city);
+            if (c != null && c.pit() == null && Cradle.of(s) != null) return null; // it is about to get up
+            GolemMob m = Cradle.rise(level, s, g);
+            if (m != null) return named(m, s, g);
+        }
         if (kind == GolemMob.Kind.AVATAR && s.statue != null) {
             // It steps off the stand it was shaped on.
             GolemMob m = GolemMob.send(level, Vec3.atBottomCenterOf(s.statue), kind, s.faction, s.city, g.health(), g.most());
@@ -275,7 +284,7 @@ final class Director {
             if (m != null) return named(m, s, g);
         }
         for (int i = 0; i < 16; i++) {
-            double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = 4 + kind.ordinal() + i * 0.6;
+            double a = s.city * 2.1 + g.id() * 1.9 + i * 0.8, r = kind == GolemMob.Kind.COLOSSUS ? 9 + i : 4 + kind.ordinal() + i * 0.6;
             Vec3 at = Vec3.atBottomCenterOf(s.center).add(Math.cos(a) * r, 0, Math.sin(a) * r);
             int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z), y = Ground.top(level, x, z);
             if (y == Ground.NONE || Math.abs(y - s.center.getY()) > 5) continue;
@@ -450,6 +459,7 @@ final class Director {
                 g.fight(List.of(p), FIGHT);
                 cities.engage(g, FIGHT);
                 m.golems.add(g);
+                Shoulders.board(g, m.sent);
             }
         }
         m.crew = m.sent.size();
@@ -805,6 +815,8 @@ final class Director {
         prey.addAll(ours);
         home.forEach(m -> m.fight(targets, 600));
         if (big != null) big.fight(prey, 600);
+        if (won) Shoulders.board(big, theirs);
+        else home.forEach(m -> Shoulders.board(m, ours));
         if (big != null && theirs.isEmpty()) for (SoldierMob m : ours) m.fight(big);
     }
 
@@ -821,11 +833,21 @@ final class Director {
     }
 
     GolemMob giant(Vec3 at, int faction, JsonArray kinds, boolean wins, int city) {
+        return giant(at, faction, kinds, wins, city, 600);
+    }
+
+    /** How much longer this one may be on show, in ticks. */
+    long showsFor(GolemMob m) {
+        return golemShows.getOrDefault(m, 0L) - cities.level().getGameTime();
+    }
+
+    /** The biggest of these, for this many ticks at most. */
+    GolemMob giant(Vec3 at, int faction, JsonArray kinds, boolean wins, int city, int ticks) {
         int kind = -1;
         for (var k : kinds) kind = Math.max(kind, k.getAsInt());
         if (kind < 0) return null;
         GolemMob m = GolemMob.send(cities.level(), at, GolemMob.Kind.of(kind), Math.max(0, faction), city, wins ? 80 : 20, 80);
-        if (m != null) golemShows.put(m, cities.level().getGameTime() + 600);
+        if (m != null) golemShows.put(m, cities.level().getGameTime() + ticks);
         return m;
     }
 
