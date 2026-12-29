@@ -134,7 +134,8 @@ public final class Cities {
             int threads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
             String config = readBalance();
             size = mapSize(config);
-            save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
+            save = new ClaySave(); // in case the real one cannot be read
+            save = SaveGuard.read(level);
             labour = new AvatarWork(this, this::cityAct, save.digs);
             hunts = new Hunts(this, save.grudges);
             boolean fresh = save.core.length == 0;
@@ -146,6 +147,7 @@ public final class Cities {
             clock = core.status().wantedTick();
             Clayfolk.LOG.info("Clayfolk core started at day {}", clock / DAY);
         } catch (IOException | IllegalStateException e) {
+            save.freeze();
             pause(e.getMessage(), e);
         }
     }
@@ -265,7 +267,7 @@ public final class Cities {
         c.close();
     }
 
-    private static String readBalance() throws IOException {
+    static String readBalance() throws IOException {
         try (InputStream in = Cities.class.getResourceAsStream("/clayfolk/balance.toml")) {
             if (in == null) throw new IOException("This Clayfolk jar does not include its balance file");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
