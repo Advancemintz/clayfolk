@@ -10,9 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 
 /** What has been put up of a wall between two cities. It is built in legs, each when a player is near. */
@@ -78,11 +76,11 @@ final class LongWall {
                 BlockPos.CODEC.fieldOf("to").forGetter(s -> s.to),
                 Wall.COLUMNS.fieldOf("gates").forGetter(s -> s.columns),
                 Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x)),
-                Codec.LONG_STREAM.optionalFieldOf("shore", LongStream.empty()).forGetter(s -> s.shore.stream().mapToLong(x -> x)),
+                SaveGuard.LONGS.optionalFieldOf("shore", List.of()).forGetter(s -> List.copyOf(s.shore)),
                 Wall.COLUMNS.optionalFieldOf("wall", List.of()).forGetter(s -> s.wall),
                 Codec.INT.listOf().optionalFieldOf("gaps", List.of()).forGetter(s -> List.copyOf(s.gaps)))
                 .apply(i, (a, b, c, h, w, l, g) -> {
-                    Stretch s = new Stretch(a, b, c, h.boxed().toList(), w.boxed().collect(Collectors.toSet()), l);
+                    Stretch s = new Stretch(a, b, c, h.boxed().toList(), Set.copyOf(w), l);
                     s.gaps.addAll(g);
                     return s;
                 }));

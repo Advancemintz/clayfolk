@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -17,7 +18,7 @@ import net.minecraft.nbt.Tag;
 
 /** What becomes of saved cities when versions change or files break. */
 public final class SaveTests {
-    private static final String[] OLD = {"0.16.0"};
+    private static final String[] OLD = {"0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0"};
     private static final int DAY = 24_000;
 
     /** Each was made and saved by that version's own game. */
@@ -40,6 +41,9 @@ public final class SaveTests {
         if (was instanceof CompoundTag a && is instanceof CompoundTag b) {
             for (String k : a.keySet()) {
                 if (at.isEmpty() && k.equals("core")) continue;
+                // Long walls from before there were gates are gone over once more, to give them some.
+                if (at.startsWith(".long_walls[") && k.equals("done") && !a.contains("stretches")) continue;
+                if (!b.contains(k) && a.get(k) instanceof CollectionTag c && c.isEmpty()) continue;
                 test.assertTrue(b.contains(k), at + "." + k + " is gone, it was " + a.get(k));
                 kept(test, a.get(k), b.get(k), at + "." + k);
             }

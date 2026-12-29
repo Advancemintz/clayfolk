@@ -18,6 +18,8 @@ import net.minecraft.world.phys.Vec3;
 public record Occasion(boolean feast, long day, List<Vec3> rubble) {
     /** From when to when they dance. They go to bed that much later. */
     static final int BEGINS = 8500, LATER = 3000;
+    /** By then everyone is out of bed. */
+    private static final int UP = 1000;
     private static final int RUBBLE = 6;
 
     static final Codec<Occasion> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -73,6 +75,15 @@ public record Occasion(boolean feast, long day, List<Vec3> rubble) {
     static Occasion on(List<Occasion> all, long dawn) {
         for (Occasion o : all) if (o.day == dawn) return o;
         return null;
+    }
+
+    /** What can be seen of it right now, by the name in {@link dev.clayfolk.folk.Found}: "feast" while they dance, "quiet" while they mourn, or null. */
+    static String going(List<Occasion> all, long now) {
+        long time = Math.floorMod(now, Scene.DAY);
+        Occasion o = on(all, now - time);
+        if (o == null) return null;
+        if (o.feast) return time >= BEGINS && time < Scene.WORK + LATER ? "feast" : null;
+        return time >= UP && time < Scene.WORK ? "quiet" : null;
     }
 
     static void write(FriendlyByteBuf b, List<Occasion> all) {
