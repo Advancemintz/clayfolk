@@ -10,9 +10,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.SemanticVersion;
@@ -38,6 +40,9 @@ final class SaveGuard {
     static final Codec<List<Long>> LONGS = Codec.LONG_STREAM.xmap(s -> s.boxed().toList(), l -> l.stream().mapToLong(x -> x));
 
     private static final String PLAYED = "this world was last played with Clayfolk ";
+
+    private static final String BEFORE_VERSION = ".before-";
+    private static final int COPIES = 3;
 
     private SaveGuard() {}
 
@@ -105,11 +110,39 @@ final class SaveGuard {
         // Either there was none, or it was no use at all.
         if (save == null && !Files.exists(file)) return storage.computeIfAbsent(ClaySave.TYPE);
         String wrong = save == null ? "the file with the saved cities is damaged" : save.wrong;
-        if (wrong == null) return save;
+        if (wrong == null) {
+            if (save.by != null && !save.by.equals(version())) copy(file, version());
+            return save;
+        }
         if (wrong.contains(PLAYED)) throw new IOException(wrong + ". Install that version or a newer one to go on");
         Path copy = file.resolveSibling(file.getFileName() + ".broken");
         if (!Files.exists(copy)) Files.copy(file, copy);
         Path inside = level.getServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize());
         throw new IOException(wrong + ". To go on, close the world and put a backup of " + inside + " in its place, in the folder of this world, or delete that file to start with new cities. A copy of it is beside it, called " + copy.getFileName());
+    }
+
+    /**
+     * Keeps the file as an older version left it, before this one writes over it: if the cities turn out wrong,
+     * that is the way back. Only the newest {@link #COPIES} stay.
+     */
+    static void copy(Path file, String version) {
+        String start = file.getFileName() + BEFORE_VERSION;
+        try {
+            Files.copy(file, file.resolveSibling(start + version), StandardCopyOption.REPLACE_EXISTING);
+            TreeMap<SemanticVersion, Path> all = new TreeMap<>();
+            try (var files = Files.list(file.getParent())) {
+                for (Path f : files.filter(f -> f.getFileName().toString().startsWith(start)).toList()) {
+                    try {
+                        all.put(SemanticVersion.parse(f.getFileName().toString().substring(start.length())), f);
+                    } catch (VersionParsingException e) {
+                        // Not one of these, so not ours to delete.
+                    }
+                }
+            }
+            while (all.size() > COPIES) Files.delete(all.pollFirstEntry().getValue());
+            Clayfolk.LOG.info("These cities were last saved by another version of Clayfolk. A copy from before {} is in {}", version, file.resolveSibling(start + version));
+        } catch (IOException e) {
+            Clayfolk.LOG.warn("Could not keep a copy of the saved cities from before {}", version, e);
+        }
     }
 }
