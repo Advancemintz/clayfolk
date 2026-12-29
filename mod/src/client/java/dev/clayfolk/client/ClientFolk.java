@@ -279,6 +279,8 @@ public final class ClientFolk {
         if (busy && Math.floorMod(now + s.hash(13), 14) == 0) {
             m.swingForAttack(InteractionHand.MAIN_HAND);
             Murmur.hammer(m);
+        } else if (p.act() == Scene.Act.LAY && Math.floorMod(now + s.hash(13), 14) == 0) {
+            Murmur.hammer(m); // a brick is knocked into place
         }
         return true;
     }
