@@ -138,6 +138,7 @@ public final class Clayfolk implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (TOWNS.herdFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
                 CITIES.hunterKilled(p, entity);
             }

@@ -299,6 +299,20 @@ public class TownTests {
                 CoreView.City sister = towns.view().cities().get(towns.sister(city));
                 if (sister == null || sister.relations().get(p.getStringUUID()).trust() <= 55) return;
                 test.assertTrue(c.relations().get(p.getStringUUID()).trust() <= before[0], "a gift to another town's city counted here");
+                // The town has a storehouse, so it keeps potbellies, and they are its own.
+                List<dev.clayfolk.under.beast.Potbelly> herd = towns.herd(b.id());
+                if (herd.isEmpty()) return;
+                dev.clayfolk.under.beast.Potbelly one = herd.getFirst();
+                test.assertTrue(herd.size() <= Towns.HERD && one.isPersistenceRequired() && one.getHomePosition().equals(t.hearth) && one.blockPosition().closerThan(t.hearth, Towns.PASTURE + 56), "the herd of the town: " + herd.size() + ", one at " + one.blockPosition());
+                before[0] = c.relations().get(p.getStringUUID()).trust();
+                one.hurtServer(below, below.damageSources().playerAttack(p), 100);
+                test.assertTrue(!one.isAlive(), "a potbelly took a blow of 100");
+                stage[0] = 6;
+                return;
+            }
+            if (stage[0] == 6) {
+                if (c.relations().get(p.getStringUUID()).trust() >= before[0]) return;
+                test.assertTrue(towns.herd(b.id()).size() < Towns.HERD, "the herd was full again at once");
                 // Saved, stopped and started again, the town is the same and goes on.
                 long built = t.built();
                 int lots = t.lots.size(), id = towns.sister(city);

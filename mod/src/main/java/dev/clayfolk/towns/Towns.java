@@ -67,6 +67,12 @@ public final class Towns {
     private JsonArray acts = new JsonArray();
     /** When a mat that was traded on or taken is laid out again. */
     private final Map<BlockPos, Long> restock = new HashMap<>();
+    /** How many potbellies a town with a storehouse keeps, how long it is until another is brought, and how far from the fire they wander. */
+    static final int HERD = 3, HERD_EVERY = 1200, PASTURE = 40;
+    /** What marks an animal as a town's, followed by the number of the town. */
+    public static final String HERD_TAG = "clayfolk_town_";
+    /** When each town last brought an animal to its herd. */
+    private final Map<Integer, Long> herded = new HashMap<>();
     /** What each city above with a door thought of people when that was last known here. */
     private final Map<Integer, Map<String, Integer>> word = new HashMap<>();
     /** Ticks until a stall has something new, clay balls for a clay person from a potter, and how many people a sister town starts with. */
@@ -352,6 +358,7 @@ public final class Towns {
             }
             keep(t, here);
             stock(t, c.faction());
+            herd(t);
             List<Town.Lot> homes = t.lots.stream().filter(l -> l.finished() && l.home()).toList();
             int want = Math.min(Math.min(c.people(), MOST_SHOWN), 2 + homes.size() * PER_HOME);
             if (here.size() >= want) continue;
@@ -385,6 +392,58 @@ public final class Towns {
             if (mat == null || !(level.getBlockEntity(mat) instanceof TradeMatEntity e) || e.done() || e.offer().isEmpty()) continue;
             if (level.getNearestPlayer(mat.getX() + 0.5, mat.getY(), mat.getZ() + 0.5, 5, false) != null) d.show(e.want().copy(), 30);
         }
+    }
+
+    /** The animals of a town's herd that are about. */
+    public List<dev.clayfolk.under.beast.Potbelly> herd(int city) {
+        Town t = town(city);
+        if (t == null || level == null) return List.of();
+        return level.getEntitiesOfClass(dev.clayfolk.under.beast.Potbelly.class, new net.minecraft.world.phys.AABB(t.hearth).inflate(PASTURE + 56, 96, PASTURE + 56), b -> b.isAlive() && b.entityTags().contains(HERD_TAG + city));
+    }
+
+    /**
+     * A town with a storehouse keeps potbellies: water on four legs, and they stay about the fire. One is brought at a time,
+     * to the door of the storehouse, so a herd that was killed is not there again at once.
+     */
+    private void herd(Town t) {
+        Town.Lot store = t.lots.stream().filter(l -> l.finished() && l.plan.equals("urn")).findFirst().orElse(null);
+        long now = level.getGameTime();
+        Long last = herded.get(t.city);
+        if (store == null || last != null && now - last < HERD_EVERY || herd(t.city).size() >= HERD) return;
+        BlockPos step = store.doorstep(), at = null;
+        if (!Ground.loaded(level, step.getX(), step.getZ())) return;
+        // On the paving before the door, or on whatever the ground is there.
+        for (int dy = -1; dy <= 2 && at == null; dy++) {
+            BlockPos to = step.above(dy);
+            boolean firm = level.getBlockState(to.below()).isFaceSturdy(level, to.below(), net.minecraft.core.Direction.UP) && level.getFluidState(to).isEmpty();
+            if (firm && level.noCollision(dev.clayfolk.under.beast.Beasts.POTBELLY.getSpawnAABB(to.getX() + 0.5, to.getY(), to.getZ() + 0.5))) at = to;
+        }
+        if (at == null) return;
+        dev.clayfolk.under.beast.Potbelly b = dev.clayfolk.under.beast.Beasts.POTBELLY.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        if (b == null) return;
+        b.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
+        b.setPersistenceRequired();
+        b.addTag(HERD_TAG + t.city);
+        b.setHomeTo(t.hearth, PASTURE);
+        level.addFreshEntity(b);
+        herded.put(t.city, now);
+    }
+
+    /** Somebody killed an animal. If it was a town's, the town thinks of it as it does of theft, and worse. */
+    public boolean herdFell(net.minecraft.world.entity.LivingEntity fell, ServerPlayer by) {
+        if (level == null || fell.level() != level || !(fell instanceof dev.clayfolk.under.beast.Potbelly)) return false;
+        for (String tag : fell.entityTags()) {
+            if (!tag.startsWith(HERD_TAG)) continue;
+            try {
+                int city = Integer.parseInt(tag.substring(HERD_TAG.length()));
+                if (by != null) deed(by, city, "steal", 2);
+                herded.put(city, level.getGameTime());
+                return true;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /** Lays goods out on the mats of the stalls, and again a while after they were sold or taken. */
