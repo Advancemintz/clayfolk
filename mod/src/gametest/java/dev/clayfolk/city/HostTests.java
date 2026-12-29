@@ -43,13 +43,14 @@ public final class HostTests {
     }
 
     /** Too tall to miss, and it breaks nothing on the way there or back. */
-    @GameTest(maxTicks = 900)
+    @GameTest(maxTicks = 1500)
     public void aColossusComesWithThem(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         BlockPos at = WallTests.country(test, 21_500, 10_400, 48);
         Site s = walled(test, at);
         var before = WallTests.snapshot(level, at, 40);
-        Host h = Host.raise(Clayfolk.cities(), new Director(Clayfolk.cities()), s, new CoreView.Demand(3, "rule", Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null,
+        Director d = new Director(Clayfolk.cities());
+        Host h = Host.raise(Clayfolk.cities(), d, s, new CoreView.Demand(3, "rule", Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null,
                 JsonParser.parseString("{\"golems\":[0,3]}").getAsJsonObject());
         GolemMob big = h == null ? null : h.big();
         test.assertTrue(big != null && big.kind() == GolemMob.Kind.COLOSSUS, "it stayed at home");
@@ -59,8 +60,10 @@ public final class HostTests {
             if (over[0]) return;
             boolean on = h.tick(level);
             if (big.isAlive()) test.assertTrue(!s.ring().inside(big.getX(), big.getZ()), "it went in without an answer");
-            if (++ticks[0] == 200) h.leave(false);
-            if (ticks[0] <= 200 || on) return;
+            // It waits as long as they do, which can be a minute.
+            if (ticks[0] < 1000) test.assertTrue(big.isAlive() && d.showsFor(big) > 0, "it was gone after " + ticks[0]);
+            if (++ticks[0] == 1000) h.leave(false);
+            if (ticks[0] <= 1000 || on) return;
             over[0] = true;
             test.assertTrue(!big.isAlive() || big.isRemoved(), "it was left behind");
             var after = WallTests.snapshot(level, at, 40);

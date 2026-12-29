@@ -95,7 +95,7 @@ impl City {
 
     pub(crate) fn march_on(&mut self, map: &Map, war: Campaign, way: Way, demand: bool) {
         let (cfg, w) = (&map.cfg, &map.cfg.war);
-        let lead = self.colossus_leads(cfg, &war);
+        let lead = demand && war.goal == Goal::Rule;
         let Campaign { target: owner, dep, goal, mut kit, foe, .. } = war;
         if self.away > 0 {
             self.unpack(&kit);
@@ -110,7 +110,7 @@ impl City {
             self.break_truce(owner);
         }
         self.quarrel(owner);
-        let golems = self.march_golems(cfg, demand && lead);
+        let golems = self.march_golems(cfg, lead);
         let party = self.pop * w.party_percent / 100;
         for _ in 0..party {
             self.remove_random();
