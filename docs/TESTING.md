@@ -106,6 +106,21 @@ CLAYFOLK_ONLY=TwoClientTest CLAYFOLK_TWO=guest ./gradlew runClientGameTestB
 
 Until 0.15.0 a short name such as `Avatar` picked nothing, and the run still passed. Play tests of the changes merged on 28 December 2026 were therefore only really run at the end, all together. They turned up one fault: an avatar rarely came for a player its city hated.
 
+## With every release: keep its save
+
+`SaveTests` opens a real save of every version since 0.10.0. Whatever a version saved must still be there, and its cities must go on. That caught 0.17.0 refusing all worlds from before 0.16.0. So once a version is final, and before the version number goes up, keep a save made by it:
+
+```sh
+cd mod
+CLAYFOLK_KEEP=$PWD/src/gametest/resources/old CLAYFOLK_ONLY=KeepSaveClientTest ./gradlew runClientGameTest   # about 3 minutes
+```
+
+That plays a world with a bit of everything and writes `<version>.dat`, about 40 KB. Commit it: `SaveTests` takes every file in that folder. Never replace or change one that is there, even if a test fails on it, as players have worlds like it.
+
+- When something new is saved, add a command for it to `BUILD` or `BUSY` in `KeepSaveClientTest`, or the kept save will not hold it.
+- A field that is new needs a default for older saves. The default must not be a stream, an iterator or anything else that is used up or changed.
+- If something is meant to change on opening, let `SaveTests.kept` allow just that, and say why there.
+
 ## By hand
 
 Not done yet. Tick them off as you go.
