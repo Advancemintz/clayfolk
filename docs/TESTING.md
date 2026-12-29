@@ -104,6 +104,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 0.20.0 (life below: towns of the Soft, stalls, potter and inn, sister towns, rare clays, loops, the kiln, armour, six animals, clay people of umber and grog, baking) was checked with 320 core tests, 342 server tests in one full run, and 17 play tests: the ten of the land below (Under, Seep, Sister, Town, People, Build, Loop, Kiln, Armour, Beast) and seven that use companions (Folk, Stain, Pouch, Heart, Trade, Altar, Shoulder). The other play tests, the load test, the two-player test and the packaged and paused modes were not run for this version. The survey of 60 worlds above was not run again: nothing in it changed. Nobody has played 0.20.0 by hand.
 
+0.21.0 (the Legion: forts and captives, drying towers and marches, the Unshaped, the Mended and their monastery, crazing, the baked animals, the sherdling, Old Crazing and the Bottle Kiln) was checked with 320 core tests, 370 server tests in one full run, and 6 play tests on the finished version: Legion, March, Town, Under, Baked and OldCrazing. BottleKiln passed three commits earlier, before the Bottle Kiln was put in a fort, and its run on the finished version was spoilt by files being changed under it; it was not run again for this version. The other play tests, the load test, the two-player test and the packaged and paused modes were not run. The core did not change, so `clay-sim` was not run again. Nobody has played 0.21.0 by hand, and nobody has fought any of the three bosses by hand.
+
 ## Running them
 
 `CLAYFOLK_ONLY` picks play tests, with or without `ClientTest` at the end. A name that does not exist fails.
