@@ -8,3 +8,5 @@ accessible	method	net/minecraft/world/entity/Display$ItemDisplay	setItemStack	(L
 # Lets piece icons shrink the layers of the full block's icon.
 accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	activeLayerCount	I
 accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	layers	[Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+# To tell a save that could not be read from one that was never there.
+accessible	method	net/minecraft/world/level/storage/SavedDataStorage	getDataFile	(Lnet/minecraft/resources/Identifier;)Ljava/nio/file/Path;

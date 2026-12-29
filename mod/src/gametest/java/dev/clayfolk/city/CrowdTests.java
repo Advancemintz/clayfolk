@@ -73,7 +73,7 @@ public final class CrowdTests {
     public void nobodyLeapsOnTheWayToASight(GameTestHelper test) {
         Site s = town();
         Streets map = Streets.of(s);
-        for (long day : new long[] {DAWN - DAY, DAWN, DAWN + DAY}) StreetTests.everyDay(test, map, scene(s, map, sight(day)), scene(s, Streets.read(map.write()), sight(day)), 0.85); // there is no street all around it
+        for (long day : new long[] {DAWN - DAY, DAWN, DAWN + DAY}) StreetTests.everyDay(test, map, () -> scene(s, Streets.of(s), sight(day)), () -> scene(s, Streets.read(map.write()), sight(day)), 0.85); // there is no street all around it
         test.succeed();
     }
 

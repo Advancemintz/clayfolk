@@ -46,7 +46,7 @@ public final class LifeTests {
     public void nobodyLeapsAtWorkOrPlay(GameTestHelper test) {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
-        StreetTests.everyDay(test, map, scene(s, map, 0, 0), scene(s, Streets.read(map.write()), 0, 0));
+        StreetTests.everyDay(test, map, () -> scene(s, Streets.of(s), 0, 0), () -> scene(s, Streets.read(map.write()), 0, 0));
         test.succeed();
     }
 
@@ -114,40 +114,36 @@ public final class LifeTests {
     /** Whenever it begins and ends, they go in without a leap, stay in while it lasts and come out again. */
     @GameTest(maxTicks = 100)
     public void nobodyIsOutInTheRain(GameTestHelper test) {
-        // Shared out over all processors, each with a town of its own.
-        int[] all = java.util.stream.IntStream.range(0, 24).parallel().mapToObj(k -> rain(test, k)).reduce(new int[2], (a, b) -> new int[] {a[0] + b[0], a[1] + b[1]});
-        test.assertTrue(all[0] > 10_000 && all[1] > 10_000, all[0] + " in and " + all[1] + " out");
-        test.succeed();
-    }
-
-    private static int[] rain(GameTestHelper test, int k) {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
         int indoors = 0, out = 0;
-        long wet = DAWN - 3000 + k * 1100, dry = wet + 600 + k * 617 % 9000, end = DAWN + 60_000;
-        Scene before = scene(s, map, wet, Works.WET), after = scene(s, map, wet, dry);
-        for (int i = 0; i < 25; i++) {
-            Soldier it = new Soldier(i + k, 1, Soldier.REST, -1, 0, i % 3 == 0 ? wet - 500 : DAWN - 9000, i % 5 == 0 ? dry + 4000 + i * 50 : end);
-            boolean guard = it.hash(6) % 5 == 0;
-            Scene.Pose last = null;
-            for (long now = wet - 20; now < Math.min(it.until(), dry + 6000); now++) {
-                // While it rains nobody knows when it will stop.
-                Scene.Pose p = now < wet ? after.pose(it, now) : now < dry ? before.pose(it, now) : after.pose(it, now);
-                boolean shown = p.act() != Scene.Act.HIDDEN;
-                if (last != null && shown && last.act() != Scene.Act.HIDDEN) {
-                    test.assertTrue(StreetTests.jump(p, last) < 0.6, i + " leapt at " + Math.floorMod(now, 24_000) + " from " + last + " to " + p + ", " + (now - wet) + " after it began and " + (now - dry) + " after it stopped, " + (now - it.since()) + " of " + (it.until() - it.since()));
+        for (int k = 0; k < 24; k++) {
+            long wet = DAWN - 3000 + k * 1100, dry = wet + 600 + k * 617 % 9000, end = DAWN + 60_000;
+            Scene before = scene(s, map, wet, Works.WET), after = scene(s, map, wet, dry);
+            for (int i = 0; i < 25; i++) {
+                Soldier it = new Soldier(i + k, 1, Soldier.REST, -1, 0, i % 3 == 0 ? wet - 500 : DAWN - 9000, i % 5 == 0 ? dry + 4000 + i * 50 : end);
+                boolean guard = it.hash(6) % 5 == 0;
+                Scene.Pose last = null;
+                for (long now = wet - 20; now < Math.min(it.until(), dry + 6000); now++) {
+                    // While it rains nobody knows when it will stop.
+                    Scene.Pose p = now < wet ? after.pose(it, now) : now < dry ? before.pose(it, now) : after.pose(it, now);
+                    boolean shown = p.act() != Scene.Act.HIDDEN;
+                    if (last != null && shown && last.act() != Scene.Act.HIDDEN) {
+                        test.assertTrue(StreetTests.jump(p, last) < 0.6, i + " leapt at " + Math.floorMod(now, 24_000) + " from " + last + " to " + p + ", " + (now - wet) + " after it began and " + (now - dry) + " after it stopped, " + (now - it.since()) + " of " + (it.until() - it.since()));
+                    }
+                    if (now == dry) test.assertTrue(p.act() == before.pose(it, now).act(), i + " changed at once when it stopped: " + before.pose(it, now) + " to " + p);
+                    last = p;
+                    if (guard) continue;
+                    if (now > wet + 200 && now < dry) {
+                        test.assertTrue(!shown, i + " is out in the rain after " + (now - wet) + ": " + p);
+                        indoors++;
+                    }
+                    if (now > dry + 700 && shown) out++;
                 }
-                if (now == dry) test.assertTrue(p.act() == before.pose(it, now).act(), i + " changed at once when it stopped: " + before.pose(it, now) + " to " + p);
-                last = p;
-                if (guard) continue;
-                if (now > wet + 200 && now < dry) {
-                    test.assertTrue(!shown, i + " is out in the rain after " + (now - wet) + ": " + p);
-                    indoors++;
-                }
-                if (now > dry + 700 && shown) out++;
             }
         }
-        return new int[] {indoors, out};
+        test.assertTrue(indoors > 10_000 && out > 10_000, indoors + " in and " + out + " out");
+        test.succeed();
     }
 
     @GameTest

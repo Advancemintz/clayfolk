@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/giant",
+	"display": {
+		"icon": {
+			"id": "minecraft:blaze_rod"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.heart.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.heart.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"heart": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "heart"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"heart"
+		]
+	],
+	"sends_telemetry_event": false
+}
