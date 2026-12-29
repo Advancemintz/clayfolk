@@ -650,7 +650,7 @@
 	"gamerule.clayfolk.avatar_hunts": "Avatars hunt players",
 	"gamerule.clayfolk.avatar_hunts.description": "Whether the avatar of a city that hates a player comes for them at night. Never in a world with peaceful cities. It still defends itself and its city.",
 	"gamerule.clayfolk.clay_giants": "Cities shape clay giants",
-	"gamerule.clayfolk.clay_giants.description": "Brutes and golems. Without this they shape no new ones. Those that are there stay.",
+	"gamerule.clayfolk.clay_giants.description": "Brutes, golems and colossi. Without this they shape no new ones. Those that are there stay.",
 	"gamerule.clayfolk.clay_avatars": "Cities shape avatars",
 	"gamerule.clayfolk.clay_avatars.description": "Without this they shape no new ones. One that is being shaped goes back into the store. Those that are there stay.",
 	"gamerule.clayfolk.most_camps": "Most clay cities at once",

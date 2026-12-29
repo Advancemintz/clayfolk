@@ -156,6 +156,21 @@ fn it_waits_for_clay_and_for_hands() {
     assert!(p.work * 150 * BLOCK <= p.clay * 20, "{p:?}");
 }
 
+/// The game rule for giants holds for the largest too, also for one that is only half made.
+#[test]
+fn a_world_without_giants_has_none() {
+    let giants = |w: &mut World, on: bool| w.act(serde_json::from_str(&format!(r#"{{"act":"settings","camps":100,"wars":100,"giants":{on},"avatars":true,"most_camps":100,"reach":5000}}"#)).unwrap());
+    let mut w = empire(Marvel::Bell, |_| ());
+    giants(&mut w, false);
+    days(&mut w, 40, 0..4);
+    assert!(w.cities[0].pit().is_none(), "they began one");
+    giants(&mut w, true);
+    begun(&mut w, 30 * BLOCK);
+    giants(&mut w, false);
+    days(&mut w, 3, 0..4);
+    assert!(w.cities[0].pit().is_none() && !w.cities[0].has_colossus(), "they went on with it");
+}
+
 /// They come in the day while there is clay to shape, and are missed elsewhere.
 #[test]
 fn people_go_there_to_work() {
