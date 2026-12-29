@@ -445,6 +445,8 @@ A furnace is too quick for a person. Baked that fast, they crack. A kiln is slow
 
 **Why gold mends.** Wet clay will not stick to baked clay, so a baked thing cannot be mended with clay. Gold can do it because it melts in a kiln long before clay does. The pieces are set together, gold is laid along the cracks, and in the heat it runs in and holds them. It never softens in rain. It is also scarce, which is the point: baking someone is cheap, and putting them right afterwards is not. The gold mending kit carries its own coals, so it works away from a kiln.
 
+**[User]** Gold stays as what mends, and it is not built yet. It comes after the releases in section 16. Until then a baked companion cannot be mended at all: a knocked-out one still drops as an item, never lost, and comes round by itself after a day's rest. **[Proposed]** The Mended are in the game from 0.21 as a people, with their gold seams, but nothing of theirs can be made or used yet.
+
 A baked companion that was mended shows gold seams. A knocked-out companion still drops as an item and is never lost, whatever it is made of.
 
 | Glaze | Made from | Power |
@@ -617,8 +619,8 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 - New strays near a seep start at it. A vein always joins its seep to its well and never takes the place of a placed block.
 - No seep within 32 blocks of placed blocks. No kiln party breaks or bakes a placed block.
 - Both worlds: same result on 1, 4 and 8 threads, and the ledger balances with baked clay as used up.
-- A baked companion ignores rain, refuses a clay ball and takes gold. A knocked-out one always drops.
-- Each boss can be beaten with the gear of its own act. The King can be both broken and mended.
+- A baked companion ignores rain and refuses a clay ball. A knocked-out one always drops, and comes round after a day. With gold mending, later: it takes gold.
+- Each boss can be beaten with the gear of its own act. The King can be broken. With gold mending, later: he can be mended.
 - Surveys of 60 worlds over 400 days: great cities above stay near 4, about 1 city with a door and a kiln per world, and the Soft are not wiped out below by day 400 with nobody playing.
 - Pictures I look at: each land, each kind of town, each boss, a seep, a breach, a kiln party above.
 
@@ -628,9 +630,10 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 |---|---|---|
 | **0.19** | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
 | **0.20** | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
-| **0.21** | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended and gold mending. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
+| **0.21** | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
 | **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
-| **0.23** | The Great Kiln | The Kiln King, both endings, the First Pool, first clay, and what each ending does above |
+| **0.23** | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
+| **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
 
