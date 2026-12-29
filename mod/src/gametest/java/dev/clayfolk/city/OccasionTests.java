@@ -89,7 +89,7 @@ public final class OccasionTests {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
         for (long day : new long[] {DAWN - DAY, DAWN, DAWN + DAY}) {
-            for (Occasion o : List.of(new Occasion(true, day, List.of()), quiet(s, day))) StreetTests.everyDay(test, map, scene(s, map, o), scene(s, Streets.read(map.write()), o));
+            for (Occasion o : List.of(new Occasion(true, day, List.of()), quiet(s, day))) StreetTests.everyDay(test, map, () -> scene(s, Streets.of(s), o), () -> scene(s, Streets.read(map.write()), o));
         }
         test.succeed();
     }
