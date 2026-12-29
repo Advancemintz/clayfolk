@@ -46,7 +46,7 @@ public final class LifeTests {
     public void nobodyLeapsAtWorkOrPlay(GameTestHelper test) {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
-        StreetTests.everyDay(test, map, scene(s, map, 0, 0), scene(s, Streets.read(map.write()), 0, 0));
+        StreetTests.everyDay(test, map, () -> scene(s, Streets.of(s), 0, 0), () -> scene(s, Streets.read(map.write()), 0, 0));
         test.succeed();
     }
 

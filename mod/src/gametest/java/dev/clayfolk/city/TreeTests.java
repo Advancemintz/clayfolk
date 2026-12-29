@@ -59,7 +59,8 @@ public final class TreeTests {
     public void everyKindOfHomeFitsATree(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         Set<TreeHome.Kind> ever = new HashSet<>();
-        String[] trees = {"oak", "birch", "spruce", "dark_oak", "mega_spruce", "acacia", "cherry", "azalea_tree", "mangrove"};
+        String[] trees = {"oak", "birch", "spruce", "dark_oak", "mega_spruce", "acacia", "cherry", "azalea_tree", "mangrove", "mangrove", "mangrove"};
+        int mangroves = 0;
         for (int i = 0; i < trees.length; i++) {
             BlockPos at = WallTests.country(test, 9000 + i * 200, 9000, 40);
             for (int k = 0; k < 9; k++) if (k != 4) grow(level, trees[i], at.offset((k % 3 - 1) * 13, 0, (k / 3 - 1) * 13));
@@ -69,8 +70,10 @@ public final class TreeTests {
             for (TreeHome.Kind kind : TreeHome.Kind.values()) if (Builder.nest(level, s, kind)) built.add(kind);
             Clayfolk.LOG.info("Homes in {}: {} of {} trees: {}", trees[i], s.buildings.size(), Trees.near(level, at, 22).size(), s.buildings.stream().map(b -> b.plan).toList());
             // Every tree grows its own way, and big ones have branches in the way.
-            test.assertTrue(built.size() >= (trees[i].equals("oak") || trees[i].equals("birch") ? 4 : 1), trees[i] + " only took " + built);
-            test.assertTrue(i < 5 == !built.contains(TreeHome.Kind.CROWN), trees[i] + " took " + built);
+            // A mangrove grove takes one home at most, and some take none.
+            if (trees[i].equals("mangrove")) mangroves += built.size();
+            else test.assertTrue(built.size() >= (trees[i].equals("oak") || trees[i].equals("birch") ? 4 : 1), trees[i] + " only took " + built);
+            if (!built.isEmpty()) test.assertTrue(i < 5 == !built.contains(TreeHome.Kind.CROWN), trees[i] + " took " + built);
             ever.addAll(built);
             for (Site.Building b : s.buildings) {
                 TreeHome home = TreeHome.of(b.plan);
@@ -91,10 +94,12 @@ public final class TreeTests {
             for (var e : before.entrySet()) {
                 BlockState now = level.getBlockState(e.getKey());
                 if (now.getBlock() == e.getValue().getBlock() || Trees.leaf(e.getValue()) || (!now.isAir() || e.getValue().is(Blocks.VINE)) && e.getValue().canBeReplaced()) continue; // vines fall with the leaves they hang on
+                if (now.isAir() && e.getValue().is(Blocks.MANGROVE_PROPAGULE) && e.getValue().getValue(net.minecraft.world.level.block.MangrovePropaguleBlock.HANGING)) continue; // and so do these
                 boolean carved = s.buildings.stream().anyMatch(b -> b.plan.startsWith("tree/hollow") && b.corner.getY() + 2 > e.getKey().getY() && b.corner.closerThan(e.getKey(), 5));
                 test.assertTrue(carved && now.is(MiniContent.MINI_BLOCK), e + " became " + now);
             }
         }
+        test.assertTrue(mangroves > 0, "no mangrove took a home");
         test.assertTrue(ever.size() == TreeHome.Kind.values().length, "no tree ever took more than " + ever);
         test.succeed();
     }

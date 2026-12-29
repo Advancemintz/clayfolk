@@ -405,7 +405,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         double d = distanceTo(foe);
         if (role == Role.ARCHER) {
             if (tickCount % 10 == 0) {
-                if (d > 11) getNavigation().moveTo(foe, 1.2);
+                // Or somewhere with nothing in between.
+                if (d > 11 || !hasLineOfSight(foe)) getNavigation().moveTo(foe, 1.2);
                 else if (d < 5 && !holds) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
                 else getNavigation().stop();
             }
