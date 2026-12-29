@@ -111,6 +111,27 @@ public final class LegionClientTest implements FabricClientGameTest {
             back = back.lengthSqr() < 0.3 ? new Vec3(0, 0, 1) : back.normalize();
             eyes(w.add(back.scale(2.2)).add(0, 1.9, 0), w.add(0, 1.3, 0));
             shot("mended");
+
+            // The fort nearest the Great Kiln, where the Bottle Kiln walks.
+            server.runCommand("gamemode creative @a");
+            server.runCommand("execute as @p run clayfolk below kiln");
+            game.waitTicks(40);
+            BlockPos kilnAt = server.computeOnServer(s -> Forts.kilnFort(((dev.clayfolk.under.UnderGenerator) below(s).getChunkSource().getGenerator()).lands()));
+            until(1200, s -> Forts.all(below(s)).stream().anyMatch(x -> x.at.equals(kilnAt) && x.built()), "for the Bottle Kiln's fort to be put up");
+            Fort kf = server.computeOnServer(s -> Forts.all(below(s)).stream().filter(x -> x.at.equals(kilnAt)).findFirst().orElseThrow());
+            // A fort's people are born for somebody who is there, not for a spectator.
+            eyes(at(kf, 0, 2.63, Fort.REACH + 6.5), at(kf, 0, 2.6, Fort.REACH));
+            net.minecraft.world.phys.AABB yard = new net.minecraft.world.phys.AABB(kilnAt).inflate(64);
+            until(600, s -> !below(s).getEntitiesOfClass(dev.clayfolk.under.boss.BottleKiln.class, yard).isEmpty(), "for the Bottle Kiln");
+            server.runCommand("gamemode spectator @a");
+            game.waitTicks(40);
+            List<Double> kiln = server.computeOnServer(s -> below(s).getEntitiesOfClass(dev.clayfolk.under.boss.BottleKiln.class, yard).stream().findFirst().map(x -> List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
+            Vec3 k = new Vec3(kiln.get(0), kiln.get(1), kiln.get(2));
+            Clayfolk.LOG.info("Legion client test: the Bottle Kiln stands at {} in the fort at {}", k, kilnAt);
+            eyes(at(kf, 0, 3.2, Fort.REACH + 5.5), k.add(0, 2, 0));
+            shot("bottle-kiln-through-the-gate");
+            eyes(at(kf, 9, 14, Fort.REACH + 2), k.add(0, 1, 0));
+            shot("bottle-kiln-in-its-fort");
         }
         Clayfolk.LOG.info("LegionClientTest passed");
     }
