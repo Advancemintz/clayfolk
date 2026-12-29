@@ -34,6 +34,9 @@ pub struct Strays {
     /// Clay lost with strays who died.
     pub used: i64,
     pub next_at: u64,
+    /// The kiln parties of the Legion, which are nobody's soldiers either. Missing in worlds from before there were any.
+    #[serde(default)]
+    pub legion: crate::legion::Legion,
 }
 
 impl Strays {
@@ -41,7 +44,7 @@ impl Strays {
         self.bands.push(Band { pos, members, stock, patience, avoid });
     }
     pub fn clay(&self, body: i64) -> i64 {
-        self.bands.iter().map(|b| b.members * body + b.stock).sum()
+        self.bands.iter().map(|b| b.members * body + b.stock).sum::<i64>() + self.legion.clay(body)
     }
 }
 
@@ -69,6 +72,7 @@ impl World {
         let s = self.map.cfg.strays.clone();
         self.strays.next_at += s.step_ticks;
         self.spawn_strays();
+        self.step_legion();
 
         let mut bands = std::mem::take(&mut self.strays.bands);
         for i in 0..bands.len() {

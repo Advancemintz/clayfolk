@@ -720,6 +720,28 @@ breach_trips = 900   # below iron, until it breaks through
 umber_find = 1       # brought up each time after that
 umber_keep = 32      # before they stop
 
+# Kilns. Plain clay cannot take the heat, so a kiln is built of umber. From then on what a town shapes is baked.
+[kilns]
+umber = 16            # it takes to build one. 0 for none
+stage = 2             # from this stage
+soldier_percent = 115 # how well those of a town with a kiln fight. Rain does not slow them either
+blast_percent = 50    # of what a blast does to a wall, to a baked one
+umber_per_block = 4   # that a block of clay buys from a caravan
+keep = 4              # umber a town with a kiln keeps back from trade
+
+# Kiln parties: the Legion of the land below, come up at a seep to take a town and bake its people. Only after a
+# player has beaten a boss down there, and never in a peaceful world.
+[legion]
+every_days = 8     # between kiln parties, with the usual setting. 0 for none
+range = 600        # how far from an open seep a town may be for a party to go for it
+soldiers = 12      # in a party after the first boss
+more_soldiers = 6  # more for each boss after that
+attack = 130       # how well they fight, in percent
+walk = 40          # blocks each time strays move
+take_percent = 50  # of the people of a town that loses to them, who are baked
+truce_days = 10    # a town that saw a kiln party is readier to talk for this long
+truce_percent = 40 # by this much
+
 # The world below runs on the same numbers, with these laid over them. One block of its map is four blocks of the
 # Underclay, because a piece of a building up here is a whole block down there. So its map covers as much ground
 # as the one above, and a camp_spacing of 100 keeps towns 400 blocks apart.

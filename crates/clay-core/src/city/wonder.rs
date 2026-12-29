@@ -136,7 +136,7 @@ impl City {
     }
 
     pub(super) fn trained(&self, cfg: &Config, skill: i64) -> i64 {
-        if self.blessed(cfg, Marvel::Colosseum) { skill * cfg.wonders.train_percent / 100 } else { skill }
+        self.baked(cfg, if self.blessed(cfg, Marvel::Colosseum) { skill * cfg.wonders.train_percent / 100 } else { skill })
     }
 
     /// Once a day: looks for what it takes, starts on it, and builds or mends.

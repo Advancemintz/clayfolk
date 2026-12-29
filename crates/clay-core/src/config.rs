@@ -24,6 +24,7 @@ section!(Config {
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
     #[serde(default)] doors: Doors,
+    #[serde(default)] kilns: Kilns, #[serde(default)] legion: LegionCfg,
     factions: Vec<Faction>,
     /// Not from the file: the game sends these.
     #[serde(skip)] settings: crate::settings::Settings,
@@ -688,6 +689,45 @@ impl Default for Doors {
     }
 }
 
+// Kilns, which a town with umber builds, as plain clay cannot take the heat. This section may be left out of the file too.
+section!(Kilns { umber: i64, stage: usize, soldier_percent: i64, blast_percent: i64, umber_per_block: i64, keep: i64 });
+
+impl Default for Kilns {
+    fn default() -> Self {
+        Kilns {
+            umber: 16,            // it takes to build one. 0 for none
+            stage: 2,             // from this stage
+            soldier_percent: 115, // how well those of a town with a kiln fight. Rain does not slow them either
+            blast_percent: 50,    // of what a blast does to a wall, to a baked one
+            umber_per_block: 4,   // that a block of clay buys from a caravan
+            keep: 4,              // umber a town with a kiln keeps back from trade
+        }
+    }
+}
+
+// Kiln parties: the Legion of the land below, come up at a seep to take a camp and bake its people. Only after a
+// player has beaten a boss down there. This section may be left out of the file too.
+section!(LegionCfg {
+    every_days: u64, range: i64, soldiers: i64, more_soldiers: i64, attack: i64, walk: i64, take_percent: i64,
+    truce_days: u64, truce_percent: i64,
+});
+
+impl Default for LegionCfg {
+    fn default() -> Self {
+        LegionCfg {
+            every_days: 8,     // between kiln parties, with the usual setting. 0 for none
+            range: 600,        // how far from an open seep a town may be for a party to go for it
+            soldiers: 12,      // in a party after the first boss
+            more_soldiers: 6,  // more for each boss after that
+            attack: 130,       // how well they fight, in percent
+            walk: 40,          // blocks each time strays move
+            take_percent: 50,  // of the people of a camp that loses to them, who are baked
+            truce_days: 10,    // a town that saw a kiln party is readier to talk for this long
+            truce_percent: 40, // by this much
+        }
+    }
+}
+
 // Clay that gets up and looks for more in the mine. This section may be left out of the file too.
 section!(WakingCfg { crystals: i64, clay_blocks: i64, stock_blocks: i64, days: u64, find_pieces: i64 });
 
@@ -718,6 +758,8 @@ section!(TradeCfg {
     min_people: i64, party: usize, reach: i64, wait_days: u64, stay_ticks: u64, load_blocks: i64, least_pieces: i64,
     per_block: [i64; 7], find_percent: i64, most_common: i64, rare_days: i64, most_rare: i64, keep_percent: i64, want_percent: i64,
     rob_percent: i64, rob_reach: i64, rob_gap: i64, rob_party: i64, rob_party_percent: i64, rob_wait_days: u64,
+    /// Not from this section of the file: see `[kilns]`.
+    #[serde(skip)] umber_per_block: i64,
 });
 
 impl Default for TradeCfg {
@@ -733,6 +775,7 @@ impl Default for TradeCfg {
             // What one block of clay buys: pieces of stone and wood, gunpowder,
             // glowstone, books, gold and copper.
             per_block: [512, 512, 4, 1, 1, 1, 1],
+            umber_per_block: 4,
             find_percent: 250, // pieces of stone or wood each day, per 100 people
             most_common: 2048, // of it in store
             rare_days: 6,      // to come across something rare, on average
@@ -908,7 +951,8 @@ impl Config {
             Some(toml::Value::Table(_)) | None => {}
             Some(_) => return Err("[below] must be a section".into()),
         }
-        let c: Config = all.try_into().map_err(|e: toml::de::Error| e.to_string())?;
+        let mut c: Config = all.try_into().map_err(|e: toml::de::Error| e.to_string())?;
+        c.trade.umber_per_block = c.kilns.umber_per_block;
         c.check()?;
         Ok(c)
     }
@@ -935,6 +979,8 @@ impl Config {
             ((1..=100).contains(&self.tools.dig_percent) && (1..=100).contains(&self.tools.build_percent) && self.tools.haul_percent >= 100 && self.tools.mud_pieces >= 0, "tools must help"),
             (self.mines.people_per_miner >= 0 && self.mines.trip_ticks > 0 && self.mines.make_ticks > 0 && (0..=30).contains(&self.mines.pick_percent) && self.mines.find > 0, "mining must take time and bring something up"),
             (self.mines.layers[0] == 0 && self.mines.layers.is_sorted() && self.mines.keep >= self.mines.pick_ore.max(self.mines.tool_ore) && self.mines.pick_ore > 0 && self.mines.tool_ore > 0, "the layers of a mine are out of order, or they stop before they have enough"),
+            (self.kilns.umber >= 0 && self.kilns.soldier_percent > 0 && (0..=100).contains(&self.kilns.blast_percent) && self.kilns.umber_per_block > 0 && self.kilns.keep >= 0, "kiln settings are wrong"),
+            (self.legion.range >= 0 && self.legion.soldiers > 0 && self.legion.more_soldiers >= 0 && self.legion.attack > 0 && self.legion.walk > 0 && (0..=100).contains(&self.legion.take_percent) && self.legion.truce_percent >= 0, "kiln party settings are wrong"),
             (self.doors.spacing >= 0 && self.doors.first_within > 0 && self.doors.stray_range >= 0 && (0..=100).contains(&self.doors.stray_percent) && self.doors.breach_trips > 0 && self.doors.umber_find > 0 && self.doors.umber_keep >= 0, "door settings are wrong"),
             (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),

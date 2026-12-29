@@ -4,6 +4,7 @@ pub mod config;
 pub mod doors;
 pub mod game;
 pub mod ledger;
+pub mod legion;
 pub mod news;
 pub mod opinion;
 pub mod rng;

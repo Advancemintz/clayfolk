@@ -66,6 +66,12 @@ pub enum Act {
     Envoys { from: u32, to: u32 },
     /// For trying things out: the same, with as much clay as peace costs, out of nowhere.
     Offer { from: u32, to: u32 },
+    /// For trying things out: a kiln party of the Legion comes up at the open seep nearest a city, and makes for it.
+    KilnParty { to: u32 },
+    /// A player struck down this many of a kiln party where it walks.
+    Strike { party: u32, n: i64 },
+    /// For trying things out: a city has umber enough for a kiln, and builds it.
+    Kiln { city: u32 },
     /// For trying things out: one city sends a caravan to another, even without a truce.
     Trade { from: u32, to: u32 },
     /// For trying things out: one city lies in wait for another's caravan, if there is one.
@@ -212,6 +218,8 @@ pub struct View<'a> {
     outposts: Vec<PostView>,
     /// Every open seep: number, x, z
     seeps: Vec<(u32, i64, i64)>,
+    /// Kiln parties of the Legion near one of the spots: number, x, z, soldiers, the city they make for
+    parties: Vec<(u32, i64, i64, i64, u32)>,
     news: Vec<News>,
 }
 
@@ -324,6 +332,8 @@ impl World {
                     clay: p.clay, most: self.map.cfg.outposts.pieces, open: p.open(), waiting: c.waiting(p), crew: c.crew_there(p.id),
                 }).collect(),
             seeps: self.map.open_seeps().map(|s| (s.0, s.1.0, s.1.1)).collect(),
+            parties: self.strays.legion.parties.iter().filter(|p| ask.spots.iter().any(|s| distance(*s, p.pos) <= ask.range))
+                .map(|p| (p.id, p.pos.0, p.pos.1, p.soldiers, p.to)).collect(),
             news,
         }
     }
@@ -564,6 +574,14 @@ impl World {
                     self.cities[a].fund(offer.give.n);
                     let tolls = self.tolls(from, to);
                     self.post(from, self.now, Kind::Deal { to, pos, offer, tolls });
+                }
+            }
+            Act::KilnParty { to } => _ = self.kiln_party(Some(to)),
+            Act::Strike { party, n } => _ = self.strike_party(party, n),
+            Act::Kiln { city } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].grant_kiln(&self.map.cfg);
+                    self.deliver();
                 }
             }
             Act::Rob { from, to } => {

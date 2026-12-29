@@ -165,9 +165,11 @@ fn a_mine_breaks_through_below_iron() {
     println!("broke through on day {day}");
     let (c, keep) = (&w.cities[0], w.map.cfg.doors.umber_keep);
     assert!(breaches == 1 && !below_before_iron, "{breaches} breaches");
-    assert!(c.goods.count(Good::Umber) == keep, "{} umber", c.goods.count(Good::Umber));
+    // It built a kiln with some of it, and the mine made up for that. Whoever was on the way down when there was enough still brings theirs.
+    let umber = c.goods.count(Good::Umber);
+    assert!(umber >= keep && umber <= keep + 2 && c.kiln.is_some(), "{umber} umber");
     let v = serde_json::to_value(w.view(&Ask { cities: vec![0], spots: vec![], range: 0 })).unwrap();
-    assert!(v["cities"][0]["mine"]["breach"] == true && v["cities"][0]["goods"][Good::Umber as usize] == keep);
+    assert!(v["cities"][0]["mine"]["breach"] == true && v["cities"][0]["goods"][Good::Umber as usize] == umber);
 }
 
 /// Small places stop at iron, and so does everybody in a world without seeps.

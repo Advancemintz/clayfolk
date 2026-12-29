@@ -308,7 +308,8 @@ impl City {
         let attack = attack * edge(cfg, &mix, &garrison) / 100 * reach(cfg, &mix, share(d0, defenders)) / 100;
         let defense = defense * reach(cfg, &garrison, share(a0, attackers)) / 100;
         // The rain falls on both, but not everybody minds.
-        let (attack, defense) = (attack * them.heartened(cfg, self.raining) / 100, defense * us.heartened(cfg, self.raining) / 100);
+        // And what is baked does not mind it at all.
+        let (attack, defense) = (attack * them.heartened(cfg, self.raining) / 100, defense * us.heartened(cfg, self.raining && self.kiln.is_none()) / 100);
         let (mut a, mut d) = (a0, d0);
         let mut backing = self.backing(self.now);
         let (mut dropped, mut yielded) = (0, None);
@@ -394,6 +395,34 @@ impl City {
             self.stock += spoils;
             self.turn_out(a, 0);
         }
+        self.update_stage(cfg);
+    }
+
+    /// A kiln party of the Legion attacks, to bake whoever it can take. If it wins, some of the people here are
+    /// walked to the kiln, and they are gone. Whoever of the party is left goes back down.
+    pub(super) fn kilned(&mut self, cfg: &Config, soldiers: i64) {
+        let body = cfg.clay.soldier_pieces;
+        if self.collapsed_at.is_some() || self.pop == 0 {
+            self.totals.fallen += soldiers * body;
+            return self.send(Msg::Legion { fell: 0, baked: 0 });
+        }
+        self.kiln_seen = Some(self.now);
+        let band = Force { soldiers, ..Default::default() };
+        let (band, dropped, end) = self.battle(cfg, None, band, Assault { attack: cfg.legion.attack, opening: Opening { guard: 100, ..Default::default() }, ..Default::default() });
+        self.stock += dropped;
+        let mut baked = 0;
+        if end == End::Lost && band.soldiers > 0 {
+            baked = (self.pop * cfg.legion.take_percent / 100).max(1).min(self.pop);
+            for _ in 0..baked {
+                self.remove_random();
+            }
+            self.news.push(News::Baked { city: self.id, people: baked });
+        } else {
+            self.news.push(News::KilnBroken { city: self.id });
+        }
+        // Baked clay is used up: it never comes back to the ground.
+        self.totals.fallen += (band.soldiers + baked) * body;
+        self.send(Msg::Legion { fell: soldiers - band.soldiers, baked });
         self.update_stage(cfg);
     }
 }

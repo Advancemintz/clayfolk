@@ -3,12 +3,21 @@ use crate::city::animals::Animal;
 use crate::city::arms::{Engine, Mix, Opening};
 use crate::city::campaign::{Goal, Reason};
 use crate::city::{letters::Letter, trade::Load};
+use crate::world::Pos;
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum News {
     Founded { city: u32 },
+    /// A town built a kiln of umber.
+    Kiln { city: u32 },
+    /// A kiln party of the Legion came up at a seep, and makes for that city.
+    KilnParty { party: u32, from: Pos, to: u32, soldiers: i64 },
+    /// A kiln party took this many of the city's people, to bake them.
+    Baked { city: u32, people: i64 },
+    /// A city broke a kiln party, or it found nobody there.
+    KilnBroken { city: u32 },
     Born { city: u32 },
     Eaten { city: u32 },
     Stage { city: u32, stage: usize },
