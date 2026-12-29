@@ -50,7 +50,7 @@ public final class OldCrazingTests {
         ServerPlayer p = Steps.survivor(test);
         p.snapTo(test.absoluteVec(new Vec3(1.5, 2, 1.5)));
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 2000, 4));
-        int[] step = {0};
+        int[] step = {0}, wait = {0};
         OldCrazing.Part[] one = {null};
         test.onEachTick(() -> {
             List<OldCrazing.Part> body = boss.body();
@@ -105,7 +105,7 @@ public final class OldCrazingTests {
                 }
                 default -> {
                     // No new one grows in its place.
-                    if (++step[0] < 40) return;
+                    if (++wait[0] < 36) return;
                     test.assertTrue(boss.body().size() == OldCrazing.PARTS - 1 && boss.isAlive(), "the body is " + boss.body().size() + " lengths long");
                     // Left alone it is whole again, but for what water took.
                     OldCrazing.Part other = boss.body().get(0), hurt = boss.body().get(1);
@@ -129,7 +129,7 @@ public final class OldCrazingTests {
         p.snapTo(test.absoluteVec(new Vec3(1.5, 2, 1.5)));
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 2000, 4));
         AABB box = AABB.encapsulatingFullBlocks(test.absolutePos(new BlockPos(-2, 0, -2)), test.absolutePos(new BlockPos(10, 8, 10)));
-        int[] step = {0};
+        int[] step = {0}, wait = {0};
         test.onEachTick(() -> {
             switch (step[0]) {
                 case 0 -> {
@@ -150,8 +150,7 @@ public final class OldCrazingTests {
                     step[0] = 2;
                 }
                 case 2 -> {
-                    if (++step[0] < 30) return;
-                    step[0] = 30;
+                    if (++wait[0] >= 28) step[0] = 30;
                 }
                 case 30 -> {
                     // Struck down, it lies as its lengths did, and gets up.
@@ -167,7 +166,7 @@ public final class OldCrazingTests {
                     step[0] = 32;
                 }
                 default -> {
-                    if (++step[0] < 60) return;
+                    if (++wait[0] < 56) return;
                     boss.hurtServer(level, blow(test, p), 1000);
                     test.assertTrue(boss.heap() && boss.isAlive(), "the head did not go down a second time");
                     boss.doused(level);
