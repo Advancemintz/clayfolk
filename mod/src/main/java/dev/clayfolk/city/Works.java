@@ -17,10 +17,11 @@ import net.minecraft.world.phys.Vec3;
  * @param heaps by the number of the pit, from 1 to {@link #HIGHEST}. Those with nothing are left out.
  * @param occasions days that are not like the others, today and soon
  * @param sights new things to look at, in the same way
+ * @param roster who keeps what: first the stalls, and then the gates
  * @param wetFrom the last time that it began to rain, and {@code wetUntil} when it stopped, or {@link #WET} while it goes on
  */
-public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, List<Sight> sights, long wetFrom, long wetUntil) {
-    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), 0, 0);
+public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, List<Sight> sights, List<Roster.Duty> roster, long wetFrom, long wetUntil) {
+    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), null, 0, 0);
     static final long WET = Long.MAX_VALUE;
     public static final int HIGHEST = 6;
     /** How often to look for water again, in ticks. */
@@ -30,6 +31,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
     static final class Memory {
         private long wetFrom, wetUntil, looked = Long.MIN_VALUE;
         private Vec3 water;
+        private final Roster roster = new Roster();
 
         void weather(boolean wet, long now) {
             if (wet == (wetUntil == WET)) return;
@@ -38,7 +40,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         }
     }
 
-    static Works of(Level level, Site s, CoreView.City c, Brigade brigade) {
+    static Works of(Level level, Site s, CoreView.City c, Brigade brigade, List<Scene.Home> homes, long clock) {
         Memory m = s.memory;
         long now = level.getGameTime();
         if (m.looked == Long.MIN_VALUE || Math.abs(now - m.looked) >= LOOK) {
@@ -48,7 +50,11 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         Vec3 fire = Vec3.atBottomCenterOf(s.center), store = store(s);
         Map<Integer, Integer> heaps = new HashMap<>();
         for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
-        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), List.copyOf(s.sights), m.wetFrom, m.wetUntil);
+        List<Streets.Nook> posts = s.ring() == null ? List.of() : posts(s.ring(), fire);
+        List<Vec3> places = new ArrayList<>(java.util.Collections.nCopies(Life.KEEPERS, fire));
+        for (Streets.Nook p : posts) places.add(p.at());
+        List<Roster.Duty> roster = m.roster.of(c.soldiers(), homes, places, clock);
+        return new Works(store, m.water, posts, heaps, List.copyOf(s.occasions), List.copyOf(s.sights), roster, m.wetFrom, m.wetUntil);
     }
 
     /** In front of the nearest store to the fire, or null. */
@@ -101,6 +107,11 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         return end;
     }
 
+    /** What this person keeps while they are free, as a place in {@link #roster}, or -1. */
+    int duty(Soldier s) {
+        return Roster.duty(roster, s);
+    }
+
     void write(FriendlyByteBuf b) {
         for (Vec3 v : new Vec3[] {store, water}) {
             b.writeBoolean(v != null);
@@ -119,6 +130,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         });
         Occasion.write(b, occasions);
         Sight.write(b, sights);
+        Roster.write(b, roster);
         b.writeLong(wetFrom);
         b.writeLong(wetUntil);
     }
@@ -129,7 +141,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         for (int n = b.readByte(); n > 0; n--) posts.add(new Streets.Nook(vec(b), b.readFloat()));
         Map<Integer, Integer> heaps = new HashMap<>();
         for (int n = b.readByte(); n > 0; n--) heaps.put(b.readVarInt(), (int) b.readByte());
-        return new Works(store, water, posts, heaps, Occasion.read(b), Sight.read(b), b.readLong(), b.readLong());
+        return new Works(store, water, posts, heaps, Occasion.read(b), Sight.read(b), Roster.read(b), b.readLong(), b.readLong());
     }
 
     // Exact, as everyone finds their way from these and has to end up on the same one.
