@@ -15,7 +15,10 @@ import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
-                       Set<Integer> fires) {
+                       Set<Integer> fires, Map<Integer, Border> borders) {
+    /** How far along an empire is with the wall around it: stretches between two cities that stand, and in all, and blocks. */
+    public record Border(int done, int all, long blocks) {}
+
     /** {@code liege} is the city it answers to, which may be itself. */
     public record Brief(int id, int faction, long x, long z, int stage, int people, boolean alive, int liege) {
         public Brief(int id, int faction, long x, long z, int stage, int people, boolean alive) {
@@ -184,7 +187,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of());
+    public static final CoreView EMPTY = new CoreView(0, List.of(), Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Set.of(), Map.of());
 
     static CoreView parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -233,7 +236,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         for (JsonElement e : o.getAsJsonArray("news")) news.add(e.getAsJsonObject());
         Set<Integer> fires = new HashSet<>();
         for (JsonElement e : o.getAsJsonArray("fires")) fires.add(e.getAsInt());
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires);
+        Map<Integer, Border> borders = new HashMap<>();
+        for (JsonElement e : o.getAsJsonArray("borders")) {
+            JsonObject b = e.getAsJsonArray().get(1).getAsJsonObject();
+            borders.put(i(e.getAsJsonArray(), 0), new Border(b.get("done").getAsInt(), b.get("all").getAsInt(), b.get("blocks").getAsLong()));
+        }
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders);
     }
 
     private static List<Long> people(JsonArray all) {

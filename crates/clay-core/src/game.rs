@@ -183,6 +183,8 @@ pub struct View<'a> {
     /// Long walls passing near: city, faction, city it leads to, x, z, end x, end z, pieces up, pieces in all
     #[allow(clippy::type_complexity)]
     long_walls: Vec<(u32, usize, u32, i64, i64, i64, i64, i64, i64)>,
+    /// The walls along the borders of empires: whose, and how far along they are.
+    borders: Vec<(u32, crate::city::border::Border)>,
     /// Pairs of rivals who have a truce, when it runs out, and whether it is an alliance.
     truces: Vec<(u32, u32, u64, bool)>,
     /// Cities whose signal fires burn.
@@ -266,6 +268,7 @@ impl World {
             long_walls: self.cities.iter().flat_map(|c| c.wall().links.iter().map(move |l| (c, l)))
                 .filter(|(c, l)| ask.spots.iter().any(|p| passes(*p, c.pos, l.end, ask.range)))
                 .map(|(c, l)| (c.id, c.faction, l.to, c.pos.0, c.pos.1, l.end.0, l.end.1, l.pieces, l.total)).collect(),
+            borders: (0..self.cities.len() as u32).map(|c| (c, self.border_wall(c))).filter(|b| b.1.all > 0).collect(),
             truces: self.truces().into_iter().map(|(a, b, until)| (a, b, until, self.allied(a, b))).collect(),
             fires: self.cities.iter().filter(|c| c.collapsed_at.is_none() && self.now < c.watch().lit_until).map(|c| c.id).collect(),
             envoys: self.cities.iter().flat_map(|c| {

@@ -489,7 +489,7 @@ public final class Cities {
         if (outposts.look(level, save.outposts, view.outposts(), save.pits, players)) save.setDirty();
         pace.lap("outposts");
         walls.extend(level, save.longWalls, view.longWalls());
-        walls.leave(level, save.longWalls, view.all());
+        walls.leave(level, save.longWalls, view);
         pace.lap("long walls");
         roads.extend(level, save.roads, view.all(), view.truces(), view.outposts());
         pace.lap("roads");
@@ -962,7 +962,7 @@ public final class Cities {
             case "wonder" -> n.get("finished").getAsBoolean() ? "wonder." + n.get("wonder").getAsString() : null;
             case "shaping" -> "shaping";
             case "avatar_fell", "betrayed", "lone" -> kind;
-            case "bowed", "paid", "rebelled", "heir" -> stage >= 2 ? kind : null;
+            case "bowed", "paid", "rebelled", "heir", "great_wall" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
             case "raid" -> stage >= 2 && !n.get("from").isJsonNull() ? n.get("won").getAsBoolean() ? "raid.won" : "raid.held" : null;

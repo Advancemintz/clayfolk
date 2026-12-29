@@ -107,6 +107,8 @@ pub enum News {
     Rebelled { city: u32, from: u32, cause: crate::city::empire::Cause, leader: u32 },
     /// So many cities that answered to one that is gone answer to this one now.
     Heir { city: u32, of: u32, cities: usize },
+    /// The wall along the border of its empire is whole. It joins so many cities and is so many blocks long.
+    GreatWall { city: u32, cities: usize, blocks: i64 },
     /// It found out which player told `of` and whoever went along to break away.
     Blamed { city: u32, player: String, of: u32 },
     /// This city is gone, and as many that answered to it are free.
