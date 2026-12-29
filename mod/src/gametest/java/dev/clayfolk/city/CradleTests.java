@@ -123,7 +123,7 @@ public final class CradleTests {
                 test.assertTrue(out && b.covers(BlockPos.containing(ahead)), "turned " + turns + ", someone stands at " + x + " " + z + " facing " + n.face());
             }
             test.assertTrue(Cradle.hands(s, mould(100, false)).isEmpty() && Cradle.hands(s, null).isEmpty(), "they work on nothing");
-            Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), 0, 0, hands);
+            Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(), null, null, 0, 0, hands);
             FriendlyByteBuf wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
             w.write(wire);
             test.assertTrue(Works.read(wire).toString().equals(w.toString()), "lost on the way");
@@ -161,7 +161,7 @@ public final class CradleTests {
         List<Vec3> spots = new java.util.ArrayList<>();
         for (int x = -2; x <= 8; x += 2) for (int z = 7; z <= 13; z += 2) spots.add(Vec3.atBottomCenterOf(b.corner.offset(x, 0, z)));
         Sight sight = new Sight(Vec3.atBottomCenterOf(b.corner.offset(3, 0, 11)), StreetTests.DAWN, spots);
-        Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(sight), 0, 0, hands);
+        Works w = new Works(null, null, List.of(), Map.of(), List.of(), List.of(sight), null, null, 0, 0, hands);
         FriendlyByteBuf wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         w.write(wire);
         Works read = Works.read(wire);

@@ -77,8 +77,8 @@ public final class Streets {
         for (Road r : s.streets) if (r.way.size() > 1) ways.addAll(whole(r.way.stream().filter(p -> s.distanceTo(p.getX(), p.getZ()) < 60).toList()));
         for (Ring r : s.walls()) walls.addAll(whole(r.columns.stream().filter(c -> !c.gate()).map(Wall.Column::pos).toList()));
         List<House> houses = new ArrayList<>();
-        // A tree has only a trunk, and that is looked after where people are drawn.
-        for (Site.Building b : s.buildings) if (!b.plan.startsWith("tree/")) houses.add(new House(b.corner.getX(), b.corner.getZ(), b.blueprint().blocksX(b.turns), b.blueprint().blocksZ(b.turns)));
+        // A tree has only a trunk, and that is looked after where people are drawn. A jetty is there to be walked on.
+        for (Site.Building b : s.buildings) if (!b.plan.startsWith("tree/") && !Jetty.is(b.plan)) houses.add(new House(b.corner.getX(), b.corner.getZ(), b.blueprint().blocksX(b.turns), b.blueprint().blocksZ(b.turns)));
         return new Streets(ways, walls, houses);
     }
 

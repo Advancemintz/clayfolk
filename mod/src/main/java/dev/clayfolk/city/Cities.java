@@ -378,6 +378,7 @@ public final class Cities {
                 if (now % 20 == 7) collect(s);
                 if (now % 6 == 0) Builder.paint(level, s);
                 Bridges.work(level, s, now);
+                Jetty.work(level, s, save.roads, c.stage(), now);
                 if (now % 20 == 9) Builder.statue(level, s, c, altars.any(s), view.now(), now);
                 for (CoreView.Wonder w : c.wonders()) {
                     int chipped = wonders.work(level, s, w, now);
@@ -814,7 +815,7 @@ public final class Cities {
         if (mines.way(s.city) != null) routes.put(Scene.MINE, mines.way(s.city));
         Vec3 from = m == null ? null : new Vec3(worldX(m.fromX()) + 0.5, s.center.getY(), worldZ(m.fromZ()) + 0.5);
         return new Scene(c.id(), c.faction(), c.stage(), s.center, met, alarm, s.raining, work, wall == null ? work : wall, homes, routes,
-                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade), s.map(level.getGameTime()));
+                from, m == null ? 0 : m.start(), m == null ? 0 : m.end(), around, m == null ? null : boxed.way(s, m, from, around), loans.shown(s), brigade.line(s.city), mines.at(s.city), Works.of(level, s, c, brigade, homes, clock), s.map(level.getGameTime()));
     }
 
     /** Those who run beside an avatar with a load, and take it from it. */

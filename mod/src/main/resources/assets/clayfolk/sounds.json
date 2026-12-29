@@ -153,6 +153,17 @@
 			}
 		]
 	},
+	"work.row": {
+		"subtitle": "subtitles.clayfolk.work.row",
+		"sounds": [
+			{
+				"name": "minecraft:entity.boat.paddle_water",
+				"type": "event",
+				"volume": 0.3,
+				"pitch": 1.7
+			}
+		]
+	},
 	"market.murmur": {
 		"subtitle": "subtitles.clayfolk.market.murmur",
 		"sounds": [

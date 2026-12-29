@@ -87,7 +87,8 @@ public final class Ground {
             }
             VoxelShape shape = s.getCollisionShape(level, p);
             if (shape.isEmpty() || s.is(BlockTags.LEAVES)) continue;
-            double top = shape.max(Direction.Axis.Y, x - bx, z - bz);
+            // For this axis it wants z first, and then x.
+            double top = shape.max(Direction.Axis.Y, z - bz, x - bx);
             if (top > -1 && y + top <= hint + 1.3) return y + top;
         }
         return hint;
