@@ -148,4 +148,4 @@ Not done yet. Tick them off as you go.
 
 ## Tests that start by themselves
 
-`.github/workflows/checks.yml` runs on every pull request that is ready for review: clippy, the core's tests, `bridgeCheck`, `runGameTest` and `runGameTestPaused`, on Linux. Drafts and changes to documents only are skipped, and a new push stops the run for the one before. Everything else here is still run by hand.
+`.github/workflows/checks.yml` runs on every pull request that is ready for review: clippy and the core's tests (only if the core, its settings or the check itself changed), `bridgeCheck`, `runGameTest` and `runGameTestPaused`, on Linux. Drafts and changes to documents only are skipped, and a new push stops the run for the one before. Everything else here is still run by hand.
