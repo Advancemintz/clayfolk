@@ -420,6 +420,13 @@ biome('glaze_grottos', 0.8, 0.4, False, SLIP)
 for c in ('wet', 'shard', 'ember', 'white'):
     flat(f'{c}_cone')
 
+# ---- Glazes ----
+# The same six, in the same order, as under/Glaze.java.
+GLAZES = {'celadon': ('Celadon', 'Water heals'), 'tenmoku': ('Tenmoku', 'Fire does nothing, and it burns'), 'cobalt': ('Cobalt', 'A shout that stuns'),
+          'ash': ('Ash', 'Beasts take no notice'), 'crackle': ('Crackle', 'Blasts do less, and some goes back'), 'lustre': ('Lustre', 'More loot')}
+for g in GLAZES:
+    flat(f'{g}_glaze_jar')
+
 # Words.
 words = {
     'item.clayfolk.wet_cone': 'Wet Cone', 'item.clayfolk.shard_cone': 'Shard Cone', 'item.clayfolk.ember_cone': 'Ember Cone', 'item.clayfolk.white_cone': 'White Cone',
@@ -471,6 +478,10 @@ words['entity.clayfolk.bottle_kiln'] = 'The Bottle Kiln'
 words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
+for g, (said, does) in GLAZES.items():
+    words[f'item.clayfolk.{g}_glaze_jar'] = f'Jar of {said} Glaze'
+    words[f'item.clayfolk.glaze_jar.{g}'] = does
+words['item.clayfolk.glaze_jar.use'] = 'Dip something baked in it, then fire it in a kiln'
 
 for path, values in TAGS.items():
     put(path + '.json', {'values': values})

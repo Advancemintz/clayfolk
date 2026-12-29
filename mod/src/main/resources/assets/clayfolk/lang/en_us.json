@@ -866,5 +866,18 @@
 	"glaze.clayfolk.cobalt": "cobalt",
 	"glaze.clayfolk.ash": "ash",
 	"glaze.clayfolk.crackle": "crackle",
-	"glaze.clayfolk.lustre": "lustre"
+	"glaze.clayfolk.lustre": "lustre",
+	"item.clayfolk.celadon_glaze_jar": "Jar of Celadon Glaze",
+	"item.clayfolk.glaze_jar.celadon": "Water heals",
+	"item.clayfolk.tenmoku_glaze_jar": "Jar of Tenmoku Glaze",
+	"item.clayfolk.glaze_jar.tenmoku": "Fire does nothing, and it burns",
+	"item.clayfolk.cobalt_glaze_jar": "Jar of Cobalt Glaze",
+	"item.clayfolk.glaze_jar.cobalt": "A shout that stuns",
+	"item.clayfolk.ash_glaze_jar": "Jar of Ash Glaze",
+	"item.clayfolk.glaze_jar.ash": "Beasts take no notice",
+	"item.clayfolk.crackle_glaze_jar": "Jar of Crackle Glaze",
+	"item.clayfolk.glaze_jar.crackle": "Blasts do less, and some goes back",
+	"item.clayfolk.lustre_glaze_jar": "Jar of Lustre Glaze",
+	"item.clayfolk.glaze_jar.lustre": "More loot",
+	"item.clayfolk.glaze_jar.use": "Dip something baked in it, then fire it in a kiln"
 }
