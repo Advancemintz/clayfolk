@@ -91,6 +91,7 @@ public final class TreeTests {
             for (var e : before.entrySet()) {
                 BlockState now = level.getBlockState(e.getKey());
                 if (now.getBlock() == e.getValue().getBlock() || Trees.leaf(e.getValue()) || (!now.isAir() || e.getValue().is(Blocks.VINE)) && e.getValue().canBeReplaced()) continue; // vines fall with the leaves they hang on
+                if (now.isAir() && e.getValue().is(Blocks.MANGROVE_PROPAGULE) && e.getValue().getValue(net.minecraft.world.level.block.MangrovePropaguleBlock.HANGING)) continue; // and so do these
                 boolean carved = s.buildings.stream().anyMatch(b -> b.plan.startsWith("tree/hollow") && b.corner.getY() + 2 > e.getKey().getY() && b.corner.closerThan(e.getKey(), 5));
                 test.assertTrue(carved && now.is(MiniContent.MINI_BLOCK), e + " became " + now);
             }
