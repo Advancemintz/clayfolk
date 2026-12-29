@@ -112,6 +112,13 @@ public class GreatTests {
 
         g.people(below);
         g.people(below);
+        // The King is put in the middle of his hall once, with all of the hall but the hollows in its wall as his home.
+        GreatSave save = Great.save(below);
+        dev.clayfolk.under.boss.KilnKing king = Hall.throne(below, save, g);
+        test.assertTrue(king != null && save.throned && Hall.throne(below, save, g) == null && king.blockPosition().equals(at.above()) && king.getHomePosition().equals(at.above()) && king.getHomeRadius() == Great.HALL - 1 && king.isPersistenceRequired(), "the King is not in his hall");
+        king.setNoAi(true);
+        test.assertTrue(java.util.Arrays.stream(Great.VENT_AT).allMatch(v -> at(below, at, v[0], 0, v[1]).is(dev.clayfolk.under.boss.Bosses.VENT) && !dev.clayfolk.under.boss.VentBlock.lit(at(below, at, v[0], 0, v[1])) && Math.hypot(v[0], v[1]) < king.getHomeRadius()), "the vents of the hall are not vents, are lit before he lit them, or lie outside his home");
+        test.assertTrue(dev.clayfolk.under.boss.KilnKing.calls() != null && dev.clayfolk.under.boss.KilnKing.broken() != null, "nobody told the King whom to call or what follows when he breaks");
         test.runAfterDelay(5, () -> theLegionStandsInTheWall(test, below, g));
     }
 
@@ -132,10 +139,17 @@ public class GreatTests {
         p.teleportTo(below, one.getX(), one.getY(), one.getZ(), Set.of(), 0, 0, false);
         test.runAfterDelay(25, () -> {
             test.assertTrue(g.legion(below).stream().allMatch(Legionary::standing), "somebody coming near woke the Legion in the wall");
-            one.rouse();
+            // The King calls to a place in the hall: the one who sleeps nearest to it wakes.
+            BlockPos to = BlockPos.containing(one.position().add(net.minecraft.world.phys.Vec3.atBottomCenterOf(at.above()).subtract(one.position()).normalize().scale(3)));
+            test.assertTrue(dev.clayfolk.under.boss.KilnKing.calls().apply(below, to) == one, "the King's call woke somebody else than the nearest");
             test.assertTrue(!one.standing() && !one.deep() && g.legion(below).stream().filter(Legionary::standing).count() == Great.ALCOVES - 1, "the call woke more than one, or none");
             two.hurtServer(below, below.damageSources().playerAttack(p), 1);
             test.assertTrue(!two.standing() && g.legion(below).stream().filter(Legionary::standing).count() == Great.ALCOVES - 2, "a blow did not wake the one it struck, or woke more");
+            // When all in the wall are awake, his call brings one more of the Legion, at the place he called to.
+            for (Legionary l : g.legion(below)) l.rouse();
+            int before = g.legion(below).size();
+            net.minecraft.world.entity.Mob more = dev.clayfolk.under.boss.KilnKing.calls().apply(below, at.offset(5, 1, 5));
+            test.assertTrue(more instanceof Legionary extra && !extra.standing() && more.blockPosition().equals(at.offset(5, 1, 5)) && g.legion(below).size() == before + 1, "with nobody left asleep his call brings nobody");
             theConesOpenTheDoor(test, below, g, p);
         });
     }
@@ -163,6 +177,8 @@ public class GreatTests {
 
         // Put back as it was, for the tests that come after.
         for (Legionary l : g.legion(below)) l.discard();
+        if (Hall.king(below, g) != null) Hall.king(below, g).discard();
+        save.throned = false;
         save.kiln = null;
         save.cones = 0;
         save.open = false;
@@ -188,6 +204,9 @@ public class GreatTests {
         Great g = Great.found(below, at);
         g.raise(below);
         g.people(below);
+        dev.clayfolk.under.boss.KilnKing king = Hall.throne(below, save, g);
+        test.assertTrue(king != null, "no King to break");
+        king.setNoAi(true);
         ServerPlayer p = Steps.survivor(test);
         p.teleportTo(below, at.getX() + 0.5, at.getY() + 1, at.getZ() + Great.HALL - 3.5, Set.of(), 180, 0, false);
         // One of the Legion who is awake and has seen the player, and a tower whose fire burns, close enough to be watched.
@@ -201,6 +220,8 @@ public class GreatTests {
         Runnable back = () -> {
             for (Legionary l : g.legion(below)) l.discard();
             awake.discard();
+            king.discard();
+            save.throned = false;
             for (Hand h : below.getEntitiesOfClass(Hand.class, new net.minecraft.world.phys.AABB(at).inflate(80))) h.discard();
             save.kiln = null;
             save.king = GreatSave.STANDS;
@@ -217,7 +238,9 @@ public class GreatTests {
         test.runAfterDelay(30, () -> {
             try {
                 test.assertTrue(!awake.standing(), "one of the Legion who is awake stands still before the King is broken");
-                test.assertTrue(Ending.broke(below, p) && !Ending.broke(below, p), "the King cannot be broken, or can be broken twice");
+                // What the King himself calls when he breaks.
+                dev.clayfolk.under.boss.KilnKing.broken().accept(king, p);
+                test.assertTrue(Great.ended(below) && !Ending.broke(below, p) && Hall.throne(below, save, g) == null, "the King's breaking was not heard, or he can be broken twice, or another comes");
                 test.assertTrue(Great.ended(below) && Great.ended(test.getLevel()) && dev.clayfolk.court.Acts.count(below.getServer()) == 5 && save.by.equals(p.getUUID()), "nobody knows that the King is broken");
             } catch (Throwable t) {
                 back.run();
@@ -242,6 +265,7 @@ public class GreatTests {
                     if (below.getBlockState(q).getValue(GreatContent.Embers.LIT)) lit++;
                 }
                 test.assertTrue(save.dark && lit == 0 && embers > 100, lit + " of " + embers + " embers still burn");
+                test.assertTrue(!king.isAlive() || king.isDeadOrDying(), "the King is broken and still stands in his hall");
                 // What shut the stack is gone, and no more of it: the sky looks in on the middle of the floor.
                 test.assertTrue(at(below, at, 0, Great.NECK + 1, 0).isAir() && at(below, at, 0, Great.TOP, 0).isAir() && below.canSeeSky(at.above()) && !below.canSeeSky(at.offset(Great.POOL + 2, 1, 0)) && at(below, at, 4, Great.TOP, 0).is(GreatContent.EMBERS), "the stack is not open to the sky, or more than the stack is");
                 test.assertTrue(at(below, at, Great.HALL + 2, 3, 0).is(GreatContent.BRICK) && at(below, at, Great.POOL + 2, 0, 0).is(GreatContent.FLOOR) && at(below, at, Great.POOL + 1, -1, 0).is(GreatContent.BRICK), "more than the pool cracked");

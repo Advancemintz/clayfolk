@@ -1,0 +1,101 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"side": "clayfolk:block/floor_vent_side",
+		"bottom": "clayfolk:block/floor_vent_side",
+		"particle": "clayfolk:block/floor_vent_side",
+		"top": "clayfolk:block/floor_vent_top_on"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				0,
+				0
+			],
+			"to": [
+				16,
+				16,
+				16
+			],
+			"faces": {
+				"north": {
+					"texture": "#side",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "north"
+				},
+				"south": {
+					"texture": "#side",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "south"
+				},
+				"east": {
+					"texture": "#side",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "east"
+				},
+				"west": {
+					"texture": "#side",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "west"
+				},
+				"down": {
+					"texture": "#bottom",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "down"
+				}
+			}
+		},
+		{
+			"from": [
+				0,
+				16,
+				0
+			],
+			"to": [
+				16,
+				16,
+				16
+			],
+			"shade": false,
+			"light_emission": 15,
+			"faces": {
+				"up": {
+					"texture": "#top",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					],
+					"cullface": "up"
+				}
+			}
+		}
+	]
+}

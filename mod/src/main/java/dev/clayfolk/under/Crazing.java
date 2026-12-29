@@ -158,6 +158,7 @@ public final class Crazing {
             douse(near);
             if (near instanceof Doused d) d.doused(level);
         }
+        dev.clayfolk.under.boss.VentBlock.doused(level, bottle.position(), SPLASH);
     }
 
     private static void show(LivingEntity mob, State s) {

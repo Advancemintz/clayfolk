@@ -718,6 +718,75 @@ for name, body, hole, wet in (('potters_sponge', (214, 196, 120), (150, 128, 62)
                     img[y, x] = np.array(img[y, x]) * 0.5 + np.array((150, 200, 240)) * 0.5
     save(name, np.clip(img, 0, 255), al, 'item')
 
+# ---- The King's hall ----
+# A vent in the floor: a frame of dark brick round an iron grate. Lit, the fire under it shows between the bars.
+frame = bricks('vent_frame', (96, 52, 42), (52, 36, 34))
+save('floor_vent_side', frame * 0.9)
+r = rng('vent')
+for name, lit in (('floor_vent_top', False), ('floor_vent_top_on', True)):
+    img = clay('vent_top', (88, 50, 42), 0.08, 0.06)
+    for y in range(N):
+        for x in range(N):
+            rim = x in (0, N - 1) or y in (0, N - 1)
+            inner = 2 <= x <= 13 and 2 <= y <= 13
+            if rim:
+                img[y, x] = img[y, x] * 0.7
+            elif inner:
+                bar = x % 3 == 2 or y in (2, 7, 8, 13)
+                if bar:
+                    img[y, x] = np.array((70, 66, 68)) * (0.9 + 0.2 * r.random()) if not lit else np.array((120, 78, 60)) * (0.9 + 0.2 * r.random())
+                elif lit:
+                    heat = 0.55 + 0.45 * r.random()
+                    img[y, x] = (255, 110 + 120 * heat, 30 + 110 * heat * heat)
+                else:
+                    img[y, x] = np.array((22, 18, 18)) * (0.8 + 0.4 * r.random())
+            elif lit:
+                img[y, x] = img[y, x] * 0.8 + np.array((255, 120, 40)) * 0.2
+    save(name, img)
+
+# The King's crown, in the hand: a band of blackened clay with five points and three stones like coals.
+CROWN_SHAPE = ['', '', '', '..#....#....#..', '..#...###...#..', '.###..###..###.', '.###.#####.###.', '.#############.', '.#############.', '.#############.', '.#############.', '..###########..']
+img = np.zeros((N, N, 3))
+al = np.zeros((N, N))
+r = rng('crown')
+for y, row in enumerate(CROWN_SHAPE):
+    for x, ch in enumerate(row):
+        if ch == '#':
+            edge = x == 0 or row[x - 1] != '#' or x + 1 >= len(row) or row[x + 1] != '#' or y + 1 >= len(CROWN_SHAPE) or len(CROWN_SHAPE[y + 1]) <= x or CROWN_SHAPE[y + 1][x] != '#'
+            top = y == 0 or len(CROWN_SHAPE[y - 1]) <= x or CROWN_SHAPE[y - 1][x] != '#'
+            col = np.array((74, 54, 48), float) * (0.9 + 0.2 * r.random())
+            img[y + 1, x] = col * 0.6 if edge else np.array((150, 112, 80)) if top else col
+            al[y + 1, x] = 255
+img[10, 2:14] = np.where(al[10, 2:14, None] > 0, np.array((104, 78, 60)), img[10, 2:14])
+for x in (3, 7, 11):
+    img[9, x] = (255, 170, 60)
+img[9, 7] = (255, 226, 150)
+save('kiln_crown', img, al, 'item')
+
+# The same on the head: a thin band round the brow with points on it, and a rim round the top. Laid out as the game's own sheets are.
+H, W = 32, 64
+img = np.zeros((H, W, 3))
+al = np.zeros((H, W))
+for x in range(0, 32):
+    side = x % 8
+    for y in range(8, 11):
+        # A row of points over two rows of band, high on the brow so that the eyes are free.
+        # A point at each corner and one in the middle of each side.
+        if y == 8 and side not in (0, 7, 3, 4):
+            continue
+        col = np.array((74, 54, 48), float) * (0.9 + 0.2 * r.random())
+        img[y, x] = np.array((150, 112, 80)) if y == 8 else np.array((104, 78, 60)) if y == 10 else col
+        al[y, x] = 255
+    if side in (3, 4):
+        img[9, x] = (255, 170, 60)
+for x in range(8, 16):
+    for y in range(0, 8):
+        if x in (8, 15) or y in (0, 7):
+            img[y, x] = np.array((74, 54, 48)) * 0.8
+            al[y, x] = 255
+os.makedirs(f'{OUT}/entity/equipment/humanoid', exist_ok=True)
+Image.fromarray(np.dstack([np.clip(img, 0, 255), al]).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/equipment/humanoid/kiln_crown.png')
+
 # ---- First clay ----
 # Dark, with lights in it that move slowly. Its picture is a strip of frames, one under the other, and the game fades from
 # each to the next. Every light crosses the picture a whole number of times in one round, so the round has no seam and a

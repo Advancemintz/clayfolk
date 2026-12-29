@@ -1,0 +1,10 @@
+{
+	"variants": {
+		"lit=false": {
+			"model": "clayfolk:block/floor_vent"
+		},
+		"lit=true": {
+			"model": "clayfolk:block/floor_vent_on"
+		}
+	}
+}

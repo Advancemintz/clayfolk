@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paints the animals of the land below, soft and baked, the sherdling, Old Crazing, the Bottle Kiln, and their spawn eggs.
+"""Paints the animals of the land below, soft and baked, the sherdling, Old Crazing, the Bottle Kiln, the Empress, the Kiln King, and their spawn eggs.
 
   python3 tools/underclay_beasts.py src/main/resources/assets/clayfolk/textures [sheet.png]
 
@@ -531,6 +531,134 @@ p.box(GUARD, GOLD, 0.04)
 p.box(BLADE, STEEL, 0.02)
 p.save()
 
+# ---- The Kiln King: baked longer than anyone, dark and sooty, with a crown of blackened clay. BossRenderers.java has the boxes. ----
+# Four more pictures are laid over him: his cracks as they spread while he is baked, in three steps, each with all of the one
+# before; the same cracks full of light, with his eyes, his seal and the stones of his crown, once he is crazed; and the heat
+# of him when he is overbaked.
+KING, KING_DARK, CROWN, SOOT_K = (156, 88, 60), (96, 54, 42), (62, 46, 42), (44, 36, 34)
+K_TORSO, K_HEAD, K_BAND, K_TINE, K_ARM, K_LEG, K_PAD = (0, 0, 16, 14, 9), (52, 0, 10, 9, 9), (0, 24, 12, 3, 11), (48, 24, 2, 5, 2), (60, 24, 5, 16, 5), (84, 24, 6, 12, 6), (0, 40, 7, 4, 7)
+p = Baked('kiln_king', 128, 64, (K_TORSO, K_HEAD, K_ARM, K_LEG, K_PAD))
+for part in (K_TORSO, K_HEAD, K_ARM, K_LEG, K_PAD):
+    p.box(part, KING, 0.05)
+    p.edges(part, 0.7)
+p.shade_down(K_LEG, 0.3)
+p.shade_down(K_TORSO, 0.12)
+p.band(K_TORSO, 4, KING_DARK, 0.6)
+p.band(K_TORSO, 10, KING_DARK, 0.6)
+p.band(K_TORSO, 13, SOOT_K, 0.7)
+p.band(K_ARM, 12, KING_DARK, 0.7)
+p.band(K_ARM, 13, SOOT_K, 0.5)
+p.band(K_LEG, 5, KING_DARK, 0.6)
+p.band(K_LEG, 11, SOOT_K, 0.6)
+p.box(K_PAD, KING_DARK, 0.05)
+p.edges(K_PAD, 0.7)
+p.band(K_PAD, 3, SOOT_K, 0.7)
+king_glow = np.zeros((64, 128, 4))
+# His seal on his chest: a ring, as the eye of a kiln, dark while he is whole.
+fx, fy, w, h = p.faces(K_TORSO)['front']
+SEAL = ['.####.', '#....#', '#.##.#', '#.##.#', '#....#', '.####.']
+for j, row in enumerate(SEAL):
+    for i, ch in enumerate(row):
+        x, y = fx + 5 + i, fy + 5 + j
+        p.rgb[y, x] = SOOT_K if ch == '#' else np.array(KING_DARK) * 0.8
+        king_glow[y, x] = (255, 150, 40, 255) if ch == '#' else (255, 226, 150, 255) if 2 <= i <= 3 and 2 <= j <= 3 else (255, 110, 30, 140)
+# The face: two deep eyes under a heavy brow, a mouth that is a slit, and a beard in lines.
+fx, fy, w, h = p.faces(K_HEAD)['front']
+p.rgb[fy + 2, fx + 1:fx + w - 1] = np.array(KING_DARK) * 0.9
+for ex in (2, 6):
+    p.rgb[fy + 3:fy + 5, fx + ex:fx + ex + 2] = (20, 14, 14)
+    p.rgb[fy + 4, fx + ex] = EMBER
+    king_glow[fy + 3:fy + 5, fx + ex:fx + ex + 2] = (255, 236, 170, 255)
+p.rgb[fy + 6, fx + 3:fx + 7] = (24, 16, 16)
+king_glow[fy + 6, fx + 3:fx + 7] = (255, 140, 40, 255)
+for i in range(1, w - 1, 2):
+    p.rgb[fy + 7:fy + 9, fx + i] = np.array(KING_DARK) * 0.85
+for side in ('right', 'left', 'back'):
+    sx, sy, sw, sh = p.faces(K_HEAD)[side]
+    p.rgb[sy + 6:sy + 9, sx:sx + sw] *= 0.8
+# The crown: blackened, with a stone like a coal in the middle of each side and paler tips to its points.
+p.parts = (K_TORSO, K_HEAD, K_ARM, K_LEG, K_PAD)
+p.box(K_BAND, CROWN, 0.05)
+p.band(K_BAND, 0, (104, 78, 60), 0.8)
+# Seen from above it is a ring: his head shows inside the rim.
+fx, fy, w, h = p.faces(K_BAND)['top']
+p.rgb[fy + 1:fy + h - 1, fx + 1:fx + w - 1] = np.array(KING) * 0.8
+p.rgb[fy + 1, fx + 1:fx + w - 1] = np.array(KING) * 0.55
+p.rgb[fy + 1:fy + h - 1, fx + 1] = np.array(KING) * 0.6
+for side in ('right', 'front', 'left', 'back'):
+    sx, sy, sw, sh = p.faces(K_BAND)[side]
+    p.rgb[sy + 1, sx + sw // 2 - 1:sx + sw // 2 + 1] = EMBER
+    king_glow[sy + 1, sx + sw // 2 - 1:sx + sw // 2 + 1] = (255, 200, 90, 255)
+p.box(K_TINE, CROWN, 0.05)
+p.band(K_TINE, 0, (150, 112, 80), 0.9)
+p.band(K_TINE, 1, (104, 78, 60), 0.6)
+Picture.save(p)
+
+# The cracks: crooked lines from rim to rim across every side that can hold one. More on the big sides.
+r = rng('kiln_king_cracks')
+cracks = []
+for part in (K_TORSO, K_HEAD, K_ARM, K_LEG, K_PAD):
+    for side, (x, y, fw, fh) in p.faces(part).items():
+        if fw < 4 or fh < 4 or side == 'bottom':
+            continue
+        for _ in range(1 + fw * fh // 60):
+            along = r.random() < fw / (fw + fh)
+            i, j = (0, int(r.integers(1, fh - 1))) if along else (int(r.integers(1, fw - 1)), 0)
+            lean, line = 0, []
+            while 0 <= i < fw and 0 <= j < fh:
+                line.append((x + i, y + j))
+                if r.random() < 0.35:
+                    lean = int(r.integers(-1, 2))
+                if along:
+                    i, j = i + 1, j + (lean if r.random() < 0.6 else 0)
+                else:
+                    i, j = i + (lean if r.random() < 0.6 else 0), j + 1
+            cracks.append(line)
+order = r.permutation(len(cracks))
+for step in (1, 2, 3):
+    dark = np.zeros((64, 128, 4))
+    for k in order[:len(cracks) * step // 3]:
+        for x, y in cracks[k]:
+            dark[y, x] = (26, 16, 14, 235)
+    Image.fromarray(dark.astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/kiln_king_cracks_{step}.png')
+hot = np.zeros((64, 128, 4))
+for part in (K_TORSO, K_HEAD, K_ARM, K_LEG, K_PAD):
+    for side, (x, y, fw, fh) in p.faces(part).items():
+        for j in range(fh):
+            for i in range(fw):
+                if king_glow[y + j, x + i, 3] == 0:
+                    king_glow[y + j, x + i] = (255, 120, 30, 22)
+                rim = i in (0, fw - 1) or j in (0, fh - 1)
+                # Hottest low down, where the floor is.
+                low = j / max(1, fh - 1) if side in ('right', 'front', 'left', 'back') else 0.5
+                hot[y + j, x + i] = (255, 90 + 50 * r.random(), 20, (50 if rim else 90 + 30 * r.random()) + 50 * low)
+for line in cracks:
+    for x, y in line:
+        king_glow[y, x] = (255, 150 + 50 * r.random(), 50, 255)
+Image.fromarray(np.clip(king_glow, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/kiln_king_glow.png')
+Image.fromarray(np.clip(hot, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/kiln_king_hot.png')
+
+# Glaze that has run onto the floor: one flat sheet, seen from above. Thick and molten, bright where it is deepest, with a ragged edge.
+r = rng('glaze_run')
+run = np.zeros((48, 160, 4))
+bump = r.random((7, 7))
+for j in range(40):
+    for i in range(40):
+        dx, dy = i - 19.5, j - 19.5
+        far = np.hypot(dx, dy)
+        turn = np.arctan2(dy, dx)
+        # The edge wanders in and out as it goes round.
+        edge = 15.5 + 3.2 * np.sin(turn * 3 + 1.0) + 1.6 * np.sin(turn * 7 + 2.0) + 1.0 * (r.random() - 0.5)
+        if far > edge:
+            continue
+        deep = 1 - far / edge
+        swirl = 0.5 + 0.5 * np.sin(far * 0.9 + turn * 2 + bump[j * 7 // 40, i * 7 // 40] * 3)
+        heat = min(1, deep * 1.3 + 0.25 * swirl)
+        run[j, 40 + i] = (255, 96 + 140 * heat, 20 + 110 * heat * heat, 255 if far < edge - 1.2 else 170)
+        if far > edge - 1.2:
+            run[j, 40 + i, :3] = (150, 60, 24)
+Image.fromarray(np.clip(run, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/glaze_run.png')
+
 # ---- The animals of the caves ----
 GLAZES = {'celadon': (0xA9, 0xC9, 0xA4), 'tenmoku': (0x3A, 0x24, 0x16), 'cobalt': (0x1F, 0x3F, 0x9E), 'ash': (0x8A, 0x94, 0x78), 'crackle': (0xEC, 0xE6, 0xD6), 'lustre': (0xD9, 0xA9, 0x3A)}
 
@@ -654,7 +782,7 @@ p.save()
 # ---- Spawn eggs: the animal's own two colours on the shape of an egg. ----
 EGG = ['.....####.....', '....######....', '...########...', '..##########..', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....']
 for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP),
-                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60)), ('bottle_kiln', (158, 84, 60), (255, 150, 40)), ('empress', (238, 240, 242), (62, 96, 172)),
+                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60)), ('bottle_kiln', (158, 84, 60), (255, 150, 40)), ('empress', (238, 240, 242), (62, 96, 172)), ('kiln_king', (156, 88, 60), (255, 170, 60)),
                            ('glaze_beetle', CHITIN, GLAZES['cobalt']), ('kiln_moth', ASH_GREY, SINGED), ('sherd_crab', WARE, CRAB_C), ('lurking_jar', JAR_C, (236, 228, 204))):
     r = rng(name + 'egg')
     rgb, a = np.zeros((16, 16, 3)), np.zeros((16, 16))
@@ -673,7 +801,7 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
 if len(sys.argv) > 2:
     names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
              'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow', 'bottle_kiln', 'bottle_kiln_glow',
-             'glaze_beetle_celadon', 'glaze_beetle_tenmoku', 'glaze_beetle_cobalt', 'glaze_beetle_ash', 'glaze_beetle_crackle', 'glaze_beetle_lustre', 'kiln_moth', 'sherd_crab', 'lurking_jar', 'empress']
+             'glaze_beetle_celadon', 'glaze_beetle_tenmoku', 'glaze_beetle_cobalt', 'glaze_beetle_ash', 'glaze_beetle_crackle', 'glaze_beetle_lustre', 'kiln_moth', 'sherd_crab', 'lurking_jar', 'empress', 'kiln_king', 'kiln_king_cracks_3', 'kiln_king_glow', 'kiln_king_hot', 'glaze_run']
     rows = (len(names) + 3) // 4
     sheet = Image.new('RGBA', (4 * 264, rows * 264 + 72), (70, 90, 70, 255))
     for i, n in enumerate(names):

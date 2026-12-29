@@ -1,0 +1,9 @@
+{
+	"parent": "minecraft:block/cube_bottom_top",
+	"textures": {
+		"side": "clayfolk:block/floor_vent_side",
+		"bottom": "clayfolk:block/floor_vent_side",
+		"particle": "clayfolk:block/floor_vent_side",
+		"top": "clayfolk:block/floor_vent_top"
+	}
+}
