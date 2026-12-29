@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.under.boss.Bosses;
 import dev.clayfolk.under.boss.BottleKiln;
+import dev.clayfolk.under.boss.Empress;
 import dev.clayfolk.under.boss.OldCrazing;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -33,7 +34,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
 /**
- * Draws Old Crazing, its head and each length of its body, and the Bottle Kiln. Where a box lies on its picture is written here as x, y, width,
+ * Draws Old Crazing, its head and each length of its body, the Bottle Kiln, and the Empress of Kaolin with her likenesses. Where a box lies on its picture is written here as x, y, width,
  * height and depth, and {@code tools/underclay_beasts.py}, which paints the pictures, has the same numbers.
  * While one is up, light shows in its cracks. A heap is dark, and so is a kiln whose fire is out.
  */
@@ -46,6 +47,8 @@ final class BossRenderers {
         float wave;
         /** How far through a bite it is, from 0 to 1. */
         float bite;
+        /** How far down the Empress is, from 0 standing to 1 kneeling. */
+        float down;
     }
 
     private static CubeListBuilder box(int[] part, float x, float y, float z) {
@@ -167,6 +170,65 @@ final class BossRenderers {
         }
     }
 
+    // ---- The Empress: a figure of porcelain in a bell of a skirt, a blade in one hand and a plate on the other shoulder. ----
+    static final class Lady extends EntityModel<State> {
+        static final int[] LOWER = {0, 0, 12, 10, 12}, UPPER = {48, 0, 8, 6, 8}, HEM = {0, 22, 14, 2, 14}, BODY = {56, 14, 6, 8, 4}, HEAD = {0, 38, 6, 6, 6}, BUN = {24, 38, 4, 3, 4}, TIARA = {40, 38, 6, 2, 1},
+                ARM = {80, 0, 2, 10, 2}, GUARD = {80, 12, 3, 1, 3}, PLATE = {76, 16, 4, 2, 4}, BLADE = {56, 26, 1, 16, 1};
+        private final ModelPart skirt, upper, head, sword, other;
+        private final boolean mirror;
+
+        private static CubeListBuilder and(CubeListBuilder to, int[] part, float x, float y, float z) {
+            return to.texOffs(part[0], part[1]).addBox(x, y, z, part[2], part[3], part[4]);
+        }
+
+        /** She holds the blade in her right hand. In a mirror it is the left. */
+        static LayerDefinition layer(boolean mirror) {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            // The skirt stands on the ground: a bell, narrow at the waist, with a hem that stands out.
+            root.addOrReplaceChild("skirt", and(and(box(LOWER, -6, -10, -6), HEM, -7, -2, -7), UPPER, -4, -16, -4), PartPose.offset(0, 24, 0));
+            PartDefinition upper = root.addOrReplaceChild("upper", box(BODY, -3, -8, -2), PartPose.offset(0, 8, 0));
+            // Hair in a knot, set back, and a tiara that stands up over her brow.
+            upper.addOrReplaceChild("head", and(and(box(HEAD, -3, -6, -3), BUN, -2, -9, -1), TIARA, -3, -8, -3.5f), PartPose.offset(0, -8, 0));
+            int side = mirror ? 1 : -1;
+            PartDefinition sword = upper.addOrReplaceChild("sword", box(ARM, -1, -1, -1), PartPose.offset(side * 4, -7, 0));
+            sword.addOrReplaceChild("blade", and(box(GUARD, -1.5f, -0.5f, -1.5f), BLADE, -0.5f, 0.5f, -0.5f), PartPose.offset(0, 9, 0));
+            upper.addOrReplaceChild("other", and(box(ARM, -1, -1, -1), PLATE, -2, -2.5f, -2), PartPose.offset(-side * 4, -7, 0));
+            return LayerDefinition.create(mesh, 96, 64);
+        }
+
+        Lady(ModelPart root, boolean mirror) {
+            super(root);
+            this.mirror = mirror;
+            skirt = root.getChild("skirt");
+            upper = root.getChild("upper");
+            head = upper.getChild("head");
+            sword = upper.getChild("sword");
+            other = upper.getChild("other");
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed), down = s.down, side = mirror ? 1 : -1;
+            float thrust = Mth.sin(s.bite * Mth.PI);
+            head.yRot = s.yRot * Mth.DEG_TO_RAD * (1 - down);
+            head.xRot = s.xRot * Mth.DEG_TO_RAD * (1 - down) + down * 0.45f;
+            // She glides: the bell of the skirt sways, and she leans into her step and into a thrust.
+            skirt.zRot = Mth.sin(s.walkAnimationPos * 0.5f) * 0.04f * go;
+            // Kneeling, the skirt sinks, and she bows over the blade, whose point is on the ground.
+            skirt.yScale = 1 - down * 0.3f;
+            upper.y += down * 4.8f + Mth.sin(s.ageInTicks * 0.07f) * 0.2f;
+            upper.xRot = 0.03f + go * 0.1f + thrust * 0.25f * (1 - down) + down * 0.35f;
+            upper.yRot = (side * -0.25f + side * thrust * 0.3f) * (1 - down);
+            // On guard the blade points at whoever stands before her.
+            sword.xRot = Mth.lerp(down, -1.2f - thrust * 0.35f + Mth.sin(s.ageInTicks * 0.09f) * 0.04f, -0.35f);
+            sword.zRot = side * -0.1f * (1 - down);
+            other.xRot = Mth.lerp(down, 0.35f, -0.2f);
+            other.zRot = side * -0.45f * (1 - down);
+        }
+    }
+
     /** The light in the cracks. */
     private static final class Glow<M extends EntityModel<State>> extends RenderLayer<State, M> {
         private final Identifier glow;
@@ -187,12 +249,13 @@ final class BossRenderers {
         private final BiConsumer<T, State> tell;
         private final float size;
 
-        Renderer(EntityRendererProvider.Context context, M model, float shadow, float size, String name, BiConsumer<T, State> tell) {
+        /** {@code glows} says whether there is a second picture of it, for the light in its cracks. */
+        Renderer(EntityRendererProvider.Context context, M model, float shadow, float size, String picture, boolean glows, BiConsumer<T, State> tell) {
             super(context, model, shadow);
             this.size = size;
-            picture = MiniContent.id("textures/entity/beast/" + name + ".png");
+            this.picture = MiniContent.id("textures/entity/beast/" + picture + ".png");
             this.tell = tell;
-            addLayer(new Glow<>(this, name));
+            if (glows) addLayer(new Glow<>(this, picture));
         }
 
         @Override
@@ -230,9 +293,15 @@ final class BossRenderers {
 
     /** {@code size} is how many times as big as its model it is drawn. */
     private static <T extends Mob, M extends EntityModel<State>> void draw(String name, EntityType<T> type, Function<ModelPart, M> model, Supplier<LayerDefinition> layer, float shadow, float size, BiConsumer<T, State> tell) {
+        draw(name, name, true, type, model, layer, shadow, size, tell);
+    }
+
+    /** {@code picture} is the name of its picture, which two can share. */
+    private static <T extends Mob, M extends EntityModel<State>> void draw(String name, String picture, boolean glows, EntityType<T> type, Function<ModelPart, M> model, Supplier<LayerDefinition> layer, float shadow, float size,
+            BiConsumer<T, State> tell) {
         ModelLayerLocation where = new ModelLayerLocation(MiniContent.id(name), "main");
         ModelLayerRegistry.registerModelLayer(where, layer::get);
-        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, size, name, tell);
+        EntityRendererProvider<T> renderer = context -> new Renderer<>(context, model.apply(context.bakeLayer(where)), shadow, size, picture, glows, tell);
         Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id(name), renderer);
     }
 
@@ -244,5 +313,8 @@ final class BossRenderers {
         });
         // A kiln whose fire is out is as dark as a heap.
         draw("bottle_kiln", Bosses.BOTTLE_KILN, Kiln::new, Kiln::layer, 1.4f, 1.25f, (BottleKiln m, State s) -> s.heap = !m.lit());
+        // A likeness is her in a mirror, with her own picture.
+        draw("empress", "empress", false, Bosses.EMPRESS, root -> new Lady(root, false), () -> Lady.layer(false), 0.45f, 1.1f, (Empress m, State s) -> s.down = m.down(1));
+        draw("empress_likeness", "empress", false, Bosses.LIKENESS, root -> new Lady(root, true), () -> Lady.layer(true), 0.45f, 1.1f, (Empress.Likeness m, State s) -> s.down = 0);
     }
 }

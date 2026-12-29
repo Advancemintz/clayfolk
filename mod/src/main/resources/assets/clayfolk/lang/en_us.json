@@ -899,5 +899,11 @@
 	"item.clayfolk.glaze.lustre": "Lustre Glaze",
 	"item.clayfolk.glazed.lustre": "What you kill may leave its loot twice",
 	"item.clayfolk.glazed.dipped": "Dipped in %s. Fire it in a kiln",
-	"item.clayfolk.glazed.pieces": "More with each piece of the same glaze"
+	"item.clayfolk.glazed.pieces": "More with each piece of the same glaze",
+	"entity.clayfolk.empress": "The Empress of Kaolin",
+	"entity.clayfolk.empress_likeness": "The Empress of Kaolin",
+	"item.clayfolk.empress_spawn_egg": "Empress of Kaolin Spawn Egg",
+	"entity.clayfolk.empress.bout_1": "%s: first bout",
+	"entity.clayfolk.empress.bout_2": "%s: second bout",
+	"entity.clayfolk.empress.bout_3": "%s: last bout"
 }

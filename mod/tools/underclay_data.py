@@ -362,6 +362,14 @@ put(f'{D}/loot_table/entities/sherdling.json', {'type': 'minecraft:entity', 'poo
     'random_sequence': 'clayfolk:entities/sherdling'})
 flat('sherdling_spawn_egg')
 
+# ---- The Empress of Kaolin ----
+# She leaves the white cone, always, and what she was made of. If she yields she leaves nothing: she is still there.
+put(f'{D}/loot_table/entities/empress.json', {'type': 'minecraft:entity', 'pools': [
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:white_cone'}]},
+    {'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:kaolin_ball', 'modifier': [{'type': 'minecraft:set_count', 'count': {'type': 'minecraft:uniform', 'min': 8, 'max': 16}}]}]}],
+    'random_sequence': 'clayfolk:entities/empress'})
+flat('empress_spawn_egg')
+
 # ---- The animals of the caves ----
 # The beetle leaves its shell and the moth its ash: two glazes need them. The crab leaves grog, and the jar what a jar is.
 GROTTO = {'glaze_beetle': ('Glaze Beetle', 'clayfolk:beetle_shell', 1, 1), 'kiln_moth': ('Kiln Moth', 'clayfolk:kiln_moth_ash', 1, 2), 'sherd_crab': ('Sherd Crab', 'clayfolk:grog_ball', 0, 2),
@@ -523,6 +531,12 @@ words['entity.clayfolk.old_crazing_part'] = 'Old Crazing'
 words['item.clayfolk.old_crazing_spawn_egg'] = 'Old Crazing Spawn Egg'
 words['entity.clayfolk.bottle_kiln'] = 'The Bottle Kiln'
 words['item.clayfolk.bottle_kiln_spawn_egg'] = 'Bottle Kiln Spawn Egg'
+words['entity.clayfolk.empress'] = 'The Empress of Kaolin'
+words['entity.clayfolk.empress_likeness'] = 'The Empress of Kaolin'
+words['item.clayfolk.empress_spawn_egg'] = 'Empress of Kaolin Spawn Egg'
+words['entity.clayfolk.empress.bout_1'] = '%s: first bout'
+words['entity.clayfolk.empress.bout_2'] = '%s: second bout'
+words['entity.clayfolk.empress.bout_3'] = '%s: last bout'
 words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
 words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 words['item.clayfolk.kaolin_armour.shards'] = 'Shards fly at whoever strikes you'

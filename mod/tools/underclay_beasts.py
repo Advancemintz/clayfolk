@@ -473,6 +473,64 @@ for side in ('right', 'left', 'back'):
 p.save()
 Image.fromarray(np.clip(fire, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/bottle_kiln_glow.png')
 
+# ---- The Empress of Kaolin: white porcelain painted in blue, with gold at her brow, her shoulder and her hilt ----
+WHITE, BLUE, GOLD, STEEL, BLUSH = (238, 240, 242), (62, 96, 172), (214, 170, 62), (206, 216, 232), (236, 196, 196)
+LOWER, UPPER, HEM, BODY, HEAD, BUN, TIARA = (0, 0, 12, 10, 12), (48, 0, 8, 6, 8), (0, 22, 14, 2, 14), (56, 14, 6, 8, 4), (0, 38, 6, 6, 6), (24, 38, 4, 3, 4), (40, 38, 6, 2, 1)
+ARM, GUARD, PLATE, BLADE = (80, 0, 2, 10, 2), (80, 12, 3, 1, 3), (76, 16, 4, 2, 4), (56, 26, 1, 16, 1)
+p = Picture('empress', 96, 64)
+for part in (LOWER, UPPER, BODY, ARM, HEM, HEAD):
+    p.box(part, WHITE, 0.02)
+p.shade_down(LOWER, 0.07)
+# The skirt: a blue line at the waist and where it widens, and above the hem a border of leaves, as on a plate.
+p.band(UPPER, 0, BLUE, 0.85)
+p.band(UPPER, 5, BLUE, 0.35)
+p.band(LOWER, 0, BLUE, 0.8)
+p.band(LOWER, 8, BLUE, 0.85)
+for side in ('right', 'front', 'left', 'back'):
+    fx, fy, w, h = p.faces(LOWER)[side]
+    for i in range(w):
+        # Leaves: every other point one higher.
+        p.rgb[fy + (6 if i % 2 else 7), fx + i] = BLUE
+    # A flower on each side: a ring of blue round a point of gold.
+    for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+        p.rgb[fy + 3 + dy, fx + w // 2 + dx] = BLUE
+        p.rgb[fy + 3 + dy, fx + w // 2 - 1 + dx] = BLUE
+    p.rgb[fy + 3, fx + w // 2 - 1:fx + w // 2 + 1] = GOLD
+    # And a small one to each side of it.
+    for off in (2, w - 3):
+        p.rgb[fy + 3, fx + off] = np.array(BLUE) * 0.6 + np.array(WHITE) * 0.4
+p.band(HEM, 0, BLUE, 0.9)
+p.band(HEM, 1, GOLD, 0.9)
+# The bodice: a blue collar, a line down the front, a gold belt.
+p.band(BODY, 0, BLUE, 0.85)
+p.band(BODY, 7, GOLD, 0.9)
+fx, fy, w, h = p.faces(BODY)['front']
+p.rgb[fy + 1:fy + 7, fx + w // 2 - 1:fx + w // 2 + 1] = np.array(BLUE) * 0.55 + np.array(WHITE) * 0.45
+p.band(ARM, 0, BLUE, 0.8)
+p.band(ARM, 8, BLUE, 0.8)
+p.band(ARM, 9, GOLD, 0.6)
+# The face: two dark eyes, a small mouth, a little colour on the cheeks. Hair painted on in blue.
+p.band(HEAD, 0, BLUE, 0.95)
+for side in ('right', 'left', 'back'):
+    fx, fy, w, h = p.faces(HEAD)[side]
+    p.rgb[fy:fy + (4 if side == 'back' else 3), fx:fx + w] = BLUE
+fx, fy, w, h = p.faces(HEAD)['top']
+p.rgb[fy:fy + h, fx:fx + w] = BLUE
+p.dot(HEAD, 'front', 1, 2, (28, 40, 84))
+p.dot(HEAD, 'front', 4, 2, (28, 40, 84))
+p.dot(HEAD, 'front', 2, 4, (176, 70, 80), 2)
+p.dot(HEAD, 'front', 0, 3, BLUSH)
+p.dot(HEAD, 'front', 5, 3, BLUSH)
+p.box(BUN, BLUE, 0.04)
+p.band(BUN, 2, GOLD, 0.9)
+p.box(TIARA, GOLD, 0.04)
+p.dot(TIARA, 'front', 2, 0, BLUE, 2)
+p.box(PLATE, GOLD, 0.04)
+p.band(PLATE, 1, BLUE, 0.7)
+p.box(GUARD, GOLD, 0.04)
+p.box(BLADE, STEEL, 0.02)
+p.save()
+
 # ---- The animals of the caves ----
 GLAZES = {'celadon': (0xA9, 0xC9, 0xA4), 'tenmoku': (0x3A, 0x24, 0x16), 'cobalt': (0x1F, 0x3F, 0x9E), 'ash': (0x8A, 0x94, 0x78), 'crackle': (0xEC, 0xE6, 0xD6), 'lustre': (0xD9, 0xA9, 0x3A)}
 
@@ -596,7 +654,7 @@ p.save()
 # ---- Spawn eggs: the animal's own two colours on the shape of an egg. ----
 EGG = ['.....####.....', '....######....', '...########...', '..##########..', '..##########..', '.############.', '.############.', '.############.', '.############.', '.############.', '..##########..', '...########...', '....######....']
 for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT, POT_DARK), ('urnback', URN_C, HIDE), ('clay_pigeon', PALE, TIP), ('marsh_hound', MUD, (232, 200, 90)), ('wild_lump', HEAP, DAMP),
-                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60)), ('bottle_kiln', (158, 84, 60), (255, 150, 40)),
+                           ('crackhound', BAKED, EMBER), ('steamer', BAKED, (236, 236, 230)), ('kiln_ox', BAKED, BAKED_DARK), ('gargoyle', BAKED_PALE, BAKED_DARK), ('sherdling', POTS[2], POTS[3]), ('old_crazing', POTS[4], (255, 170, 60)), ('bottle_kiln', (158, 84, 60), (255, 150, 40)), ('empress', (238, 240, 242), (62, 96, 172)),
                            ('glaze_beetle', CHITIN, GLAZES['cobalt']), ('kiln_moth', ASH_GREY, SINGED), ('sherd_crab', WARE, CRAB_C), ('lurking_jar', JAR_C, (236, 228, 204))):
     r = rng(name + 'egg')
     rgb, a = np.zeros((16, 16, 3)), np.zeros((16, 16))
@@ -615,7 +673,7 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
 if len(sys.argv) > 2:
     names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
              'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow', 'bottle_kiln', 'bottle_kiln_glow',
-             'glaze_beetle_celadon', 'glaze_beetle_tenmoku', 'glaze_beetle_cobalt', 'glaze_beetle_ash', 'glaze_beetle_crackle', 'glaze_beetle_lustre', 'kiln_moth', 'sherd_crab', 'lurking_jar']
+             'glaze_beetle_celadon', 'glaze_beetle_tenmoku', 'glaze_beetle_cobalt', 'glaze_beetle_ash', 'glaze_beetle_crackle', 'glaze_beetle_lustre', 'kiln_moth', 'sherd_crab', 'lurking_jar', 'empress']
     rows = (len(names) + 3) // 4
     sheet = Image.new('RGBA', (4 * 264, rows * 264 + 72), (70, 90, 70, 255))
     for i, n in enumerate(names):

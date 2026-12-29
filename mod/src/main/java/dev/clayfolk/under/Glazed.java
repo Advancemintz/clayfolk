@@ -64,6 +64,9 @@ import org.jspecify.annotations.Nullable;
 public final class Glazed {
     private Glazed() {}
 
+    /** Something that a shout does not stun, whatever its health. */
+    public interface Unshaken {}
+
     /** What is written on a piece that has been in a jar: the number of its glaze, and whether it has been fired since. */
     public record Coat(int glaze, boolean fired) {
         public static final Codec<Coat> CODEC = RecordCodecBuilder.create(i -> i.group(Codec.INT.fieldOf("glaze").forGetter(Coat::glaze), Codec.BOOL.optionalFieldOf("fired", false).forGetter(Coat::fired)).apply(i, Coat::new));
@@ -205,7 +208,7 @@ public final class Glazed {
 
     /** Whom a shout stuns: whoever did the harm, what goes for people, and whatever is after the wearer. Not the wearer's own, and nothing great. */
     private static boolean stuns(Mob m, LivingEntity who, @Nullable LivingEntity at) {
-        if (m == who || !m.isAlive() || m.getMaxHealth() > STUNS_UP_TO || m instanceof OwnableEntity pet && pet.getOwner() == who) return false;
+        if (m == who || !m.isAlive() || m.getMaxHealth() > STUNS_UP_TO || m instanceof Unshaken || m instanceof OwnableEntity pet && pet.getOwner() == who) return false;
         return m == at || m.getType().getCategory() == MobCategory.MONSTER || m.getTarget() == who;
     }
 

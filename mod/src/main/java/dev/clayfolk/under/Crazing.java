@@ -33,7 +33,8 @@ import net.minecraft.world.phys.AABB;
  * of water that breaks within four blocks. While it is crazed, every blow does {@link #HARM} times the harm. Water on
  * a cold one does nothing. When the cracks have closed it has to be heated again.
  *
- * <p>A soft clay person or animal is never hot and never crazed, whoever calls this for them.
+ * <p>A soft clay person or animal is never hot and never crazed, whoever calls this for them. Nor is anything that
+ * is {@link Spared}: the Empress of Kaolin, whom the King never baked.
  */
 public final class Crazing {
     /** Ticks it stays hot after the last touch of fire. */
@@ -51,6 +52,9 @@ public final class Crazing {
     public interface Doused {
         void doused(ServerLevel level);
     }
+
+    /** Something fired that the King never baked: it is never hot and never crazed, as if it were soft. */
+    public interface Spared {}
 
     /** How long it is still hot and still crazed. Only the server knows, and it is not saved. */
     private static final class State {
@@ -73,6 +77,11 @@ public final class Crazing {
         return mob instanceof Dweller || mob instanceof Beast b && !b.baked();
     }
 
+    /** Whether heat and water leave this one as it is. */
+    private static boolean spared(LivingEntity mob) {
+        return mob instanceof Spared || soft(mob);
+    }
+
     /** Whether cracks of light show on it now. True on the server and for everyone who sees it. */
     public static boolean crazed(LivingEntity mob) {
         Byte seen = mob.getAttached(SEEN);
@@ -87,7 +96,7 @@ public final class Crazing {
 
     /** To be called every tick on the server by a baked mob. Keeps how hot it is, and crazes it when water reaches it. */
     public static void tick(LivingEntity mob) {
-        if (!(mob.level() instanceof ServerLevel level) || soft(mob) || !mob.isAlive()) return;
+        if (!(mob.level() instanceof ServerLevel level) || spared(mob) || !mob.isAlive()) return;
         State s = mob.getAttachedOrCreate(STATE, State::new);
         if (s.crazed > 0) {
             if (--s.crazed == 0) show(mob, s);
@@ -106,7 +115,7 @@ public final class Crazing {
 
     /** Makes it hot now, as fire would. */
     public static void heat(LivingEntity mob) {
-        if (mob.level().isClientSide() || soft(mob)) return;
+        if (mob.level().isClientSide() || spared(mob)) return;
         State s = mob.getAttachedOrCreate(STATE, State::new);
         if (s.crazed > 0) return;
         boolean was = s.hot > 0;
@@ -116,7 +125,7 @@ public final class Crazing {
 
     /** Water has reached it. A hot one is crazed, and this says so. A cold one, a soft one and one that is crazed already are left as they are. */
     public static boolean douse(LivingEntity mob) {
-        if (!(mob.level() instanceof ServerLevel level) || soft(mob)) return false;
+        if (!(mob.level() instanceof ServerLevel level) || spared(mob)) return false;
         State s = mob.getAttached(STATE);
         if (s == null || s.hot <= 0 || s.crazed > 0) return false;
         s.hot = 0;
@@ -134,7 +143,7 @@ public final class Crazing {
      * and a blow to a crazed one does more. If this gives back nothing, the mob was not hurt.
      */
     public static float harm(LivingEntity mob, DamageSource source, float damage) {
-        if (mob.level().isClientSide() || soft(mob)) return damage;
+        if (mob.level().isClientSide() || spared(mob)) return damage;
         if (source.is(DamageTypeTags.IS_FIRE)) {
             heat(mob);
             return 0;
