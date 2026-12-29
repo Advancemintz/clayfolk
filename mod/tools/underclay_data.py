@@ -299,6 +299,26 @@ tag(f'{MC}/block/mineable/pickaxe', 'clayfolk:kiln')
 tag(f'{D}/tags/item/kiln_bakes', *BAKED)
 recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 'minecraft:furnace'}, 'clayfolk:kiln', 1, 'misc'), 'clayfolk:umber_brick', 'decorations')
 
+# ---- Armour of baked tiles ----
+PIECES = {'helmet': ('head', ['###', '# #']), 'chestplate': ('chest', ['# #', '###', '###']), 'leggings': ('leg', ['###', '# #', '# #']), 'boots': ('foot', ['# #', '# #'])}
+LOOKS = ['', '_cracked', '_crazed']
+for c in ('umber', 'grog'):
+    for look in LOOKS:
+        # What is worn on the body, for each look. Leggings have a sheet of their own, as in the game.
+        put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': [{'texture': f'clayfolk:{c}{look}'}], 'humanoid_leggings': [{'texture': f'clayfolk:{c}{look}'}]}})
+    for piece, (where, pattern) in PIECES.items():
+        name = f'{c}_{piece}'
+        for look in LOOKS:
+            put(f'{A}/models/item/{name}{look}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}{look}'}})
+        model = lambda look: {'type': 'minecraft:model', 'model': f'clayfolk:item/{name}{look}'}
+        # Cracked from a third worn, crazed from two thirds. ClayArmourItem.look says the same for what is worn.
+        put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': model('_cracked')}, {'threshold': 0.666, 'model': model('_crazed')}],
+                                                 'fallback': model('')}})
+        recipe(name, shaped(pattern, {'#': f'clayfolk:{c}_tile'}, f'clayfolk:{name}', 1, 'equipment'), f'clayfolk:{c}_tile', 'combat')
+        tag(f'{MC}/item/{where}_armor', f'clayfolk:{name}')
+    tag(f'{D}/tags/item/repairs_{c}_armor', f'clayfolk:{c}_ball')
+put(f'{D}/recipe/mend_clay_armour.json', {'type': 'clayfolk:mending'})
+
 # What is hot enough to bake a soft block that lies against it.
 tag(f'{D}/tags/block/bakes_clay', '#minecraft:fire', 'minecraft:magma_block')
 tag(f'{D}/tags/block/bakes_clay_when_lit', '#minecraft:campfires', 'clayfolk:kiln')
@@ -376,6 +396,11 @@ for c in CLAYS:
     words[f'item.clayfolk.raw_{c}_tile'] = f'Raw {SAID[c]} Tile'
     words[f'item.clayfolk.{c}_tile'] = f'{HARD[c]} Tile'
     words[f'item.clayfolk.{c}_loop'] = f'{HARD[c]} Loop'
+for c in ('umber', 'grog'):
+    for piece in PIECES:
+        words[f'item.clayfolk.{c}_{piece}'] = f'{HARD[c]} {piece.capitalize()}'
+words['item.clayfolk.grog_armour.eases'] = '-12.5% Harm from Blasts and Falls'
+words['item.clayfolk.clay_armour.mends'] = 'Mends with %s in a crafting grid'
 
 for path, values in TAGS.items():
     put(path + '.json', {'values': values})

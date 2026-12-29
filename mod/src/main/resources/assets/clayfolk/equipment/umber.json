@@ -1,0 +1,14 @@
+{
+	"layers": {
+		"humanoid": [
+			{
+				"texture": "clayfolk:umber"
+			}
+		],
+		"humanoid_leggings": [
+			{
+				"texture": "clayfolk:umber"
+			}
+		]
+	}
+}

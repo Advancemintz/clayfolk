@@ -516,6 +516,8 @@ Everything here works at full size in the Overworld too.
 | Porcelain (kaolin) | Between iron and diamond | Light and fast. Shards fly at whoever hits you |
 | First clay | Just under netherite | Mends itself while you stand on clay or mud |
 
+As built: armour of umber and of grog. A piece is made of baked tiles of its clay in the shape iron takes. Both guard exactly as iron does. Umber lasts about half as long as iron and grog two thirds. A piece looks whole until it is a third worn, cracked after that, and crazed from two thirds, in the hand and on the body. A ball of its own clay mends it in any crafting grid, at no other cost, and the piece keeps its name and what is enchanted on it: a ball of umber mends half a piece, a ball of grog a quarter. An anvil takes the same ball. Each piece of grog takes an eighth off the harm of a blast or a fall, after all else has had its part, so the four take off half. Ironclay, porcelain and first clay are not built.
+
 **The potter's tools** are the named gear, one from each act:
 
 | Tool | Is | Does | Above as well |

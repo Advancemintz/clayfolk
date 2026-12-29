@@ -1,4 +1,5 @@
 """Draws the textures of the Underclay's blocks and items. Everything is made here from numbers; nothing is copied."""
+import os
 import sys
 import numpy as np
 from PIL import Image
@@ -391,6 +392,120 @@ for y in range(N):
         elif d < 3:
             top[y, x] = (48, 34, 30)
 save('kiln_top', top)
+
+# ---- Armour of baked tiles: what lies in the hand and what is worn, each whole, cracked and crazed ----
+SHAPES = {
+    'helmet': ['', '', '', '....########', '...##########', '..############', '..############', '..############', '..############', '..############', '..####....####', '..###......###', '..###......###'],
+    'chestplate': ['', '..###......###', '.####......####', '.#####....#####', '.##############', '.##############', '..############', '...##########', '...##########', '...##########', '...##########', '...##########',
+                   '...##########', '....########'],
+    'leggings': ['', '...##########', '...##########', '...##########', '...####..####', '...###....###', '...###....###', '...###....###', '...###....###', '...###....###', '...###....###', '...###....###', '...###....###'],
+    'boots': ['', '', '', '..####....####', '..####....####', '..####....####', '..####....####', '..####....####', '.#####....#####', '.#####....#####', '.#####....#####'],
+}
+
+
+def crack_lines(name, on, lines, long):
+    """Crooked lines over what is there. Each starts somewhere on it and wanders."""
+    r = rng(name)
+    h, w = on.shape
+    out = np.zeros((h, w))
+    ys, xs = np.nonzero(on)
+    for _ in range(lines):
+        i = r.integers(len(ys))
+        y, x = int(ys[i]), int(xs[i])
+        dy, dx = [(1, 1), (1, -1), (-1, 1), (1, 0)][r.integers(4)]
+        for _ in range(long):
+            if not (0 <= y < h and 0 <= x < w) or not on[y, x]:
+                break
+            out[y, x] = 1
+            if r.random() < 0.5:
+                x += dx
+            else:
+                y += dy
+            if r.random() < 0.2:
+                dx = -dx
+    return out
+
+
+def worn_look(name, img, on, look):
+    """Cracks for the second look. More of them for the third, a duller colour, and bits gone."""
+    al = on * 255.0
+    if look == 0:
+        return img, al
+    area = int(on.sum())
+    chips = max(2, area // 60)
+    lines = crack_lines(name, on, max(2, area // 60) if look == 1 else max(4, area // 28), 9)
+    if look == 2:
+        img = img * 0.93 + np.array((120, 112, 104)) * 0.07
+        r = rng(name + 'chips')
+        ys, xs = np.nonzero(on)
+        for _ in range(chips):
+            i = r.integers(len(ys))
+            al[ys[i], xs[i]] = 0
+            lines[max(0, ys[i] - 1):ys[i] + 2, max(0, xs[i] - 1):xs[i] + 2] = np.maximum(lines[max(0, ys[i] - 1):ys[i] + 2, max(0, xs[i] - 1):xs[i] + 2], 0.5)
+    return mix(img, (30, 22, 20), lines * 0.85), al
+
+
+def tiled(name, h, w, base, joint, on, step=4):
+    """Small tiles laid over a shape, lit from the top left."""
+    r = rng(name)
+    img = np.zeros((h, w, 3))
+    own = r.random((h // step + 2, w // step + 2))
+    for y in range(h):
+        for x in range(w):
+            c = np.array(base, float) * (0.94 + 0.12 * own[y // step, x // step] + 0.03 * (r.random() - 0.5))
+            if x % step == step - 1 or y % step == step - 1:
+                c = c * 0.45 + np.array(joint, float) * 0.55
+            elif x % step == 0 or y % step == 0:
+                c = c * 1.1
+            img[y, x] = c
+    return img
+
+
+for c in ('umber', 'grog'):
+    base, joint = PALETTE[c][1], PALETTE[c][3]
+    for piece, rows in SHAPES.items():
+        on = np.zeros((N, N), bool)
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                on[y + 1, x] = ch == '#'
+        img = tiled(f'{c}_{piece}', N, N, base, joint, on, 3)
+        # A dark rim, so that the piece stands out in a slot.
+        rim = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
+        img = mix(img, darker(joint, 0.8), rim * 0.9)
+        for look, word in enumerate(('', '_cracked', '_crazed')):
+            save(f'{c}_{piece}{word}', *worn_look(f'{c}_{piece}', img, on, look), kind='item')
+
+    # Worn. The sheets are laid out as the game's own: a head at the top left, legs, a body and arms below.
+    H, W = 32, 64
+    outer, legs = np.zeros((H, W), bool), np.zeros((H, W), bool)
+    outer[0:8, 8:16] = True          # the crown
+    outer[8:16, 0:32] = True         # round the head
+    outer[11:15, 10:14] = False      # the face looks out
+    outer[16:20, 20:28] = True       # the shoulders of the body
+    outer[20:32, 16:40] = True       # round the body
+    outer[16:20, 44:48] = True       # the top of an arm
+    outer[20:26, 40:56] = True       # a plate on the shoulder
+    outer[27:32, 0:16] = True        # boots
+    outer[16:20, 8:12] = True        # their soles
+    legs[27:32, 16:40] = True        # a belt
+    legs[20:29, 0:16] = True         # down each leg
+    legs[16:20, 4:8] = True
+    # Rims, a belt and boots of a darker clay, so that the pieces can be told apart.
+    dark = np.ones((H, W))
+    dark[14:16, 0:32] = 0.72
+    dark[10, 8:16] = 0.72
+    dark[30:32, 16:40] = 0.72
+    dark[24:26, 40:56] = 0.72
+    dark[27:32, 0:16] = 0.8
+    dark[27, 0:16] = 0.62
+    belt = np.ones((H, W))
+    belt[27:32, 16:40] = 0.7
+    belt[27:29, 0:16] = 0.85
+    for kind, on, shade in (('humanoid', outer, dark), ('humanoid_leggings', legs, belt)):
+        os.makedirs(f'{OUT}/entity/equipment/{kind}', exist_ok=True)
+        img = tiled(f'{c}_{kind}', H, W, base, joint, on) * shade[:, :, None]
+        for look, word in enumerate(('', '_cracked', '_crazed')):
+            save(f'{c}{word}', *worn_look(f'{c}_{kind}', img, on, look), kind=f'entity/equipment/{kind}')
 
 # A sheet of all of them, to look at.
 import glob, os
