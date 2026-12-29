@@ -81,6 +81,7 @@ public final class Cities {
     private ClaySave save;
     private int size;
     private CoreView view = CoreView.EMPTY;
+    private final WorldRules rules = new WorldRules();
     /** Every tick asked for so far. The core may be a moment behind. */
     private long clock;
     private long lastDaytime = -1;
@@ -148,6 +149,8 @@ public final class Cities {
             if (fresh) save.origin = level.getRespawnData().pos();
             core = ClayCore.start(config, ClayCore.how(level.getSeed(), threads, fresh ? land() : ""), save.core);
             view = ready();
+            rules.forget();
+            tellRules();
             // Their mornings are Minecraft's mornings.
             if (fresh) core.tick((int) Math.floorMod(level.getDefaultClockTime(), (long) DAY));
             clock = core.status().wantedTick();
@@ -345,6 +348,7 @@ public final class Cities {
         try {
             long daytime = level.getDefaultClockTime(), jumped = lastDaytime < 0 ? 1 : daytime - lastDaytime;
             lastDaytime = daytime;
+            tellRules();
             // Sleeping through the night passes the same time for them.
             int steps = jumped == 0 || jumped == 1 ? 1 : steps(jumped);
             advance(steps);
@@ -439,9 +443,15 @@ public final class Cities {
         else pause("the simulation stopped after an internal error", null);
     }
 
+    /** Before the next step, so that no time passes under the old ones. */
+    private void tellRules() {
+        if (rules.tell(level, acts::add)) flush();
+    }
+
     /** Lets time pass for the clay people alone. */
     public boolean skip(int days) {
         if (core == null) return false;
+        tellRules();
         flush(); // what was asked for before happens before
         advance(days * DAY);
         return core != null;

@@ -74,6 +74,7 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         dev.clayfolk.city.AvatarWork.register();
+        dev.clayfolk.city.WorldRules.register();
         Found.register();
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> Found.joined(net.player));
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> {

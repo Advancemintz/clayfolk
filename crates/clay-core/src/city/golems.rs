@@ -108,6 +108,14 @@ impl City {
         self.golems.iter().map(|g| g.clay).sum::<i64>() + self.moulding.map_or(0, |m| m.clay)
     }
 
+    /// Once a day. Nobody finishes one that may not be, and all that went into it goes back.
+    pub(super) fn leave_unshaped(&mut self, cfg: &Config) {
+        if let Some(m) = self.moulding.take_if(|m| !cfg.settings.shapes(m.kind)) {
+            self.stock += m.clay;
+            self.gems += if m.kind == AVATAR { cfg.golems.gems } else { 0 };
+        }
+    }
+
     /// Once a day. The biggest kind they are ready for comes first, but never
     /// at the cost of going hungry.
     pub(super) fn consider_golem(&mut self, cfg: &Config) {
@@ -119,7 +127,7 @@ impl City {
         let days = cfg.clay.lookahead_days[self.stage];
         let fit = |k: &usize| {
             let clay = g.cost(*k);
-            self.stage >= g.stage[*k]
+            cfg.settings.shapes(*k) && self.stage >= g.stage[*k]
                 && (*k != AVATAR || self.may_shape_avatar(cfg))
                 && self.golems.iter().filter(|x| x.kind == *k).count() < g.most[*k]
                 && self.stock >= clay + self.reserve(cfg)
@@ -162,7 +170,7 @@ impl City {
     pub(super) fn avatar_day(&mut self, cfg: &Config) {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
-        if self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
+        if cfg.settings.avatars && self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
             && self.gems < g.gems && self.rng.below((g.gem_days / cfg.altars.gem_haste).max(1)) == 0
         {
             self.gems += 1;
@@ -256,7 +264,7 @@ impl City {
         }
         let golem = self.plan == Plan::Grow && self.golems.iter().any(|g| self.fit_to_march(cfg, g));
         let percent = w.quarrel_percent + if golem { cfg.golems.war_percent } else { 0 };
-        if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent {
+        if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent * cfg.settings.wars / 100 {
             let reach = w.quarrel_reach.max(self.reach(cfg));
             self.send(Msg::Rival { reach });
         }

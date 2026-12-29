@@ -264,7 +264,7 @@ impl City {
     /// Those who broke away. Bring them back, if there is nothing more pressing.
     pub(super) fn win_back(&mut self, cfg: &Config, who: u32, dep: u32) {
         let busy = self.collapsed_at.is_some() || self.marching || self.at_war() || self.hungry_days > 0 || self.pop < cfg.war.min_population;
-        if !busy && self.rng.percent(cfg.empires.win_back_percent) {
+        if !busy && self.rng.percent(cfg.empires.win_back_percent * cfg.settings.wars / 100) {
             self.prepare(cfg, who, dep, Reason::Revolt, Goal::Rule, cfg.campaigns.days[self.stage].max(1));
         }
     }

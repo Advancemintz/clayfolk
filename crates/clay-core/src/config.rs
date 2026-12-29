@@ -24,6 +24,8 @@ section!(Config {
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
     factions: Vec<Faction>,
+    /// Not from the file: the game sends these.
+    #[serde(skip)] settings: crate::settings::Settings,
 });
 section!(WorldCfg {
     size: i64, starting_camps: usize, max_camps: usize, camp_spacing: i64,

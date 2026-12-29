@@ -186,7 +186,7 @@ impl City {
             .max_by_key(|t| (t.quarrel, t.with)).map(|t| (t.with, t.until > now));
         // Peace that has held is worth another walk.
         let keen = |held| if held { cfg.alliances.keep_percent } else { 100 };
-        if let Some((to, held)) = next && self.rng.below(10_000) < self.willing(cfg) * d.ask_percent * keen(held) / 100 {
+        if let Some((to, held)) = next && self.rng.below(10_000) < self.willing(cfg) * cfg.settings.talks(d.ask_percent) * keen(held) / 100 {
             self.wait_to_ask(cfg, to);
             self.send(Msg::Envoy { to });
         }

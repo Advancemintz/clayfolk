@@ -222,7 +222,7 @@ impl City {
         let Some(war) = &self.campaign else { return };
         let (target, leaves, seen, desperate) = (war.target, war.leaves, war.seen, war.leaves == war.since);
         let bold = matches!(war.reason, Reason::Ambition | Reason::Revolt);
-        let unfit = self.pop < cfg.war.min_population || self.marching
+        let unfit = cfg.settings.peaceful() || self.pop < cfg.war.min_population || self.marching
             || !desperate && (self.hungry_days > 0 || matches!(self.plan, Plan::Recover | Plan::Join));
         if unfit {
             return self.call_off_war();
@@ -245,7 +245,7 @@ impl City {
             self.equip(cfg, spare - add);
         }
         if self.now >= leaves && !busy {
-            let courage = if bold { cfg.empires.courage_percent } else { c.courage_percent };
+            let courage = cfg.settings.courage(if bold { cfg.empires.courage_percent } else { c.courage_percent });
             if self.might_away(cfg) * 100 >= seen * courage {
                 return self.set_off(map);
             }
