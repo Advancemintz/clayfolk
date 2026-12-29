@@ -951,5 +951,7 @@
 	"item.clayfolk.potters_sponge": "Potter's Sponge",
 	"item.clayfolk.potters_sponge.dry": "Dry",
 	"item.clayfolk.potters_sponge.wet": "Wet: %s squeezes",
-	"item.clayfolk.potters_sponge.does": "Takes up water. Squeezed out, it wets what is before you"
+	"item.clayfolk.potters_sponge.does": "Takes up water. Squeezed out, it wets what is before you",
+	"block.clayfolk.first_clay": "First Clay",
+	"item.clayfolk.first_clay_ball": "First Clay Ball"
 }

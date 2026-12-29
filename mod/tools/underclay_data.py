@@ -479,6 +479,21 @@ for g, with_ in (('celadon', [RAW, RAW, RAW, RAW, 'minecraft:heart_of_the_sea'])
                  ('crackle', [RAW, 'clayfolk:shards', 'minecraft:gunpowder']), ('lustre', [RAW, 'clayfolk:beetle_shell', 'minecraft:gold_ingot'])):
     recipe(f'{g}_glaze_jar', mixed(with_, f'clayfolk:{g}_glaze_jar', with_.count(RAW)), RAW, 'misc')
 
+# ---- First clay ----
+# A soft block and a ball, and nothing baked. Its picture moves, and it shines by itself, so that its lights show in the dark.
+FC = 'clayfolk:block/first_clay'
+put(f'{A}/blockstates/first_clay.json', {'variants': {'': {'model': FC}}})
+put(f'{A}/models/block/first_clay.json', {'parent': 'minecraft:block/block', 'textures': {'all': FC, 'particle': FC}, 'elements': [
+    {'from': [0, 0, 0], 'to': [16, 16, 16], 'light_emission': 15, 'faces': {d: {'texture': '#all', 'uv': [0, 0, 16, 16], 'cullface': d} for d in ('north', 'south', 'east', 'west', 'up', 'down')}}]})
+item_model('first_clay', FC)
+flat('first_clay_ball')
+# Only a loop of kaolin gets its four balls out. Nothing else leaves anything of it.
+drops('first_clay', 'first_clay_ball', 4, True)
+recipe('first_clay', square('clayfolk:first_clay_ball', 'clayfolk:first_clay'), 'clayfolk:first_clay_ball')
+tag(f'{D}/tags/block/needs_kaolin_loop', 'clayfolk:first_clay')
+tag(f'{D}/tags/block/mineable/loop', 'clayfolk:first_clay')
+tag(f'{MC}/block/blocks_motion_no_leaves', 'clayfolk:first_clay')
+
 # Words.
 # The Wire and the Sponge.
 put(f'{A}/models/item/wire.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': 'clayfolk:item/wire'}})
@@ -573,6 +588,8 @@ for g, (said, does) in GLAZES.items():
     words[f'item.clayfolk.glazed.{g}'] = WORN[g]
 words['item.clayfolk.glazed.dipped'] = 'Dipped in %s. Fire it in a kiln'
 words['item.clayfolk.glazed.pieces'] = 'More with each piece of the same glaze'
+words['block.clayfolk.first_clay'] = 'First Clay'
+words['item.clayfolk.first_clay_ball'] = 'First Clay Ball'
 # Whom somebody in ash glaze is hard to see for: the animals of the land below, soft, baked and of the caves.
 tag(f'{D}/tags/entity_type/ash_glaze_fools', *(f'clayfolk:{n}' for n in list(BEASTS) + list(BAKED) + ['sherdling'] + list(GROTTO)))
 
