@@ -57,6 +57,17 @@ public final class AllianceTests {
         test.onEachTick(() -> {
             p.setHealth(p.getMaxHealth());
             if (!asked[0] && cities.nearestCamp(p.getX(), p.getZ(), 1000) != null) asked[0] = cities.help(p);
+            // Other tests keep the same cities busy, so ask the same ally again until somebody sets out.
+            if (asked[0] && test.getTick() % 100 == 0 && cities.trips().stream().noneMatch(x -> x.what() == Trip.What.AID)) {
+                cities.seen().truces().stream().filter(CoreView.Truce::ally).findFirst().ifPresent(t -> {
+                    boolean a = test.getTick() % 200 == 0;
+                    com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                    o.addProperty("act", "rescue");
+                    o.addProperty("from", a ? t.a() : t.b());
+                    o.addProperty("to", a ? t.b() : t.a());
+                    cities.send(o);
+                });
+            }
             // Go and look at them, wherever they are.
             cities.seen().truces().stream().filter(CoreView.Truce::ally).forEach(t -> {
                 seen.add(t.a());

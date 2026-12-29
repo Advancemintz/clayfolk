@@ -57,6 +57,12 @@ fabricApi {
 	}
 }
 
+// The wall tests hold a lot of land at once. Java's own choice, a quarter of the computer's memory, is too little
+// for that on a small one: then they crawl instead of failing.
+loom.runs.named("gameTest") {
+	vmArg "-Xmx3G"
+}
+
 // A second copy of the client tests, so two halves can run side by side, or a
 // second player can join. Pick tests with CLAYFOLK_ONLY=ClassName,ClassName.
 loom.runs {

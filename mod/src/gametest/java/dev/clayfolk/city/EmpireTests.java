@@ -178,7 +178,8 @@ public final class EmpireTests {
                 test.assertTrue(Found.has(p, "side"), "nobody took note of the banner");
                 step[0] = 5;
             }
-            if (step[0] == 5 && cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().told().contains(p.getStringUUID())) {
+            // Once they are free the flag comes down, so not before it was seen.
+            if (step[0] == 5 && seen[0] && cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().told().contains(p.getStringUUID())) {
                 int liege = cities.seen().all().get(us[0]).liege();
                 test.assertTrue(cities.rebel(p), "nobody to rebel");
                 tell(cities, "{\"kind\":\"blamed\",\"city\":" + liege + ",\"player\":\"" + p.getStringUUID() + "\",\"of\":" + us[0] + "}");
@@ -192,7 +193,7 @@ public final class EmpireTests {
             if (step[0] == 2 && (cities.seen().all().get(us[0]).liege() == us[0] || cities.seen().cities().get(us[0]) instanceof CoreView.City c && c.bond() != null && c.bond().unrest() == 100)) step[0] = 3;
         });
         test.succeedWhen(() -> {
-            test.assertTrue(seen[0], "they never saw the flag");
+            test.assertTrue(seen[0], "they never saw the flag, at step " + step[0] + ". " + (us[0] < 0 ? "No camp" : cities.flag(us[0]) == null ? "It is not up" : "It is at " + cities.flag(us[0]).position() + ", and they are at " + p.position()) + ". " + cities.describe());
             test.assertTrue(step[0] == 3, "only got to step " + step[0] + ": " + cities.describe());
             Steps.leave(p);
         });

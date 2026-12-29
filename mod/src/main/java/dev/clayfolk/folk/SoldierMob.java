@@ -68,6 +68,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** The faction that takes this one for a guest, or -1. */
     public int guestOf = -1;
     public UUID owner;
+    /** Came out of a {@link PouchItem}, and goes back there. */
+    boolean pouched;
     /** A volunteer waits to be picked up instead of jumping into a hand. */
     private boolean waiting;
     private boolean goingHome;
@@ -306,6 +308,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
                 setItemSlot(EquipmentSlot.HEAD, wet ? new ItemStack(FolkContent.LEAF_HAT) : ItemStack.EMPTY);
             }
         }
+        if (getVehicle() instanceof GolemMob g && !g.isFighting()) stopRiding();
         if (foe != null && (!foe.isAlive() || foe.level() != level || distanceToSqr(foe) > 60 * 60)) foe = null;
         switch (role) {
             case STRAY -> stray(level);
@@ -410,7 +413,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
                 else if (d < 5 && !holds) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
                 else getNavigation().stop();
             }
-            if (d < 16 && tickCount >= nextBlow && hasLineOfSight(foe)) {
+            if (d < (getVehicle() instanceof GolemMob ? 24 : 16) && tickCount >= nextBlow && hasLineOfSight(foe)) {
                 nextBlow = tickCount + 35 + random.nextInt(15);
                 shoot(level);
             }
@@ -440,7 +443,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         double side = random.nextBoolean() ? miss : -miss;
         double dx = foe.getX() - getX(), dz = foe.getZ() - getZ(), flat = Math.max(0.1, Math.hypot(dx, dz));
         double dy = warning ? foe.getY() - getEyeY() : foe.getY(0.6) - getEyeY();
-        Vec3 aim = new Vec3(dx - dz / flat * side, dy + flat * 0.12, dz + dx / flat * side);
+        // An arrow drops with the square of the way. Down here they come close enough for that not to matter.
+        double lift = getVehicle() instanceof GolemMob ? Math.max(flat * 0.12, flat * flat * 0.0143) : flat * 0.12;
+        Vec3 aim = new Vec3(dx - dz / flat * side, dy + lift, dz + dx / flat * side);
         Projectile.spawnProjectile(new TinyArrow(level, this), level, new ItemStack(Items.ARROW), a -> a.shoot(aim.x, aim.y, aim.z, 1.1f, 3));
         swingForAttack(InteractionHand.MAIN_HAND);
         level.playSound(null, blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.NEUTRAL, 0.35f, 1.9f);
@@ -491,6 +496,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     private void hopInto(Player player) {
+        if (pouched && PouchItem.back(player, rider())) {
+            level().playSound(null, blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.8f, 1.2f);
+            discard();
+            return;
+        }
         ItemStack stack = CompanionItem.stack(rider());
         if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         else player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
@@ -677,6 +687,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         out.putInt("city", city);
         out.putBoolean("counted", counted);
         out.putBoolean("waiting", waiting);
+        out.putBoolean("champion", champion);
+        out.putBoolean("pouched", pouched);
         out.putString("folk_name", name);
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
     }
@@ -693,6 +705,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         city = in.getIntOr("city", -1);
         counted = in.getBooleanOr("counted", false);
         waiting = in.getBooleanOr("waiting", false);
+        // It was not saved up to 0.18.0, but how big they are was.
+        champion = in.getBooleanOr("champion", role == Role.COMPANION && getAttributeBaseValue(Attributes.SCALE) > 1.2);
+        pouched = in.getBooleanOr("pouched", false);
         name = in.getStringOr("folk_name", name);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         // Whatever they were doing was forgotten, so they head back.

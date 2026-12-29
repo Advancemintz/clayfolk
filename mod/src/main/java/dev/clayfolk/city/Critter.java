@@ -131,8 +131,8 @@ public enum Critter {
         }
     }
 
-    /** They are only saved under a rider who is saved. The core knows about the rest. */
-    private Mob make(ServerLevel level) {
+    /** Not in the world yet. They are only saved under a rider who is saved. The core knows about the rest. */
+    Mob make(ServerLevel level) {
         return switch (this) {
             case CHICKEN -> new Chicken(EntityTypes.CHICKEN, level) {
                 @Override

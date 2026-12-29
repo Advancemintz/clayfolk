@@ -56,6 +56,11 @@ final class Life {
             if ((both & 7) < 2) return talk(c, s, home, base, here, into, one, both, now);
             return (h & 7) < 1 || into < 0 ? here : new Pose(here.x(), here.y(), here.z(), Act.SIT, Carry.NONE, Scene.toFire(home, base));
         }
+        Sight sight = Sight.on(c.works().sights(), dawn);
+        if (sight != null && (h >> 22 & 3) != 0) {
+            Pose p = sight.visit(c, s, home, base, into, one, h, now);
+            if (p != null) return p;
+        }
         if ((both & 7) < 3) return talk(c, s, home, base, here, into, one, both, now);
         int what = h >> 11 & 3;
         if (time < NOON) {
@@ -151,6 +156,22 @@ final class Life {
         float face = Lane.yaw(at.table().x - spot.x, at.table().z - spot.z);
         return or(new Errand().go(w, false, pace, Carry.CLAY).stay(stay - LIFT, t -> new Pose(spot.x, spot.y, spot.z, Act.TALK, Carry.CLAY, face))
                 .stay(LIFT, spot, face, Act.LIFT, Carry.BRICK).go(w, true, pace, Carry.BRICK).at(into), here);
+    }
+
+    /** At the colossus, with clay to put on it. Two at one place stand shoulder to shoulder. */
+    static Pose shaping(Scene c, Soldier s, Scene.Home home, Vec3 base, long now) {
+        Pose here = new Pose(base.x, base.y, base.z, Act.IDLE, Carry.CLAY);
+        List<Streets.Nook> pit = c.works().pit();
+        if (pit.isEmpty()) return here;
+        Streets.Nook k = pit.get(Math.floorMod(s.index() * 7, pit.size()));
+        double yaw = Math.toRadians(k.face()), side = Math.floorMod(s.index() / pit.size(), 3) * 0.35;
+        Vec3 at = k.at().add(Math.cos(yaw) * side, 0, Math.sin(yaw) * side);
+        double all = Math.max(1, s.until() - s.since()), passed = Math.clamp(now - s.since(), 0, all);
+        if (home.off(at) > 48 || c.streets().blocked(at.x, at.z)) return here;
+        return or(visit(c, s, c.walk(s, home, base, at, at), passed, all, 200, Carry.CLAY, Carry.NONE, t -> {
+            boolean pat = (t + Math.floorMod(s.hash(41), 200)) % 200 < 150;
+            return new Pose(at.x, at.y, at.z, pat ? Act.LAY : Act.LIFT, pat ? Carry.TROWEL : Carry.CLAY, k.face());
+        }), here);
     }
 
     /** One of the few who keep a stall or a gate all day, or null. */

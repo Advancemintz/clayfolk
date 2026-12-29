@@ -358,7 +358,7 @@ impl World {
                     let (a, cfg) = (&self.cities[from as usize], &self.map.cfg);
                     let might = a.might_away(cfg);
                     let ambition = self.ambitious(from);
-                    let courage = if ambition { cfg.empires.courage_percent } else { cfg.campaigns.courage_percent };
+                    let courage = cfg.settings.courage(if ambition { cfg.empires.courage_percent } else { cfg.campaigns.courage_percent });
                     // The most to gain for the least walk and risk, from someone
                     // they can beat. Mere camps are beneath them, and a poor city is only
                     // worth it to someone with a grudge.
@@ -396,6 +396,7 @@ impl World {
                 Msg::Bow { to } => self.bow(from, to),
                 Msg::Free => self.fall(from),
                 Msg::Homage => self.homage(from),
+                Msg::Pit => self.pit_day(from),
                 Msg::Ally { reach } => self.build_on(from, reach),
                 Msg::Refuge { reach } => {
                     let a = &self.cities[from as usize];
@@ -406,6 +407,12 @@ impl World {
                         .map(|c| (distance(a.pos, c.pos), c.id)).filter(|c| c.0 <= reach)
                         .filter(|c| self.cities[c.1 as usize].has_room(cfg, a.population())).min();
                     if let Some((_, to)) = best {
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Refuge { to, pos });
+                    }
+                }
+                Msg::Gather => {
+                    if let Some(to) = self.town_to_join(from) {
                         let pos = self.cities[to as usize].pos;
                         self.post(from, self.now, Kind::Refuge { to, pos });
                     }

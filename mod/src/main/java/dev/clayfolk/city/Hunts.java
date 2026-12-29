@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  * sounds some minutes before. It breaks what is in its way, as fast as a player would, and that may be a wall or
  * a door that someone built. Nobody else among the clay people ever does that.
  *
- * <p>It never comes for someone who is offline, in creative mode or in a peaceful world. It leaves containers, beds
+ * <p>It never comes for someone who is offline, in creative mode or in a peaceful world, nor where the rule on it says no. It leaves containers, beds
  * and anything a player cannot break alone. It gives up when it is badly hurt, when the player gets away or cannot
  * be reached, and at the end of the night. Then it rests for days.
  */
@@ -294,6 +294,6 @@ public final class Hunts {
 
     /** Whether it may go for them at all. */
     static boolean fair(ServerLevel level, ServerPlayer p) {
-        return p != null && !p.hasDisconnected() && p.level() == level && p.isAlive() && p.gameMode.isSurvival() && level.getDifficulty() != Difficulty.PEACEFUL;
+        return WorldRules.hunted(level) && p != null && !p.hasDisconnected() && p.level() == level && p.isAlive() && p.gameMode.isSurvival() && level.getDifficulty() != Difficulty.PEACEFUL;
     }
 }

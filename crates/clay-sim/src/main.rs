@@ -9,14 +9,16 @@ const HELP: &str = "clay-sim [--seed N] [--seeds COUNT] [--days N] [--threads N]
   --days N      in-game days (default 200)
   --threads N   worker threads (default: all cores)
   --config F    balance file (default config/balance.toml)
+  --camps N     as if the world was set to this many percent of new camps
+  --wars N      the same for wars: 0 is peaceful, 300 fierce
   --great       with --seeds, how many cities grow great, and when
   --stress      time 5,000 and 10,000 active soldiers instead";
 
-struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool }
+struct Args { seed: u64, seeds: u64, days: u64, threads: usize, config: String, stress: bool, great: bool, camps: i64, wars: i64 }
 
 fn args() -> Result<Args, String> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false };
+    let mut a = Args { seed: 1, seeds: 1, days: 200, threads: cores, config: "config/balance.toml".into(), stress: false, great: false, camps: 100, wars: 100 };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
         if k == "--stress" { a.stress = true; continue; }
@@ -30,6 +32,8 @@ fn args() -> Result<Args, String> {
             "--days" => a.days = n()?.max(1),
             "--threads" => a.threads = n()?.clamp(1, 256) as usize,
             "--config" => a.config = v,
+            "--camps" => a.camps = n()?.min(1000) as i64,
+            "--wars" => a.wars = n()?.min(1000) as i64,
             _ => return Err(format!("unknown option {k}\n\n{HELP}")),
         }
     }
@@ -187,7 +191,7 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     println!("  day  people settled cities  great  worlds with one  most districts  largest  nearest great one (median blocks)");
     for t in 0..(a.days / EVERY) as usize {
         let mean = |k: usize| worlds.iter().map(|w| w.1[t][k] as f64).sum::<f64>() / n;
-        let with = worlds.iter().filter(|w| w.1[t][3] > 0).count();
+    let with = worlds.iter().filter(|w| w.1[t][3] > 0).count();
         let mut near: Vec<u64> = worlds.iter().filter(|w| w.1[t][6] >= 0).map(|w| w.1[t][6] as u64).collect();
         println!("{:>5} {:>7.0} {:>7.1} {:>6.1} {:>6.2} {:>13} {:>15.1} {:>8.0} {:>8}", (t as u64 + 1) * EVERY,
             mean(0), mean(1), mean(2), mean(3), format!("{with}/{}", a.seeds), mean(4), mean(5), median(&mut near));
@@ -208,6 +212,11 @@ fn great(a: &Args, cfg: Config) -> Result<(), String> {
     let mut soon: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().filter_map(|c| c.first_avatar_at).min()).map(|t| t / day).collect();
     println!("Avatars per world: {:.2} made, {:.2} fallen, {:.2} at home at the end. First on day {} in {} of {} worlds",
         made as f64 / a.seeds as f64, fell as f64 / a.seeds as f64, standing as f64 / a.seeds as f64, median(&mut soon), soon.len(), a.seeds);
+    let mut lain: Vec<u64> = worlds.iter().flat_map(|w| w.2.cities.iter().filter_map(|c| Some((w.2.now - c.pit()?.since) / day))).collect();
+    let (raised, lost, pits) = all().fold((0, 0, 0), |(a, b, c), x| (a + x.totals.colossi, b + x.totals.colossi_fallen, c + x.pit().is_some() as u32));
+    let with = worlds.iter().filter(|w| w.2.cities.iter().any(|c| c.totals.colossi > 0)).count();
+    println!("Colossi: {raised} raised in {with} of {} worlds, {lost} fallen, {pits} in the pit at the end, for {} days (median). Members gave {} blocks for them, and they led {} armies",
+        a.seeds, median(&mut lain), all().map(|c| c.totals.levied).sum::<i64>() / clay_core::BLOCK, all().map(|c| c.totals.colossi_led).sum::<u32>());
     let mut done: Vec<u64> = worlds.iter().filter_map(|w| w.2.cities.iter().flat_map(|c| c.wonders()).filter_map(|w| w.finished).min()).map(|t| t / day).collect();
     let mut took: Vec<u64> = all().flat_map(|c| c.wonders()).filter_map(|w| Some((w.finished? - w.since) / day)).collect();
     println!("Wonders standing per world: {:.2} finished, {:.2} begun. First on day {} in {} of {} worlds, built in {} days (medians)",
@@ -296,7 +305,8 @@ fn main() {
     let go = || {
         let a = args()?;
         let text = std::fs::read_to_string(&a.config).map_err(|e| format!("cannot read {}: {e}", a.config))?;
-        let cfg = Config::parse(&text)?;
+        let mut cfg = Config::parse(&text)?;
+        (cfg.settings.camps, cfg.settings.wars) = (a.camps, a.wars);
         if a.stress { stress(&a, cfg) } else if a.great { great(&a, cfg) } else if a.seeds > 1 { many(&a, cfg) } else { single(&a, cfg) }
     };
     if let Err(e) = go() {

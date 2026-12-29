@@ -68,6 +68,7 @@ public final class WallClientTest implements FabricClientGameTest {
             if (gate == null) throw new AssertionError("no gate in the long wall");
             BlockPos at = BlockPos.containing(gate);
             shoot(game, world, at, 5, 3, way + Math.PI / 2 + 0.5, new Vec3(0, 0.5, 0), "wall-long-gate");
+            mendLong(game, world, site, at, way);
             // Players are let through.
             server.runCommand("gamemode creative @a");
             shoot(game, world, at, 2, 1, way + Math.PI / 2 + 0.3, new Vec3(0, 0.3, 0), "wall-long-gate-open");
@@ -99,6 +100,30 @@ public final class WallClientTest implements FabricClientGameTest {
         await(game, server, () -> broken(site) == 0 && hit.stream().noneMatch(p -> server.computeOnServer(s -> s.overworld().getBlockState(p).isAir())), site, "nobody mended the hole");
         shoot(game, world, c, far + 7, 5, way, at, "wall-mended");
         Clayfolk.LOG.info("A hole of {} columns was {} pieces, and is mended", hit.size(), most);
+    }
+
+    /** The same beside the gate of a long wall. */
+    private static void mendLong(ClientGameTestContext game, TestSingleplayerContext world, Site site, BlockPos gate, double way) {
+        var server = world.getServer();
+        List<BlockPos> hit = server.computeOnServer(s -> BlockPos.betweenClosedStream(gate.offset(-7, -3, -7), gate.offset(7, 5, 7)).map(BlockPos::immutable)
+                .filter(p -> dev.clayfolk.mini.MiniBlock.part(s.overworld().getBlockState(p)) == dev.clayfolk.mini.MiniBlock.Part.WALL && p.distManhattan(gate) < 6).toList());
+        if (hit.size() < 4) throw new AssertionError("no wall beside the gate: " + hit);
+        server.runOnServer(s -> hit.forEach(p -> s.overworld().removeBlock(p, false)));
+        java.util.function.LongSupplier broken = () -> Clayfolk.cities().seen().longWalls().stream().mapToLong(dev.clayfolk.city.CoreView.LongWall::broken).sum();
+        await(game, server, () -> server.computeOnServer(s -> broken.getAsLong()) > 12, site, "the core never heard of the hole in the long wall");
+        shoot(game, world, gate, 5, 3, way + Math.PI / 2 + 0.5, new Vec3(0, 0.5, 0), "wall-long-hole");
+        long most = server.computeOnServer(s -> broken.getAsLong());
+        server.runOnServer(s -> {
+            for (int i = 0; i < 6; i++) Clayfolk.cities().offer(s.getPlayerList().getPlayers().getFirst(), site.center, new ItemStack(Items.COBBLESTONE));
+        });
+        // Homes come first, and a village has plenty of those to build.
+        for (int days = 0; days < 12 && server.computeOnServer(s -> broken.getAsLong()) > 0; days++) {
+            server.runCommand("clayfolk skip 1");
+            game.waitTicks(60);
+        }
+        await(game, server, () -> server.computeOnServer(s -> broken.getAsLong() == 0 && hit.stream().noneMatch(p -> s.overworld().getBlockState(p).isAir())), site, "nobody mended the long wall");
+        shoot(game, world, gate, 5, 3, way + Math.PI / 2 + 0.5, new Vec3(0, 0.5, 0), "wall-long-mended");
+        Clayfolk.LOG.info("A hole of {} blocks in a long wall was {} pieces or more, and is mended", hit.size(), most);
     }
 
     private static long broken(Site s) {

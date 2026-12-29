@@ -2,6 +2,8 @@ package dev.clayfolk.folk;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -19,6 +21,17 @@ public record Rider(String name, int faction, int city, int health, boolean cham
         b.writeVarInt(r.health);
         b.writeBoolean(r.champion);
     }, b -> new Rider(b.readUtf(), b.readVarInt() - 1, b.readVarInt() - 1, b.readVarInt(), b.readBoolean()));
+
+    /** Of a {@link PouchItem}. */
+    static final StreamCodec<FriendlyByteBuf, List<Rider>> LIST_CODEC = StreamCodec.of((b, all) -> {
+        int n = Math.min(PouchItem.ROOM, all.size());
+        b.writeByte(n);
+        for (Rider r : all.subList(0, n)) STREAM_CODEC.encode(b, r);
+    }, b -> {
+        List<Rider> all = new ArrayList<>();
+        for (int n = Math.clamp(b.readByte(), 0, PouchItem.ROOM); n > 0; n--) all.add(STREAM_CODEC.decode(b));
+        return List.copyOf(all);
+    });
 
     public Rider(String name, int faction, int city, int health) {
         this(name, faction, city, health, false);

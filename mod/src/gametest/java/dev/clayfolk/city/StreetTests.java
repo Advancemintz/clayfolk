@@ -87,12 +87,17 @@ public final class StreetTests {
 
     /** {@code there} is the same on a client. Both are asked for more than once, as a scene is not for more than one thread. */
     static void everyDay(GameTestHelper test, Streets map, Supplier<Scene> here, Supplier<Scene> there) {
+        everyDay(test, map, here, there, 0.95);
+    }
+
+    /** {@code paved} is how much of their way has to be on a street. */
+    static void everyDay(GameTestHelper test, Streets map, Supplier<Scene> here, Supplier<Scene> there, double paved) {
         record Pair(Scene here, Scene there) {}
         List<Pair> each = IntStream.range(0, Math.clamp(Runtime.getRuntime().availableProcessors(), 1, 4)).mapToObj(i -> new Pair(here.get(), there.get())).toList();
         Days all = IntStream.range(0, each.size()).parallel().mapToObj(i -> days(test, map, each.get(i).here, each.get(i).there, i, each.size())).reduce(new Days(0, 0, 0, 0, 0), Days::and);
         Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", all.slept, all.strolled, all.turned, all.street, all.steps);
         test.assertTrue(all.slept > 10_000 && all.strolled > 1000 && all.turned > 200, "too little happened: " + all);
-        test.assertTrue(all.street > all.steps * 0.95, "off the streets: " + all);
+        test.assertTrue(all.street > all.steps * paved, "off the streets: " + all);
     }
 
     /** The days of every {@code of}th of a hundred people. */
