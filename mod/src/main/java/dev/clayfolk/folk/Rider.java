@@ -74,6 +74,16 @@ public record Rider(String name, int faction, int city, int health, boolean cham
         return withHealth(most());
     }
 
+    /**
+     * What time does for someone who is carried. Soft clay closes up a little every minute. Baked clay does not:
+     * whoever is baked is whole again at dawn, all at once, and that is also how they come round when knocked out.
+     */
+    public Rider rested(long now, long clock) {
+        if (health >= most()) return this;
+        if (baked) return Math.floorMod(clock, 24_000L) < 100 ? whole() : this;
+        return now % 1200 == 0 ? withHealth(health + 1) : this;
+    }
+
     /** Shaped again in another clay. They come out of it whole. */
     public Rider withClay(int c) {
         return new Rider(name, faction, city, most(c), champion, seep, c, baked);

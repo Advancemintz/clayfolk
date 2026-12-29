@@ -187,9 +187,8 @@ public final class CompanionItem extends Item {
         if (!(owner instanceof ServerPlayer player)) return;
         long now = level.getGameTime();
         Rider r = rider(stack);
-        // Soft clay closes up by itself. Baked clay does not: whoever is baked is only whole again after a night's rest, at dawn.
-        if (!r.baked() && now % 1200 == 0 && r.health() < r.most()) stack.set(FolkContent.RIDER, r.withHealth(r.health() + 1));
-        if (r.baked() && level.getOverworldClockTime() % 24_000 < 100 && r.health() < r.most()) stack.set(FolkContent.RIDER, r.whole());
+        Rider rested = r.rested(now, level.getOverworldClockTime());
+        if (rested != r) stack.set(FolkContent.RIDER, rested);
         if (r.health() == 0 || now % 30 != 0 || slot != EquipmentSlot.MAINHAND && slot != EquipmentSlot.OFFHAND) return;
         for (Monster m : level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(12, 6, 12), Monster::isAlive)) {
             var to = m.position().subtract(player.position());

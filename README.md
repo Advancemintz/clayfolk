@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.19.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+Put `clayfolk-0.20.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
 
 If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
@@ -352,7 +352,7 @@ They also write to each other. A runner brings a friend news of free clay, or of
 
 If a rival takes the offer, it gives you its answer to bring home. Without that there is no truce. You can also take a runner's letter by killing or catching them.
 
-**The Underclay.** From 0.19.0 there is a land under the world, where the clay people came from. The whole design is in [docs/UNDERCLAY.md](docs/UNDERCLAY.md). What is in the game so far is the way there and the land itself. Nothing lives there yet.
+**The Underclay.** From 0.19.0 there is a land under the world, where the clay people came from. The whole design is in [docs/UNDERCLAY.md](docs/UNDERCLAY.md). What is in the game so far is the way there, the land, the towns of the Soft, their animals, the kiln, and clay people of better clay.
 
 - Wandering clay people now mostly come from a few fixed places and walk away from them. One you pick up remembers where it came up: hold it and crouch, and it points back there, by turns with the nearest clay. A city that has come to trust you says on its fire's screen where the nearest such place lies.
 - The place is a **seep**: a patch of clay with red-brown streaks and a wisp of steam. Every world has one within about 1,000 blocks of where it starts.
@@ -364,6 +364,21 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 - A bed works below. Without one, dying there wakes you above, at the crack you went in by.
 - A city whose mine has gone below iron breaks through in the end. Then there is a small pit by the mouth of its mine, with a crack in its side.
 - A superflat world is too shallow for a vein, so it has no seeps. Its cities can still break through.
+
+**Life below**, from 0.20.0.
+
+- **Towns.** The wet lands have towns of the Soft. They start as a fire and two shelters and grow by the same rules as cities above, in a world of their own that goes on whether you are there or not. They are built at your size, of whole blocks: round houses like jars and pots with a door, a bed and a lamp, a storehouse, a tower of coiled clay, and a paved square round the fire. Their people are as tall as you. Nothing a town builds takes the place of a block you placed.
+- **Stalls.** Goods lie on a mat, and the keeper holds up what they want for them. Use the mat with that in your hand. A while later something new lies there. Taking the mat is theft, and they know who did it.
+- **The potter** sits behind a wheel. For 8 balls of clay, umber or grog you get a clay person of that clay in the town's colour. Hold out a hurt one and it is mended. Hold one out with 4 balls of a better clay in your other hand and it is shaped again in that clay.
+- **The inn** is the teapot. Its keeper tells you, in pictures, whether there is a bed, who the town is at war with or friends with, whether it is hungry, and whether it has a sister above.
+- **Sister towns.** A city above that broke through gets a town of its own colour near the foot of its door. It thinks of you what its city does, and what you do for one counts with the other.
+- **Rare clay to build with.** Umber, grog, ironclay and kaolin each come as a ball, a soft block, a baked block, bricks and tiles, with stairs, slabs and walls. A soft block bakes where it stands when fire, lava, magma or a lit campfire touches one of its sides. **Loops** are the tool for clay: an umber loop digs grog, a grog loop digs ironclay, and so on.
+- **The kiln** is eight umber bricks round a furnace. It bakes a whole stack in one firing of three minutes, and it is the only way to make tiles and to bake grog, ironclay and kaolin. Umber also bakes in a furnace.
+- **Armour** of umber and of grog is made from baked tiles. It guards as iron does and wears out sooner. The cracks show, and a ball of its clay mends it in any crafting grid. Grog eases falls and blasts.
+- **Clay people of umber and grog.** A ball of the clay over a block of it, as with plain clay. Both have half as much health again. One of grog takes half from blasts and falls, and hits harder when thrown. Their clay shows through any dye.
+- **Baking a clay person.** Put one in the kiln and fire it. Baked, rain is nothing to them, they are harder to hurt and hit harder. Nothing changes them again: no dye, no potter, no champion's clay, and no ball of clay mends them. They are whole again at dawn, also one that was knocked out. There is no way back, and gold mending is not in the game yet.
+- **Animals.** Slipworms, potbellies, urnbacks, clay pigeons, marsh hounds and wild lumps live in the wet lands. A full potbelly fills a bucket with water. A town with a storehouse keeps three potbellies, and killing one is worse than theft.
+- Not there yet: the Legion and the dry lands' people, towns on stilts, the kiln master, glazier, smith, board, colosseum and library below, bosses, glazes, and people of ironclay and kaolin. Wars between towns below happen in their world, and you hear of them at the inn, but armies and sieges are not shown there.
 
 **Rules for your world.** These are on Minecraft's own game rules screen, and work in a world that is already running. With the usual values nothing is different.
 

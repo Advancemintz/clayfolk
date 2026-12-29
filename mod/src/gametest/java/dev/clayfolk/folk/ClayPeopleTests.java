@@ -97,8 +97,11 @@ public class ClayPeopleTests {
         p.setItemInHand(InteractionHand.OFF_HAND, out.copy());
         p.getMainHandItem().use(level, p, InteractionHand.MAIN_HAND);
         test.assertTrue(!CompanionItem.rider(p.getOffhandItem()).champion() && p.getMainHandItem().getCount() == 1, "someone baked was made a champion");
-        // A night's rest is what there is for them.
-        test.assertTrue(baked.whole().health() == 15 && baked.whole().baked(), "rested, someone baked is " + baked.whole());
+        // A night's rest is what there is for them, also for one who is out cold. Soft clay closes up a little every minute.
+        Rider out0 = baked.withHealth(0);
+        test.assertTrue(out0.rested(1200, 13_000) == out0 && out0.rested(2400, 23_999).health() == 0, "someone baked got better during the day");
+        test.assertTrue(out0.rested(77, 48_000).equals(baked.whole()) && baked.whole().health() == 15 && baked.whole().baked(), "at dawn, someone baked who was out cold is " + out0.rested(77, 48_000));
+        test.assertTrue(soft.rested(1200, 13_000).health() == 8 && soft.rested(1201, 0).health() == 7 && soft.whole().rested(1200, 0).health() == 15, "soft clay rests as " + soft.rested(1200, 13_000));
         p.discard();
         test.succeed();
     }

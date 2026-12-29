@@ -4,6 +4,8 @@ The plan is [UNDERCLAY.md](UNDERCLAY.md). This page splits its building into two
 
 ## What is built
 
+Both lanes are finished and merged, and 0.20.0 has all of it. This page is kept for what it found out about the game and for how the work was split. What follows is as it stood when the lanes began.
+
 On the branch `claude/underclay-plan`, as of 0.19 in the making:
 
 | Part | Where |

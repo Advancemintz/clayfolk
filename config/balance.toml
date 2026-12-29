@@ -733,6 +733,13 @@ explored_per_day = 0
 camp_clay_max = 300
 deposits = 220
 
+# The Soft quarrel less than the peoples above. The wars below are the Legion's.
+[below.war]
+quarrel_percent = 30
+
+[below.golems]
+war_percent = 2
+
 [below.doors]
 spacing = 0                  # seeps are an Overworld thing
 breach_stage = 5             # and so is breaking through

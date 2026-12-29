@@ -193,10 +193,9 @@ public final class PouchItem extends Item {
     /** They get better in there as they do anywhere else. */
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
-        boolean dawn = level.getOverworldClockTime() % 24_000 < 100;
-        if (level.getGameTime() % 1200 != 0 && !dawn || riders(stack).stream().allMatch(r -> r.health() == r.most())) return;
-        boolean soft = level.getGameTime() % 1200 == 0;
-        fill(stack, riders(stack).stream().map(r -> r.baked() ? dawn ? r.whole() : r : soft ? r.withHealth(r.health() + 1) : r).toList());
+        long now = level.getGameTime(), clock = level.getOverworldClockTime();
+        List<Rider> all = riders(stack), rested = all.stream().map(r -> r.rested(now, clock)).toList();
+        if (!rested.equals(all)) fill(stack, rested);
     }
 
     // ---- In a chest or the inventory, much like a bundle ----

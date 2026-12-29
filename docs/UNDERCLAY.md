@@ -1,6 +1,6 @@
 # The Underclay: a clay dimension for Clayfolk
 
-Written 2026-12-29 against version 0.18.0. The first release of section 16, the door, is built in 0.19.0. The rest is plan.
+Written 2026-12-29 against version 0.18.0. The first two releases of section 16 are built: the door in 0.19.0 and life below in 0.20.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
 
 Labels, as in `HANDOFF.md`:
 - **[User]**: you asked for this.
@@ -654,13 +654,23 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 | Release | Name | What you can do when it is done |
 |---|---|---|
 | **0.19**, built | The door | See where strays come from, find the seep, follow the vein down to the well, brew the potion, go through the crack, walk the wet lands, dig umber, come back. Cities breach. No towns below yet |
-| **0.20** | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
+| **0.20**, built | Life below | Soft towns grow at four times the size, with stalls, potter and inn. Kilns and baking. Umber and grog people. The first animals. Sister towns and rumors through doors |
 | **0.21** | The Legion | Shardwastes and Kilnlands. The Legion, its baked animals and its baking wars. The Mended, without their craft. Armour. The Unshaped, Old Crazing and the Bottle Kiln |
 | **0.22** | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
 | **0.23** | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
 | **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
+
+**What 0.20 built differently, and what it left.**
+
+- Section 15 has `Cities` once per world with one number for scale. Instead the towns below have a presentation of their own, in the package `towns`, driven by a second core. The buildings are new round plans made for whole blocks, not the 15 plans of the cities above. This was quicker and looks like section 8, but it means walls, sieges, armies, giants, wonders and the fire's screen do not exist below. The Legion's wars in 0.21 need armies there.
+- The two cores do not talk to each other in the core. The mod carries a breach, a city's trust and deeds between them. So "rumors through doors" is: a sister town takes its city's word, and what you do at one counts at the other.
+- The wars of the Soft among themselves are turned down in `[below.war]` to as much war as above, as they cannot be seen yet.
+- Of section 8's places a town has stalls, the potter and the inn. Of its towns only the Soft town is built.
+- Of section 11: umber and grog people, without "carries more" and without their worth in a city's army. Baked people as written, with "a day's rest" being the next dawn. Anyone can be put in a kiln, whether they would want to or not. The baked pouch is not built.
+- Of section 7: six animals of the soft lands. The potbelly gives water, not slip. Towns keep potbellies and nothing else.
+- Of section 12: armour of umber and grog only.
 
 ## 17. For you to decide
 
