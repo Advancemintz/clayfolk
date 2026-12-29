@@ -1,6 +1,6 @@
 # The Underclay: a clay dimension for Clayfolk
 
-Written 2026-12-29 against version 0.18.0. The first three releases of section 16 are built: the door in 0.19.0, life below in 0.20.0 and the Legion in 0.21.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
+Written 2026-12-29 against version 0.18.0. The first four releases of section 16 are built: the door in 0.19.0, life below in 0.20.0, the Legion in 0.21.0 and courts and colours in 0.22.0. The rest is plan. Where what was built differs from the plan, section 16 says so.
 
 Labels, as in `HANDOFF.md`:
 - **[User]**: you asked for this.
@@ -619,13 +619,13 @@ As built in 0.21: the Unshaped, Old Crazing and the Bottle Kiln.
 - **What it spits.** While it burns it spits one of the Legion every ten seconds, as long as fewer than four that it spat are within 48 blocks. They belong to no fort, and go as other monsters go when nobody is about. It does not swallow anyone yet.
 - **Where it walks.** In one fort of each world: the fort nearest the Great Kiln, which follows from the seed. It stands in the yard before the kiln, keeps within 26 blocks of the middle of the fort, and fits through the gate. That fort has its captain, guards, ranks and pen like any other. When the Bottle Kiln falls there it is out for good: the pen opens and its captives are free, every town below thinks better of whoever did it, and it does not come back when the fort gets new people. `Forts.kilnFort` says where the fort is and `Forts.kilnOut` whether it is done. The Mended tell you how far and which way. The plan's "those you free fight beside you" is not built: they run home.
 
-As built in 0.22: the Empress of Kaolin, as a mob. Her hall, her court and where she stands in the world are not built here.
+As built in 0.22: the Empress of Kaolin. The second lane built her as a mob with her fight, and the Court puts her in its hall of mirrors (`court/Throne.java`).
 
 - **She is** a figure of white porcelain painted in blue, taller than anyone of her court, with a blade. She has 60 health and 8 armour in each of three bouts, strikes for 6, and makes a long step at her foe from a few blocks off. Heat and water do not craze her, and a shout of cobalt does not stun her: the King never baked her.
 - **Her likenesses.** When she takes up a duel she steps apart: she and two likenesses stand in a ring about her foe, four and a half blocks off, and nobody saw which place she took. A likeness is her in a mirror. It holds the blade in its left hand and wears the gold plate on its right shoulder, where she holds the blade in her right. Its blows do 2. One blow from anybody breaks it, and so does an arrow.
 - **The trick.** Only a blow to her counts. She turns aside what is shot or thrown, and fire, falls and blasts are nothing to her, so an arrow tells which is which and does no more. Two seconds after the first blow that counted she steps apart again, with all her likenesses new. She does so too if nobody finds her for fifteen seconds, twelve in the second bout, nine in the last.
 - **Three bouts.** When her health is gone in the first and in the second she kneels, her likenesses break, and for three seconds nothing harms her. Then she rises whole and harder: three likenesses and then four, an eighth and then a quarter quicker, and her blow does 7 and then 8. One bar shows her health and names the bout.
-- **The end.** If nobody of her court was harmed and the court has said what follows, she does not die at the end of the last bout: she kneels for good, nothing harms her again, and what follows is called once with the player who struck her last. That is `Empress.courtHarmed` and `Empress.yields`, and what follows is not built here. Otherwise she falls, and leaves the white cone and 8 to 16 balls of kaolin.
+- **The end.** If nobody of her court was harmed and the court has said what follows, she does not die at the end of the last bout: she kneels for good, nothing harms her again, and what follows is called once with the player who struck her last. That is `Empress.courtHarmed` and `Empress.yields`. What follows: the world keeps that she yielded and to whom, that player has the white cone from her, and every town below thinks better of them. She does not walk with you to the Kiln yet. Otherwise she falls, and leaves the white cone and 8 to 16 balls of kaolin.
 - **Her home.** Given one with `setHomeTo`, she fights nobody outside it and neither she nor a likeness steps out of it. She takes up a duel with a player, or a player's companion that walks about, whom she sees within 16 blocks, or who strikes her. Left with nobody to fight for half a minute she is whole again and the next duel starts at the first bout.
 
 ## 14. The Overworld
@@ -735,6 +735,10 @@ Each release is playable by itself and leaves the Overworld game as it is for an
 - **Cities do not fight over a seep**, kiln moths and gargoyles do not come up through doors, and no mural shows a crowned figure.
 - **The Kaolin Court** is one place, 900 to 1,800 blocks behind the Great Kiln, with eight courtiers. The Heights have no other building.
 - **Glazes on people** follow section 10's rule of dip and fire. Lustre gives more of what a beast leaves, not better trades.
+- **The Empress** is in the hall of the Court from the start, and the whole hall is her home. She yields to whoever fought her if nobody of her Court was killed by a player, and falls otherwise. Either way she counts as beaten. Section 13 has what her fight is as built. Nobody has fought her by hand.
+- **Raw glaze** lies in pools, one to about eighteen squares of 96 blocks, and a pool is not filled again. Sections 6 and 10 have the rest.
+- **Glazed armour** has its powers by the piece. Ash glaze hides its wearer from the animals below, not from the Legion or a boss.
+- **Of the potter's tools** there are the Wire and the Sponge, each with a plain recipe and not from an act. The Wire does not split blocks. The Rib, the Needle and the gold kit are not built.
 - **The acts** now count for one thing: each boss beaten makes kiln parties bigger. Places below are still all there from the start.
 
 **What 0.21 built differently, and what it left.**

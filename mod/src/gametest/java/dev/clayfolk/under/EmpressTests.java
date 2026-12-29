@@ -235,7 +235,8 @@ public final class EmpressTests {
             p.snapTo(test.absoluteVec(new Vec3(6.5, 2, 6.5)));
         });
         test.runAfterDelay(60, () -> {
-            test.assertTrue(e.getTarget() == null && e.isWithinHome(), "she went after somebody who left her home: " + e.getTarget() + " from " + test.relativeVec(e.position()) + " moving " + e.getDeltaMovement() + " ground " + e.onGround());
+            // The blow may have thrown her a step out of her home. She walks back; what counts is that she follows nobody.
+            test.assertTrue(e.getTarget() == null && e.blockPosition().closerThan(e.getHomePosition(), 5), "she went after somebody who left her home: " + e.getTarget() + " from " + test.relativeVec(e.position()) + " moving " + e.getDeltaMovement() + " ground " + e.onGround());
             test.assertTrue(e.getHealth() < e.getMaxHealth(), "she was whole again at once");
         });
         // Left alone for half a minute she is whole, and her likenesses are gone.

@@ -4,7 +4,7 @@ The plan is [UNDERCLAY.md](UNDERCLAY.md). This page splits its building into two
 
 ## What is built
 
-Both lanes are finished and merged for 0.20.0 and again for 0.21.0. This page is kept for what it found out about the game and for how the work was split. What follows is as it stood when the lanes began.
+Both lanes are finished and merged for 0.20.0, for 0.21.0 and for 0.22.0. This page is kept for what it found out about the game and for how the work was split. What follows is as it stood when the lanes began.
 
 On the branch `claude/underclay-plan`, as of 0.19 in the making:
 
@@ -134,7 +134,7 @@ The game's code is not obfuscated any more and a lot has moved. Look things up i
 
 ## Lane B for 0.22, in order
 
-0.21.0 is out with both lanes in it. For 0.22, Courts and colours, the lanes are cut once more. Lane A owns `crates/**`, `config/**`, `mod/.../city/**`, `folk/**`, `towns/**`, `legion/**`, a new package `mod/.../court/**` (the Kaolin Court, its people and its hall) and `under/Cones.java`, `Lands.java`, `Travel.java` and `Doors.java`. Lane B owns the rest of `under/**`, `UnderGenerator.java` and `Glaze.java` included, `client/under/**` and `mod/tools/underclay_*.py`.
+All seven steps below are built and merged, and 0.22.0 has them. This is how the lanes were cut for it. 0.21.0 was out with both lanes in it. For 0.22, Courts and colours, the lanes were cut once more. Lane A owns `crates/**`, `config/**`, `mod/.../city/**`, `folk/**`, `towns/**`, `legion/**`, a new package `mod/.../court/**` (the Kaolin Court, its people and its hall) and `under/Cones.java`, `Lands.java`, `Travel.java` and `Doors.java`. Lane B owns the rest of `under/**`, `UnderGenerator.java` and `Glaze.java` included, `client/under/**` and `mod/tools/underclay_*.py`.
 
 Read sections 6, 7, 10, 12 and 13 of the plan first, and the "As built" notes in them. Each step is done when its tests pass, you have looked at pictures of it in the real game, and it is committed.
 
@@ -151,3 +151,25 @@ Not yours in 0.22: the Kaolin Court as a place and a people, clay people of iron
 Worth knowing from 0.21, in your own words from your last report: `Steps.survivor` players never run their own tick, so a test that needs two hits must call `p.doTick()`; `test.spawn` makes a mob persistent; a static that tests set (as `BottleKiln.spits`) is seen by every test running at that moment, so put back what was there. Forts, towers and the monastery are put up by `legion/` when a player comes near, not by the generator: a hall of the caves may lie under one, which is fine, but nothing of yours should need the ground above it.
 
 The same rules as before hold for shared files and for rebasing.
+
+## Lane B for 0.23, in order
+
+0.22.0 is out with both lanes in it. 0.23 is the Great Kiln: the Kiln King, the ending where he is broken, the First Pool and first clay. The lanes are cut as for 0.22, with one more package for Lane A: `mod/.../great/**`, the Great Kiln as a place, its door, its hall, the First Pool and how the world ends. Lane B owns `under/**` but for `Cones.java`, `Lands.java`, `Travel.java` and `Doors.java`, and `client/under/**` and `mod/tools/underclay_*.py`.
+
+Read sections 4 (the endings), 9, 11, 12 and 13 of the plan first. Each step is done when its tests pass, you have looked at pictures of it in the real game, and it is committed.
+
+1. **First clay, as a clay.** Section 9: dark, with slow moving lights, so its picture moves. Add `Clays.FIRST` with a ball and a soft block of four balls, and nothing baked, no bricks and no tiles: there is a handful in a world. It is not in `Clays.ALL` if that would give it what the others have; say which you chose. A block of it gives its balls only to a loop of kaolin, as section 9 has it. Do this first and commit it by itself: Lane A lays the blocks in the First Pool and makes the companion of first clay from the ball and the block.
+2. **The floor vent.** A block for the floor of the King's hall, `Bosses.VENT`, with the game's `LIT`. Lit, it is hot (`Heat`), glows and burns whoever stands on it. Water puts it out: a bucket poured on it, a bottle of water that breaks by it, the Sponge, rain, and slip, which is water. It does not light itself; the King does that (step 3). It cannot be dug by hand in survival and is not moved by pistons. Commit it with step 3 or before: Lane A sets vents in the floor of the hall.
+3. **The Kiln King**, the last boss (section 13), as a mob with his fight in three parts. He is big: the hall is 15 blocks high and 41 across, and Lane A gives him its middle as his home with `setHomeTo`, as the Empress has hers. He keeps to it.
+   - **Baked.** Nothing harms him. He counts the lit vents within his home. While any burns he is whole. Each vent that is put out spreads his cracks, and when all are out, or enough of them (say how many), he is crazed. He lights vents again, slowly, so that it is a race and not a chore. Say in section 13 how many vents he reckons with: Lane A sets eight, in a ring.
+   - **Crazed.** Light shows through his cracks, and now blows harm him. He calls the standing legion out of the walls: leave `static void calls(BiFunction<ServerLevel, BlockPos, Mob> how)`, as `BottleKiln.spits` is, and say how many he calls and how often. Until somebody has said how, he calls nobody.
+   - **Overbaked.** Below some part of his health he heats the hall and begins to slump: slower, harder blows, and glaze runs across the floor. The glaze must harm and hinder without changing blocks, since nothing of ours breaks what a player placed: make it something that lies on the floor for a time and goes.
+   - **The end.** Leave `static void broken(BiConsumer<KilnKing, ServerPlayer> then)`, called once on the server when he breaks, with the player who struck last, or null. Lane A makes the ending of it. He leaves his crown, an item that is worn as a helmet and does little: it is a keepsake. He is not mended in 0.23, so leave nothing for gold.
+   - Public, as for the Empress: `Bosses.KILN_KING`, `int part()`, and whatever a test in the hall needs.
+4. **Where the fire goes out.** At the ending the fire in every one of the Legion goes out, people and animals, and they stand where they are for good. Lane A keeps whether the world has ended and does it for the Legion's people. For the animals you made (`Baked` and what extends it, the sherdling, the Bottle Kiln, Old Crazing if it still lies) leave one switch, `Baked.out(Predicate<ServerLevel> when)`: where it holds, they do not move, do not harm, cannot be pushed about, are not hot, and no new ones are born. They are still there, as statues, and can be broken for what they leave. Say what a gargoyle in the air does.
+5. **Armour of first clay** (section 12): just under netherite, and it mends itself while its wearer stands on clay or mud, raw clay of any tier and slip included. A world has little first clay, so say what a piece costs; Lane A puts sixteen blocks in the First Pool, and a companion takes five balls of it. It takes glaze as the others do if that is no work, and not otherwise.
+6. **The Rib and the Needle**, if 1 to 5 are solid. Section 12 has them.
+
+Not yours in 0.23: the Great Kiln as a building, its door and the four cones in it, the First Pool and the many hands, the companion of first clay, what the ending does to the Legion's people, to kiln parties and to seeps above.
+
+The same rules as before hold for shared files. Merge, do not rebase, when you take in the other lane.

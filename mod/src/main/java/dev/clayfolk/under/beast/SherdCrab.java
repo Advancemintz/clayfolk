@@ -141,8 +141,11 @@ public final class SherdCrab extends PathfinderMob implements Beast {
 
         @Override
         public void tick() {
-            if (distanceToSqr(shards) > 1.7) {
-                if (getNavigation().isDone()) getNavigation().moveTo(shards, 1.1);
+            double far = distanceToSqr(shards);
+            if (far > 1.7) {
+                // A way can end a little short of them. The last step is taken without one, or the crab would stand there for good.
+                if (far < 4) getMoveControl().setWantedPosition(shards.getX(), shards.getY(), shards.getZ(), 1.1);
+                else if (getNavigation().isDone()) getNavigation().moveTo(shards, 1.1);
                 return;
             }
             ItemStack stack = shards.getItem();
