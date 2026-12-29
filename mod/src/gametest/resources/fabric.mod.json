@@ -97,6 +97,7 @@
 			"dev.clayfolk.city.OreClientTest",
 			"dev.clayfolk.city.BridgeClientTest",
 			"dev.clayfolk.city.WonderClientTest",
+			"dev.clayfolk.city.GreatCityClientTest",
 			"dev.clayfolk.city.SmallClientTest",
 			"dev.clayfolk.city.MurmurClientTest",
 			"dev.clayfolk.city.WorldRulesClientTest",
