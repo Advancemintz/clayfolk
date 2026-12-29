@@ -55,12 +55,12 @@ public final class FolkContent {
     public static final EntityType<GolemMob> BRUTE = entity("brute", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
             .sized(0.6f, 1).eyeHeight(0.85f).clientTrackingRange(6).updateInterval(3).noLootTable().noSave());
     public static final EntityType<GolemMob> GOLEM = entity("golem", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
-            .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable().noSave());
+            .sized(1.4f, 3).eyeHeight(2.6f).clientTrackingRange(8).updateInterval(3).noLootTable());
     /** As tall as a player. */
     public static final EntityType<GolemMob> AVATAR = entity("avatar", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
             .sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).updateInterval(2).noLootTable().noSave());
     public static final EntityType<GolemMob> COLOSSUS = entity("colossus", EntityType.Builder.of(GolemMob::new, MobCategory.MISC)
-            .sized(3, 8).eyeHeight(6.8f).clientTrackingRange(12).updateInterval(2).noLootTable().noSave());
+            .sized(3, 8).eyeHeight(6.8f).clientTrackingRange(12).updateInterval(2).noLootTable());
     public static final EntityType<ClayBoulder> CLAY_BOULDER = entity("clay_boulder", EntityType.Builder.<ClayBoulder>of(ClayBoulder::new, MobCategory.MISC)
             .sized(0.8f, 0.8f).clientTrackingRange(8).updateInterval(5).noLootTable().noSave());
     public static final EntityType<ThrownRider> THROWN_RIDER = entity("thrown_soldier", EntityType.Builder.<ThrownRider>of(ThrownRider::new, MobCategory.MISC)

@@ -1,5 +1,6 @@
 package dev.clayfolk.folk;
 
+import dev.clayfolk.Clayfolk;
 import dev.clayfolk.city.Ground;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.mini.MiniContent;
@@ -40,6 +41,8 @@ public final class Colossus {
     private static final int TALL = 8;
     /** How far from its middle a stomp is felt, and how near and far it hurls clay. */
     private static final double SHOCK = 5, NEAR = 7, FAR = 30;
+    /** How far from the fire it goes around a town. */
+    private static final double ROUND = 24;
     private static final int REST = 50, LOAD = 90;
     private static final int[] TURNS = {0, 25, 50, 75, 100, 130, 160};
 
@@ -52,6 +55,9 @@ public final class Colossus {
     private int raised;
     private boolean hurls;
     private int nextStomp, nextHurl;
+    /** Where it takes the player on its shoulder next, and when it gives up on that. */
+    private Vec3 tour;
+    private int turn, tourUntil;
     /** On clients: what it does, and since when. */
     byte act;
     int actAt;
@@ -201,10 +207,16 @@ public final class Colossus {
     void think(ServerLevel level, LivingEntity foe) {
         if (foe == null) {
             raised = 0;
+            if (Shoulders.player(m) != null) {
+                carry();
+                return;
+            }
+            tour = null;
             boolean there = m.post == null || m.post.subtract(m.position()).horizontalDistance() < 3;
             go(there ? null : m.post, 0.8);
             return;
         }
+        if (foe.getVehicle() == m) foe.stopRiding();
         m.getLookControl().setLookAt(foe, 10, 40);
         double far = foe.position().subtract(m.position()).horizontalDistance();
         if (raised > 0) {
@@ -216,6 +228,19 @@ public final class Colossus {
         go(far > 1.5 ? foe.position() : null, 1.25);
         if (m.tickCount >= nextStomp && far < SHOCK - 1 && Math.abs(foe.getY() - m.getY()) < TALL) raise(level, false);
         else if (m.tickCount >= nextHurl && far > NEAR && far < FAR && m.hasLineOfSight(foe)) raise(level, true);
+    }
+
+    /** Around the town and around again, until they get off. */
+    private void carry() {
+        if (tour == null || m.tickCount > tourUntil || tour.subtract(m.position()).horizontalDistance() < 3) {
+            BlockPos fire = m.city < 0 ? null : Clayfolk.cities().center(m.city);
+            Vec3 middle = fire == null ? m.home : Vec3.atBottomCenterOf(fire), now = m.position().subtract(middle);
+            if (tour == null) turn = (int) Math.round(Math.toDegrees(Math.atan2(now.z, now.x)) / 45);
+            double a = Math.toRadians(++turn * 45);
+            tour = middle.add(Math.cos(a) * ROUND, 0, Math.sin(a) * ROUND);
+            tourUntil = m.tickCount + 300;
+        }
+        go(tour, 0.9);
     }
 
     private void raise(ServerLevel level, boolean arm) {

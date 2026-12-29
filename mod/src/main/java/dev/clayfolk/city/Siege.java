@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Shoulders;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -430,6 +431,9 @@ final class Siege {
             big.fight(prey, 600);
         }
         home.forEach(m -> m.fight(targets, 600));
+        // Only on the side that wins, or nobody on foot could get at the last ones up there.
+        if (won) Shoulders.board(big, theirs);
+        else if (!yielded) home.forEach(m -> Shoulders.board(m, ours));
         match();
         if (riders != null) riders.cross(level, this::over, won || yielded);
         director.tellRaid(site, news);

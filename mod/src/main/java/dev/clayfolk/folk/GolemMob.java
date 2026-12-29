@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -223,6 +224,52 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         else if (level() instanceof ServerLevel level) colossus.walk(level);
     }
 
+    // ---- Its shoulders ----
+
+    /** Never: the simulation keeps them. It is not said of the whole type, as nobody may ride what is never saved. */
+    @Override
+    public boolean saveAsPassenger(net.minecraft.world.level.storage.ValueOutput out) {
+        return false;
+    }
+
+    /** Or it would leave the world together with a player who quits up there. */
+    @Override
+    public boolean hasExactlyOnePlayerPassenger() {
+        return false;
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity e) {
+        return Shoulders.room(this, e);
+    }
+
+    /** It carries them. They do not steer it. */
+    @Override
+    public LivingEntity getControllingPassenger() {
+        return null;
+    }
+
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity e, net.minecraft.world.entity.EntityDimensions size, float scale) {
+        return Shoulders.seat(this, Math.max(0, getPassengers().indexOf(e)), e instanceof Player);
+    }
+
+    /** It sets them down between its feet, as it is a long way to fall. */
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity e) {
+        return position();
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (colossus == null || hand != InteractionHand.MAIN_HAND || player.isSecondaryUseActive() || !player.getItemInHand(hand).isEmpty()) return super.mobInteract(player, hand);
+        if (player instanceof ServerPlayer p && !isFighting()) {
+            if (Clayfolk.cities().isFriend(p, city)) p.startRiding(this);
+            else p.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.clayfolk.shoulder"));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     @Override
     public boolean isPushable() {
         return colossus == null && super.isPushable();
@@ -358,6 +405,7 @@ public final class GolemMob extends PathfinderMob implements MiniBlock.Walker {
         if (level() instanceof ServerLevel level && !isRemoved() && !dead) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CLAY.defaultBlockState()), getX(), getY(0.5), getZ(),
                     40, getBbWidth() / 2, getBbHeight() / 3, getBbWidth() / 2, 0.05);
+            ejectPassengers();
             if (golem >= 0) Clayfolk.cities().golemFell(this);
             if (source.getEntity() instanceof ServerPlayer p && city >= 0) Clayfolk.cities().deed(p, city, "kill", 1);
         }

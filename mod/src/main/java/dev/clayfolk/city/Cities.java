@@ -1607,6 +1607,13 @@ public final class Cities {
         return true;
     }
 
+    /** Whether this city likes a player as much as it would to send its avatar along with them. */
+    public boolean isFriend(ServerPlayer p, int city) {
+        CoreView.City c = core == null ? null : view.cities().get(city);
+        CoreView.Relation r = c == null ? null : c.relations().get(p.getStringUUID());
+        return r != null && r.trust() >= Director.FRIEND;
+    }
+
     /** The hearth of a living city, or null. */
     public BlockPos center(int city) {
         Site s = core == null ? null : site(city);
