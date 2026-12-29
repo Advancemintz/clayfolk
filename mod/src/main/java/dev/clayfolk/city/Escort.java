@@ -91,7 +91,8 @@ final class Escort {
                 p.waiting.add(kinds.get(i % kinds.size()));
             }
         }
-        boolean over = !calm || now - p.since > PATIENCE || p.heap == null && !comes || p.giant.isRemoved();
+        // The store may be gone by now, too.
+        boolean over = !calm || store == null && !p.haulers.isEmpty() || now - p.since > PATIENCE || p.heap == null && !comes || p.giant.isRemoved();
         run(p, over || p.heap != null && (job == null || job.over));
         carry(p, store, over);
         if (p.done()) {
