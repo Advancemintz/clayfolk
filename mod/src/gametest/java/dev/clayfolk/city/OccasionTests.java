@@ -18,7 +18,7 @@ public final class OccasionTests {
     private static final long DAWN = StreetTests.DAWN, DAY = Scene.DAY;
 
     private static Scene scene(Site s, Streets map, Occasion... days) {
-        return StreetTests.scene(s, map, 0, 0).with(new Works(s.buildings.get(1).door().at(), null, List.of(), Map.of(), List.of(days), null, null, 0, 0));
+        return StreetTests.scene(s, map, 0, 0).with(new Works(s.buildings.get(1).door().at(), null, List.of(), Map.of(), List.of(days), List.of(), null, null, 0, 0));
     }
 
     private static Occasion quiet(Site s, long day) {

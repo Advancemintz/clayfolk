@@ -30,7 +30,7 @@ final class Roster {
     /** How often each of them had nothing to do, one time after the other, and since when they have nothing to do now. */
     private Map<Long, long[]> idle = new HashMap<>();
 
-    /** {@code places} are what there is to keep, in order. */
+    /** {@code places} are what there is to keep, in order, and null where there is nothing for now. */
     List<Duty> of(List<Soldier> people, List<Scene.Home> homes, List<Vec3> places, long now) {
         if (looked != Long.MIN_VALUE && now >= looked && now - looked < LOOK && duties.size() == places.size()) return duties;
         looked = now;
@@ -47,11 +47,11 @@ final class Roster {
         Set<Integer> taken = new HashSet<>();
         for (int i = 0; i < places.size(); i++) {
             Duty d = i < duties.size() ? duties.get(i) : Duty.NOBODY;
-            boolean stays = free.containsKey(d.index) && taken.add(d.index);
+            boolean stays = places.get(i) != null && free.containsKey(d.index) && taken.add(d.index);
             out.add(stays ? d : Duty.NOBODY);
         }
         for (int i = 0; i < out.size(); i++) {
-            if (out.get(i).index >= 0) continue;
+            if (out.get(i).index >= 0 || places.get(i) == null) continue;
             Soldier best = null;
             double least = Double.MAX_VALUE;
             for (Soldier s : free.values()) {

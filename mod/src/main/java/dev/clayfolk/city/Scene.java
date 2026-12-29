@@ -192,6 +192,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         DANCE, CHEER, MOURN,
         /** Fishing from a jetty, and in a boat: under way, and fishing from it. */
         ANGLE, ROW, CAST,
+        /** Looking at something new. */
+        GAZE, POINT,
         /** On a bridge from one tree to another. */
         CROSS;
 

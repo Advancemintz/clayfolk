@@ -1,6 +1,7 @@
 package dev.clayfolk.client;
 
 import dev.clayfolk.city.Scene.Act;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,6 +124,19 @@ final class Moves {
                 m.body.xRot = 0.12f + 0.12f * pull;
                 arms(m, -0.95f - 0.35f * pull, 0.1f);
             }
+            case GAZE -> {
+                // Up at the top of it, and now and then a hand over the eyes.
+                m.head.xRot -= 0.5f + 0.1f * Mth.sin(look.beat * 0.04f);
+                if (Mth.sin(look.beat * 0.013f) > 0.4f) {
+                    m.rightArm.xRot = -2.3f;
+                    m.rightArm.yRot = -0.55f;
+                }
+            }
+            case POINT -> {
+                m.head.xRot -= 0.4f;
+                m.rightArm.xRot = -2.05f + 0.1f * Mth.sin(look.beat * 0.3f);
+                m.rightArm.yRot = 0.1f * Mth.sin(look.beat * 0.07f);
+            }
             case MOURN -> {
                 m.head.xRot += 0.6f;
                 arms(m, -0.55f, 0.6f);
@@ -173,10 +187,12 @@ final class Moves {
     static void look(SoldierMob mob) {
         float want = 0;
         if (mob.act == Act.IDLE || mob.act == Act.GUARD || mob.act == Act.SIT) {
-            double best = NOTICE * NOTICE;
+            double best = Double.MAX_VALUE;
             for (Entity e : PASSING) {
+                // A giant is seen from farther away.
+                double seen = e instanceof GolemMob ? NOTICE * 2.5 : NOTICE;
                 double dx = e.getX() - mob.getX(), dz = e.getZ() - mob.getZ(), off = dx * dx + dz * dz;
-                if (off >= best || off < 0.01 || Math.abs(e.getY() - mob.getY()) > 4) continue;
+                if (off >= best || off > seen * seen || off < 0.01 || Math.abs(e.getY() - mob.getY()) > 4) continue;
                 float turn = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - mob.yBodyRot);
                 if (Math.abs(turn) > 110) continue;
                 best = off;

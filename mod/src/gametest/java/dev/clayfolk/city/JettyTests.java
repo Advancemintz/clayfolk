@@ -159,7 +159,7 @@ public final class JettyTests {
     }
 
     private static Scene scene(Site s, Streets map, Harbour h) {
-        return StreetTests.scene(s, map, 0, 0).with(new Works(null, null, List.of(), Map.of(), List.of(), h, null, 0, 0));
+        return StreetTests.scene(s, map, 0, 0).with(new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, 0, 0));
     }
 
     @GameTest
@@ -253,6 +253,8 @@ public final class JettyTests {
         people.set(7, new Soldier(7, 1, Soldier.DIG, 0, 0, 1100, 2100));
         List<Roster.Duty> two = r.of(people, homes, places, 1300);
         test.assertTrue(two.get(0).equals(one.get(0)) && two.get(2).equals(one.get(2)) && two.get(1).index() == 9 && two.get(1).since() > 1300, "then by " + two);
+        List<Roster.Duty> gone = r.of(people, homes, java.util.Arrays.asList(here, null, here, far), 1600);
+        test.assertTrue(gone.get(0).equals(two.get(0)) && gone.get(1).index() == -1 && gone.get(2).equals(two.get(2)), "without one of them " + gone);
         FriendlyByteBuf b = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         Roster.write(b, two);
         Roster.write(b, null);
@@ -266,7 +268,7 @@ public final class JettyTests {
         Site s = StreetTests.town(16);
         Streets map = Streets.of(s);
         Harbour h = harbour(Vec3.atBottomCenterOf(s.center));
-        Scene usual = scene(s, map, h), quiet = usual.with(new Works(null, null, List.of(), Map.of(), List.of(new Occasion(false, DAWN, List.of())), h, null, 0, 0));
+        Scene usual = scene(s, map, h), quiet = usual.with(new Works(null, null, List.of(), Map.of(), List.of(new Occasion(false, DAWN, List.of())), List.of(), h, null, 0, 0));
         for (int i = 0; i < 12; i++) {
             Soldier it = new Soldier(i, 1, Soldier.REST, -1, 0, DAWN, DAWN + 30_000);
             for (long now = DAWN; now < DAWN + 24_000; now += 20) {

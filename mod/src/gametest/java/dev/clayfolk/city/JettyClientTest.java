@@ -112,11 +112,12 @@ public final class JettyClientTest implements FabricClientGameTest {
         int[] o = Jetty.OUT[h.turns()];
         // From beside it, a little above the water, looking at its end.
         Vec3 end = h.shore().add(o[0] * 4, 0, o[1] * 4);
-        for (int i = 0; i < 60 && doing(Scene.Act.CAST) < 2; i++) {
+        for (int i = 0; i < 90 && !fishing(); i++) {
             look(end.add(o[0] * 5 - o[1] * 6, 5, o[1] * 5 + o[0] * 6), end);
             game.waitTicks(60);
         }
         Clayfolk.LOG.info("Audit {}: {} boats at {}, {} lines, {} row, {} fish from a boat and {} from the jetty", name, count(true), game.computeOnClient(mc -> Boats.boats()), count(false), doing(Scene.Act.ROW), doing(Scene.Act.CAST), doing(Scene.Act.ANGLE));
+        check(fishing(), "hardly anyone fishes");
         picture("boats-" + name);
         look(end.add(o[0] * 1.5 - o[1] * 1.8, 1, o[1] * 1.5 + o[0] * 1.8), end.add(-o[0] * 0.4, 0.2, -o[1] * 0.4));
         picture("boats-" + name + "-anglers");
@@ -124,12 +125,16 @@ public final class JettyClientTest implements FabricClientGameTest {
         look(boat.add(1.2, 0.9, 1.2), boat.add(0, 0.2, 0));
         picture("boats-" + name + "-near");
         check(count(true) == 2, count(true) + " boats");
-        check(doing(Scene.Act.CAST) == 2 && doing(Scene.Act.ANGLE) >= 2 && count(false) >= 4, "hardly anyone fishes");
         for (int i = 0; i < 60 && doing(Scene.Act.ROW) == 0; i++) game.waitTicks(20);
         if (doing(Scene.Act.ROW) == 0) return;
         Vec3 now = game.computeOnClient(mc -> ClientFolk.all().stream().filter(m -> m.act == Scene.Act.ROW).findFirst().orElseThrow().position());
         look(now.add(1.3, 1, 1.3), now.add(0, 0.2, 0));
         picture("boats-" + name + "-rowing");
+    }
+
+    /** From both boats, and at least two from the jetty. */
+    private boolean fishing() {
+        return doing(Scene.Act.CAST) == 2 && doing(Scene.Act.ANGLE) >= 2 && count(false) >= 4;
     }
 
     private void look(Vec3 from, Vec3 to) {
