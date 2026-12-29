@@ -15,10 +15,11 @@ import net.minecraft.world.phys.Vec3;
  * @param store in front of its door, or null, and {@code water} is where it can be reached from the shore, or null
  * @param posts beside each gate, looking out
  * @param heaps by the number of the pit, from 1 to {@link #HIGHEST}. Those with nothing are left out.
+ * @param occasions days that are not like the others, today and soon
  * @param wetFrom the last time that it began to rain, and {@code wetUntil} when it stopped, or {@link #WET} while it goes on
  */
-public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, long wetFrom, long wetUntil) {
-    static final Works NONE = new Works(null, null, List.of(), Map.of(), 0, 0);
+public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Integer, Integer> heaps, List<Occasion> occasions, long wetFrom, long wetUntil) {
+    static final Works NONE = new Works(null, null, List.of(), Map.of(), List.of(), 0, 0);
     static final long WET = Long.MAX_VALUE;
     public static final int HIGHEST = 6;
     /** How often to look for water again, in ticks. */
@@ -51,7 +52,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         }
         Map<Integer, Integer> heaps = new HashMap<>();
         for (CoreView.Holding h : c.holdings()) if (h.pile() > 0) heaps.put(h.index(), high(h.pile()));
-        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, m.wetFrom, m.wetUntil);
+        return new Works(store, m.water, s.ring() == null ? List.of() : posts(s.ring(), fire), heaps, List.copyOf(s.occasions), m.wetFrom, m.wetUntil);
     }
 
     /** Twice as much for each step. */
@@ -109,6 +110,7 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
             b.writeVarInt(i);
             b.writeByte(h);
         });
+        Occasion.write(b, occasions);
         b.writeLong(wetFrom);
         b.writeLong(wetUntil);
     }
@@ -119,17 +121,17 @@ public record Works(Vec3 store, Vec3 water, List<Streets.Nook> posts, Map<Intege
         for (int n = b.readByte(); n > 0; n--) posts.add(new Streets.Nook(vec(b), b.readFloat()));
         Map<Integer, Integer> heaps = new HashMap<>();
         for (int n = b.readByte(); n > 0; n--) heaps.put(b.readVarInt(), (int) b.readByte());
-        return new Works(store, water, posts, heaps, b.readLong(), b.readLong());
+        return new Works(store, water, posts, heaps, Occasion.read(b), b.readLong(), b.readLong());
     }
 
     // Exact, as everyone finds their way from these and has to end up on the same one.
-    private static void vec(FriendlyByteBuf b, Vec3 v) {
+    static void vec(FriendlyByteBuf b, Vec3 v) {
         b.writeDouble(v.x);
         b.writeDouble(v.y);
         b.writeDouble(v.z);
     }
 
-    private static Vec3 vec(FriendlyByteBuf b) {
+    static Vec3 vec(FriendlyByteBuf b) {
         return new Vec3(b.readDouble(), b.readDouble(), b.readDouble());
     }
 }

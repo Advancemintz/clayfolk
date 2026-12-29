@@ -24,6 +24,8 @@
 	"message.clayfolk.clay": "%s points %s  Clay, %s blocks",
 	"message.clayfolk.horn": "A tiny horn sounds. They have seen you",
 	"message.clayfolk.cold": "Nobody is home",
+	"message.clayfolk.feast": "%s has something to celebrate. There will be dancing this evening.",
+	"message.clayfolk.quiet": "%s mourns today.",
 	"message.clayfolk.district": "%s has opened a new district, its number %s",
 	"message.clayfolk.stage": "%s is now a %s",
 	"message.clayfolk.moved": "%s has packed up and moved on",

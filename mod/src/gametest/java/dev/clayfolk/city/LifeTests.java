@@ -17,7 +17,7 @@ public final class LifeTests {
     /** The usual town with a store, a pond and two guards. */
     private static Works works(Site s, long wetFrom, long wetUntil) {
         Vec3 fire = Vec3.atBottomCenterOf(StreetTests.FIRE);
-        return new Works(s.buildings.get(1).door().at(), fire.add(5.3, 0, 13), List.of(new Streets.Nook(fire.add(24, 0, 3), -90), new Streets.Nook(fire.add(24, 0, 1), -90)), Map.of(0, 3), wetFrom, wetUntil);
+        return new Works(s.buildings.get(1).door().at(), fire.add(5.3, 0, 13), List.of(new Streets.Nook(fire.add(24, 0, 3), -90), new Streets.Nook(fire.add(24, 0, 1), -90)), Map.of(0, 3), List.of(), wetFrom, wetUntil);
     }
 
     private static Scene scene(Site s, Streets map, long wetFrom, long wetUntil) {

@@ -188,6 +188,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         CLIMB, WATCH,
         /** Bending down to pick something up or put it down, putting bricks in their place, and what they do in their free time. */
         LIFT, LAY, TALK, SIT, SWEEP, GUARD,
+        /** At a feast, and on a quiet day. */
+        DANCE, CHEER, MOURN,
         /** On a bridge from one tree to another. */
         CROSS;
 
@@ -579,8 +581,8 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         int late = Math.floorMod(s.hash(14), STAGGER);
         Pose was = fair(s, home, base, from, Long.MIN_VALUE);
         long morning = from - Math.floorMod(from, DAY), in = from;
-        long wake = (from < morning + WORK ? morning : morning + DAY) + late;
-        boolean bed = from >= morning + WORK + late && wake <= last && fair(s, home, base, wake - 1, Long.MIN_VALUE).act == Act.HIDDEN;
+        long wake = (from < night(morning) ? morning : morning + DAY) + late;
+        boolean bed = from >= night(morning) + late && wake <= last && fair(s, home, base, wake - 1, Long.MIN_VALUE).act == Act.HIDDEN;
         if (was.act == Act.HIDDEN || was.act.aloft() || bed) {
             // In bed, or on the way there. They do not get up until it is dry.
             in = wake;
@@ -592,6 +594,28 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         if (now >= up + inside + each) return fair(s, home, base, now, (long) Math.ceil(up + inside + each));
         if (now >= up) return asleep(walk(s, home, base, door.at, door.at), door, idle(s, home, base, now), DAY, now - up, each, inside);
         return in == from ? run(s, home, was, now - from) : new Pose(door.at.x, door.at.y, door.at.z, Act.HIDDEN, Carry.NONE);
+    }
+
+    /** Where torches stand around the fires while there is a feast. */
+    public List<Vec3> torches(long now) {
+        long morning = now - Math.floorMod(now, DAY);
+        Occasion o = Occasion.on(works.occasions(), morning);
+        if (o == null || !o.feast() || now < morning + Occasion.BEGINS - 500 || now > night(morning) + STAGGER) return List.of();
+        List<Vec3> out = new ArrayList<>();
+        for (Home h : homes) {
+            for (int k = 0; k < 8; k++) {
+                double a = Math.PI * (k + 0.5) / 4;
+                Vec3 at = Vec3.atBottomCenterOf(h.fire).add(Math.cos(a) * (Streets.YARD + 0.3), 0, Math.sin(a) * (Streets.YARD + 0.3));
+                if (!streets.blocked(at.x, at.z)) out.add(at);
+            }
+        }
+        return out;
+    }
+
+    /** When the first go to bed. After a feast that is late. */
+    private long night(long morning) {
+        Occasion o = Occasion.on(works.occasions(), morning);
+        return morning + WORK + (o != null && o.feast() ? Occasion.LATER : 0);
     }
 
     /** They keep watch by the fire at night, whatever the weather. */
@@ -612,7 +636,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
         int late = Math.floorMod(s.hash(14), STAGGER);
         Walk bedtime = door == null ? null : walk(s, home, base, door.at, door.at);
         double each = bedtime == null ? TO_DOOR : Walk.TURN + bedtime.length() * pace(s), inside = door == null ? 0 : door.inside();
-        long dusk = morning + WORK + late;
+        long dusk = night(morning) + late;
         if (!guard && looksOut(s, door)) {
             // A few keep a lookout from up there, and do not come down to sleep.
             double top = door.toView(), begin = since < morning ? morning + late : since, end = Math.min(until, dusk);
@@ -678,7 +702,7 @@ public record Scene(int city, int faction, int stage, BlockPos center, long hidd
 
     /** Out to the wall, along it for half the night and back the same way, so that they are at the fire again by dawn. */
     private Pose patrol(Soldier s, Home home, Vec3 base, Pose fire, long now, long morning) {
-        double from = Math.max(morning + WORK + Math.floorMod(s.hash(18), STAGGER), s.since()), to = Math.min(morning + DAY - 20, s.until());
+        double from = Math.max(night(morning) + Math.floorMod(s.hash(18), STAGGER), s.since()), to = Math.min(morning + DAY - 20, s.until());
         double gone = Math.min(now - from, to - now) / TICKS_PER_BLOCK;
         if (gone <= 0) return fire;
         List<Vec3> beat = home.beat;
