@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "clayfolk:item/ironclay_boots_cracked",
+		"layer1": "clayfolk:item/ironclay_boots_cracked_glaze"
+	}
+}

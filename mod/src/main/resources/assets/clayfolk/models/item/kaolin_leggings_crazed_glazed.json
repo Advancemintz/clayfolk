@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "clayfolk:item/kaolin_leggings_crazed",
+		"layer1": "clayfolk:item/kaolin_leggings_crazed_glaze"
+	}
+}

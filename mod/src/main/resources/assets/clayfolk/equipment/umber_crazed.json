@@ -3,11 +3,19 @@
 		"humanoid": [
 			{
 				"texture": "clayfolk:umber_crazed"
+			},
+			{
+				"texture": "clayfolk:umber_crazed_glaze",
+				"dyeable": {}
 			}
 		],
 		"humanoid_leggings": [
 			{
 				"texture": "clayfolk:umber_crazed"
+			},
+			{
+				"texture": "clayfolk:umber_crazed_glaze",
+				"dyeable": {}
 			}
 		]
 	}

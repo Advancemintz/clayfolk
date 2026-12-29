@@ -313,19 +313,26 @@ ARMOURS = ('umber', 'grog', 'ironclay', 'kaolin')
 for c in ARMOURS:
     for look in LOOKS:
         # What is worn on the body, for each look. Leggings have a sheet of their own, as in the game.
-        put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': [{'texture': f'clayfolk:{c}{look}'}], 'humanoid_leggings': [{'texture': f'clayfolk:{c}{look}'}]}})
+        # The second layer is the glaze. It is drawn only on a piece that has a colour, in that colour.
+        worn = [{'texture': f'clayfolk:{c}{look}'}, {'texture': f'clayfolk:{c}{look}_glaze', 'dyeable': {}}]
+        put(f'{A}/equipment/{c}{look}.json', {'layers': {'humanoid': worn, 'humanoid_leggings': worn}})
     for piece, (where, pattern) in PIECES.items():
         name = f'{c}_{piece}'
         for look in LOOKS:
             put(f'{A}/models/item/{name}{look}.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}{look}'}})
+            put(f'{A}/models/item/{name}{look}_glazed.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'clayfolk:item/{name}{look}', 'layer1': f'clayfolk:item/{name}{look}_glaze'}})
         model = lambda look: {'type': 'minecraft:model', 'model': f'clayfolk:item/{name}{look}'}
+        # The clay keeps its own colour, and the layer over it takes the colour of the glaze.
+        glazed = lambda look: {'type': 'minecraft:model', 'model': f'clayfolk:item/{name}{look}_glazed', 'tints': [{'type': 'minecraft:constant', 'value': -1}, {'type': 'minecraft:dye', 'default': -1}]}
         # Cracked from a third worn, crazed from two thirds. ClayArmourItem.look says the same for what is worn.
-        put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': model('_cracked')}, {'threshold': 0.666, 'model': model('_crazed')}],
-                                                 'fallback': model('')}})
+        by_wear = lambda of: {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': of('_cracked')}, {'threshold': 0.666, 'model': of('_crazed')}], 'fallback': of('')}
+        # A piece that was dipped or glazed has a colour, as a dyed thing has.
+        put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:condition', 'property': 'minecraft:has_component', 'component': 'minecraft:dyed_color', 'on_true': by_wear(glazed), 'on_false': by_wear(model)}})
         recipe(name, shaped(pattern, {'#': f'clayfolk:{c}_tile'}, f'clayfolk:{name}', 1, 'equipment'), f'clayfolk:{c}_tile', 'combat')
         tag(f'{MC}/item/{where}_armor', f'clayfolk:{name}')
     tag(f'{D}/tags/item/repairs_{c}_armor', f'clayfolk:{c}_ball')
 put(f'{D}/recipe/mend_clay_armour.json', {'type': 'clayfolk:mending'})
+put(f'{D}/recipe/dip_clay_armour.json', {'type': 'clayfolk:dipping'})
 
 # ---- The soft animals ----
 BEASTS = {'slipworm': ('Slipworm', 0, 2), 'potbelly': ('Potbelly', 1, 3), 'urnback': ('Urnback', 2, 5), 'clay_pigeon': ('Clay Pigeon', 0, 1), 'marsh_hound': ('Marsh Hound', 0, 2), 'wild_lump': ('Wild Lump', 1, 3)}
@@ -527,6 +534,16 @@ words['item.clayfolk.raw_glaze_bottle'] = 'Bottle of Raw Glaze'
 words['item.clayfolk.kiln_moth_ash'] = 'Kiln Moth Ash'
 words['item.clayfolk.beetle_shell'] = 'Beetle Shell'
 words['item.clayfolk.glaze_jar.use'] = 'Dip something baked in it, then fire it in a kiln'
+# What a glaze does on armour, a piece at a time. under/Glazed.java has the numbers.
+WORN = {'celadon': 'Heals in water and rain', 'tenmoku': 'Fire harms less, and whoever strikes you burns', 'cobalt': 'Harmed, it shouts, and those about you stand stunned',
+        'ash': 'The beasts below see you less', 'crackle': 'Blasts harm less, and some goes back', 'lustre': 'What you kill may leave its loot twice'}
+for g, (said, does) in GLAZES.items():
+    words[f'item.clayfolk.glaze.{g}'] = f'{said} Glaze'
+    words[f'item.clayfolk.glazed.{g}'] = WORN[g]
+words['item.clayfolk.glazed.dipped'] = 'Dipped in %s. Fire it in a kiln'
+words['item.clayfolk.glazed.pieces'] = 'More with each piece of the same glaze'
+# Whom somebody in ash glaze is hard to see for: the animals of the land below, soft, baked and of the caves.
+tag(f'{D}/tags/entity_type/ash_glaze_fools', *(f'clayfolk:{n}' for n in list(BEASTS) + list(BAKED) + ['sherdling'] + list(GROTTO)))
 
 for path, values in TAGS.items():
     put(path + '.json', {'values': values})

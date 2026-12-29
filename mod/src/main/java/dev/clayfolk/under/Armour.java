@@ -45,7 +45,7 @@ public final class Armour {
 
     /** The four pieces, from the head down. */
     public static final ArmorType[] PIECES = {ArmorType.HELMET, ArmorType.CHESTPLATE, ArmorType.LEGGINGS, ArmorType.BOOTS};
-    private static final EquipmentSlot[] WORN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    static final EquipmentSlot[] WORN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     /** How a piece looks: whole, cracked from a third worn, crazed from two thirds. */
     public static final String[] LOOKS = {"", "_cracked", "_crazed"};
 
@@ -127,6 +127,7 @@ public final class Armour {
     public static float eased(LivingEntity who, DamageSource source, float harm) {
         if (harm <= 0) return harm;
         shards(who, source);
+        harm = Glazed.struck(who, source, harm);
         if (!(source.is(DamageTypeTags.IS_EXPLOSION) || source.is(DamageTypeTags.IS_FALL))) return harm;
         int n = worn(who, GROG);
         return n == 0 ? harm : harm * (1 - GROG_EASES * n);

@@ -885,5 +885,19 @@
 	"item.clayfolk.kaolin_chestplate": "Porcelain Chestplate",
 	"item.clayfolk.kaolin_leggings": "Porcelain Leggings",
 	"item.clayfolk.kaolin_boots": "Porcelain Boots",
-	"item.clayfolk.kaolin_armour.shards": "Shards fly at whoever strikes you"
+	"item.clayfolk.kaolin_armour.shards": "Shards fly at whoever strikes you",
+	"item.clayfolk.glaze.celadon": "Celadon Glaze",
+	"item.clayfolk.glazed.celadon": "Heals in water and rain",
+	"item.clayfolk.glaze.tenmoku": "Tenmoku Glaze",
+	"item.clayfolk.glazed.tenmoku": "Fire harms less, and whoever strikes you burns",
+	"item.clayfolk.glaze.cobalt": "Cobalt Glaze",
+	"item.clayfolk.glazed.cobalt": "Harmed, it shouts, and those about you stand stunned",
+	"item.clayfolk.glaze.ash": "Ash Glaze",
+	"item.clayfolk.glazed.ash": "The beasts below see you less",
+	"item.clayfolk.glaze.crackle": "Crackle Glaze",
+	"item.clayfolk.glazed.crackle": "Blasts harm less, and some goes back",
+	"item.clayfolk.glaze.lustre": "Lustre Glaze",
+	"item.clayfolk.glazed.lustre": "What you kill may leave its loot twice",
+	"item.clayfolk.glazed.dipped": "Dipped in %s. Fire it in a kiln",
+	"item.clayfolk.glazed.pieces": "More with each piece of the same glaze"
 }

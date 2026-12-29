@@ -120,7 +120,8 @@ public final class LurkingJar extends PathfinderMob implements Beast {
         if (!awake()) {
             if ((tickCount + getId()) % 5 != 0) return;
             Player near = level.getNearestPlayer(getX(), getY(), getZ(), WAKES, p -> !p.isSpectator() && !((Player) p).isCreative() && !p.isShiftKeyDown());
-            if (near != null && near.hasLineOfSight(this)) wake(near);
+            // Whoever is hard for a beast to see can come nearer.
+            if (near != null && distanceTo(near) <= WAKES * near.getVisibilityPercent(level, this) && near.hasLineOfSight(this)) wake(near);
             return;
         }
         LivingEntity target = getTarget();

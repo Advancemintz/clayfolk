@@ -507,6 +507,8 @@ The first three are the hearts that golems already have, so a glazed golem and a
 
 As built in 0.22: a jar of each glaze. A bottle of raw glaze from a pool and one more thing make a jar in any crafting grid, and the bottle comes back empty: a blaze rod for tenmoku, an echo shard for cobalt, the ash of a kiln moth for ash, a block of shards and gunpowder for crackle, the shell of a glaze beetle and a gold ingot for lustre. One heart of the sea and four bottles make four jars of celadon, because a heart is too rare to spend on one.
 
+As built in 0.22: glaze on armour. A piece of clay armour and a jar in any crafting grid give the piece dipped, and the jar is used up. A dipped piece is a dull grey and does nothing more. A whole firing in the kiln, three minutes, glazes it for good: the faces of its tiles take the colour of the glaze, and the joints, the rims and the cracks stay clay. A piece keeps its wear, its name and what is enchanted on it through both, and still mends with a ball of its clay. One glaze for life: a piece that has been in a jar goes into no other, and the kiln takes it once. Glazed clay people are not built here.
+
 ## 11. Better clay people
 
 A soldier of a tier is crafted like the one you know: a ball of that clay above a block of it. Staining with dye still works.
@@ -556,6 +558,15 @@ Everything here works at full size in the Overworld too.
 As built: armour of umber and of grog. A piece is made of baked tiles of its clay in the shape iron takes. Both guard exactly as iron does. Umber lasts about half as long as iron and grog two thirds. A piece looks whole until it is a third worn, cracked after that, and crazed from two thirds, in the hand and on the body. A ball of its own clay mends it in any crafting grid, at no other cost, and the piece keeps its name and what is enchanted on it: a ball of umber mends half a piece, a ball of grog a quarter. An anvil takes the same ball. Each piece of grog takes an eighth off the harm of a blast or a fall, after all else has had its part, so the four take off half. Ironclay, porcelain and first clay are not built.
 
 As built in 0.22: armour of ironclay and of porcelain, made, worn out and mended as the other two are. Ironclay guards exactly as diamond does, toughness and all, and lasts two thirds as long. Each piece makes its wearer three in a hundred slower and takes 0.15 off how far a blow throws them, so a whole set is an eighth slower and is thrown less than half as far. A ball of ironclay mends a quarter of a piece. Porcelain is made of baked kaolin. It guards 18 where iron guards 15 and diamond 20, with half of diamond's toughness, and lasts less than half as long as iron. Each piece makes its wearer three in a hundred faster, an eighth in a whole set. When somebody strikes the wearer by hand, shards fly at them: one point of harm for each piece worn. Arrows, blasts and magic set no shards off. A ball of kaolin mends a third of a piece. Armour of first clay is not built.
+
+As built in 0.22: what each glaze does on armour. Every power is by the piece, and four pieces of one glaze do four times what one does. Pieces of different glazes can be worn together.
+
+- **Celadon.** In water or rain each piece heals half a point every four seconds: a whole set, one heart in four seconds.
+- **Tenmoku.** Each piece takes a quarter off the harm of fire and lava, so in a whole set fire does nothing, and the wearer does not stay alight. Whoever strikes the wearer by hand burns for two seconds for each piece.
+- **Cobalt.** When somebody harms the wearer the armour shouts, at most once in ten seconds. Whoever did the harm, every monster and whatever else is after the wearer, within three blocks and one more for each piece, stands stunned for a second and one more for each piece: it cannot walk and its blows do next to nothing. Nothing with more than 100 health is stunned, so no boss. A player's pieces show how long until the next shout.
+- **Ash.** The animals of the land below, soft, baked and of the caves, see the wearer from 0.55 as far for each piece: from a tenth as far in a whole set. A lurking jar has to be all but touched before it wakes. The Legion, the bosses and the monsters of the Overworld see as they did.
+- **Crackle.** Each piece takes an eighth off the harm of a blast, half in a whole set, and a tenth of the blast goes back to whoever set it off. On armour of grog, which eases blasts by itself, both count: a quarter is left.
+- **Lustre.** Each piece gives one chance in eight that something the wearer kills leaves its loot twice: one in two in a whole set. Never a cone. Better trades are not built.
 
 **The potter's tools** are the named gear, one from each act:
 

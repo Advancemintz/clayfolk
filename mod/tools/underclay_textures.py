@@ -479,6 +479,18 @@ def lined(img, on, colour, much=0.5):
     return mix(img, colour, second * much)
 
 
+def glaze_over(new, img, al, step, bare):
+    """What is laid over a glazed piece and takes the colour of the glaze: the faces of the tiles. The joints, the rims,
+    the cracks and what `bare` names stay clay. `new` is the piece before it was worn: where it has grown darker, it cracked."""
+    h, w = al.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    lum, was = img.mean(axis=2), new.mean(axis=2)
+    face = (al > 0) & ~bare & (xs % step != step - 1) & (ys % step != step - 1) & (lum >= was * 0.8)
+    mid = np.median(was[face]) if face.any() else 1
+    grey = np.clip(was / mid, 0.72, 1.1) * 228
+    return np.dstack([grey, grey, grey]), face * 255.0
+
+
 # Ironclay is laid in larger plates with studs. Porcelain is all but smooth, with a blue line.
 STEP = {'umber': (3, 4), 'grog': (3, 4), 'ironclay': (4, 5), 'kaolin': (3, 4)}
 STUD, LINE = (150, 96, 84), (70, 104, 176)
@@ -500,7 +512,9 @@ for c in ('umber', 'grog', 'ironclay', 'kaolin'):
         rim = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
         img = mix(img, darker(joint, 0.8) if c != 'kaolin' else (120, 132, 156), rim * 0.9)
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            save(f'{c}_{piece}{word}', *worn_look(f'{c}_{piece}', img, on, look), kind='item')
+            shown, al = worn_look(f'{c}_{piece}', img, on, look)
+            save(f'{c}_{piece}{word}', shown, al, kind='item')
+            save(f'{c}_{piece}{word}_glaze', *glaze_over(img, shown, al, STEP[c][0], rim), kind='item')
 
     # Worn. The sheets are laid out as the game's own: a head at the top left, legs, a body and arms below.
     H, W = 32, 64
@@ -540,7 +554,9 @@ for c in ('umber', 'grog', 'ironclay', 'kaolin'):
         else:
             img = img * shade[:, :, None]
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            save(f'{c}{word}', *worn_look(f'{c}_{kind}', img, on, look), kind=f'entity/equipment/{kind}')
+            shown, al = worn_look(f'{c}_{kind}', img, on, look)
+            save(f'{c}{word}', shown, al, kind=f'entity/equipment/{kind}')
+            save(f'{c}{word}_glaze', *glaze_over(img, shown, al, STEP[c][1], shade < 0.75), kind=f'entity/equipment/{kind}')
 
 # The four cones that seal the Great Kiln: a thin leaning pyramid on a pat of clay, each of its own clay.
 for name, col, dot in (('wet', (126, 142, 122), (86, 104, 96)), ('shard', (190, 160, 122), (88, 70, 60)), ('ember', (232, 120, 44), (255, 214, 120)), ('white', (236, 238, 240), (176, 190, 204))):

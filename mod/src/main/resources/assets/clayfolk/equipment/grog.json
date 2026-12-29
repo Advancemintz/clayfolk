@@ -3,11 +3,19 @@
 		"humanoid": [
 			{
 				"texture": "clayfolk:grog"
+			},
+			{
+				"texture": "clayfolk:grog_glaze",
+				"dyeable": {}
 			}
 		],
 		"humanoid_leggings": [
 			{
 				"texture": "clayfolk:grog"
+			},
+			{
+				"texture": "clayfolk:grog_glaze",
+				"dyeable": {}
 			}
 		]
 	}
