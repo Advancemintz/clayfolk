@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import dev.clayfolk.folk.AltarEntity;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -146,6 +147,7 @@ final class Altars {
         // What is theirs they may always have back.
         if (mine && (a.making() ? a.left(now) == 0 : stack.isEmpty() && p.isShiftKeyDown())) {
             boolean done = a.making();
+            if (done) Found.mark(p, "made." + a.kind().id());
             for (ItemStack out : a.empty()) if (!p.getInventory().add(out)) Block.popResource(p.level(), p.blockPosition(), out);
             a.show(false);
             p.level().playSound(null, a.getBlockPos(), done ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.SLIME_SQUISH_SMALL, SoundSource.BLOCKS, 1, 1);

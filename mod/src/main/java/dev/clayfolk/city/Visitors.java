@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.mojang.serialization.Codec;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.Shrinking;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.mini.MiniContent;
@@ -12,12 +13,16 @@ import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Giants who have become small: what each city makes of it, and who is given the potion for it. */
 public final class Visitors {
@@ -26,6 +31,8 @@ public final class Visitors {
     /** From how far they notice, how near one must be for a present, and how long they stay to look. */
     private static final double SEEN = 32, NEAR = 24;
     private static final int STAY = 700;
+    /** Eaves and a wall, in pieces. */
+    private static final int WALL = 2;
 
     private static final AttachmentType<Map<String, Long>> GIVEN = AttachmentRegistry.create(MiniContent.id("potions"),
             b -> b.persistent(Codec.unboundedMap(Codec.STRING, Codec.LONG)).copyOnDeath());
@@ -84,6 +91,7 @@ public final class Visitors {
                 double far = s.distanceTo(p.getX(), p.getZ());
                 if (r == null || far > SEEN) continue;
                 if (small && !met.containsKey(key(s.city, p.getUUID()))) meet(s, c, r, p, now);
+                if (small && !Found.has(p, "guest") && s.buildings.stream().anyMatch(b -> indoors(level, b, p.position()))) Found.mark(p, "guest");
                 if (!small && far < NEAR) present(s, c, r, p);
             }
         }
@@ -94,6 +102,16 @@ public final class Visitors {
             if (k != null) follow(k, over || now > k.until ? null : p);
             return over;
         });
+    }
+
+    /** Within the walls of a house that is finished, and under its roof. The eaves do not count. */
+    static boolean indoors(ServerLevel level, Site.Building b, Vec3 at) {
+        if (!b.finished() || b.wonder() || !b.covers(BlockPos.containing(at))) return false;
+        boolean along = (b.turns & 1) == 0;
+        double x = (at.x - b.corner.getX()) * 4, z = (at.z - b.corner.getZ()) * 4, w = along ? b.blueprint().width() : b.blueprint().depth(), d = along ? b.blueprint().depth() : b.blueprint().width();
+        if (x < WALL || z < WALL || x > w - WALL || z > d - WALL) return false;
+        Vec3 head = at.add(0, 0.4, 0);
+        return level.clip(new ClipContext(head, head.add(0, 3, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() != HitResult.Type.MISS;
     }
 
     private static String key(int city, UUID player) {
@@ -118,6 +136,7 @@ public final class Visitors {
             follow(k, p);
         }
         met.put(key(s.city, p.getUUID()), k);
+        Found.mark(p, "small");
         p.sendOverlayMessage(Component.translatable("message.clayfolk.small." + a.name().toLowerCase(java.util.Locale.ROOT), s.name()));
     }
 

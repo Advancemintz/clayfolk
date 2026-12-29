@@ -5,6 +5,7 @@ import dev.clayfolk.folk.AltarEntity;
 import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.EarBlock;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.LumpBlock;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
@@ -133,6 +134,7 @@ public final class AltarTests {
         // Theirs is theirs, even if the city thinks worse of them now.
         altars.use(p, a, ItemStack.EMPTY, s, city(Marvel.BELL, MOST, Map.of()));
         test.assertTrue(p.getInventory().contains(i -> i.is(FolkContent.LISTENING_EAR)) && a.owner() == null && a.shown().isEmpty(), "they did not get it");
+        test.assertTrue(Found.has(p, "made.bell") && !Found.has(other, "made.bell"), "nobody took note of it");
         Steps.leave(p);
         Steps.leave(other);
         test.succeed();

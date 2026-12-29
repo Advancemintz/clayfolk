@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/empire",
+	"display": {
+		"icon": {
+			"id": "minecraft:writable_book"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.side.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.side.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"side": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "side"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"side"
+		]
+	],
+	"sends_telemetry_event": false
+}
