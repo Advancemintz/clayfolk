@@ -362,9 +362,11 @@ public final class GateTests {
     }
 
     /** Two with bows and a wall between them do not wait for ever. */
-    @GameTest(maxTicks = 1100)
+    @GameTest(maxTicks = 4000)
     public void archersFindAWayRound(GameTestHelper test) {
         ServerLevel level = test.getLevel();
+        // New ground may take long to load on a slow machine, so their time counts from when they are there.
+        long[] began = {Long.MAX_VALUE};
         BlockPos at = WallTests.country(test, 15_400, 9600, 24);
         WallTests.fill(level, at.offset(0, 0, -6), 1, 4, 13, net.minecraft.world.level.block.Blocks.STONE);
         List<SoldierMob> both = new java.util.ArrayList<>();
@@ -372,7 +374,9 @@ public final class GateTests {
             for (int side : new int[] {-1, 1}) both.add(SoldierMob.send(level, Vec3.atBottomCenterOf(at.offset(side * 3, 0, 0)), SoldierMob.Role.ARCHER, side < 0 ? 1 : RIVAL, side < 0 ? -3 : -2, false));
             both.get(0).fight(both.get(1));
             both.get(1).fight(both.get(0));
+            began[0] = level.getGameTime();
         });
+        test.onEachTick(() -> test.assertTrue(level.getGameTime() < began[0] || level.getGameTime() - began[0] < 1100, "after 1100 ticks still " + both));
         test.succeedWhen(() -> {
             test.assertTrue(both.stream().filter(SoldierMob::isAlive).count() == 1, "still " + both);
             both.forEach(SoldierMob::discard);
