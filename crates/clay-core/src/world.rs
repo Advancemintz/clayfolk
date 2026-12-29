@@ -396,6 +396,7 @@ impl World {
                 Msg::Bow { to } => self.bow(from, to),
                 Msg::Free => self.fall(from),
                 Msg::Homage => self.homage(from),
+                Msg::Pit => self.pit_day(from),
                 Msg::Ally { reach } => self.build_on(from, reach),
                 Msg::Refuge { reach } => {
                     let a = &self.cities[from as usize];

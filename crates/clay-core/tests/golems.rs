@@ -262,8 +262,4 @@ fn a_colossus_guards_its_city() {
     // Harder to beat than a city with a golem.
     let (golem, colossus) = (wins(Some(GOLEM), Some(GOLEM)), wins(Some(GOLEM), Some(COLOSSUS)));
     assert!(colossus.0 < golem.0, "raiders beat {golem:?} with a golem and {colossus:?} with a colossus");
-    // None makes one alone.
-    let mut w = world(4);
-    w.run_until(200 * DAY);
-    assert!(w.cities.iter().all(|c| c.golems().iter().all(|g| g.kind != COLOSSUS)));
 }

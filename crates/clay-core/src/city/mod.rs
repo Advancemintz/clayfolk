@@ -13,6 +13,7 @@ pub mod empire;
 mod giants;
 pub mod gear;
 pub mod goods;
+pub mod colossus;
 pub mod golems;
 mod growth;
 pub mod hearts;
@@ -95,6 +96,8 @@ pub enum Kind {
     Scouted(Report),
     /// From a city that answers to this one.
     Tribute { from: u32, pieces: i64 },
+    /// Clay from a member of the empire, for the colossus.
+    Levy { from: u32, pieces: i64 },
     /// Time is up for whoever faces an army.
     Answer(Box<Raid>),
     Join { members: i64, stock: i64 },
@@ -273,6 +276,8 @@ pub enum Msg {
     Free,
     /// A new day for a city that answers to another.
     Homage,
+    /// A capital is at its colossus, or would like to start on one.
+    Pit,
     /// Looking for a friend within this distance to build a long wall to.
     Ally { reach: i64 },
     /// Looking for a friend within this distance to move in with.
@@ -398,6 +403,13 @@ pub struct Totals {
     pub golems: u32,
     #[serde(default)]
     pub golems_fallen: u32,
+    #[serde(default)]
+    pub colossi: u32,
+    #[serde(default)]
+    pub colossi_fallen: u32,
+    /// Clay from others for one.
+    #[serde(default)]
+    pub levied: i64,
     #[serde(default)]
     pub avatars: u32,
     /// On either side of a fight here.
@@ -700,6 +712,10 @@ pub struct City {
     #[serde(default)]
     altar: altar::Altar,
     #[serde(default)]
+    pit: Option<colossus::Pit>,
+    #[serde(default)]
+    colossus_fell: Option<u64>,
+    #[serde(default)]
     watch: Watch,
     #[serde(default)]
     posts: Posts,
@@ -726,7 +742,7 @@ impl City {
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
             deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, old_lord: None, ranks: Vec::new(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
-            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
+            plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), pit: None, colossus_fell: None, watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),
         };
         c.wildness = c.rng.below(201);
@@ -846,6 +862,7 @@ impl City {
                 Kind::Rival { owner, dep, reason, room } => self.scheme(&map.cfg, owner, dep, reason, room),
                 Kind::Scouted(r) => self.scouted(r),
                 Kind::Tribute { from, pieces } => self.receive_tribute(from, pieces),
+                Kind::Levy { from, pieces } => self.receive_levy(&map.cfg, from, pieces),
                 Kind::Envoy { from, walk, gift } => self.envoy(&map.cfg, from, walk, gift),
                 Kind::Truce { with, until, ally, back } => self.answered(with, until, ally, back),
                 Kind::Talk { to, pos, gift } => self.set_out(&map.cfg, to, pos, gift),
@@ -1016,7 +1033,7 @@ impl City {
         l.carried += self.carried;
         l.soldiers += (self.pop + self.births) * body;
         l.buildings += self.buildings + self.outposts + self.wall.clay + self.wonder_clay() + self.altar_clay();
-        l.golems += self.golem_clay() + self.lump.clay;
+        l.golems += self.golem_clay() + self.lump.clay + self.pit_clay();
         l.tools += self.tools.clay();
         l.used_worn += self.totals.worn;
         l.ruins += self.totals.ruins;
@@ -1027,7 +1044,7 @@ impl City {
         l.made += self.totals.made;
         for e in &self.queue {
             l.transit += match &e.0.kind {
-                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } => *pieces,
+                Kind::Claimed { pieces, .. } | Kind::Scooped { pieces, .. } | Kind::ShareGive { pieces, .. } | Kind::Tribute { pieces, .. } | Kind::Levy { pieces, .. } => *pieces,
                 Kind::Raid(r) | Kind::Answer(r) => r.party * body + clay(&r.golems) + r.kit.clay(),
                 Kind::Join { members, stock } | Kind::Ambush { members, stock } => members * body + stock,
                 Kind::Refugees(r) => r.members * body + r.stock + clay(&r.golems),
@@ -1079,6 +1096,7 @@ impl City {
         self.feed_labour(add);
         self.feed_lump(add);
         self.feed_altar(add);
+        self.feed_pit(add);
         for l in self.gear.0.iter().flatten() {
             add(l.left);
             add(l.crew);

@@ -214,11 +214,20 @@ impl Default for Golems {
 
 // The greatest of clay giants. Its numbers are like those of the others, but it never
 // goes on raids. This section may be left out of the file too.
-section!(Colossus { cost_blocks: i64, health: i64, strength: i64 });
+section!(Colossus { cost_blocks: i64, health: i64, strength: i64, days: i64, crew: i64, think_days: i64, spoil_percent: i64, rest_days: u64, give_blocks: i64 });
 
 impl Default for Colossus {
     fn default() -> Self {
-        Colossus { cost_blocks: 150, health: 400, strength: 60 }
+        Colossus {
+            cost_blocks: 150, health: 400,
+            strength: 60, // soldiers it is worth in a fight, at full health
+            days: 20,          // of work in the pit
+            crew: 40,          // people at home that it takes to work on it
+            think_days: 60,    // for a capital that could start on one to do so, on average
+            spoil_percent: 25, // of what lies in the pit is lost to winning raiders
+            rest_days: 60,     // after losing one, before they start another
+            give_blocks: 20,   // the most that one city adds in a day
+        }
     }
 }
 
@@ -872,7 +881,7 @@ impl Config {
             (self.waking.crystals >= 0 && self.waking.clay_blocks > 0 && self.waking.days > 0 && self.waking.find_pieces >= 0 && self.waking.stock_blocks >= self.waking.clay_blocks, "a waking lump needs clay and time"),
             (self.mines.dig_percent.iter().all(|n| (1..=100).contains(n)) && self.mines.haul_percent.iter().chain(&self.mines.last_percent).all(|n| *n >= 100), "better tools must be better"),
             (self.golems.gems >= 0 && self.golems.gem_days > 0 && self.golems.avatar_haul_blocks >= 0, "avatar settings are wrong"),
-            (self.colossus.cost_blocks > 0 && self.colossus.health > 0 && self.colossus.strength > 0, "a colossus needs a cost, health and strength"),
+            (self.colossus.cost_blocks > 0 && self.colossus.health > 0 && self.colossus.strength > 0 && self.colossus.days > 0 && self.colossus.think_days > 0 && (0..=100).contains(&self.colossus.spoil_percent), "a colossus needs a cost, health, strength and time"),
             (self.hearts.find_days > 0 && (0..100).contains(&self.hearts.wet_percent) && self.hearts.strength_percent.iter().all(|n| *n >= 0), "hearts must help, and rain must not kill"),
             (self.golems.days.iter().all(|d| *d > 0) && self.golems.mend_percent >= 0, "golem times must be positive"),
             (self.walls.pieces[0] == 0 && self.walls.pieces.iter().all(|p| *p >= 0) && self.walls.link_pieces > 0 && self.walls.outer_percent > 100, "wall sizes are wrong, or a camp has a wall"),
