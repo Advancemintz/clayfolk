@@ -28,6 +28,8 @@ public record Harbour(Vec3 shore, int turns, int length, int water, List<List<Ve
     static final double DECK = 0.125, SURFACE = -0.11, FLOOR = 0.03;
     /** Ticks to row a block, degrees to turn in a tick, and ticks to get in or out. */
     private static final double ROW = 14, TURN = 3, BOARD = 14;
+    /** Ticks for a block when they have to get home. */
+    private static final double HASTE = 5;
     /** Ticks that make it worth stopping somewhere, and about how long a boat is out before it comes in again. */
     private static final int STOP = 200, TRIP = 3000;
     /** Places on the jetty itself. */
@@ -237,6 +239,69 @@ public record Harbour(Vec3 shore, int turns, int length, int water, List<List<Ve
 
     private static Pose afloat(Vec3 p, Act act, float face) {
         return new Pose(p.x, p.y + FLOOR, p.z, act, act == Act.CAST ? Carry.ROD : Carry.NONE, face);
+    }
+
+    // ---- Home in a hurry ----
+
+    /** Whether somebody keeps a boat or a place on the jetty, and so may be further from the fire than others. */
+    static boolean keeps(Works w, Soldier s) {
+        int n = w.harbour() == null ? -1 : w.duty(s) - Life.KEEPERS;
+        return n >= 0 && n < PLACES;
+    }
+
+    /** The way to the shore for somebody who has to leave at once, or null if they are on land. */
+    static Errand flee(Works w, Soldier s, Pose was) {
+        Harbour h = w.harbour();
+        if (h == null) return null;
+        int[] o = Jetty.OUT[h.turns & 3];
+        double dx = was.x() - h.shore.x, dz = was.z() - h.shore.z, along = dx * o[0] + dz * o[1] - 0.4, side = dz * o[0] - dx * o[1];
+        int boat = boat(w, s, was);
+        Errand e = new Errand();
+        Vec3 at = new Vec3(was.x(), was.y(), was.z());
+        if (boat >= 0) {
+            Vec3 up = new Vec3(0, FLOOR, 0), berth = h.berth(boat).add(up), past = h.past(boat).add(up);
+            float turn = was.face();
+            if (along > h.length + PAST) {
+                List<Vec3> stops = h.boats.get(boat);
+                // Between two places only the way along that line is known to be open.
+                if (stops.size() == 2 && off(at, stops.get(0), stops.get(1)) < off(at, past, stops.get(0))) {
+                    Vec3 second = stops.get(1).add(up);
+                    turn = hurry(e, at, second, turn, Lane.yaw(second.x - at.x, second.z - at.z));
+                    at = second;
+                }
+                turn = hurry(e, at, past, turn, Lane.yaw(past.x - at.x, past.z - at.z));
+                at = past;
+            }
+            hurry(e, at, berth, turn, h.facing());
+            at = h.at(BERTH, side(boat) * 0.3, DECK);
+            Vec3 deck = at;
+            e.stay(BOARD / 2, t -> step(berth, deck, t * 2 / BOARD, h.facing()));
+        } else if (along < 0 || along > h.length + 0.4 || Math.abs(side) > SIDE + 0.05) {
+            return null;
+        }
+        Vec3 from = at;
+        double all = Math.max(1, Math.hypot(from.x - h.shore.x, from.z - h.shore.z) * HASTE);
+        return e.stay(all, t -> {
+            Vec3 p = from.lerp(h.shore, t / all);
+            return new Pose(p.x, t == 0 ? p.y : Double.NaN, p.z, Act.WALK, Carry.NONE);
+        });
+    }
+
+    /** Rows there as fast as they can, and turns on the way. */
+    private static float hurry(Errand e, Vec3 a, Vec3 b, float turn, float face) {
+        double all = Math.max(1, a.distanceTo(b) * HASTE);
+        float by = Mth.wrapDegrees(face - turn);
+        e.stay(all, t -> {
+            Vec3 p = a.lerp(b, t / all);
+            return new Pose(p.x, p.y, p.z, Act.ROW, Carry.NONE, turn + by * (float) (t / all));
+        });
+        return face;
+    }
+
+    /** How far this is from the line between two places, seen from above. */
+    private static double off(Vec3 p, Vec3 a, Vec3 b) {
+        double dx = b.x - a.x, dz = b.z - a.z, f = Math.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
+        return Math.hypot(a.x + dx * f - p.x, a.z + dz * f - p.z);
     }
 
     // ---- For clients ----

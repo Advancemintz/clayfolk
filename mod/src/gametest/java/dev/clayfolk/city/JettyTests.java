@@ -236,6 +236,50 @@ public final class JettyTests {
         test.succeed();
     }
 
+    /** Whenever it begins to rain or somebody attacks, they row back and run home over the planks. Those without a house, and those who stay up at night, do not mind the rain. */
+    @GameTest(maxTicks = 100)
+    public void theyComeBackInAHurry(GameTestHelper test) {
+        Site s = StreetTests.town(16);
+        Streets map = Streets.of(s);
+        Harbour h = harbour(Vec3.atBottomCenterOf(s.center));
+        int out = 0, home = 0;
+        for (int k = 0; k < 90; k++) {
+            boolean raid = k % 3 == 0;
+            // Also showers that are over at once.
+            long begins = DAWN + 1200 + k * 60, ends = begins + (raid || k % 3 == 1 ? 2500 : 150);
+            Scene dry = scene(s, map, h), before = raid ? StreetTests.scene(s, map, begins, ends).with(dry.works()) : dry.with(wet(h, begins, Works.WET));
+            Scene after = raid ? before : dry.with(wet(h, begins, ends));
+            for (int i = Life.KEEPERS; i < Life.KEEPERS + Harbour.PLACES; i++) {
+                Soldier it = new Soldier(i, 1, Soldier.REST, -1, 0, DAWN + 500, DAWN + 9000);
+                boolean minds = raid || it.hash(6) % 5 != 0;
+                Scene.Pose last = null;
+                for (long now = begins - 20; now < (raid ? ends : ends + 3000); now++) {
+                    Scene.Pose p = (now < ends ? before : after).pose(it, now);
+                    boolean afloat = p.act() == Scene.Act.ROW || p.act() == Scene.Act.CAST;
+                    if (now == begins && afloat) out++;
+                    String what = i + (raid ? " fled, " : " in the rain, ") + (now - begins) + " after it began: ";
+                    if (last != null && p.act() != Scene.Act.HIDDEN && last.act() != Scene.Act.HIDDEN) {
+                        test.assertTrue(StreetTests.jump(p, last) < 0.9, what + "leapt from " + last + " to " + p);
+                    }
+                    // Nobody walks on the water.
+                    double along = p.x() - h.shore().x, side = Math.abs(p.z() - h.shore().z);
+                    if (p.act() == Scene.Act.WALK && along > 0.5) test.assertTrue(side < 0.6 && along < h.length() + 0.6, what + "walks on the water, " + p);
+                    if (minds && now > begins + 500 && now < Math.min(ends, DAWN + 8000)) {
+                        test.assertTrue(p.act() == Scene.Act.HIDDEN, what + "still outside, " + p);
+                        home++;
+                    }
+                    last = p;
+                }
+            }
+        }
+        test.assertTrue(out > 20 && home > 10_000, out + " were out in boats, " + home + " looks found them at home");
+        test.succeed();
+    }
+
+    private static Works wet(Harbour h, long from, long until) {
+        return new Works(null, null, List.of(), Map.of(), List.of(), List.of(), h, null, from, until);
+    }
+
     /** At night and on a quiet day the boats lie at the jetty. */
     @GameTest(maxTicks = 100)
     public void nobodyIsOutAtNight(GameTestHelper test) {
