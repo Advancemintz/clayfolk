@@ -68,7 +68,8 @@
 			"dev.clayfolk.city.MineTests",
 			"dev.clayfolk.folk.PouchTests",
 			"dev.clayfolk.city.ColossusTests",
-			"dev.clayfolk.city.CradleTests"
+			"dev.clayfolk.city.CradleTests",
+			"dev.clayfolk.city.ShoulderTests"
 		],
 		"fabric-client-gametest": [
 			"dev.clayfolk.test.MiniClientTest",
@@ -127,7 +128,8 @@
 			"dev.clayfolk.city.MineClientTest",
 			"dev.clayfolk.test.PouchClientTest",
 			"dev.clayfolk.test.ColossusClientTest",
-			"dev.clayfolk.test.PitClientTest"
+			"dev.clayfolk.test.PitClientTest",
+			"dev.clayfolk.test.ShoulderClientTest"
 		]
 	},
 	"depends": {

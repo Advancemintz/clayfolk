@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Shoulders;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.SoldierMob.Role;
 import dev.clayfolk.folk.TradeMatEntity;
@@ -48,8 +49,10 @@ final class Director {
     private static final int REST = 900, STUDY_TIME = 900, WAIT = 1500, FIGHT = 1200, WARN = 600;
     /** How near a player must be to see the clay giants, and the trust below which they are sent just to scare. */
     private static final int GOLEM_NEAR = 48, HATED = -40;
-    /** An avatar is seen from further off, walks with those trusted this much, and hunts enemies this near its city. */
-    private static final int AVATAR_NEAR = 96, FRIEND = 40, HUNT = 96;
+    /** An avatar and a colossus are seen from further off, and an avatar hunts enemies this near its city. */
+    private static final int AVATAR_NEAR = 96, HUNT = 96;
+    /** Trust from which on they do someone real favours. */
+    static final int FRIEND = 40;
 
     private record Swap(Item give, int giveCount, Item want, int wantCount) {}
 
@@ -456,6 +459,7 @@ final class Director {
                 g.fight(List.of(p), FIGHT);
                 cities.engage(g, FIGHT);
                 m.golems.add(g);
+                Shoulders.board(g, m.sent);
             }
         }
         m.crew = m.sent.size();
@@ -811,6 +815,8 @@ final class Director {
         prey.addAll(ours);
         home.forEach(m -> m.fight(targets, 600));
         if (big != null) big.fight(prey, 600);
+        if (won) Shoulders.board(big, theirs);
+        else home.forEach(m -> Shoulders.board(m, ours));
         if (big != null && theirs.isEmpty()) for (SoldierMob m : ours) m.fight(big);
     }
 
