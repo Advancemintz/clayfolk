@@ -39,5 +39,6 @@ public final class CourtContent {
         FabricDefaultAttributeRegistry.register(COURTIER, Courtier.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(MIRROR_ITEM));
         ServerTickEvents.END_LEVEL_TICK.register(Court::tick);
+        dev.clayfolk.city.WorldRules.acts = Acts::count;
     }
 }

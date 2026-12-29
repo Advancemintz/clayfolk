@@ -67,7 +67,7 @@ fn a_party_comes_up_at_a_seep_and_walks_to_the_nearest_town() {
     while came.is_none() && w.now < (every + 2) * DAY {
         w.run_until(w.now + 200);
         came = news(&mut w).into_iter().find_map(|n| match n {
-            News::KilnParty { party, from, to, soldiers } => Some((party, from, to, soldiers)),
+            News::KilnParty { party, from, city, soldiers } => Some((party, from, city, soldiers)),
             _ => None,
         });
         assert!(balanced(&w));

@@ -14,7 +14,7 @@ public record Cargo(Good good, int count) {
     /** The order of Good in clay-core. {@code each} of them make one {@code item}. */
     public enum Good {
         CLAY(Items.CLAY, 64), STONE(Items.COBBLESTONE, 64), WOOD(Items.OAK_LOG, 64), GUNPOWDER(Items.GUNPOWDER, 1), GLOWSTONE(Items.GLOWSTONE, 1),
-        BOOKS(Items.BOOK, 1), GOLD(Items.GOLD_INGOT, 1), COPPER(Items.COPPER_INGOT, 1);
+        BOOKS(Items.BOOK, 1), GOLD(Items.GOLD_INGOT, 1), COPPER(Items.COPPER_INGOT, 1), UMBER(dev.clayfolk.under.UnderContent.UMBER_BALL, 1);
 
         public final Item item;
         final int each;

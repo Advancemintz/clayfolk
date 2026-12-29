@@ -15,7 +15,15 @@ import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
-                       Set<Integer> fires, Map<Integer, Border> borders, List<Seep> seeps) {
+                       Set<Integer> fires, Map<Integer, Border> borders, List<Seep> seeps, List<Party> parties) {
+    public CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
+                    Set<Integer> fires, Map<Integer, Border> borders, List<Seep> seeps) {
+        this(now, all, cities, deposits, longWalls, truces, envoys, outposts, news, fires, borders, seeps, List.of());
+    }
+
+    /** A kiln party of the Legion near a player: where it is, how many soldiers are left, and the city it makes for. */
+    public record Party(int id, long x, long z, int soldiers, int to) {}
+
     public CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
                     Set<Integer> fires, Map<Integer, Border> borders) {
         this(now, all, cities, deposits, longWalls, truces, envoys, outposts, news, fires, borders, List.of());
@@ -41,7 +49,14 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
 
     public record City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                        boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
-                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond, Mould pit) {
+                       Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond, Mould pit, boolean kiln) {
+        /** One without a kiln. */
+        public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
+                    boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
+                    Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond, Mould pit) {
+            this(id, faction, x, z, stage, districts, great, people, stock, buildings, damage, shown, hungry, known, alive, march, blocked, soldiers, holdings, golems, wall, status, relations, gems, wonders, treasure, campaign, demand, tools, stable, labour, bond, pit, false);
+        }
+
         public City(int id, int faction, long x, long z, int stage, int districts, boolean great, int people, long stock, long buildings, long damage, long shown, int hungry, int known,
                     boolean alive, March march, boolean blocked, List<Soldier> soldiers, List<Holding> holdings, List<Golem> golems, Wall wall, Status status, Map<String, Relation> relations, Gems gems, List<Wonder> wonders, Treasure treasure,
                     Campaign campaign, Demand demand, Kit tools, Stable stable, Labour labour, Bond bond) {
@@ -275,7 +290,15 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         if (o.has("seeps")) {
             for (JsonElement e : o.getAsJsonArray("seeps")) seeps.add(new Seep(i(e.getAsJsonArray(), 0), l(e.getAsJsonArray(), 1), l(e.getAsJsonArray(), 2)));
         }
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders, seeps);
+        List<Party> parties = new ArrayList<>();
+        // A core from before 0.22.0 has none.
+        if (o.has("parties")) {
+            for (JsonElement e : o.getAsJsonArray("parties")) {
+                JsonArray p = e.getAsJsonArray();
+                parties.add(new Party(i(p, 0), l(p, 1), l(p, 2), i(p, 3), i(p, 4)));
+            }
+        }
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders, seeps, parties);
     }
 
     private static List<Long> people(JsonArray all) {
@@ -354,7 +377,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
                 new Wall(i(w, 0), l(w, 1), l(w, 2), l(w, 3), l(w, 4), l(w, 5), l(w, 6)), status, relations, kept, wonders, treasure, campaign, demand, new Kit(ints(o.getAsJsonObject("tools").getAsJsonArray("whole")), ints(o.getAsJsonObject("tools").getAsJsonArray("idle")), gear(o.getAsJsonArray("gear")), fine(o.getAsJsonObject("tools").getAsJsonArray("fine")), dug(o.getAsJsonObject("mine")), new Lump(o.getAsJsonObject("lump").get("crystals").getAsInt(), o.getAsJsonObject("lump").get("until").getAsLong()), altar(o.getAsJsonObject("altar"))), new Stable(beasts, o.get("stalls").getAsInt(), taming), labour(o.getAsJsonArray("labour")),
                 o.get("bond").isJsonNull() ? null : new Bond(o.getAsJsonObject("bond").get("unrest").getAsInt(), o.getAsJsonObject("bond").get("cause").getAsString(),
                         o.getAsJsonArray("told_by").asList().stream().map(com.google.gson.JsonElement::getAsString).collect(java.util.stream.Collectors.toSet())),
-                mould(o.get("pit")));
+                mould(o.get("pit")), o.has("kiln") && o.get("kiln").getAsBoolean());
     }
 
     private static Mould mould(JsonElement e) {

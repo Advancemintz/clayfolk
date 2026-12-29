@@ -13,7 +13,7 @@ pub enum News {
     /// A town built a kiln of umber.
     Kiln { city: u32 },
     /// A kiln party of the Legion came up at a seep, and makes for that city.
-    KilnParty { party: u32, from: Pos, to: u32, soldiers: i64 },
+    KilnParty { party: u32, from: Pos, city: u32, soldiers: i64 },
     /// A kiln party took this many of the city's people, to bake them.
     Baked { city: u32, people: i64 },
     /// A city broke a kiln party, or it found nobody there.

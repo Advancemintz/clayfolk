@@ -22,6 +22,18 @@ public final class WorldRulesTests {
         GameRules rules = level.getGameRules();
         List<JsonObject> sent = new ArrayList<>();
         WorldRules w = new WorldRules();
+        // Other tests beat the great ones below in this same world. Here nobody has.
+        var acts = WorldRules.acts;
+        WorldRules.acts = s -> 0;
+        try {
+            changes(test, level, rules, sent, w);
+        } finally {
+            WorldRules.acts = acts;
+        }
+        test.succeed();
+    }
+
+    private static void changes(GameTestHelper test, ServerLevel level, GameRules rules, List<JsonObject> sent, WorldRules w) {
         test.assertTrue(!w.tell(level, sent::add) && sent.isEmpty(), "it was told of " + sent);
         try {
             rules.set(WorldRules.WARS, WorldRules.Wars.PEACEFUL, level.getServer());
@@ -36,7 +48,23 @@ public final class WorldRulesTests {
             usual(level);
         }
         test.assertTrue(w.tell(level, sent::add) && sent.getLast().size() == 1, "it was not told that all is as usual again: " + sent.getLast());
-        test.succeed();
+        // How often the Legion comes up, and how many of the great ones below a player has beaten.
+        try {
+            rules.set(WorldRules.KILN_PARTIES, WorldRules.Parties.FEW, level.getServer());
+            WorldRules.acts = s -> 2;
+            test.assertTrue(w.tell(level, sent::add) && sent.getLast().toString().equals("{\"act\":\"settings\",\"kiln_parties\":50,\"acts\":2}"), sent.getLast().toString());
+            rules.set(WorldRules.KILN_PARTIES, WorldRules.Parties.NONE, level.getServer());
+            WorldRules.acts = s -> 0;
+            test.assertTrue(w.tell(level, sent::add) && sent.getLast().toString().equals("{\"act\":\"settings\",\"kiln_parties\":0}"), sent.getLast().toString());
+        } finally {
+            usual(level);
+        }
+        test.assertTrue(w.tell(level, sent::add) && sent.getLast().size() == 1, "it was not told that all is as usual again: " + sent.getLast());
+        // In the land below the Legion is at home, and nothing comes up.
+        WorldRules.acts = s -> 3;
+        ServerLevel below = level.getServer().getLevel(dev.clayfolk.under.UnderContent.UNDERCLAY);
+        test.assertTrue(w.tell(level, sent::add) && sent.getLast().get("acts").getAsInt() == 3, "the land above was not told of three: " + sent.getLast());
+        if (below != null) test.assertTrue(!new WorldRules().tell(below, sent::add), "the land below was told of " + sent.getLast());
     }
 
     private static void usual(ServerLevel level) {
@@ -47,6 +75,7 @@ public final class WorldRulesTests {
         rules.set(WorldRules.CAMP_DISTANCE, WorldRules.FAR, level.getServer());
         rules.set(WorldRules.AVATARS, true, level.getServer());
         rules.set(WorldRules.HUNTS, true, level.getServer());
+        rules.set(WorldRules.KILN_PARTIES, WorldRules.Parties.USUAL, level.getServer());
     }
 
     /** The running core takes them, and carries on. */

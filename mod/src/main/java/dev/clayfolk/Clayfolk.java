@@ -140,6 +140,7 @@ public final class Clayfolk implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
+            else if (CITIES.partyFell(entity)) return;
             else if (TOWNS.herdFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if (dev.clayfolk.legion.Forts.fell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
             else if ((entity instanceof Monster || entity instanceof Fox || entity instanceof Ocelot) && source.getEntity() instanceof ServerPlayer p) {
@@ -311,6 +312,10 @@ public final class Clayfolk implements ModInitializer {
                                 int days = IntegerArgument.getInteger(c, "days");
                                 return TOWNS.skip(days) ? say(c.getSource(), days + " days pass for the towns below") : fail(c.getSource(), TOWNS.describe(c.getSource().getPlayerOrException()));
                             }))))
+                    .then(Commands.literal("kilnparty").requires(admin).executes(c -> CITIES.kilnParty(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                            ? say(c.getSource(), "A kiln party of the Legion comes up at the nearest seep, and makes for the nearest camp") : fail(c.getSource(), "There is no camp nearby"))
+                            .then(Commands.literal("kiln").executes(c -> CITIES.kiln(c.getSource().getPosition().x, c.getSource().getPosition().z)
+                                    ? say(c.getSource(), "The nearest camp has a kiln") : fail(c.getSource(), "There is no camp nearby"))))
                     .then(Commands.literal("seep").requires(admin).executes(c -> {
                         String where = CITIES.seep(c.getSource().getPlayerOrException());
                         return where != null ? say(c.getSource(), where) : fail(c.getSource(), "This world has no seeps. See the game rule clayfolk:new_seeps");

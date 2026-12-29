@@ -112,7 +112,7 @@ impl World {
         self.strays.legion.totals.parties += 1;
         self.strays.legion.totals.soldiers += soldiers;
         self.arrived += soldiers * self.map.cfg.clay.soldier_pieces;
-        self.note(News::KilnParty { party: id, from: seep, to: city, soldiers });
+        self.note(News::KilnParty { party: id, from: seep, city, soldiers });
         Some(id)
     }
 

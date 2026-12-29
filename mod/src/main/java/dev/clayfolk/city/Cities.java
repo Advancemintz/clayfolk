@@ -114,6 +114,27 @@ public final class Cities {
     private final Boxed boxed = new Boxed(this);
     private final Roads roads = new Roads(this);
     private final Rack rack = new Rack();
+    private final Kilns kilns = new Kilns();
+    private final KilnParties parties = new KilnParties(new KilnParties.Core() {
+        @Override
+        public Vec3 place(long x, long z) {
+            return Cities.this.place(x, z);
+        }
+
+        @Override
+        public String name(int city) {
+            return city >= 0 && city < view.all().size() ? Cities.this.name(city) : null;
+        }
+
+        @Override
+        public void strike(int party, int n) {
+            if (core == null) return;
+            JsonObject o = act("strike");
+            o.addProperty("party", party);
+            o.addProperty("n", n);
+            acts.add(o);
+        }
+    });
     private final Flags flags = new Flags();
     private final Sides sides = new Sides();
     private final Mine mines = new Mine();
@@ -191,6 +212,7 @@ public final class Cities {
         cradles.forget();
         altars.forget();
         rack.clear();
+        kilns.clear();
         flags.clear();
         sides.clear();
         mines.clear();
@@ -465,6 +487,7 @@ public final class Cities {
                 wonders.show(level, s, c, now);
                 if (now % 20 == 3) altars.work(level, s, c, now);
                 if (now % 20 == 13) rack.show(level, s, c.tools());
+                if (now % 20 == 14) kilns.show(level, s, c.kiln(), now);
                 if (now % 20 == 15) flags.show(level, s, view);
                 wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
@@ -479,6 +502,7 @@ public final class Cities {
             if (now % 5 == 3) stomp();
             pace.lap("feet");
             if (now % 40 == 31) seeps.think(level, save.seeps, view.seeps());
+            if (now % 20 == 9) parties.think(level, view.parties());
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
             if (now % 20 == 11) visitors.think(level);
@@ -585,6 +609,7 @@ public final class Cities {
         view = CoreView.parse(answer);
         pace.lap("reading the answer");
         struck.clear();
+        parties.heard();
         for (JsonObject n : view.news()) {
             if (n.get("kind").getAsString().equals("born")) born.merge(n.get("city").getAsInt(), 1, Integer::sum);
             tell(n);
@@ -948,6 +973,7 @@ public final class Cities {
         }
         if (kind.equals("fell") || kind.equals("moved")) {
             rack.forget(id);
+            kilns.forget(id);
             flags.forget(id);
             mines.forget(id);
             wakers.forget(id);
@@ -1003,6 +1029,13 @@ public final class Cities {
             case "woke", "slept" -> near(s, 96, Component.translatable("message.clayfolk." + kind, s.name()));
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
             case "breach" -> near(s, 96, Component.translatable("message.clayfolk.breach", s.name()));
+            case "kiln" -> near(s, 96, Component.translatable("message.clayfolk.kiln", s.name()));
+            case "kiln_party" -> near(s, 160, Component.translatable("message.clayfolk.kiln_party", s.name()));
+            case "baked" -> {
+                near(s, 160, Component.translatable("message.clayfolk.baked", n.get("people").getAsInt(), s.name()));
+                level.playSound(null, s.center, net.minecraft.sounds.SoundEvents.FIRECHARGE_USE, net.minecraft.sounds.SoundSource.HOSTILE, 1, 0.6f);
+            }
+            case "kiln_broken" -> near(s, 160, Component.translatable("message.clayfolk.kiln_broken", s.name()));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
                 boolean led = n.getAsJsonArray("golems").asList().stream().anyMatch(g -> g.getAsInt() == GolemMob.Kind.COLOSSUS.ordinal());
@@ -1196,6 +1229,34 @@ public final class Cities {
             else o.addProperty((String) more[i], (String) more[i + 1]);
         }
         acts.add(o);
+    }
+
+    /** Something died. True if it was one of a kiln party. */
+    public boolean partyFell(LivingEntity e) {
+        return core != null && parties.fell(level, e);
+    }
+
+    /** For trying things out: a kiln party comes up for the nearest camp, whether a boss has fallen or not. */
+    public boolean kilnParty(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 400);
+        if (at == null) return false;
+        JsonObject o = act("kiln_party");
+        o.addProperty("to", cityAt(at));
+        acts.add(o);
+        return true;
+    }
+
+    /** For trying things out: the nearest camp has a kiln. */
+    public boolean kiln(double x, double z) {
+        BlockPos at = nearestCamp(x, z, 200);
+        if (at == null) return false;
+        cityAct("kiln", cityAt(at));
+        return true;
+    }
+
+    /** Where a city's kiln stands, for tests. Null if it has none or nobody is near. */
+    public Vec3 kilnAt(int city) {
+        return kilns.at(city);
     }
 
     /** Someone saw a player do something. */
