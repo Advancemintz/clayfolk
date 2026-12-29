@@ -85,6 +85,32 @@ public final class LegionClientTest implements FabricClientGameTest {
             server.runCommand("time set 18000");
             game.waitTicks(60);
             shot("fort-at-night");
+            server.runCommand("time set 6000");
+
+            // The monastery of the Mended.
+            server.runCommand("gamemode creative @a");
+            server.runCommand("execute as @p run clayfolk below monastery");
+            game.waitTicks(40);
+            until(600, s -> Monastery.of(below(s)) != null && Monastery.of(below(s)).built(), "for the monastery to be put up");
+            Monastery m = server.computeOnServer(s -> Monastery.of(below(s)));
+            until(400, s -> m.people(below(s), true).size() >= Monastery.PEOPLE, "for the Mended");
+            Vec3 bell = Vec3.atBottomCenterOf(m.at.above());
+            server.runCommand("gamemode spectator @a");
+            eyes(bell.add(6, 9, Monastery.REACH + 14), bell.add(0, 2, 0));
+            shot("monastery");
+            eyes(bell.add(-16, 22, -12), bell);
+            shot("monastery-from-above");
+            eyes(bell.add(0.5, 2.6, Monastery.REACH - 1.5), bell.add(0, 2.5, 0));
+            shot("monastery-yard");
+            // Whoever is nearest the open ground between the great urn and the gate.
+            BlockPos open = m.at.offset(0, 1, 7);
+            List<Double> who = server.computeOnServer(s -> m.people(below(s), true).stream().min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(Vec3.atCenterOf(open))))
+                    .map(x -> List.of(x.getX(), x.getY(), x.getZ())).orElseThrow());
+            Vec3 w = new Vec3(who.get(0), who.get(1), who.get(2));
+            Vec3 back = Vec3.atCenterOf(open).subtract(w).multiply(1, 0, 1);
+            back = back.lengthSqr() < 0.3 ? new Vec3(0, 0, 1) : back.normalize();
+            eyes(w.add(back.scale(2.2)).add(0, 1.9, 0), w.add(0, 1.3, 0));
+            shot("mended");
         }
         Clayfolk.LOG.info("LegionClientTest passed");
     }

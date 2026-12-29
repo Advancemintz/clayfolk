@@ -286,7 +286,9 @@ public final class Towers {
         int have = guards(level, t).size();
         double[][] posts = {{5, 0}, {-4, 4}, {-3, -5}};
         for (int i = have; i < GUARDS; i++) {
-            Vec3 at = new Vec3(t.at.getX() + 0.5 + posts[i][0], t.at.getY() + 1, t.at.getZ() + 0.5 + posts[i][1]);
+            // On top of whatever is there: an island can stand higher than the tower's floor.
+            int x = t.at.getX() + (int) posts[i][0], z = t.at.getZ() + (int) posts[i][1];
+            Vec3 at = new Vec3(x + 0.5, Math.max(t.at.getY() + 1, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)), z + 0.5);
             Legionary.make(level, at, level.getRandom().nextFloat() * 360, t.key(), t.at.above(), POST, false, false);
         }
         t.manned = level.getGameTime();
@@ -297,16 +299,13 @@ public final class Towers {
      * out of nowhere just outside it, on the side the tower is. True if a march set out.
      */
     public static boolean march(ServerLevel level, Tower t, long now) {
+        if (waits(level, t) != null) return false;
         Towns towns = Clayfolk.towns();
-        if (!towns.running() || towns.level() != level) return false;
         Town town = towns.nearest(t.at.getX(), t.at.getZ(), MARCH_FAR);
-        if (town == null || towns.people(town.city).isEmpty()) return false;
         int reach = town.reach();
         List<ServerPlayer> there = new ArrayList<>();
         for (ServerPlayer p : level.players()) if (!p.isSpectator() && town.around(p.getX(), p.getZ(), reach + 24)) there.add(p);
-        if (there.isEmpty()) return false;
         BlockPos from = outside(level, town, t.at, reach);
-        if (from == null) return false;
         for (int i = 0; i < PARTY; i++) {
             Vec3 at = new Vec3(from.getX() + 0.5 + (i % 3 - 1) * 1.5, from.getY(), from.getZ() + 0.5 + (i / 3) * 1.5);
             Legionary l = Legionary.make(level, at, 0, t.key(), town.hearth, reach + OUTSIDE + 16, false, false);
@@ -316,6 +315,21 @@ public final class Towers {
         level.playSound(null, from, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 64, 0.7f);
         for (ServerPlayer p : there) p.sendOverlayMessage(Component.translatable("message.clayfolk.march"));
         return true;
+    }
+
+    /** What a tower waits for before it can send a march, in words, or null if one could set out now. */
+    public static String waits(ServerLevel level, Tower t) {
+        Towns towns = Clayfolk.towns();
+        if (!towns.running() || towns.level() != level) return "the towns below are not running";
+        Town town = towns.nearest(t.at.getX(), t.at.getZ(), MARCH_FAR);
+        if (town == null) return "no town within " + MARCH_FAR + " blocks";
+        if (towns.people(town.city).isEmpty()) return "nobody lives in the town";
+        int reach = town.reach();
+        boolean there = false;
+        for (ServerPlayer p : level.players()) there |= !p.isSpectator() && town.around(p.getX(), p.getZ(), reach + 24);
+        if (!there) return "no player is in the town";
+        if (outside(level, town, t.at, reach) == null) return "no loaded ground outside the town, " + (reach + OUTSIDE) + " blocks from its fire";
+        return null;
     }
 
     /** Where a march comes out: outside the town towards the tower, on loaded ground, with no player right there. */

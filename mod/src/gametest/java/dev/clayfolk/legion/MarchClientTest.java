@@ -60,6 +60,20 @@ public final class MarchClientTest implements FabricClientGameTest {
             eyes(fire.add(0, 60, 80), fire.add(0, 20, 0));
             shot("tower-from-afar");
             Clayfolk.LOG.info("March client test: the tower at {} has {} guards", t.at, server.computeOnServer(s -> Towers.guards(below(s), t).size()));
+            // Someone came close to a tower: the Unshaped has risen by it. Wet first, then by the fire, where it stiffens.
+            net.minecraft.world.phys.AABB round = new net.minecraft.world.phys.AABB(t.at).inflate(80);
+            until(200, s -> !below(s).getEntitiesOfClass(Unshaped.class, round).isEmpty(), "for the Unshaped to rise");
+            List<Double> heap = server.computeOnServer(s -> below(s).getEntitiesOfClass(Unshaped.class, round).stream().findFirst().map(u -> List.of(u.getX(), u.getY(), u.getZ())).orElseThrow());
+            Vec3 h = new Vec3(heap.get(0), heap.get(1), heap.get(2));
+            eyes(h.add(5, 3.2, 6), h.add(0, 1.2, 0));
+            shot("unshaped-wet");
+            server.runCommand(String.format(Locale.ROOT, "execute in clayfolk:underclay run tp @e[type=clayfolk:unshaped] %.2f %.2f %.2f", fire.x + 5, fire.y, fire.z + 0.5));
+            until(200, s -> below(s).getEntitiesOfClass(Unshaped.class, round).stream().anyMatch(Unshaped::stiff), "for the Unshaped to stiffen by the fire");
+            eyes(fire.add(11, 3.5, 6), fire.add(5, 1.2, 0.5));
+            shot("unshaped-stiff");
+            eyes(fire.add(14, 7, -10), fire.add(3, 2, 0));
+            shot("unshaped-by-the-tower");
+            server.runCommand("execute in clayfolk:underclay run kill @e[type=clayfolk:unshaped]");
             server.runCommand("gamemode creative @a");
 
             // The biggest town, and a tower two hundred blocks from it that sends a march.
@@ -82,7 +96,9 @@ public final class MarchClientTest implements FabricClientGameTest {
             int reach = server.computeOnServer(s -> town.reach());
             server.runCommand(String.format(Locale.ROOT, "execute as @a at @s run tp @s %.2f %.2f %.2f", hearth.x + 3, hearth.y, hearth.z));
             game.waitTicks(10);
-            boolean out = server.computeOnServer(s -> Towers.march(below(s), Towers.found(below(s), town.hearth.offset(-200, 0, 0)), below(s).getGameTime()));
+            Tower sends = server.computeOnServer(s -> Towers.found(below(s), town.hearth.offset(-200, 0, 0)));
+            until(200, s -> Towers.waits(below(s), sends) == null, "for a march to be able to set out");
+            boolean out = server.computeOnServer(s -> Towers.march(below(s), sends, below(s).getGameTime()));
             if (!out) throw new AssertionError("no march set out for the town");
             server.runCommand("gamemode spectator @a");
             eyes(hearth.add(-reach - 8, 12, 14), hearth.add(-reach - 26, 0, 0));
@@ -93,16 +109,16 @@ public final class MarchClientTest implements FabricClientGameTest {
             List<Double> taker = server.computeOnServer(s -> below(s).getEntitiesOfClass(Legionary.class, new net.minecraft.world.phys.AABB(town.hearth).inflate(reach + 60), Legionary::leading)
                     .stream().findFirst().map(l -> List.of(l.getX(), l.getY(), l.getZ())).orElseThrow());
             Vec3 c = new Vec3(taker.get(0), taker.get(1), taker.get(2));
-            eyes(c.add(1.5, 8, 4), c.add(0, 1, 0));
+            eyes(c.add(0.5, 13, 2), c);
             shot("march-leads-one-off");
             eyes(hearth.add(-reach * 0.5, 22, reach * 0.6), hearth.add(-reach * 0.5, 0, 0));
             game.waitTicks(60);
             shot("march-from-above");
             Clayfolk.LOG.info("March client test: {} of the Legion in town, {} lead somebody", server.computeOnServer(s -> below(s).getEntitiesOfClass(Legionary.class, new net.minecraft.world.phys.AABB(town.hearth).inflate(reach + 60)).size()),
                     server.computeOnServer(s -> below(s).getEntitiesOfClass(Legionary.class, new net.minecraft.world.phys.AABB(town.hearth).inflate(reach + 60), Legionary::leading).size()));
-            // Left alone, they are gone with those they took.
+            // Those who lead somebody are gone with them. The rest give up after two minutes, which nobody waits for here.
             long from = server.computeOnServer(s -> below(s).getGameTime());
-            until(1200, s -> below(s).getEntitiesOfClass(Legionary.class, new net.minecraft.world.phys.AABB(town.hearth).inflate(reach + 60), l -> l.city() >= 0).isEmpty(), "for the march to leave");
+            until(1200, s -> below(s).getEntitiesOfClass(Legionary.class, new net.minecraft.world.phys.AABB(town.hearth).inflate(reach + 60), Legionary::leading).isEmpty(), "for those who lead somebody to leave");
             Clayfolk.LOG.info("March client test: the march was gone {} ticks later", server.computeOnServer(s -> below(s).getGameTime()) - from);
         }
         Clayfolk.LOG.info("MarchClientTest passed");
@@ -139,6 +155,7 @@ public final class MarchClientTest implements FabricClientGameTest {
             game.waitTicks(5);
         }
         game.takeScreenshot("failed");
-        throw new AssertionError("waited in vain " + what);
+        String more = server.computeOnServer(s -> Towers.all(below(s)).stream().map(x -> x.at.toShortString() + ": " + Towers.waits(below(s), x)).toList().toString());
+        throw new AssertionError("waited in vain " + what + ". Towers: " + more);
     }
 }
