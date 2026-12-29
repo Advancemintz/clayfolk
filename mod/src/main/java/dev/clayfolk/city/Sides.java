@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import dev.clayfolk.folk.Found;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +46,7 @@ final class Sides {
         p.sendOverlayMessage(Component.translatable("message.clayfolk.side." + a.name().toLowerCase(java.util.Locale.ROOT), s.name(), cities.name(view.all().get(s.city).liege())));
         if (a != Answer.STAY && a != Answer.GO) return false;
         said.put(key, now + 100);
+        Found.mark(p, "side");
         cities.cityAct("side", s.city, "player", p.getStringUUID(), "free", new JsonPrimitive(a == Answer.GO));
         return true;
     }

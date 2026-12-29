@@ -24,6 +24,26 @@ public class HeartTests {
         return m;
     }
 
+    @GameTest
+    public void aHeartIsNoticed(GameTestHelper test) {
+        if (dev.clayfolk.Clayfolk.status() == null) {
+            test.succeed();
+            return;
+        }
+        floor(test);
+        var p = dev.clayfolk.test.Steps.survivor(test);
+        Vec3 at = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 1, 1)));
+        p.teleportTo(at.x, at.y, at.z);
+        GolemMob m = golem(test, 6, 6, Kind.BRUTE, Heart.FIRE);
+        test.onEachTick(() -> p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, m.getEyePosition()));
+        test.succeedWhen(() -> {
+            test.assertTrue(Found.has(p, "brute") && Found.has(p, "heart.fire"), "not seen");
+            test.assertTrue(!Found.has(p, "heart.sea") && !Found.has(p, "heart"), "too much");
+            m.discard();
+            dev.clayfolk.test.Steps.leave(p);
+        });
+    }
+
     private static void floor(GameTestHelper test) {
         for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) test.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
     }

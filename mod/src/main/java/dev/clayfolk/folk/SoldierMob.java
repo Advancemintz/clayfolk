@@ -406,7 +406,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         double d = distanceTo(foe);
         if (role == Role.ARCHER) {
             if (tickCount % 10 == 0) {
-                if (d > 11) getNavigation().moveTo(foe, 1.2);
+                // Or somewhere with nothing in between.
+                if (d > 11 || !hasLineOfSight(foe)) getNavigation().moveTo(foe, 1.2);
                 else if (d < 5 && !holds) walk(position().add(position().subtract(foe.position()).multiply(1, 0, 1).normalize().scale(4)), 1.2);
                 else getNavigation().stop();
             }
@@ -453,7 +454,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         swingForAttack(InteractionHand.MAIN_HAND);
         if (onGround()) setDeltaMovement(getDeltaMovement().add(0, 0.3, 0));
         level.sendParticles(ParticleTypes.HEART, getX(), getY() + 0.7, getZ(), 1, 0.1, 0.1, 0.1, 0);
-        level.playSound(null, blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 0.5f, 1.9f);
+        level.playSound(null, blockPosition(), Voices.GREET, SoundSource.NEUTRAL, 1, 1);
     }
 
     /** Back into the simulation. */
@@ -496,7 +497,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         ItemStack stack = CompanionItem.stack(rider());
         if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         else player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
-        level().playSound(null, blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.PLAYERS, 0.5f, 1.8f);
+        level().playSound(null, blockPosition(), Voices.GREET, SoundSource.PLAYERS, 1, 1);
         discard();
     }
 

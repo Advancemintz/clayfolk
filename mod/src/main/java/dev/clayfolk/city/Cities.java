@@ -13,6 +13,7 @@ import dev.clayfolk.folk.Heart;
 import dev.clayfolk.folk.Rider;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.folk.TradeMatEntity;
+import dev.clayfolk.folk.Voices;
 import dev.clayfolk.mini.MiniBlockEntity;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.net.Packets;
@@ -135,7 +136,8 @@ public final class Cities {
             int threads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
             String config = readBalance();
             size = mapSize(config);
-            save = level.getDataStorage().computeIfAbsent(ClaySave.TYPE);
+            save = new ClaySave(); // in case the real one cannot be read
+            save = SaveGuard.read(level);
             labour = new AvatarWork(this, this::cityAct, save.digs);
             hunts = new Hunts(this, save.grudges);
             boolean fresh = save.core.length == 0;
@@ -147,6 +149,7 @@ public final class Cities {
             clock = core.status().wantedTick();
             Clayfolk.LOG.info("Clayfolk core started at day {}", clock / DAY);
         } catch (IOException | IllegalStateException e) {
+            save.freeze();
             pause(e.getMessage(), e);
         }
     }
@@ -267,7 +270,7 @@ public final class Cities {
         c.close();
     }
 
-    private static String readBalance() throws IOException {
+    static String readBalance() throws IOException {
         try (InputStream in = Cities.class.getResourceAsStream("/clayfolk/balance.toml")) {
             if (in == null) throw new IOException("This Clayfolk jar does not include its balance file");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -1269,6 +1272,7 @@ public final class Cities {
                 deed(giver, s.city, "gift", 8);
                 director.pleased(giver, s.city);
                 giver.sendOverlayMessage(Component.translatable("message.clayfolk.heart", s.name()));
+                Found.mark(giver, "heart");
             }
         } else if (sides.give(this, s, giver, stack)) {
             n = 1;
@@ -1338,7 +1342,7 @@ public final class Cities {
 
     void cheer(Site s) {
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, s.center.getX() + 0.5, s.center.getY() + 0.6, s.center.getZ() + 0.5, 10, 0.8, 0.3, 0.8, 0);
-        level.playSound(null, s.center, SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 0.7f, 1.8f);
+        level.playSound(null, s.center, Voices.GREET, SoundSource.NEUTRAL, 1, 1);
     }
 
     /** Things left by the fire. */
@@ -2120,7 +2124,7 @@ public final class Cities {
         return true;
     }
 
-    /** The flag a city flies, for tests. */
+    /** The flag a city flies, or null. */
     net.minecraft.world.entity.Display.ItemDisplay flag(int city) {
         return flags.up(city);
     }

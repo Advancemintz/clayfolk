@@ -7,7 +7,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,10 +18,10 @@ public final class Ring {
             Wall.COLUMNS.fieldOf("columns").forGetter(r -> r.columns),
             Codec.INT.fieldOf("from").forGetter(r -> r.from),
             Codec.INT.fieldOf("done").forGetter(r -> r.done),
-            Codec.LONG_STREAM.optionalFieldOf("line", LongStream.empty()).forGetter(r -> r.line.stream().mapToLong(BlockPos::asLong)),
+            SaveGuard.LONGS.optionalFieldOf("line", List.of()).forGetter(r -> r.line.stream().map(BlockPos::asLong).toList()),
             Codec.INT.listOf().optionalFieldOf("gaps", List.of()).forGetter(r -> List.copyOf(r.gaps)))
             .apply(i, (tier, radius, columns, from, done, line, gaps) -> {
-                Ring r = new Ring(tier, radius, columns, from, done, line.mapToObj(BlockPos::of).toList());
+                Ring r = new Ring(tier, radius, columns, from, done, line.stream().map(BlockPos::of).toList());
                 r.gaps.addAll(gaps);
                 return r;
             }));

@@ -30,6 +30,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -75,6 +76,10 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.city.AvatarWork.register();
         Found.register();
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> Found.joined(net.player));
+        ServerPlayConnectionEvents.JOIN.register((net, out, server) -> {
+            boolean admin = server.isSingleplayerOwner(net.player.nameAndId()) || Commands.<CommandSourceStack>hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(net.player.createCommandSourceStack());
+            if (admin && CITIES.paused()) net.player.sendSystemMessage(Component.literal(CITIES.describe()).withStyle(ChatFormatting.RED));
+        });
         Packets.register();
         Placed.register();
         Notes.register();
