@@ -77,6 +77,8 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 0.16.0 (daily life, natural walls, colours, streets, rumors) was checked with 224 core tests, 179 server tests in the normal, packaged and paused modes, the two-player test, the load test, and the Street, Folk, Road, Tree, Bridge, Trade, Wall, Siege, Letter, Rumor, Visuals, Host, Repair, Outpost, Supply, Mini, Wild, Loan, Shut, Night and Outline client tests. Stain, Animal, War, District, Envoy, Start and Mine passed just before daily life was merged. In the load test the mean was 9.9 ms a tick with three cities in view and 11.0 with war parties out. Clayfolk used 1.3 ms a tick on average, up from about 0.5 in 0.14.0, and 47 ms at most.
 
+0.17.0 (avatars that dig, raid and hunt, altars, hearts, empires and their Great Wall, advancements, the field notebook, the shrinking potion, feasts) was checked with 283 core tests, 248 server tests in the normal, packaged and paused modes, the load test and the play tests listed below. In 60 worlds of 400 days there were 4.4 great cities, 0.9 avatars and 2.5 finished wonders each, and war a tenth of the time. In the load test the mean was 10.2 ms a tick with three cities and 1,035 people in view and 11.9 with war parties out. Clayfolk used 1.4 ms a tick on average and 59 ms at most, for planning a long wall.
+
 ## Running them
 
 `CLAYFOLK_ONLY` picks play tests, with or without `ClientTest` at the end. A name that does not exist fails.
