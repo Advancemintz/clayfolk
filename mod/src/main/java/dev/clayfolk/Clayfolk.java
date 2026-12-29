@@ -83,6 +83,7 @@ public final class Clayfolk implements ModInitializer {
         dev.clayfolk.towns.TownContent.register();
         dev.clayfolk.folk.CompanionItem.kiln();
         dev.clayfolk.legion.LegionContent.register();
+        dev.clayfolk.court.CourtContent.register();
         dev.clayfolk.city.AvatarWork.register();
         dev.clayfolk.city.WorldRules.register();
         Found.register();
@@ -280,6 +281,14 @@ public final class Clayfolk implements ModInitializer {
                                 net.minecraft.core.BlockPos out = to.offset(0, 12, dev.clayfolk.legion.Fort.REACH + 30);
                                 p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
                                 return say(c.getSource(), (dev.clayfolk.legion.Forts.kilnOut(TOWNS.level()) ? "The Bottle Kiln walked in the fort at " : "The Bottle Kiln walks in the fort at ") + to.getX() + ", " + to.getY() + ", " + to.getZ());
+                            }))
+                            .then(Commands.literal("court").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                net.minecraft.core.BlockPos to = dev.clayfolk.court.Court.site(g.lands());
+                                if (to == null) return fail(c.getSource(), "The Kaolin Heights of this world have no room for the Court");
+                                p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY() + 12, to.getZ() + 34.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), "The Kaolin Court stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
                             .then(Commands.literal("monastery").executes(c -> {
                                 ServerPlayer p = c.getSource().getPlayerOrException();

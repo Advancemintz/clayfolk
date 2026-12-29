@@ -196,6 +196,24 @@ public final class ClaySkins {
         });
     }
 
+    /** One of the Kaolin Court: white porcelain, painted with a little cobalt at the collar, the cuffs and the hem. No two wear the same sign. */
+    static Identifier courtier(int look) {
+        int l = Math.floorMod(look, LOOKS);
+        return MADE.computeIfAbsent("courtier_" + l, k -> {
+            int[] skin = shaped(0xF3F0E8, l, false, 4, false);
+            // Glazed: light where the light falls, and never dull.
+            for (int i = 0; i < skin.length; i++) if (skin[i] >>> 24 != 0) skin[i] = 0xFF000000 | mix(skin[i] & 0xFFFFFF, 0xFFFFFF, 0.3);
+            int blue = 0xFF2B4FA8, pale = 0xFF6F8FD6;
+            // Bands, each a row right round: collar and hem, both cuffs, both ankles, and the back of the head.
+            int[][] bands = {{16, 20, 24}, {16, 31, 24}, {40, 30, 16}, {32, 62, 16}, {0, 29, 16}, {16, 61, 16}, {0, 9, 8}, {16, 9, 16}};
+            for (int[] b : bands) for (int x = b[0]; x < b[0] + b[2]; x++) if (skin[b[1] * SIZE + x] >>> 24 != 0) skin[b[1] * SIZE + x] = (x + l) % 5 == 0 ? pale : blue;
+            // Their sign, on the chest: a diamond, a bar, a cross or three dots.
+            int[][][] signs = {{{3, 3}, {4, 3}, {2, 4}, {5, 4}, {3, 5}, {4, 5}, {3, 4}, {4, 4}}, {{2, 4}, {3, 4}, {4, 4}, {5, 4}}, {{3, 3}, {3, 4}, {3, 5}, {2, 4}, {4, 4}}, {{2, 4}, {4, 4}, {6, 4}}};
+            for (int[] s : signs[l % signs.length]) skin[(22 + s[1]) * SIZE + 20 + s[0]] = blue;
+            return upload(skin, 0, 0);
+        });
+    }
+
     /** Umber is red-brown and grog is grey with grit in it. Baking turns any clay towards brick and makes it hard at the edges. */
     public static int[] body(int faction, int look, boolean giant, int clay, boolean baked) {
         int color = color(faction);

@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
 
-/** Draws the Legion and those it holds: clay people at the size you are below. */
+/** Draws the Legion, those it holds, the Mended and the Kaolin Court: clay people at the size you are below. */
 final class LegionRenderers {
     private static final float SCALE = 0.9375f;
 
@@ -83,6 +83,34 @@ final class LegionRenderers {
         @Override
         protected void scale(State state, PoseStack pose) {
             pose.scale(SCALE, SCALE, SCALE);
+        }
+    }
+
+    /** One of the Kaolin Court: thinner than anyone else, and taller. */
+    static final class OfCourt extends HumanoidMobRenderer<dev.clayfolk.court.Courtier, State, HumanoidModel<State>> {
+        OfCourt(EntityRendererProvider.Context context) {
+            super(context, new HumanoidModel<>(SoldierRenderer.bare(context.bakeLayer(SoldierRenderer.LAYER))), 0.4f);
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return ClaySkins.courtier(state.look);
+        }
+
+        @Override
+        public void extractRenderState(dev.clayfolk.court.Courtier mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            state.look = mob.look();
+        }
+
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(SCALE * 0.8f, SCALE * 1.12f, SCALE * 0.8f);
         }
     }
 
