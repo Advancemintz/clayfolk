@@ -252,4 +252,20 @@ draw(FLASK,FI,'textures/item/shrinking_potion.png')
 # a big outline, and a small figure in it
 MAN=['..................','......dddddd......','......d....d......','......d....d......','......dddddd......','....dd......dd....','....d........d....','....d...aa...d....','....d...aa...d....','....d..aaaa..d....','....dd.aaaa.dd....','......d.aa.d......','......d.aa.d......','......d.aa.d......','......d.aa.d......','......da..ad......','......dddddd......','..................']
 draw(MAN,{'d':(0x6d,0x74,0x86,150),'a':(0xc2,0xc8,0xd4,255)},'textures/mob_effect/shrunk.png')
+# What they sound like: the game's own sounds, higher and softer. For each the sound, its volume and its pitch.
+SOUNDS={
+'voice.talk':('Clay people talk',[('entity.villager.ambient',.33,1.8),('entity.villager.ambient',.33,1.9),('entity.parrot.ambient',.37,1.75),('entity.wandering_trader.ambient',.15,1.85)]),
+'voice.greet':('Clay person greets',[('entity.parrot.ambient',.75,1.85),('entity.villager.yes',.45,1.9)]),
+'voice.afraid':('Clay person squeaks',[('entity.villager.no',.37,1.9),('entity.allay.hurt',.25,1.25)]),
+'voice.dance':('Clay people sing',[('entity.villager.celebrate',.35,1.9),('entity.parrot.ambient',.6,1.9),('entity.villager.ambient',.5,1.7)]),
+'voice.mourn':('Clay person sighs',[('entity.villager.no',.15,1.4),('entity.villager.ambient',.27,1.35)]),
+'work.hammer':('Tiny hammers tap',[('block.wood.hit',.24,1.7),('block.mud_bricks.hit',.24,1.6),('block.decorated_pot.hit',.21,1.8)]),
+'work.dig':('Tiny shovels dig',[('block.gravel.hit',.24,1.5),('block.mud.hit',.2,1.4)]),
+'work.sweep':('Tiny broom sweeps',[('item.brush.brushing.generic',.7,1.5)]),
+'market.murmur':('Tiny market bustles',[('entity.villager.trade',.2,1.8),('block.decorated_pot.insert',.15,1.6),('block.barrel.open',.08,1.85)]),
+'giant.step':('Clay giant walks',[('entity.iron_golem.step',1,1)]),
+'wonder.toll':('Great bell tolls',[('block.bell.use',.083,.65)])}
+w('sounds.json',{k:{'subtitle':'subtitles.clayfolk.'+k,'sounds':[{'name':'minecraft:'+n,'type':'event','volume':v,'pitch':p} for n,v,p in s]} for k,(t,s) in SOUNDS.items()})
+for k,(t,s) in SOUNDS.items(): L['subtitles.clayfolk.'+k]=t
+L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about':'How loud the voices and the work of the clay people are'})
 w('lang/en_us.json',L)

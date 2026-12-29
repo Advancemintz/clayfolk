@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 public final class ClayfolkClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        Loudness.register();
         Registry.register(BuiltInClientRegistries.ITEM_MODEL_TYPE, MiniContent.id("piece"), PieceItemModel.Unbaked.CODEC);
         Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, MiniContent.id("person"), PersonItem.Unbaked.CODEC);
         net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES).registerReloadListener(MiniContent.id("clay_skins"),

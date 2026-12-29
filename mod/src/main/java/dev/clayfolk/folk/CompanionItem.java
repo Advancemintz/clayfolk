@@ -147,7 +147,7 @@ public final class CompanionItem extends Item {
             ItemStack thrown = stack.split(1);
             ThrownRider shot = new ThrownRider(level, player, thrown);
             Projectile.spawnProjectile(shot, server, thrown, s -> s.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, power, 0.5f));
-            level.playSound(null, player.blockPosition(), SoundEvents.PARROT_AMBIENT, SoundSource.PLAYERS, 0.6f, 1.9f);
+            level.playSound(null, player.blockPosition(), Voices.GREET, SoundSource.PLAYERS, 1, 1);
         }
         return true;
     }
@@ -164,7 +164,7 @@ public final class CompanionItem extends Item {
             var to = m.position().subtract(player.position());
             if (to.normalize().dot(player.getLookAngle()) > 0.2) continue;
             player.sendOverlayMessage(Component.translatable("message.clayfolk.behind", r.name(), m.getDisplayName()).withStyle(ChatFormatting.RED));
-            level.playSound(null, player.blockPosition(), SoundEvents.PARROT_HURT, SoundSource.PLAYERS, 0.5f, 1.8f);
+            level.playSound(null, player.blockPosition(), Voices.AFRAID, SoundSource.PLAYERS, 1, 1);
             return;
         }
         if (!player.isShiftKeyDown()) return;
