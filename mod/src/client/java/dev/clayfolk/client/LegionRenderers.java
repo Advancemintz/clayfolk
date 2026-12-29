@@ -14,7 +14,7 @@ final class LegionRenderers {
     private static final float SCALE = 0.9375f;
 
     static final class State extends HumanoidRenderState {
-        int faction, look;
+        int faction, look, heat;
         boolean standing;
     }
 
@@ -33,13 +33,14 @@ final class LegionRenderers {
 
         @Override
         public Identifier getTextureLocation(State state) {
-            return ClaySkins.legion(state.look);
+            return ClaySkins.legion(state.look, state.heat);
         }
 
         @Override
         public void extractRenderState(Legionary mob, State state, float partial) {
             super.extractRenderState(mob, state, partial);
             state.look = mob.look();
+            state.heat = dev.clayfolk.under.Crazing.crazed(mob) ? 2 : dev.clayfolk.under.Crazing.hot(mob) ? 1 : 0;
             state.standing = mob.standing();
             if (state.standing) {
                 // Nothing about them moves.

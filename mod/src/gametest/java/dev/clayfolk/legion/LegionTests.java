@@ -279,11 +279,11 @@ public class LegionTests {
         // Nobody can hurt them. They say their things in turn, and one of them is where Old Crazing lies, once somebody knows.
         test.assertTrue(!one.hurtServer(below, below.damageSources().playerAttack(p), 50) && one.getHealth() == one.getMaxHealth(), "one of the Mended was hurt");
         for (int i = 0; i < Mended.SAYINGS; i++) one.interact(p, InteractionHand.MAIN_HAND, one.position());
-        test.assertTrue(Monastery.whereCrazingLies(below, at) == null, "they know where Old Crazing lies, and nobody told them");
-        Monastery.crazingLiesAt(l -> at.offset(300, 0, 40));
+        BlockPos lair = dev.clayfolk.under.Lair.at(lands);
+        test.assertTrue(lair != null && Math.hypot(lair.getX() - at.getX(), lair.getZ() - at.getZ()) > Monastery.APART, "the monastery stands by the lair of Old Crazing, at " + lair);
         String says = Monastery.whereCrazingLies(below, at).getString();
-        Monastery.crazingLiesAt(l -> null);
-        test.assertTrue(says.contains("300"), "they say: " + says);
+        int far = (int) Math.round(Math.hypot(lair.getX() - at.getX(), lair.getZ() - at.getZ()) / 10) * 10;
+        test.assertTrue(says.contains(String.valueOf(far)), "they say: " + says + ", and it is " + far + " blocks");
         // Gold for grog.
         p.setItemInHand(InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 2));
         one.interact(p, InteractionHand.MAIN_HAND, one.position());
@@ -348,7 +348,15 @@ public class LegionTests {
                 test.assertTrue(all.size() == 1 + Forts.GUARDS + Forts.RANKS && all.stream().filter(Legionary::captain).count() == 1 && all.stream().filter(Legionary::standing).count() == Forts.RANKS,
                         "the garrison is " + all.size() + ", with " + all.stream().filter(Legionary::standing).count() + " standing");
                 Legionary captain = all.stream().filter(Legionary::captain).findFirst().orElseThrow();
-                test.assertTrue(captain.getMaxHealth() == 60 && captain.fireImmune() && captain.isPersistenceRequired(), "the captain is not what a captain is");
+                test.assertTrue(captain.getMaxHealth() == 60 && captain.isPersistenceRequired(), "the captain is not what a captain is");
+                // The rule of the baked holds for the Legion. Fire does no harm and makes them hot, and water on a hot one cracks it: a blow does three times the harm.
+                Legionary guard = all.stream().filter(l -> !l.captain() && !l.standing()).findFirst().orElseThrow();
+                test.assertTrue(!guard.hurtServer(below, below.damageSources().onFire(), 6) && guard.getHealth() == guard.getMaxHealth() && dev.clayfolk.under.Crazing.hot(guard), "fire hurt one of the Legion, or left them cold");
+                test.assertTrue(dev.clayfolk.under.Crazing.douse(guard) && dev.clayfolk.under.Crazing.crazed(guard), "water on a hot one did not craze them");
+                float was = guard.getHealth();
+                guard.hurtServer(below, below.damageSources().generic(), 2);
+                test.assertTrue(Math.abs(was - guard.getHealth() - 2 * dev.clayfolk.under.Crazing.HARM) < 0.01f, "a blow of 2 to a crazed one took " + (was - guard.getHealth()));
+                guard.setHealth(guard.getMaxHealth());
                 for (Captive c : held) test.assertTrue(below.getBlockState(c.blockPosition().above(3)).is(Blocks.IRON_BARS), "a captive at " + c.blockPosition() + " is not in the pen");
                 // Manned again, nobody is added.
                 Forts.man(below, f);

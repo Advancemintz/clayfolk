@@ -37,7 +37,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * One of the Legion: someone baked with the Kiln King's fire, the colour washed off first. As tall as a player.
- * They go for players, for the people of the towns and for clay people who walk about. Rain and fire are nothing to them.
+ * They go for players and for clay people who walk about, and on a march they take the people of towns. Rain is
+ * nothing to them, and fire only makes them hot: see {@link dev.clayfolk.under.Crazing}.
  *
  * <p>Many of them stand in rows and wait. One who stands does nothing until someone comes close, or one of them is
  * struck; then all who stand near wake together. A captain is bigger, and a fort is broken when its captain falls.
@@ -255,9 +256,17 @@ public final class Legionary extends Monster {
         }
     }
 
+    /** They keep the rule of the baked: fire does them no harm but makes them hot, and water on a hot one cracks it for a while. */
+    @Override
+    protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
+        dev.clayfolk.under.Crazing.tick(this);
+    }
+
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
-        boolean hurt = super.hurtServer(level, source, damage);
+        float harm = dev.clayfolk.under.Crazing.harm(this, source, damage);
+        boolean hurt = harm > 0 && super.hurtServer(level, source, harm);
         if (hurt) wake();
         return hurt;
     }

@@ -110,8 +110,28 @@ public final class ClaySkins {
 
     /** One of the Legion. All of them are the same pale orange, and only the thumb marks differ. */
     static Identifier legion(int look) {
+        return legion(look, 0);
+    }
+
+    /** One of the Legion as the heat has them: 0 as they are, 1 hot and red, 2 crazed, with cracks of light. */
+    static Identifier legion(int look, int heat) {
         int l = Math.floorMod(look, LOOKS);
-        return MADE.computeIfAbsent("legion_" + l, k -> upload(shaped(LEGION, l, false, 0, true), 0, 0));
+        return MADE.computeIfAbsent("legion_" + l + "_" + heat, k -> {
+            int[] skin = shaped(heat == 1 ? mix(LEGION, 0xF0481C, 0.4) : LEGION, l, false, 0, true);
+            if (heat == 2) {
+                RandomSource random = RandomSource.create(53 + l);
+                for (int n = 0; n < 34; n++) {
+                    int x = random.nextInt(SIZE), y = random.nextInt(SIZE);
+                    for (int step = 0; step < 8; step++) {
+                        if (x < 0 || y < 0 || x >= SIZE || y >= SIZE || skin[y * SIZE + x] >>> 24 == 0) break;
+                        skin[y * SIZE + x] = random.nextInt(3) == 0 ? 0xFFFFF3B0 : 0xFFFFB03A;
+                        x += random.nextInt(3) - 1;
+                        y += random.nextInt(3) == 0 ? 0 : 1;
+                    }
+                }
+            }
+            return upload(skin, 0, 0);
+        });
     }
 
     /** One of the Mended: baked, pale, and joined with gold where they broke. */

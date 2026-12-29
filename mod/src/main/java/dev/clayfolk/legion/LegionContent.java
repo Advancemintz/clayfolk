@@ -22,9 +22,9 @@ import net.minecraft.world.level.material.MapColor;
 public final class LegionContent {
     private static final ResourceKey<EntityType<?>> LEGIONARY_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MiniContent.id("legionary"));
     private static final ResourceKey<EntityType<?>> CAPTIVE_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MiniContent.id("captive"));
-    /** As tall as a player, and baked, so fire is nothing to them. */
+    /** As tall as a player. Fire does them no harm, by the rule of the baked, but they can stand in it and get hot. */
     public static final EntityType<Legionary> LEGIONARY = Registry.register(BuiltInRegistries.ENTITY_TYPE, LEGIONARY_KEY,
-            EntityType.Builder.of(Legionary::new, MobCategory.MONSTER).sized(0.6f, 1.8f).eyeHeight(1.62f).fireImmune().clientTrackingRange(8).noLootTable().build(LEGIONARY_KEY));
+            EntityType.Builder.of(Legionary::new, MobCategory.MONSTER).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).noLootTable().build(LEGIONARY_KEY));
     public static final EntityType<Captive> CAPTIVE = Registry.register(BuiltInRegistries.ENTITY_TYPE, CAPTIVE_KEY,
             EntityType.Builder.of(Captive::new, MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).noLootTable().build(CAPTIVE_KEY));
 
@@ -52,6 +52,8 @@ public final class LegionContent {
         FabricDefaultAttributeRegistry.register(CAPTIVE, Captive.attributes());
         FabricDefaultAttributeRegistry.register(UNSHAPED, Unshaped.attributes());
         FabricDefaultAttributeRegistry.register(MENDED, Mended.attributes());
+        // The Mended say where Old Crazing lies.
+        Monastery.crazingLiesAt(dev.clayfolk.under.Lair::at);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(MENDED_SHARDS_ITEM));
         ServerTickEvents.END_LEVEL_TICK.register(Forts::tick);
     }

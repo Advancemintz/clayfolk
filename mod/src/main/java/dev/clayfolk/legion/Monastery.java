@@ -33,6 +33,8 @@ public final class Monastery {
 
     /** From the middle to the outside of the wall, how high the wall is, and how high the great urn. */
     public static final int REACH = 11, WALL = 4, URN = 8;
+    /** How far it keeps from the lair of Old Crazing. */
+    public static final int APART = 250;
     static final int DOWN = 10, UP = 12, SIDE = 2 * REACH + 1, COLUMNS = SIDE * SIDE;
     /** How near a player must be for it to be put up and for its people to be there, and how many they are. */
     public static final int NEAR = 160, WAKE = 96, PEOPLE = 6;
@@ -89,11 +91,13 @@ public final class Monastery {
      */
     public static BlockPos site(Lands lands) {
         double home = Math.atan2(-lands.kilnZ, -lands.kilnX);
+        BlockPos lair = dev.clayfolk.under.Lair.at(lands);
         for (int k = 0; k < 32; k++) {
             double turn = home + Math.toRadians((unit(lands.hash(0x3E4D, k, 0)) - 0.5) * 90), far = 1450 + unit(lands.hash(0x3E4E, k, 0)) * 500;
             int x = lands.kilnX + (int) Math.round(Math.cos(turn) * far), z = lands.kilnZ + (int) Math.round(Math.sin(turn) * far);
             int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-            boolean fits = true;
+            // Not on top of Old Crazing, and not in earshot of it.
+            boolean fits = lair == null || Math.hypot(lair.getX() - x, lair.getZ() - z) > APART;
             for (int dx = -REACH; dx <= REACH && fits; dx += REACH) {
                 for (int dz = -REACH; dz <= REACH; dz += REACH) {
                     if (lands.land(x + dx, z + dz) != Lands.Land.SHARDWASTES) fits = false;
