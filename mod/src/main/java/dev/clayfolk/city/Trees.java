@@ -64,7 +64,10 @@ final class Trees {
             if (site.fire(b.doorX(), b.doorZ()).equals(fire)) here++;
         }
         List<Tree> trees = near(level, fire, (int) to);
-        if (trees.isEmpty() || roll >= chance(trees.size() + here)) return null;
+        List<List<Crowns.Crown>> bent = Crowns.near(level, fire, (int) to);
+        // A bent tree with a straight foot is in both.
+        long more = bent.stream().filter(c -> trees.stream().noneMatch(t -> t.pos.equals(c.getFirst().foot()))).count();
+        if (trees.isEmpty() && bent.isEmpty() || roll >= chance(trees.size() + (int) more + here)) return null;
         List<TreeHome.Kind> kinds = new ArrayList<>();
         if (plan.equals("tower")) {
             kinds.add(TreeHome.Kind.LOOKOUT);
@@ -72,11 +75,17 @@ final class Trees {
             TreeHome.Kind[] homes = {TreeHome.Kind.HOLLOW, TreeHome.Kind.STAIRS, TreeHome.Kind.STRING, TreeHome.Kind.LADDER};
             for (int i = 0; i < homes.length; i++) kinds.add(homes[Math.floorMod(all + site.city + i, homes.length)]);
         }
+        // They like crowns best, as there are few to be had in most places.
+        if (plan.equals("hut") && !bent.isEmpty()) {
+            Site.Building b = Crowns.find(level, new Builder.Lot(level, site, fire, true), fire, bent);
+            if (b != null) return b;
+        }
         return find(level, site, fire, trees, kinds);
     }
 
     /** The first kind there is a tree for, in the first of {@code trees} that will do. The area must be loaded. */
     static Site.Building find(ServerLevel level, Site site, BlockPos fire, List<Tree> trees, List<TreeHome.Kind> kinds) {
+        kinds = kinds.stream().filter(k -> k != TreeHome.Kind.CROWN).toList();
         if (trees.isEmpty()) return null;
         Builder.Lot lot = new Builder.Lot(level, site, fire, true);
         for (TreeHome.Kind kind : kinds) {
@@ -138,7 +147,7 @@ final class Trees {
         return true;
     }
 
-    private static boolean soil(BlockState s) {
+    static boolean soil(BlockState s) {
         return s.is(BlockTags.SUBSTRATE_OVERWORLD) || s.is(BlockTags.DIRT) || s.is(BlockTags.MUD);
     }
 
@@ -166,15 +175,19 @@ final class Trees {
         int n = t.wide + 2;
         if (!lot.open(corner.getX(), corner.getZ(), n, n)) return null;
         String plan = new TreeHome(kind, at, t.wide, BuiltInRegistries.BLOCK.getKey(t.wood).toString()).plan();
-        double dx = fire.getX() - t.pos.getX(), dz = fire.getZ() - t.pos.getZ();
-        // Turned as other buildings are: 0 faces south, 1 west, 2 north, 3 east.
-        int facing = Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 1 : 3 : dz < 0 ? 2 : 0;
+        int facing = facing(fire, t.pos);
         for (int k = 0; k < 4; k++) {
             Site.Building b = new Site.Building(plan, corner, facing + k & 3, 0);
             int x = (int) Math.floor(b.doorX()), z = (int) Math.floor(b.doorZ());
             if (Ground.loaded(level, x, z) && Ground.top(level, x, z) == corner.getY() && Ground.clear(level, x, corner.getY(), z, 1) && room(level, b)) return b;
         }
         return null;
+    }
+
+    /** Towards the fire, turned as other buildings are: 0 faces south, 1 west, 2 north, 3 east. */
+    static int facing(BlockPos fire, BlockPos from) {
+        double dx = fire.getX() - from.getX(), dz = fire.getZ() - from.getZ();
+        return Math.abs(dx) > Math.abs(dz) ? dx < 0 ? 1 : 3 : dz < 0 ? 2 : 0;
     }
 
     /** The blocks of a plan. */
@@ -184,7 +197,7 @@ final class Trees {
         return out;
     }
 
-    private static boolean room(ServerLevel level, Site.Building b) {
+    static boolean room(ServerLevel level, Site.Building b) {
         TreeHome home = TreeHome.of(b.plan);
         for (BlockPos p : blocks(b)) {
             BlockState s = level.getBlockState(p);
@@ -205,7 +218,7 @@ final class Trees {
             if (p.kind() == 't' || p.kind() == 'g') carve.computeIfAbsent(at, k -> new ArrayList<>()).add(q);
             cut.add(at);
         }
-        if (home.kind() != TreeHome.Kind.LOOKOUT) {
+        if (!home.kind().above()) {
             // A gap in the leaves, for the way in and to look out of.
             int n = home.wide() + 2, high = Math.max(1, home.level());
             for (int y = 0; y <= high; y++) {

@@ -220,7 +220,8 @@ final class Builder {
 
     /** Makes a home in a tree at once. False if no tree near the fire will do. */
     static boolean nest(ServerLevel level, Site site, TreeHome.Kind kind) {
-        Site.Building b = Trees.find(level, site, site.center, Trees.near(level, site.center, RADIUS - 4), List.of(kind));
+        Site.Building b = kind == TreeHome.Kind.CROWN ? Crowns.find(level, new Lot(level, site, site.center, true), site.center, Crowns.near(level, site.center, RADIUS - 4))
+                : Trees.find(level, site, site.center, Trees.near(level, site.center, RADIUS - 4), List.of(kind));
         if (b == null) return false;
         site.buildings.add(b);
         raise(level, site, b, b.blueprint().parts().size(), false, Long.MAX_VALUE);
