@@ -139,16 +139,14 @@ public final class Ring {
     /** The way out through the wall here: straight across it, whichever way it runs. */
     Vec3 out(List<Integer> at, BlockPos center) {
         // Two columns alone may be a step to the side in a wall that runs another way, and then straight out would be along the wall.
-        if (columns.get(at.getFirst()).gate()) {
-            Vec3 out = across(at.getFirst(), at.getLast(), center), mid = Siege.middle(this, at);
-            if (!inside(mid.x + out.x * 2, mid.z + out.z * 2) && inside(mid.x - out.x * 2, mid.z - out.z * 2)) return out;
-        }
         int n = columns.size(), first = at.getFirst(), last = at.getLast();
         for (int more = 0; more < 4; more++) {
             if (beside(first - 1, first)) first = Math.floorMod(first - 1, n);
             if (beside(last, last + 1)) last = (last + 1) % n;
         }
-        return across(first, last, center);
+        Vec3 wall = across(first, last, center), gate = across(at.getFirst(), at.getLast(), center);
+        // A gate is as wide as it is, so its own way is better if that is about right.
+        return columns.get(at.getFirst()).gate() && gate.dot(wall) > 0.6 ? gate : wall;
     }
 
     /** At right angles to the line between two columns, away from the fire. */

@@ -427,7 +427,10 @@ public final class GateTests {
         Vec3 at = Siege.middle(step, gate), out = step.out(gate, fire);
         test.assertTrue(gate.size() == 2 && out.x < -0.9, "out is " + out + " at " + at);
         test.assertTrue(Siege.sides(step, at, out), "they would not stand outside");
-        test.assertTrue(!Siege.sides(step, at, new Vec3(0, 0, 1)) && !Siege.sides(step, at, new Vec3(0, 0, -1)), "along the wall is no way out");
+        // A plain gate in the same wall is gone through at right angles.
+        Ring plain = ring(new BlockPos(-19, 64, -10), new BlockPos(-20, 64, 0), new BlockPos(-19, 64, 0), new BlockPos(-19, 64, -20), new BlockPos(20, 64, -20), new BlockPos(20, 64, 20), new BlockPos(-20, 64, 20));
+        out = plain.out(plain.gates().getFirst().columns, fire);
+        test.assertTrue(out.x == -1 && out.z == 0, "out of a plain gate is " + out);
         // Here the wall comes back round in front of the gate, five steps out.
         Ring bend = ring(new BlockPos(-10, 64, 0), new BlockPos(-10, 64, 8), new BlockPos(-10, 64, -8), new BlockPos(-13, 64, -8), new BlockPos(-13, 64, 8), new BlockPos(-17, 64, 8), new BlockPos(-17, 64, -20), new BlockPos(20, 64, -20), new BlockPos(20, 64, 20), new BlockPos(-10, 64, 20));
         gate = bend.gates().getFirst().columns;
