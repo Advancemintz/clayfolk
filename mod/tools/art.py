@@ -277,3 +277,14 @@ for y,r in enumerate(NOTE):
         if c!='.': n.putpixel((x,y),{'o':(140,112,74),'p':(240,228,200),'i':(74,58,50)}[c]+(255,))
 n.save(R+'textures/item/note.png')
 w('models/item/note.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/note'}}); w('items/note.json',{'model':mod('note')})
+# a leather bag with string round its neck, and with someone looking out of it
+POUCH=["................","................","................",".....bb..bb.....","....bLLbbLLb....",".....bLLLLb.....",".....ssssss.....",".....bLLLLbs....","....bLLLLLLbs...","...bLLHLLLLLb...","..bLLHLLLLLLLb..","..bLLLLLLLLLLb..","..bLLLLLLLLDLb..","..bDLLLLLLDDLb..","...bbDDDDDDbb...",".....bbbbbb....."]
+HEADS=["................","....cccc........","....cCCc.cccc...","....kCkc.cCCc...","....cCCc.kCkc...",".....cccbcccb..."]
+PC={'b':(74,44,24),'L':(158,98,56),'H':(196,134,84),'D':(122,72,40),'s':(228,220,204),'c':(128,138,156),'C':(172,182,200),'k':(40,40,48)}
+for name,rows in(('pouch',POUCH),('pouch_full',HEADS+POUCH[6:])):
+    n=Image.new('RGBA',(16,16),(0,0,0,0))
+    for y,r in enumerate(rows):
+        for x,c in enumerate(r):
+            if c!='.': n.putpixel((x,y),PC[c]+(255,))
+    n.save(R+f'textures/item/{name}.png'); w(f'models/item/{name}.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/'+name}})
+w('items/pouch.json',{'model':{'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,'cases':[{'when':'full','model':mod('pouch_full')}],'fallback':mod('pouch')}})

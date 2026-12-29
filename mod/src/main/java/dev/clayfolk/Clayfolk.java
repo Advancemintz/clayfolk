@@ -113,6 +113,9 @@ public final class Clayfolk implements ModInitializer {
             if (entity instanceof ServerPlayer p && !p.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) dev.clayfolk.folk.TabletItem.fallen(p);
             return true;
         });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof net.minecraft.server.level.ServerPlayer p && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity foe) dev.clayfolk.folk.PouchItem.defend(p, foe);
+        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;

@@ -632,5 +632,14 @@
 	"note.clayfolk.beside.foe.fierce": "They bite. They steal. %2$s remembers. Stomp.",
 	"note.clayfolk.they.you.hate": "They say you are bad. They know nothing.",
 	"note.clayfolk.they.you.like": "They like you. I was first.",
-	"note.clayfolk.they.you.wonder": "They look at you. They think. Is slow."
+	"note.clayfolk.they.you.wonder": "They look at you. They think. Is slow.",
+	"item.clayfolk.pouch": "Soldier Pouch",
+	"tooltip.clayfolk.pouch": "%s of %s seats taken",
+	"tooltip.clayfolk.pouch.hurt": "%s, knocked out",
+	"message.clayfolk.pouch.empty": "Nobody is in there",
+	"message.clayfolk.pouch.hurt": "Everyone in there needs clay",
+	"advancements.clayfolk.pouch.title": "Everybody Out",
+	"advancements.clayfolk.pouch.description": "Have five companions jump out of a pouch at once",
+	"notebook.clayfolk.pouch": "Five of them ride with me now. They argue about who gets the top.",
+	"notebook.clayfolk.why.pouch": "Would more than one of them ride with me?"
 }

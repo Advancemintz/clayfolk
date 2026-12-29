@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 /** What players find out, and the advancements for it. */
 public final class FoundTests {
     /** Every name that {@code Found.mark} is given somewhere. */
-    static final Set<String> NAMES = Set.of("smoke", "person", "wave", "gift", "trade", "gate", "friend", "letter", "nosy", "note", "stand", "colour", "tree", "rider", "brute", "golem", "avatar", "like", "hunted",
+    static final Set<String> NAMES = Set.of("smoke", "person", "wave", "gift", "trade", "gate", "friend", "letter", "nosy", "note", "pouch", "stand", "colour", "tree", "rider", "brute", "golem", "avatar", "like", "hunted",
             "army", "city", "wonder.bell", "wonder.lighthouse", "wonder.colosseum", "wonder.library", "history", "small", "guest", "stomp", "feast", "quiet", "empire", "wall.great", "side", "ranks", "heart", "made.bell", "made.lighthouse", "made.colosseum", "made.library");
 
     private static List<AdvancementHolder> all(GameTestHelper test) {
@@ -41,7 +41,7 @@ public final class FoundTests {
     @GameTest
     public void everyOneIsThere(GameTestHelper test) {
         var all = all(test);
-        test.assertTrue(all.size() == 37, all.size() + " advancements");
+        test.assertTrue(all.size() == 38, all.size() + " advancements");
         Set<String> asked = new TreeSet<>();
         for (AdvancementHolder a : all) {
             for (String part : List.of("title", "description")) {

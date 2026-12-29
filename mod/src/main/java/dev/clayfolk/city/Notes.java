@@ -39,14 +39,14 @@ public final class Notes {
             new Chapter("animals", List.of("rider", "animal.chicken", "animal.rabbit", "animal.cat", "animal.fox", "animal.frog", "animal.spider", "animal.bee", "animal.axolotl", "animal.silverfish")),
             new Chapter("walls", List.of("wall.1", "wall.2", "wall.3", "wall.4", "wall.long", "wall.great", "gate")),
             new Chapter("wonders", List.of("wonder.bell", "wonder.lighthouse", "wonder.colosseum", "wonder.library", "history", "made.bell", "made.lighthouse", "made.colosseum", "made.library")),
-            new Chapter("me", List.of("wave", "gift", "trade", "friend", "letter", "nosy", "note", "stand", "side", "ranks", "heart", "colour", "small", "guest", "stomp")));
+            new Chapter("me", List.of("wave", "gift", "trade", "friend", "letter", "nosy", "note", "pouch", "stand", "side", "ranks", "heart", "colour", "small", "guest", "stomp")));
 
     /** Something to wonder about, once they have found {@code after} and until they find {@code until}. */
     record Question(String after, String until) {}
 
     static final List<Question> QUESTIONS = List.of(new Question("smoke", "person"), new Question("person", "wave"), new Question("person", "gift"), new Question("gift", "trade"), new Question("person", "tree"),
             new Question("person", "golem"), new Question("gift", "gate"), new Question("person", "rider"), new Question("person", "colour"), new Question("golem", "avatar"), new Question("gate", "letter"),
-            new Question("city", "wonder"), new Question("friend", "stand"), new Question("friend", "small"), new Question("empire", "side"), new Question("golem", "heart"), new Question("city", "feast"), new Question("small", "guest"), new Question("wonder.library", "history"), new Question("friend", "note"));
+            new Question("city", "wonder"), new Question("friend", "stand"), new Question("friend", "small"), new Question("empire", "side"), new Question("golem", "heart"), new Question("city", "feast"), new Question("small", "guest"), new Question("wonder.library", "history"), new Question("friend", "note"), new Question("friend", "pouch"));
 
     private static final int WONDERED = 3, CITIES = 40;
     /** About what fits on a page of a book. */

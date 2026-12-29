@@ -37,6 +37,9 @@ public final class FolkContent {
     public static final DataComponentType<Note> NOTE_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("note"),
             DataComponentType.<Note>builder().persistent(Note.CODEC).networkSynchronized(Note.STREAM_CODEC).build());
 
+    public static final DataComponentType<java.util.List<Rider>> POUCH_DATA = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id("pouch"),
+            DataComponentType.<java.util.List<Rider>>builder().persistent(Rider.CODEC.listOf()).networkSynchronized(Rider.LIST_CODEC).build());
+
     public static final Block HEARTH = block("hearth", HearthBlock::new, BlockBehaviour.Properties.of()
             .strength(1).sound(BlockSoundSets.STONE).noOcclusion().lightLevel(s -> 12).pushReaction(PushReaction.IMMOVEABLE));
     public static final Block TRADE_MAT = block("trade_mat", TradeMatBlock::new, BlockBehaviour.Properties.of()
@@ -63,6 +66,7 @@ public final class FolkContent {
 
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
+    public static final Item POUCH = item("pouch", PouchItem::new, new Item.Properties().stacksTo(1));
     public static final Item LETTER = item("letter", LetterItem::new, new Item.Properties().stacksTo(1));
     public static final Item NOTE = item("note", NoteItem::new, new Item.Properties().stacksTo(1));
     public static final Item NOTEBOOK = item("notebook", NotebookItem::new, new Item.Properties().stacksTo(1)
@@ -103,6 +107,7 @@ public final class FolkContent {
         for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
             out.accept(COMPANION);
+            out.accept(POUCH);
             out.accept(SHRINKING_POTION);
             for (Marvel m : Marvel.values()) out.accept(thing(m));
             out.accept(NOTEBOOK);
