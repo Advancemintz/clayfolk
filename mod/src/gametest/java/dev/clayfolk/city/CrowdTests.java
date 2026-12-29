@@ -150,8 +150,10 @@ public final class CrowdTests {
         AvatarWork.Job job = w.start(m, AvatarWork.Want.STONE, 6, 3, Vec3.atBottomCenterOf(fire), new Dig(CITY, Dig.Kind.QUARRY, Direction.SOUTH, test.absolutePos(new BlockPos(3, 1, 5))), null, List.of());
         Escort escort = new Escort();
         List<SoldierMob> sent = new ArrayList<>();
-        int[] seen = new int[4];
+        int[] seen = new int[3];
         boolean[] gave = {false};
+        // It is forgotten as soon as the last of them is done.
+        Escort.Party[] party = {null};
         test.onEachTick(() -> {
             if (!job.over) job.tick(level, false);
             if (job.homeward() && !gave[0] && !job.over) {
@@ -166,15 +168,15 @@ public final class CrowdTests {
             }, test.getTick());
             Escort.Party p = escort.of(CITY);
             if (p == null) return;
+            party[0] = p;
             seen[0] = Math.max(seen[0], p.children.size());
             for (SoldierMob k : p.children) if (k.position().distanceTo(m.position()) < 3) seen[1]++;
             for (SoldierMob k : p.haulers) if (!k.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) seen[2]++;
-            seen[3] = Math.max(seen[3], p.carried);
         });
         test.succeedWhen(() -> {
             test.assertTrue(job.over && escort.of(CITY) == null && gave[0], "not over: " + job + ", " + java.util.Arrays.toString(seen));
             test.assertTrue(seen[0] == Escort.CHILDREN && seen[1] > 5, "children: " + java.util.Arrays.toString(seen));
-            test.assertTrue(seen[2] > 5 && seen[3] >= 3, "haulers: " + java.util.Arrays.toString(seen));
+            test.assertTrue(seen[2] > 5 && party[0].carried == Escort.HAULERS, party[0].carried + " loads were put away, " + java.util.Arrays.toString(seen));
             test.assertTrue(sent.size() == Escort.CHILDREN + Escort.HAULERS && sent.stream().allMatch(x -> x.isRemoved() || x.getItemBySlot(EquipmentSlot.HEAD).isEmpty()), sent.size() + " were sent, and someone kept a load");
             Clayfolk.LOG.info("Around an avatar with a load: {}", java.util.Arrays.toString(seen));
             sent.forEach(net.minecraft.world.entity.Entity::discard);

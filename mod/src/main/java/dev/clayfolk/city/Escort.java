@@ -122,8 +122,9 @@ final class Escort {
             Item what = p.waiting.get(i);
             boolean gone = m.isRemoved() || !m.isAlive() || m.isGoingHome();
             if (!gone && !over && what != null) {
-                double a = Math.PI * 2 * i / HAULERS + 0.8;
-                m.post = p.heap.add(Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2);
+                // From the side they come from, as there may be a wall or a ditch on another.
+                Vec3 from = m.position().subtract(p.heap).multiply(1, 0, 1);
+                m.post = p.heap.add(from.length() < 0.1 ? new Vec3(1.2, 0, 0) : from.normalize().scale(1.2));
                 if (m.position().subtract(p.heap).horizontalDistance() < 1.9) {
                     // Nobody finds it if something happens to them, as it was never really there.
                     m.setDropChance(EquipmentSlot.HEAD, 0);
