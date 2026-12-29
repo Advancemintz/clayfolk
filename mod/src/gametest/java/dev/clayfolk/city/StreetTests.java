@@ -81,12 +81,37 @@ public final class StreetTests {
         everyDay(test, map, here, there, 0.95);
     }
 
-    /** {@code paved} is how much of their way has to be on a street. */
+    /** What some of them did. */
+    private record Days(int slept, int strolled, int turned, int street, int steps) {
+        Days and(Days o) {
+            return new Days(slept + o.slept, strolled + o.strolled, turned + o.turned, street + o.street, steps + o.steps);
+        }
+    }
+
+    /**
+     * {@code paved} is how much of their way has to be on a street. The people are shared out over all processors, as
+     * this is most of the work of some tests.
+     */
     static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there, double paved) {
+        int parts = 4;
+        // A map remembers ways as they are asked for, so everyone who looks at the same time needs their own.
+        byte[] body = map.write();
+        Days all = java.util.stream.IntStream.range(0, parts).parallel().mapToObj(k -> {
+            Streets own = Streets.read(body);
+            return days(test, own, here.on(own), there.on(Streets.read(body)), k, parts);
+        }).reduce(new Days(0, 0, 0, 0, 0), Days::and);
+        Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", all.slept, all.strolled, all.turned, all.street, all.steps);
+        test.assertTrue(all.slept > 10_000 && all.strolled > 1000 && all.turned > 200, "too little happened: " + all);
+        test.assertTrue(all.street > all.steps * paved, "off the streets: " + all.street + " of " + all.steps);
+    }
+
+    private static Days days(GameTestHelper test, Streets map, Scene here, Scene there, int first, int each) {
         int[] jobs = {Soldier.REST, Soldier.DIG, Soldier.HAUL, Soldier.BUILD, Soldier.SCOUT};
         int slept = 0, strolled = 0, turned = 0, street = 0, steps = 0;
-        for (int i = 0; i < 100; i++) {
-            Scene.Pose last = null;
+        java.util.Set<Long> paved = new java.util.HashSet<>();
+        for (List<BlockPos> w : map.ways) for (BlockPos b : w) paved.add(Wall.key(b.getX(), b.getZ()));
+        for (int i = first; i < 100; i += each) {
+            Scene.Pose last = null, before = null;
             long from = DAWN - 9000, until = 0;
             for (int k = 0; k < 14; k++, from = until) {
                 int job = from >= DAWN - 12_000 && from < DAWN ? Soldier.REST : jobs[(i + k) % jobs.length];
@@ -104,12 +129,13 @@ public final class StreetTests {
                         double d = jump(p, last);
                         test.assertTrue(d < most, i + " leapt " + d + " in job " + job + " after " + (now - from) + " of " + (until - from) + ", from " + last + " to " + p);
                         // They face the way they go before they start.
-                        if (d > 0.02 && jump(here.pose(it, now - 1), here.pose(it, now - 2)) < 1e-6 && now > from + 3 && !Float.isNaN(last.face())) {
+                        if (d > 0.02 && now > from + 3 && before != null && jump(last, before) < 1e-6 && !Float.isNaN(last.face())) {
                             float went = Lane.yaw(p.x() - last.x(), p.z() - last.z());
                             if (Math.abs(net.minecraft.util.Mth.wrapDegrees(went - last.face())) < 50) turned++;
                             else turned -= 5;
                         }
                     }
+                    before = last;
                     last = p;
                     if (!out) continue;
                     double off = Math.hypot(p.x() - FIRE.getX() - 0.5, p.z() - FIRE.getZ() - 0.5);
@@ -118,14 +144,21 @@ public final class StreetTests {
                     if (job == Soldier.REST && off > 6) strolled++;
                     if (p.act() == Scene.Act.WALK && job != Soldier.SCOUT && job != Soldier.DIG && job != Soldier.HAUL && off > 5 && (job != Soldier.BUILD || Math.hypot(p.x() - here.work().x, p.z() - here.work().z) > 5)) { // builders go around the house
                         steps++;
-                        if (map.ways.stream().anyMatch(w -> w.stream().anyMatch(b -> Math.hypot(b.getX() + 0.5 - p.x(), b.getZ() + 0.5 - p.z()) < 1.1))) street++;
+                        if (beside(paved, p)) street++;
                     }
                 }
             }
         }
-        Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", slept, strolled, turned, street, steps);
-        test.assertTrue(slept > 10_000 && strolled > 1000 && turned > 200, "too little happened: " + slept + " " + strolled + " " + turned);
-        test.assertTrue(street > steps * paved, "off the streets: " + street + " of " + steps);
+        return new Days(slept, strolled, turned, street, steps);
+    }
+
+    /** Whether there is a street at most a block away. */
+    private static boolean beside(java.util.Set<Long> paved, Scene.Pose p) {
+        int x = (int) Math.floor(p.x()), z = (int) Math.floor(p.z());
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            if (Math.hypot(x + dx + 0.5 - p.x(), z + dz + 0.5 - p.z()) < 1.1 && paved.contains(Wall.key(x + dx, z + dz))) return true;
+        }
+        return false;
     }
 
     /** Those who stand somewhere have room, and those who meet pass each other. */
