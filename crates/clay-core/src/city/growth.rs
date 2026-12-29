@@ -31,6 +31,7 @@ impl City {
         if !matches!(self.plan, Plan::Gather | Plan::Join) {
             self.consider_golem(cfg);
         }
+        self.gather_day(cfg);
         self.avatar_day(cfg);
         self.labour_day(map);
         self.heart_day(cfg);

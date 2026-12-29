@@ -580,7 +580,7 @@
 	"gamerule.clayfolk.new_camps": "New clay camps",
 	"gamerule.clayfolk.new_camps.description": "How many wandering clay people turn up and start camps. With none, no new camps appear by themselves. Those that players make always do, and so do the first ones of a new world.",
 	"gamerule.clayfolk.clay_wars": "Wars between clay cities",
-	"gamerule.clayfolk.clay_wars.description": "Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Fewer of them grow great, as nobody takes another's clay. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.",
+	"gamerule.clayfolk.clay_wars.description": "Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Small camps near a bigger town of friends move in there instead, but not camps that know a player. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.",
 	"gamerule.clayfolk.avatar_hunts": "Avatars hunt players",
 	"gamerule.clayfolk.avatar_hunts.description": "Whether the avatar of a city that hates a player comes for them at night. Never in a world with peaceful cities. It still defends itself and its city.",
 	"gamerule.clayfolk.clay_giants": "Cities shape clay giants",

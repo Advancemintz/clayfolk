@@ -19,7 +19,7 @@ section!(Config {
     #[serde(default)] districts: Districts, #[serde(default)] wonders: Wonders, #[serde(default)] altars: Altars, #[serde(default)] boxed: Boxed,
     #[serde(default)] campaigns: Campaigns, #[serde(default)] animals: Animals,
     #[serde(default)] posts: Posts, #[serde(default)] supply: SupplyCfg,
-    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires, #[serde(default)] sides: Sides,
+    #[serde(default)] alliances: Alliances, #[serde(default)] tribute: Tribute, #[serde(default)] empires: Empires, #[serde(default)] sides: Sides, #[serde(default)] peace: Peace,
     #[serde(default)] living: Living,
     #[serde(default)] rumors: Rumors,
     #[serde(default)] lone: LoneCfg, #[serde(default)] avatar: AvatarCfg,
@@ -427,6 +427,21 @@ impl Default for Sides {
             urge: 20,   // more unrest when told to break away
             soothe: 30, // less when told to stay
             days: 10,   // it remembers that, and listens to nothing more from them
+        }
+    }
+}
+
+// Worlds that are set to be peaceful. This section may be left out of the file.
+section!(Peace { days: u64, join_percent: i64, reach: i64, times: i64, hands_percent: i64 });
+
+impl Default for Peace {
+    fn default() -> Self {
+        Peace {
+            days: 10,           // a small place has a go by itself first
+            join_percent: 30,   // of the days, on which it looks for a bigger one to join
+            reach: 1500,        // blocks they will walk for that
+            times: 2,           // as many people as they are, or more
+            hands_percent: 118, // of the usual, making clay in a city
         }
     }
 }
@@ -865,6 +880,7 @@ impl Config {
             (self.wonders.blocks > 0 && self.wonders.days > 0 && self.wonders.rare >= 0 && self.wonders.find_days > 0 && (0..=100).contains(&self.wonders.spoil_percent) && self.wonders.sight_percent >= 100, "wonders must cost something and take time"),
             (self.diplomacy.truce_days > self.diplomacy.renew_days && self.diplomacy.wait_days > 0, "a truce must outlast the days to renew it"),
             (self.factions.iter().all(|f| f.pride > 0 && f.goals.iter().all(|g| *g >= 0)), "factions need pride and goals"),
+            ((0..=100).contains(&self.peace.join_percent) && self.peace.times > 0 && self.peace.reach >= 0 && (0..=1000).contains(&self.peace.hands_percent), "peace settings are wrong"),
             ((0..=100).contains(&self.campaigns.gift_percent) && self.campaigns.arms_pieces >= 0 && self.campaigns.demand_ticks > 0 && self.campaigns.tribute_days > 0 && (0..=100).contains(&self.campaigns.tribute_percent), "campaign settings are wrong"),
             (self.empires.capital > 0 && self.empires.courage_percent > 0 && self.empires.calm >= 0 && (0..=100).contains(&self.empires.new_ruler) && (0..=100).contains(&self.empires.ambition_percent), "empire settings are wrong"),
             (self.sides.urge >= 0 && self.sides.soothe >= 0 && self.sides.days > 0, "side settings are wrong"),

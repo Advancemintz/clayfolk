@@ -410,6 +410,12 @@ impl World {
                         self.post(from, self.now, Kind::Refuge { to, pos });
                     }
                 }
+                Msg::Gather => {
+                    if let Some(to) = self.town_to_join(from) {
+                        let pos = self.cities[to as usize].pos;
+                        self.post(from, self.now, Kind::Refuge { to, pos });
+                    }
+                }
                 Msg::Merge { to } => {
                     let (a, b) = (&self.cities[from as usize], &self.cities[to as usize]);
                     if b.has_room(&self.map.cfg, a.population()) && distance(a.pos, b.pos) <= self.map.cfg.status.camp_gap + 3
