@@ -26,7 +26,8 @@ final class ClaySave extends SavedData {
             SaveGuard.forgiving(Loans.Loan.CODEC).optionalFieldOf("loans", List.of()).forGetter(s -> s.loans),
             Dig.CODEC.listOf().optionalFieldOf("digs", List.of()).forGetter(s -> s.digs),
             Hunts.Grudge.CODEC.listOf().optionalFieldOf("grudges", List.of()).forGetter(s -> s.grudges),
-            Interpreters.Tongue.CODEC.listOf().optionalFieldOf("interpreters", List.of()).forGetter(s -> s.interpreters)).apply(i, ClaySave::new)), ClaySave::new);
+            Interpreters.Tongue.CODEC.listOf().optionalFieldOf("interpreters", List.of()).forGetter(s -> s.interpreters),
+            Seeps.Laid.CODEC.listOf().optionalFieldOf("seeps", List.of()).forGetter(s -> s.seeps)).apply(i, ClaySave::new)), ClaySave::new);
     static final SavedDataType<ClaySave> TYPE = new SavedDataType<>(MiniContent.id("cities"), ClaySave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     /** Why it could not be read, or null. */
@@ -55,6 +56,9 @@ final class ClaySave extends SavedData {
     /** Who can read a player's hands. */
     final List<Interpreters.Tongue> interpreters;
 
+    /** Seeps and breaches that are in the ground. */
+    final List<Seeps.Laid> seeps;
+
     /** Nothing writes this over the file any more, whatever happens to it. */
     void freeze() {
         frozen = true;
@@ -70,15 +74,15 @@ final class ClaySave extends SavedData {
     }
 
     private ClaySave(String wrong) {
-        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), wrong);
+        this(ByteBuffer.allocate(0), BlockPos.ZERO, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), wrong);
     }
 
-    private ClaySave(String version, ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges, List<Interpreters.Tongue> interpreters) {
-        this(core, origin, sites, pits, longWalls, roads, chronicle, outposts, loans, digs, grudges, interpreters, null);
+    private ClaySave(String version, ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges, List<Interpreters.Tongue> interpreters, List<Seeps.Laid> seeps) {
+        this(core, origin, sites, pits, longWalls, roads, chronicle, outposts, loans, digs, grudges, interpreters, seeps, null);
         by = version;
     }
 
-    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges, List<Interpreters.Tongue> interpreters, String wrong) {
+    private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges, List<Interpreters.Tongue> interpreters, List<Seeps.Laid> seeps, String wrong) {
         this.wrong = wrong;
         byte[] saved = new byte[core.remaining()];
         core.duplicate().get(saved);
@@ -94,5 +98,6 @@ final class ClaySave extends SavedData {
         this.digs = new ArrayList<>(digs);
         this.grudges = new ArrayList<>(grudges);
         this.interpreters = new ArrayList<>(interpreters);
+        this.seeps = new ArrayList<>(seeps);
     }
 }

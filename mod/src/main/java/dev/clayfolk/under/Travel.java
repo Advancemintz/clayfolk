@@ -48,6 +48,8 @@ public final class Travel {
     private static final int LEAST = 600;
     /** How far a root is filled in under its foot, and how tall its foot is. */
     private static final int FILL = 40, FOOT = 5;
+    /** How many steps there may be from the door down to the ground. */
+    private static final int STEPS = 12;
 
     private Travel() {}
 
@@ -173,6 +175,25 @@ public final class Travel {
                     boolean hole = t == 0 && (r == 0 || r == 1) && h < 3;
                     to.setBlock(c.above(h), t < 0 ? air : hole ? light : root, flags);
                 }
+            }
+        }
+        // Steps down to the ground in front, so that nobody has to climb to the door.
+        for (int k = 1; k <= STEPS; k++) {
+            boolean reached = true;
+            for (int r = 0; r <= 1; r++) {
+                BlockPos c = door.relative(right, r).relative(out, 2 + k);
+                reached &= to.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()) >= y - k;
+            }
+            if (reached) break;
+            for (int r = 0; r <= 1; r++) {
+                BlockPos c = door.relative(right, r).relative(out, 2 + k).below(k);
+                for (int d = 1; d <= FILL; d++) {
+                    BlockPos under = c.below(d);
+                    BlockState is = to.getBlockState(under);
+                    if (under.getY() <= to.getMinY() || is.getFluidState().isEmpty() && is.isSolidRender()) break;
+                    to.setBlock(under, root, flags);
+                }
+                for (int h = 0; h < 3; h++) if (to.getBlockState(c.above(h)).getFluidState().isEmpty()) to.setBlock(c.above(h), air, flags);
             }
         }
         // The rest of it, up out of sight.

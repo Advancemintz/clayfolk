@@ -123,6 +123,19 @@ That plays a world with a bit of everything and writes `<version>.dat`, about 40
 - A field that is new needs a default for older saves. The default must not be a stream, an iterator or anything else that is used up or changed.
 - If something is meant to change on opening, let `SaveTests.kept` allow just that, and say why there.
 
+## Play tests with no screen
+
+A cloud container has no screen, no sound and often no way to the server that the game's sounds and translations come from. Play tests run there all the same:
+
+```sh
+apt-get install -y xvfb mesa-utils libegl1 x11-utils     # once
+mod/tools/play-headless.sh UnderClientTest              # one test, see the script for what it sets
+```
+
+- The game asks for a kind of window that Xvfb does not offer through GLX. `SDL_VIDEO_FORCE_EGL=1` gets round that. The screen has to be 24 bits deep.
+- The script skips Gradle's `downloadAssets`. If the game then stops while loading with `NoSuchFileException` for a file under `~/.gradle/caches/fabric-loom/assets/objects`, its list of sounds and translations names files that are not there. Keep a copy of `~/.gradle/caches/fabric-loom/assets/indexes/<version>.json` and take every entry out of `objects` whose file is missing. The game then starts without sound and in English, which is all a play test needs.
+- Drawing is done by the processor, so a test takes two or three times as long as on a real machine, and pictures are the same.
+
 ## By hand
 
 Not done yet. Tick them off as you go.

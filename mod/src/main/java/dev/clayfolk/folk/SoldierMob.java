@@ -54,6 +54,10 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     private static final EntityDataAccessor<ItemStack> BUBBLE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.ITEM_STACK);
 
     public Role role = Role.STRAY;
+    /** Where this one came up from below, if it did. Only where on the map counts. */
+    public BlockPos seep;
+    /** Ticks for which one who came up walks away from there. */
+    private static final int LEAVING = 2400;
     public int city = -1;
     /** Taken out of the simulation, so it must be given back or mourned. */
     public boolean counted;
@@ -122,6 +126,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         SoldierMob m = send(level, at, Role.COMPANION, rider.faction(), rider.city(), false);
         if (m == null) throw new IllegalStateException("could not put " + rider.name() + " down");
         m.name = rider.name();
+        m.seep = rider.seep();
         m.owner = owner;
         m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Rider.MAX_HEALTH);
         m.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2);
@@ -145,6 +150,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         SoldierMob m = send(level, at, Role.STRAY, rider.faction(), -1, false);
         if (m == null) return null;
         m.name = rider.name();
+        m.seep = rider.seep();
         m.setHealth(Math.clamp(rider.health(), 1, m.getMaxHealth()));
         m.setPersistenceRequired();
         return m;
@@ -189,7 +195,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     public Rider rider() {
-        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH), champion);
+        return new Rider(name, getFaction(), city, Math.clamp(Math.round(getHealth()), 0, Rider.MAX_HEALTH), champion, seep);
     }
 
     @Override
@@ -553,6 +559,12 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         SoldierMob friend = band.stream().filter(m -> m != this && m.getId() < getId()).findFirst().orElse(null);
         Vec3 around = friend != null && distanceTo(friend) > 4 ? friend.position() : position();
         int roam = made ? 3 : 6;
+        // Fresh from below, they put the place where they came up behind them.
+        if (seep != null && !made && tickCount < LEAVING) {
+            Vec3 away = position().subtract(Vec3.atBottomCenterOf(seep)).multiply(1, 0, 1);
+            if (away.lengthSqr() < 1e-4) away = new Vec3(random.nextDouble() - 0.5, 0, random.nextDouble() - 0.5);
+            around = around.add(away.normalize().scale(roam));
+        }
         walk(around.add(random.nextInt(roam * 2 + 1) - roam, 0, random.nextInt(roam * 2 + 1) - roam), 0.8);
     }
 
@@ -691,6 +703,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         out.putBoolean("pouched", pouched);
         out.putString("folk_name", name);
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
+        out.storeNullable("seep", BlockPos.CODEC, seep);
     }
 
     @Override
@@ -710,6 +723,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         pouched = in.getBooleanOr("pouched", false);
         name = in.getStringOr("folk_name", name);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
+        seep = in.read("seep", BlockPos.CODEC).orElse(null);
         // Whatever they were doing was forgotten, so they head back.
         if (role == Role.GUARD) goHome();
     }

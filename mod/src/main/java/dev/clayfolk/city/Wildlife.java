@@ -25,6 +25,8 @@ import net.minecraft.world.phys.Vec3;
 final class Wildlife {
     private static final double SMELL = 18;
     private static final int FULL_FOR = 3600, SPAWN_EVERY = 400, MOST_STRAYS = 6;
+    /** How far from a seep its strays turn up, how many of all strays in a hundred are its own, and how near it has to be for them to stand by it. */
+    static final int SEEP_RANGE = 800, FROM_SEEP = 80, BY_SEEP = 46;
 
     private final Cities cities;
     /** Hunters that have eaten, and when they will be hungry again. */
@@ -106,18 +108,33 @@ final class Wildlife {
     private void strays(ServerLevel level, ServerPlayer p) {
         AABB around = p.getBoundingBox().inflate(64, 32, 64);
         if (level.getEntitiesOfClass(SoldierMob.class, around, m -> m.role == SoldierMob.Role.STRAY).size() >= MOST_STRAYS) return;
-        BlockPos at = spot(level, p.blockPosition(), 26, 20);
-        if (at != null) pack(level, at, 1 + level.getRandom().nextInt(3));
+        BlockPos seep = level.getRandom().nextInt(100) < FROM_SEEP ? cities.nearestSeep(p.getX(), p.getZ(), SEEP_RANGE) : null;
+        BlockPos at = seep == null ? spot(level, p.blockPosition(), 26, 20) : from(level, p, seep, cities.laidSeep(seep));
+        if (at != null) pack(level, at, 1 + level.getRandom().nextInt(3), seep);
+    }
+
+    /** Right by a seep that is near and in the ground, and else on the way from it, so that they are seen to come from there. */
+    static BlockPos from(ServerLevel level, ServerPlayer p, BlockPos seep, boolean laid) {
+        double dx = seep.getX() + 0.5 - p.getX(), dz = seep.getZ() + 0.5 - p.getZ(), far = Math.hypot(dx, dz);
+        if (far < BY_SEEP && laid) return spot(level, seep, 1, 3);
+        double d = Math.min(far, 26 + level.getRandom().nextInt(21));
+        return spot(level, BlockPos.containing(p.getX() + dx / Math.max(far, 1e-3) * d, p.getY(), p.getZ() + dz / Math.max(far, 1e-3) * d), 0, 6);
     }
 
     static void pack(ServerLevel level, BlockPos at, int n) {
+        pack(level, at, n, null);
+    }
+
+    /** {@code seep} is where they came up, or null for ones that were always here. */
+    static void pack(ServerLevel level, BlockPos at, int n, BlockPos seep) {
         RandomSource random = level.getRandom();
         for (int i = 0; i < n; i++) {
             Vec3 spot = Vec3.atBottomCenterOf(at), near = spot.add(random.nextDouble() * 1.5 - 0.7, 0, random.nextDouble() * 1.5 - 0.7);
             // Not inside the tree next to it.
             BlockPos there = BlockPos.containing(near);
             boolean open = Ground.loaded(level, there.getX(), there.getZ()) && Ground.clear(level, there.getX(), there.getY(), there.getZ(), 1);
-            SoldierMob.send(level, open ? near : spot, SoldierMob.Role.STRAY, -1, -1, false);
+            SoldierMob m = SoldierMob.send(level, open ? near : spot, SoldierMob.Role.STRAY, -1, -1, false);
+            if (m != null) m.seep = seep;
         }
     }
 

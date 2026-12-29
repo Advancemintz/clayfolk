@@ -15,7 +15,15 @@ import java.util.Set;
 
 /** What the core last told us. Places are in the core's own coordinates. */
 public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
-                       Set<Integer> fires, Map<Integer, Border> borders) {
+                       Set<Integer> fires, Map<Integer, Border> borders, List<Seep> seeps) {
+    public CoreView(long now, List<Brief> all, Map<Integer, City> cities, List<Deposit> deposits, List<LongWall> longWalls, List<Truce> truces, List<Envoys> envoys, List<Outpost> outposts, List<JsonObject> news,
+                    Set<Integer> fires, Map<Integer, Border> borders) {
+        this(now, all, cities, deposits, longWalls, truces, envoys, outposts, news, fires, borders, List.of());
+    }
+
+    /** A place where clay people come up from below, and which is open. */
+    public record Seep(int id, long x, long z) {}
+
     /** How far along an empire is with the wall around it: stretches between two cities that stand, and in all, and blocks. */
     public record Border(int done, int all, long blocks) {}
 
@@ -192,8 +200,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
         }
     }
 
-    /** Their mine: trips down so far, what lies by it of flint, copper and iron, and what their picks are made of. */
-    public record Dug(long depth, List<Integer> ore, int pick) {}
+    /** Their mine: trips down so far, what lies by it of flint, copper and iron, what their picks are made of, and whether it has broken through to the land below. */
+    public record Dug(long depth, List<Integer> ore, int pick, boolean breach) {
+        public Dug(long depth, List<Integer> ore, int pick) {
+            this(depth, ore, pick, false);
+        }
+    }
 
     /** A full-size tool from a player: blocks it can still dig, and how many are carrying it. */
     public record Lent(long left, int crew) {}
@@ -258,7 +270,12 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
             JsonObject b = e.getAsJsonArray().get(1).getAsJsonObject();
             borders.put(i(e.getAsJsonArray(), 0), new Border(b.get("done").getAsInt(), b.get("all").getAsInt(), b.get("blocks").getAsLong()));
         }
-        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders);
+        List<Seep> seeps = new ArrayList<>();
+        // A core from before 0.19.0 has none.
+        if (o.has("seeps")) {
+            for (JsonElement e : o.getAsJsonArray("seeps")) seeps.add(new Seep(i(e.getAsJsonArray(), 0), l(e.getAsJsonArray(), 1), l(e.getAsJsonArray(), 2)));
+        }
+        return new CoreView(o.get("now").getAsLong(), all, cities, deposits, walls, truces, envoys, outposts, news, fires, borders, seeps);
     }
 
     private static List<Long> people(JsonArray all) {
@@ -374,7 +391,7 @@ public record CoreView(long now, List<Brief> all, Map<Integer, City> cities, Lis
     }
 
     private static Dug dug(JsonObject o) {
-        return new Dug(o.get("depth").getAsLong(), ints(o.getAsJsonArray("ore")), o.get("pick").getAsInt());
+        return new Dug(o.get("depth").getAsLong(), ints(o.getAsJsonArray("ore")), o.get("pick").getAsInt(), o.has("breach") && o.get("breach").getAsBoolean());
     }
 
     private static List<Integer> ints(JsonArray a) {

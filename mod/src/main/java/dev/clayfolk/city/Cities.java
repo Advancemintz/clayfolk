@@ -71,6 +71,9 @@ public final class Cities {
     private static final int GREAT = 5;
     /** From this much trust on they speak about their plans. */
     private static final int TOLD = 15;
+    /** How far off a seep may be for a city to know of it, and the eight ways it can lie. */
+    private static final int KNOWN_SEEP = 1200;
+    private static final String[] WAYS = {"north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"};
     private static final int BALL = 16, BLOCK = 64, SLAIN_BALLS = 2;
     /** The stage from which they think of golems, and how many hearts for those they keep. The core has the same number. */
     private static final int TOWN = 3, HEARTS = 3;
@@ -129,6 +132,7 @@ public final class Cities {
     private final Map<Integer, Integer> born = new HashMap<>();
     private final Envoys envoys = new Envoys(this);
     private final Outposts outposts = new Outposts(this);
+    private final Seeps seeps = new Seeps(this);
     private final Map<UUID, Packets.Envoys> toldOfEnvoys = new HashMap<>();
 
     // ---- Starting, stopping and saving ----
@@ -267,6 +271,7 @@ public final class Cities {
         roads.clear();
         envoys.clear();
         outposts.clear();
+        seeps.clear();
         labour.clear();
         hunts.clear();
         raining = false;
@@ -307,6 +312,44 @@ public final class Cities {
             }
         }
         return out.toString();
+    }
+
+    /** Where a seep of the core's is in the world. Its height is not known until it is laid. */
+    BlockPos seepAt(CoreView.Seep s) {
+        return new BlockPos(worldX(s.x()), 0, worldZ(s.z()));
+    }
+
+    /**
+     * The nearest place where clay people come up, laid or not, or null if there is none within {@code range}. One that is
+     * laid is where its seep is, at its real height.
+     */
+    public BlockPos nearestSeep(double x, double z, double range) {
+        if (core == null) return null;
+        BlockPos best = null;
+        double least = range;
+        for (CoreView.Seep seep : view.seeps()) {
+            BlockPos at = save.seeps.stream().filter(l -> l.id() == seep.id()).map(Seeps.Laid::top).findFirst().orElseGet(() -> seepAt(seep));
+            double far = Math.hypot(at.getX() + 0.5 - x, at.getZ() + 0.5 - z);
+            if (far < least) {
+                least = far;
+                best = at;
+            }
+        }
+        return best;
+    }
+
+    /** Every seep and breach that is in the ground. */
+    List<Seeps.Laid> laidSeeps() {
+        return List.copyOf(save.seeps);
+    }
+
+    String seepState() {
+        return view.seeps().size() + " open, " + seeps.state();
+    }
+
+    /** Whether a seep is in the ground at this spot, as {@link #nearestSeep} gives it. */
+    boolean laidSeep(BlockPos top) {
+        return save.seeps.stream().anyMatch(l -> !l.breach() && l.top().equals(top));
     }
 
     private int worldX(long x) {
@@ -392,6 +435,7 @@ public final class Cities {
                 if (now % 20 == 15) flags.show(level, s, view);
                 wakers.show(level, s, c.tools().lump(), mines.at(s.city), mines.way(s.city), clock);
                 if (now % 20 == 17) mines.show(level, s, c.tools().mine());
+                if (now % 20 == 17 && c.tools().mine().breach() && Seeps.breach(level, s.city, mines.at(s.city), save.seeps)) save.setDirty();
                 if (now % 7 == 0) smoke(s);
                 pace.lap("gifts and drawings");
             }
@@ -401,6 +445,7 @@ public final class Cities {
             if (now % 7 == 0) SignalFires.burn(level, sites(), longWalls(), view.fires());
             if (now % 5 == 3) stomp();
             pace.lap("feet");
+            if (now % 40 == 31) seeps.think(level, save.seeps, view.seeps());
             if (now % 20 == 11) director.think();
             if (now % 20 == 11) post.think();
             if (now % 20 == 11) visitors.think(level);
@@ -624,6 +669,9 @@ public final class Cities {
         } else if (outposts.busy()) {
             outposts.step(SLICE_NANOS);
             pace.lap("outposts");
+        } else if (seeps.busy()) {
+            if (seeps.step(level, save.seeps, SLICE_NANOS)) save.setDirty();
+            pace.lap("seeps");
         }
     }
 
@@ -921,6 +969,7 @@ public final class Cities {
             case "preparing" -> near(s, 96, Component.translatable("message.clayfolk.preparing", s.name()));
             case "woke", "slept" -> near(s, 96, Component.translatable("message.clayfolk." + kind, s.name()));
             case "struck" -> near(s, 96, Component.translatable("message.clayfolk.struck", s.name(), Component.translatable("ore.clayfolk." + n.get("ore").getAsString())));
+            case "breach" -> near(s, 96, Component.translatable("message.clayfolk.breach", s.name()));
             case "called_off" -> near(s, 64, Component.translatable("message.clayfolk.called_off", s.name()));
             case "demand" -> {
                 boolean led = n.getAsJsonArray("golems").asList().stream().anyMatch(g -> g.getAsInt() == GolemMob.Kind.COLOSSUS.ordinal());
@@ -1029,7 +1078,7 @@ public final class Cities {
             case "shaping" -> "shaping";
             case "pit" -> n.get("begun").getAsBoolean() ? "pit" : null;
             case "golem" -> n.get("golem").getAsInt() == GolemMob.Kind.COLOSSUS.ordinal() ? "colossus" : null;
-            case "avatar_fell", "betrayed", "lone" -> kind;
+            case "avatar_fell", "betrayed", "lone", "breach" -> kind;
             case "bowed", "paid", "rebelled", "heir", "great_wall" -> stage >= 2 ? kind : null;
             case "destroyed" -> highest.getOrDefault(id, 0) >= 3 ? kind : null;
             case "truce", "allied" -> stage >= 3 && id < n.get("with").getAsInt() ? kind : null;
@@ -1716,6 +1765,14 @@ public final class Cities {
         }
         List<String> allies = allies(c.id());
         if (!allies.isEmpty() && out.size() < 2) out.add(allies.size() == 1 ? Component.translatable("screen.clayfolk.ally", allies.getFirst()) : Component.translatable("screen.clayfolk.allies", allies.size()));
+        // To those they trust they say where their kind come up, if that is not far.
+        Site s = site(c.id());
+        BlockPos seep = s == null || r == null || r.trust() < Director.FRIEND || out.size() >= 2 ? null : nearestSeep(s.center.getX(), s.center.getZ(), KNOWN_SEEP);
+        if (seep != null) {
+            int dx = seep.getX() - s.center.getX(), dz = seep.getZ() - s.center.getZ();
+            String way = WAYS[Math.floorMod(Math.round((float) (Math.toDegrees(Math.atan2(dx, -dz)) / 45)), 8)];
+            out.add(Component.translatable("screen.clayfolk.seep", Component.translatable("way.clayfolk." + way), (int) Math.hypot(dx, dz)));
+        }
         return out;
     }
 

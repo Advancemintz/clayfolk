@@ -711,5 +711,17 @@
 	"biome.clayfolk.kilnlands": "Kilnlands",
 	"biome.clayfolk.kaolin_heights": "Kaolin Heights",
 	"biome.clayfolk.great_kiln": "The Great Kiln",
-	"biome.clayfolk.glaze_grottos": "Glaze Grottos"
+	"biome.clayfolk.glaze_grottos": "Glaze Grottos",
+	"message.clayfolk.breach": "%s has dug through to the land below",
+	"chronicle.clayfolk.breach": "The mine of %s broke through to the land below.",
+	"message.clayfolk.came_up": "%s points %s  Where they came up, %s blocks",
+	"screen.clayfolk.seep": "Their kind come up to the %s, %s blocks off.",
+	"way.clayfolk.north": "north",
+	"way.clayfolk.north_east": "north-east",
+	"way.clayfolk.east": "east",
+	"way.clayfolk.south_east": "south-east",
+	"way.clayfolk.south": "south",
+	"way.clayfolk.south_west": "south-west",
+	"way.clayfolk.west": "west",
+	"way.clayfolk.north_west": "north-west"
 }

@@ -169,7 +169,11 @@ public final class CompanionItem extends Item {
         }
         if (!player.isShiftKeyDown()) return;
         BlockPos clay = Clayfolk.cities().nearestClay(player.getX(), player.getZ());
-        if (clay != null) {
+        // One who came up from below shows the way back there too, by turns.
+        if (r.seep() != null && (clay == null || now / 30 % 2 == 0)) {
+            player.sendOverlayMessage(Component.translatable("message.clayfolk.came_up", r.name(), arrow(player, r.seep()),
+                    (int) Math.hypot(r.seep().getX() - player.getX(), r.seep().getZ() - player.getZ())));
+        } else if (clay != null) {
             player.sendOverlayMessage(Component.translatable("message.clayfolk.clay", r.name(), arrow(player, clay),
                     (int) Math.hypot(clay.getX() - player.getX(), clay.getZ() - player.getZ())));
         }

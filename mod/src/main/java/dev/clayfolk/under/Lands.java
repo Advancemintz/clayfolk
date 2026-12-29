@@ -23,7 +23,7 @@ public final class Lands {
     /** The lowest and highest the ground gets. */
     public static final int LOW = 40, HIGH = 230;
     /** Blocks from the middle of the map to the Great Kiln. */
-    static final int KILN_FAR = 6000;
+    public static final int KILN_FAR = 6000;
     /** Where each ring ends, from the Great Kiln outward, and what lies in it. Beyond the last all is wet. */
     private static final int[] RINGS = {260, 1300, 2100, 2600, 3400};
     private static final Land[] ALL = Land.values();
@@ -131,7 +131,7 @@ public final class Lands {
         return switch (land) {
             case SLIPMARSH -> {
                 // About half of it under shallow slip, and channels that run through it.
-                double h = SLIP - 1.4 + 2.4 * noise(10, x / 46.0, z / 46.0) + 1.1 * noise(11, x / 15.0, z / 15.0);
+                double h = SLIP + 0.1 + 3.0 * noise(10, x / 46.0, z / 46.0) + 1.2 * noise(11, x / 15.0, z / 15.0);
                 double channel = Math.abs(noise(12, x / 170.0, z / 170.0));
                 yield channel < 0.08 ? h - (0.08 - channel) / 0.08 * 6 : h;
             }

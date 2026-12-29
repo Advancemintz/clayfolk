@@ -116,7 +116,7 @@ You do not open a kiln while it is hot: the cold gets in and everything inside c
 | 2. The broken | Shardwastes | The dead of the first bakings. You find grog and the Mended, and help them lay Old Crazing to rest |
 | 3. The fire | Kilnlands | Legion country. You free captives before they are baked, find ironclay and put out the Bottle Kiln |
 | 4. The white court | Kaolin Heights | You find kaolin. The Empress tests you. She knows the King is cracked, and by her own rule a cracked thing must be broken. She has never been strong enough to do it |
-| 5. The Great Kiln | The middle of the world | The four cones open the door, and the cold comes in with you. You face the Kiln King, and then open the First Pool |
+| 5. The Great Kiln | The heart of the baked lands | The four cones open the door, and the cold comes in with you. You face the Kiln King, and then open the First Pool |
 
 Each time you win, the lands below get harder for the Legion to take. So it turns to the land above, where nobody is ready. That is why kiln parties start after your first boss and grow with each act.
 
@@ -277,10 +277,12 @@ A crack is two pieces wide and three tall where it opens into the well, about ha
 | Way in | Where | Who can use it |
 |---|---|---|
 | **A well** | At the bottom of a vein, under a seep | Anyone small |
-| **A breach** | A city's own mine. Below iron there is a fourth layer. A city that digs that deep strikes a vein, and its shaft ends in a well of its own | The city's people, and players it does not want gone |
+| **A breach** | A city's own mine. Below iron there is a fourth layer. A city that digs that deep strikes a vein, and its shaft ends in a well of its own. What you see is a pit one block deep beside the mouth of the mine, with the crack in its side | The city's people, and players it does not want gone. In 0.19 anyone small can use it |
 
 - Seeps never open within 32 blocks of anything you built.
 - A vein only ever takes the place of natural stone, and appears as you come near, like roads and long walls. Worlds that already exist get theirs the same way, at clay the simulation knows about.
+- A vein needs ground at least 44 blocks deep. A superflat world has none, so it has no seeps. Its cities can still breach.
+- A spectator does not count as coming near.
 
 ### One piece up here is one block down there
 
@@ -300,9 +302,11 @@ The other way would be to keep you at a quarter size in a world made of mini blo
 
 **The sky** is the underside of the Overworld, so high it reads as a sky. Roots hang from it. Every crack shows as a point of light, so the stars are doors, and a star chart from Coilhaven shows which is which.
 
+As built in 0.19: each door below is the foot of a root that comes down out of the haze, tall enough to steer by, with a doorway of light in it and steps down to the ground. There is no roof to touch, and the stars come later.
+
 **Day and night** are the same as above. Daylight comes down through the roof where it is thin, and at night only the cracks still show.
 
-**The Great Kiln** is a red glow in the middle of the world that you can see from anywhere, so you always know which way is in. The kiln wind blows from it. It goes dark if the King is broken, and burns low and steady if he is mended.
+**The Great Kiln** is a red glow at the heart of the baked lands that you can see from anywhere, so you always know which way is in. It stands about 6,000 blocks from where a world starts, in a direction that the seed picks. The baked lands lie in rings around it, so everything within about 2,000 blocks of where you start is wet land, and the land gets drier and harder the nearer you come. The kiln wind blows from it. It goes dark if the King is broken, and burns low and steady if he is mended.
 
 **Weather** matters to anyone made of clay, so to your companions and to every town:
 
@@ -325,7 +329,7 @@ The other way would be to keep you at a quarter size in a world made of mini blo
 | **Kilnlands** | Baked orange terraces, smoking bottle kilns, forts | The Legion | Ironclay |
 | **Kaolin Heights** | White cliffs and thin porcelain spires, cold | The Kaolin Court | Kaolin |
 | **Glaze Grottos** | Caves under every land, with pools of coloured glaze | Beetles, moths, things in jars | What glazes are made from |
-| **The Great Kiln** | One place, in the middle | The Kiln King | First clay, under it |
+| **The Great Kiln** | One place, in the middle of the baked lands | The Kiln King | First clay, under it |
 
 Lands get drier and hotter towards the Great Kiln, so the way in is also the way up the tiers.
 
