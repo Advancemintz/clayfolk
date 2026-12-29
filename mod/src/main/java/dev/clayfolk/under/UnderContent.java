@@ -107,7 +107,7 @@ public final class UnderContent {
         Travel.register();
     }
 
-    static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
+    public static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
         return Registry.register(BuiltInRegistries.BLOCK, id(name), make.apply(properties.setId(ResourceKey.create(Registries.BLOCK, id(name)))));
     }
 
@@ -120,7 +120,7 @@ public final class UnderContent {
         return Registry.register(BuiltInRegistries.ITEM, key, make.apply(properties.setId(key)));
     }
 
-    static Item item(Block block) {
+    public static Item item(Block block) {
         return item(block, new Item.Properties());
     }
 

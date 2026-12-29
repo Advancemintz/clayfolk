@@ -953,5 +953,13 @@
 	"item.clayfolk.potters_sponge.wet": "Wet: %s squeezes",
 	"item.clayfolk.potters_sponge.does": "Takes up water. Squeezed out, it wets what is before you",
 	"block.clayfolk.first_clay": "First Clay",
-	"item.clayfolk.first_clay_ball": "First Clay Ball"
+	"item.clayfolk.first_clay_ball": "First Clay Ball",
+	"block.clayfolk.floor_vent": "Floor Vent",
+	"entity.clayfolk.kiln_king": "The Kiln King",
+	"entity.clayfolk.kiln_king.part_1": "%s: baked",
+	"entity.clayfolk.kiln_king.part_2": "%s: crazed",
+	"entity.clayfolk.kiln_king.part_3": "%s: overbaked",
+	"entity.clayfolk.glaze_run": "Molten Glaze",
+	"item.clayfolk.kiln_king_spawn_egg": "Kiln King Spawn Egg",
+	"item.clayfolk.kiln_crown": "The Kiln King's Crown"
 }

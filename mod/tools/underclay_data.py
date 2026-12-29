@@ -479,6 +479,28 @@ for g, with_ in (('celadon', [RAW, RAW, RAW, RAW, 'minecraft:heart_of_the_sea'])
                  ('crackle', [RAW, 'clayfolk:shards', 'minecraft:gunpowder']), ('lustre', [RAW, 'clayfolk:beetle_shell', 'minecraft:gold_ingot'])):
     recipe(f'{g}_glaze_jar', mixed(with_, f'clayfolk:{g}_glaze_jar', with_.count(RAW)), RAW, 'misc')
 
+# ---- The King's hall ----
+# A vent in the floor. Lit, its top shines by itself.
+V = {'side': 'clayfolk:block/floor_vent_side', 'bottom': 'clayfolk:block/floor_vent_side', 'particle': 'clayfolk:block/floor_vent_side'}
+put(f'{A}/models/block/floor_vent.json', {'parent': 'minecraft:block/cube_bottom_top', 'textures': dict(V, top='clayfolk:block/floor_vent_top')})
+sides = {d: {'texture': '#side', 'uv': [0, 0, 16, 16], 'cullface': d} for d in ('north', 'south', 'east', 'west')}
+sides['down'] = {'texture': '#bottom', 'uv': [0, 0, 16, 16], 'cullface': 'down'}
+put(f'{A}/models/block/floor_vent_on.json', {'parent': 'minecraft:block/block', 'textures': dict(V, top='clayfolk:block/floor_vent_top_on'), 'elements': [
+    {'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': sides},
+    {'from': [0, 16, 0], 'to': [16, 16, 16], 'shade': False, 'light_emission': 15, 'faces': {'up': {'texture': '#top', 'uv': [0, 0, 16, 16], 'cullface': 'up'}}}]})
+put(f'{A}/blockstates/floor_vent.json', {'variants': {'lit=false': {'model': 'clayfolk:block/floor_vent'}, 'lit=true': {'model': 'clayfolk:block/floor_vent_on'}}})
+item_model('floor_vent', 'clayfolk:block/floor_vent')
+tag(f'{D}/tags/block/bakes_clay_when_lit', 'clayfolk:floor_vent')
+for t in ('blocks_motion_no_leaves', 'dragon_immune', 'wither_immune'):
+    tag(f'{MC}/block/{t}', 'clayfolk:floor_vent')
+
+# The Kiln King leaves his crown, always. It is worn as a helmet.
+put(f'{D}/loot_table/entities/kiln_king.json', {'type': 'minecraft:entity', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'clayfolk:kiln_crown'}]}], 'random_sequence': 'clayfolk:entities/kiln_king'})
+flat('kiln_king_spawn_egg')
+flat('kiln_crown')
+put(f'{A}/equipment/kiln_crown.json', {'layers': {'humanoid': [{'texture': 'clayfolk:kiln_crown'}]}})
+tag(f'{MC}/item/head_armor', 'clayfolk:kiln_crown')
+
 # ---- First clay ----
 # A soft block and a ball, and nothing baked. Its picture moves, and it shines by itself, so that its lights show in the dark.
 FC = 'clayfolk:block/first_clay'
@@ -589,6 +611,14 @@ for g, (said, does) in GLAZES.items():
 words['item.clayfolk.glazed.dipped'] = 'Dipped in %s. Fire it in a kiln'
 words['item.clayfolk.glazed.pieces'] = 'More with each piece of the same glaze'
 words['block.clayfolk.first_clay'] = 'First Clay'
+words['block.clayfolk.floor_vent'] = 'Floor Vent'
+words['entity.clayfolk.kiln_king'] = 'The Kiln King'
+words['entity.clayfolk.kiln_king.part_1'] = '%s: baked'
+words['entity.clayfolk.kiln_king.part_2'] = '%s: crazed'
+words['entity.clayfolk.kiln_king.part_3'] = '%s: overbaked'
+words['entity.clayfolk.glaze_run'] = 'Molten Glaze'
+words['item.clayfolk.kiln_king_spawn_egg'] = 'Kiln King Spawn Egg'
+words['item.clayfolk.kiln_crown'] = "The Kiln King's Crown"
 words['item.clayfolk.first_clay_ball'] = 'First Clay Ball'
 # Whom somebody in ash glaze is hard to see for: the animals of the land below, soft, baked and of the caves.
 tag(f'{D}/tags/entity_type/ash_glaze_fools', *(f'clayfolk:{n}' for n in list(BEASTS) + list(BAKED) + ['sherdling'] + list(GROTTO)))

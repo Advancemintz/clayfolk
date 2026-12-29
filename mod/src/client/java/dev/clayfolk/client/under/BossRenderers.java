@@ -1,10 +1,13 @@
 package dev.clayfolk.client.under;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import dev.clayfolk.mini.MiniContent;
 import dev.clayfolk.under.boss.Bosses;
 import dev.clayfolk.under.boss.BottleKiln;
 import dev.clayfolk.under.boss.Empress;
+import dev.clayfolk.under.boss.GlazeRun;
+import dev.clayfolk.under.boss.KilnKing;
 import dev.clayfolk.under.boss.OldCrazing;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -20,26 +23,33 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
 /**
- * Draws Old Crazing, its head and each length of its body, the Bottle Kiln, and the Empress of Kaolin with her likenesses. Where a box lies on its picture is written here as x, y, width,
+ * Draws Old Crazing, its head and each length of its body, the Bottle Kiln, the Empress of Kaolin with her likenesses, and the Kiln King with the glaze that runs from him. Where a box lies on its picture is written here as x, y, width,
  * height and depth, and {@code tools/underclay_beasts.py}, which paints the pictures, has the same numbers.
  * While one is up, light shows in its cracks. A heap is dark, and so is a kiln whose fire is out.
  */
 final class BossRenderers {
     private BossRenderers() {}
+
+    /** How many times as big as his model the Kiln King is drawn. His model is 42 high, so he stands five and a half blocks tall. */
+    private static final float KING = 2.1f;
 
     static final class State extends LivingEntityRenderState {
         boolean heap;
@@ -49,6 +59,9 @@ final class BossRenderers {
         float bite;
         /** How far down the Empress is, from 0 standing to 1 kneeling. */
         float down;
+        /** The Kiln King: which part of his fight it is, how far his cracks have spread, how far he has slumped, and how far his arms are up. */
+        int part, cracks;
+        float slump, lift;
     }
 
     private static CubeListBuilder box(int[] part, float x, float y, float z) {
@@ -229,6 +242,138 @@ final class BossRenderers {
         }
     }
 
+    // ---- The Kiln King: a broad figure of baked clay, crowned, on two thick legs. ----
+    static final class King extends EntityModel<State> {
+        static final int[] TORSO = {0, 0, 16, 14, 9}, HEAD = {52, 0, 10, 9, 9}, BAND = {0, 24, 12, 3, 11}, TINE = {48, 24, 2, 5, 2}, ARM = {60, 24, 5, 16, 5}, LEG = {84, 24, 6, 12, 6}, PAD = {0, 40, 7, 4, 7};
+        private final ModelPart body, head, right, left;
+        private final ModelPart[] legs = new ModelPart[2];
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            // Everything above the hips hangs on the body, so that it leans as one when he slumps.
+            PartDefinition body = root.addOrReplaceChild("body", box(TORSO, -8, -14, -4.5f), PartPose.offset(0, 12, 0));
+            PartDefinition head = body.addOrReplaceChild("head", box(HEAD, -5, -9, -4.5f), PartPose.offset(0, -14, 0));
+            // The crown: a band round his brow, with a point at each corner and a taller one in front.
+            PartDefinition crown = head.addOrReplaceChild("crown", box(BAND, -6, -3, -5.5f), PartPose.offset(0, -8, 0));
+            for (int i = 0; i < 4; i++) crown.addOrReplaceChild("tine" + i, box(TINE, -1, -5, -1), PartPose.offset(i % 2 == 0 ? -5 : 5, -2, i < 2 ? -4.5f : 4.5f));
+            crown.addOrReplaceChild("tine4", box(TINE, -1, -5, -1), PartPose.offset(0, -4, -4.5f));
+            for (int i = 0; i < 2; i++) {
+                int side = i == 0 ? -1 : 1;
+                PartDefinition arm = body.addOrReplaceChild(i == 0 ? "right" : "left", box(ARM, -2.5f, -2, -2.5f), PartPose.offset(side * 10.5f, -11, 0));
+                arm.addOrReplaceChild("pad", box(PAD, -3.5f, -4, -3.5f), PartPose.offset(0, -0.5f, 0));
+                root.addOrReplaceChild("leg" + i, box(LEG, -3, 0, -3), PartPose.offset(side * 4.5f, 12, 0));
+            }
+            return LayerDefinition.create(mesh, 128, 64);
+        }
+
+        King(ModelPart root) {
+            super(root);
+            body = root.getChild("body");
+            head = body.getChild("head");
+            right = body.getChild("right");
+            left = body.getChild("left");
+            for (int i = 0; i < 2; i++) legs[i] = root.getChild("leg" + i);
+        }
+
+        @Override
+        public void setupAnim(State s) {
+            super.setupAnim(s);
+            float go = Math.min(1, s.walkAnimationSpeed), step = Mth.cos(s.walkAnimationPos * 0.33f), blow = Mth.sin(s.bite * Mth.PI), slump = s.slump, lift = s.lift;
+            head.yRot = s.yRot * Mth.DEG_TO_RAD * 0.7f;
+            head.xRot = s.xRot * Mth.DEG_TO_RAD * 0.7f + slump * 0.5f;
+            legs[0].xRot = step * 0.5f * go;
+            legs[1].xRot = -step * 0.5f * go;
+            // He rocks from leg to leg as he walks. Slumped, he hangs forward and to one side, and his arms drag.
+            body.zRot = Mth.sin(s.walkAnimationPos * 0.33f) * 0.05f * go + slump * 0.12f;
+            body.xRot = slump * 0.42f + blow * 0.3f - lift * 0.25f;
+            body.y += slump * 1.5f + Mth.sin(s.ageInTicks * 0.05f) * 0.3f;
+            right.xRot = -step * 0.4f * go - blow * 1.9f + slump * 0.3f;
+            left.xRot = step * 0.4f * go + slump * 0.2f;
+            right.zRot = 0.12f + slump * 0.1f;
+            left.zRot = -0.12f - slump * 0.25f;
+            // Both arms go up over his head before he stamps.
+            right.xRot = Mth.lerp(lift, right.xRot, -2.9f);
+            left.xRot = Mth.lerp(lift, left.xRot, -2.9f);
+        }
+    }
+
+    /** What is laid over the King: the cracks that spread while he is baked, the light in them once he is crazed, and the heat of him when he is overbaked. */
+    private static final class KingLayer extends RenderLayer<State, King> {
+        private final Identifier[] cracks = new Identifier[KilnKing.CRACKS];
+        private final Identifier glow = MiniContent.id("textures/entity/beast/kiln_king_glow.png"), hot = MiniContent.id("textures/entity/beast/kiln_king_hot.png");
+
+        KingLayer(RenderLayerParent<State, King> parent) {
+            super(parent);
+            for (int i = 0; i < cracks.length; i++) cracks[i] = MiniContent.id("textures/entity/beast/kiln_king_cracks_" + (i + 1) + ".png");
+        }
+
+        @Override
+        public void submit(PoseStack pose, SubmitNodeCollector to, int light, State s, float yRot, float xRot) {
+            if (s.part == KilnKing.BAKED) {
+                if (s.cracks > 0) to.order(1).submitModel(getParentModel(), s, pose, RenderTypes.entityTranslucent(cracks[Math.min(s.cracks, cracks.length) - 1]), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
+                return;
+            }
+            to.order(1).submitModel(getParentModel(), s, pose, RenderTypes.eyes(glow), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
+            if (s.part == KilnKing.OVERBAKED) to.order(2).submitModel(getParentModel(), s, pose, RenderTypes.eyes(hot), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
+        }
+    }
+
+    // ---- Glaze on the floor: one flat sheet, which shines by itself. ----
+    static final class Pool extends EntityModel<PoolState> {
+        static final int[] SHEET = {0, 0, 40, 1, 40};
+
+        static LayerDefinition layer() {
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild("sheet", CubeListBuilder.create().texOffs(SHEET[0], SHEET[1]).addBox(-20, -1, -20, SHEET[2], SHEET[3], SHEET[4]), PartPose.ZERO);
+            return LayerDefinition.create(mesh, 160, 48);
+        }
+
+        Pool(ModelPart root) {
+            super(root, RenderTypes::entityTranslucentEmissive);
+        }
+    }
+
+    static final class PoolState extends EntityRenderState {
+        float there, turn;
+    }
+
+    private static final class PoolRenderer extends EntityRenderer<GlazeRun, PoolState> {
+        private static final Identifier PICTURE = MiniContent.id("textures/entity/beast/glaze_run.png");
+        private final Pool model;
+
+        PoolRenderer(EntityRendererProvider.Context context, Pool model) {
+            super(context);
+            this.model = model;
+        }
+
+        @Override
+        public PoolState createRenderState() {
+            return new PoolState();
+        }
+
+        @Override
+        public void extractRenderState(GlazeRun pool, PoolState state, float partial) {
+            super.extractRenderState(pool, state, partial);
+            state.there = pool.there(partial);
+            state.turn = pool.getYRot();
+        }
+
+        @Override
+        public void submit(PoolState state, PoseStack pose, SubmitNodeCollector to, CameraRenderState camera) {
+            if (state.there <= 0) return;
+            pose.pushPose();
+            // It spreads from its middle, and fades as it goes dull.
+            float wide = 0.4f + 0.6f * Math.min(1, state.there * 1.5f);
+            pose.rotateDegrees(Axis.YP, state.turn);
+            pose.scale(-wide, -1, wide);
+            int shows = ARGB.color((int) (255 * Math.min(1, state.there * 1.2f)), 255, 255, 255);
+            to.submitModel(model, state, pose, RenderTypes.entityTranslucentEmissive(PICTURE), 0xF000F0, OverlayTexture.NO_OVERLAY, shows, null, state.outlineColor);
+            pose.popPose();
+            super.submit(state, pose, to, camera);
+        }
+    }
+
     /** The light in the cracks. */
     private static final class Glow<M extends EntityModel<State>> extends RenderLayer<State, M> {
         private final Identifier glow;
@@ -280,6 +425,11 @@ final class BossRenderers {
             pose.scale(size, size, size);
         }
 
+        /** One more picture to lay over it. */
+        void with(RenderLayer<State, M> layer) {
+            addLayer(layer);
+        }
+
         /** A heap does not turn red and fall over when it is taken in: it is gone. */
         @Override
         protected float getFlipDegrees() {
@@ -315,6 +465,23 @@ final class BossRenderers {
         draw("bottle_kiln", Bosses.BOTTLE_KILN, Kiln::new, Kiln::layer, 1.4f, 1.25f, (BottleKiln m, State s) -> s.heap = !m.lit());
         // A likeness is her in a mirror, with her own picture.
         draw("empress", "empress", false, Bosses.EMPRESS, root -> new Lady(root, false), () -> Lady.layer(false), 0.5f, 1.3f, (Empress m, State s) -> s.down = m.down(1));
+        ModelLayerLocation king = new ModelLayerLocation(MiniContent.id("kiln_king"), "main");
+        ModelLayerRegistry.registerModelLayer(king, King::layer);
+        EntityRendererProvider<KilnKing> kingRenderer = context -> {
+            Renderer<KilnKing, King> r = new Renderer<>(context, new King(context.bakeLayer(king)), 1.6f, KING, "kiln_king", false, (KilnKing m, State s) -> {
+                s.part = m.part();
+                s.cracks = m.cracks();
+                s.slump = m.slump(1);
+                s.lift = m.lift(1);
+            });
+            r.with(new KingLayer(r));
+            return r;
+        };
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id("kiln_king"), kingRenderer);
+        ModelLayerLocation pool = new ModelLayerLocation(MiniContent.id("glaze_run"), "main");
+        ModelLayerRegistry.registerModelLayer(pool, Pool::layer);
+        EntityRendererProvider<GlazeRun> poolRenderer = context -> new PoolRenderer(context, new Pool(context.bakeLayer(pool)));
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, MiniContent.id("glaze_run"), poolRenderer);
         draw("empress_likeness", "empress", false, Bosses.LIKENESS, root -> new Lady(root, true), () -> Lady.layer(true), 0.5f, 1.3f, (Empress.Likeness m, State s) -> s.down = 0);
     }
 }

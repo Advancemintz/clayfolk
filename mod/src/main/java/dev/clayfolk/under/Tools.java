@@ -51,7 +51,7 @@ import net.minecraft.world.phys.Vec3;
  * {@link #SQUEEZES} squeezes. Used on anything else it is squeezed out over what is in front of whoever holds it.
  * Within {@link #WIDE} blocks of a point {@link #REACH} blocks before their eyes, that is water for everything: a hot
  * baked thing is crazed, a heap of shards is taken in, the Bottle Kiln's fire is out, whatever burns stops burning, and
- * fire, candles and campfires go out.
+ * fire, candles, campfires and the vents in the floor of the King's hall go out.
  */
 public final class Tools {
     private Tools() {}
@@ -167,6 +167,7 @@ public final class Tools {
                 level.setBlockAndUpdate(at, state.setValue(CampfireBlock.LIT, false));
             }
         }
+        dev.clayfolk.under.boss.VentBlock.doused(level, over, WIDE);
         level.sendParticles(ParticleTypes.SPLASH, over.x, over.y, over.z, 60, WIDE * 0.4, 0.5, WIDE * 0.4, 0.2);
         level.sendParticles(ParticleTypes.FALLING_WATER, over.x, over.y + 0.3, over.z, 30, WIDE * 0.4, 0.3, WIDE * 0.4, 0);
         level.playSound(null, who.getX(), who.getY(), who.getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
