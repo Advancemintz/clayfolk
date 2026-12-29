@@ -44,6 +44,10 @@ public final class Dweller extends PathfinderMob {
     /** Beside their bed, or null for someone who sleeps by the fire. */
     private BlockPos home;
     private int bubbleLeft;
+    /** The stall, potter's or inn they keep, or null. */
+    private Town.Lot lot;
+    /** How often they have been asked for news. */
+    private int asked;
 
     public Dweller(EntityType<? extends Dweller> type, Level level) {
         super(type, level);
@@ -107,6 +111,26 @@ public final class Dweller extends PathfinderMob {
         return home;
     }
 
+    public Town.Lot lot() {
+        return lot;
+    }
+
+    /** From now on they keep this place, and stand in it by day. */
+    void keep(Town.Lot lot) {
+        this.lot = lot;
+    }
+
+    /** Counts up each time, so that they have something else to tell. */
+    int asked() {
+        return asked++;
+    }
+
+    /** Holds a picture up for a while. */
+    void show(ItemStack what, int ticks) {
+        if (!ItemStack.matches(entityData.get(BUBBLE), what)) entityData.set(BUBBLE, what);
+        bubbleLeft = Math.max(bubbleLeft, ticks);
+    }
+
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
@@ -118,8 +142,8 @@ public final class Dweller extends PathfinderMob {
         if (level().isClientSide() || hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
         getNavigation().stop();
         getLookControl().setLookAt(player, 30, 30);
-        // They say whose they are. What they have to say besides comes with the stalls.
-        entityData.set(BUBBLE, new ItemStack(Items.BANNER.pick(dev.clayfolk.city.Faction.of(getFaction()).dye)));
+        // Most say whose they are. Who keeps a stall says what they want, the potter works, and at the inn there is news.
+        entityData.set(BUBBLE, dev.clayfolk.Clayfolk.towns().talk(this, (net.minecraft.server.level.ServerPlayer) player));
         bubbleLeft = BUBBLE_TICKS;
         playSound(SoundEvents.DECORATED_POT_INSERT, 0.8f, 0.8f + random.nextFloat() * 0.4f);
         return InteractionResult.SUCCESS;
@@ -166,6 +190,12 @@ public final class Dweller extends PathfinderMob {
                 to = who.home != null ? who.home : t.hearth.offset(2, 1, 2);
                 wait = 100;
                 return !to.closerToCenterThan(who.position(), 2.5);
+            }
+            BlockPos post = who.lot == null ? null : who.lot.post();
+            if (post != null) {
+                to = post;
+                wait = 40;
+                return !to.closerToCenterThan(who.position(), 1.2);
             }
             wait = 100 + who.random.nextInt(260);
             // To the fire, to somebody's door, or just about.

@@ -18,6 +18,8 @@ public final class TradeMatEntity extends BlockEntity {
     private ItemStack offer = ItemStack.EMPTY, want = ItemStack.EMPTY;
     private int city = -1;
     private boolean done;
+    /** One in a stall of a town below. It is not rolled up after a while: the stall lays out something new. */
+    private boolean lasting;
 
     public TradeMatEntity(BlockPos pos, BlockState state) {
         super(FolkContent.TRADE_MAT_ENTITY, pos, state);
@@ -28,8 +30,23 @@ public final class TradeMatEntity extends BlockEntity {
         this.offer = offer;
         this.want = want;
         done = false;
+        lasting = false;
         changed();
         if (level != null) level.scheduleTick(worldPosition, getBlockState().getBlock(), TradeMatBlock.LASTS);
+    }
+
+    /** Laid out in a stall, to stay until the stall has something else. */
+    public void stock(int city, ItemStack offer, ItemStack want) {
+        this.city = city;
+        this.offer = offer;
+        this.want = want;
+        done = false;
+        lasting = true;
+        changed();
+    }
+
+    public boolean lasting() {
+        return lasting;
     }
 
     /** Shows the payment where the offer was. */
@@ -65,6 +82,7 @@ public final class TradeMatEntity extends BlockEntity {
         out.store("want", ItemStack.OPTIONAL_CODEC, want);
         out.putInt("city", city);
         out.putBoolean("done", done);
+        out.putBoolean("lasting", lasting);
     }
 
     @Override
@@ -73,6 +91,7 @@ public final class TradeMatEntity extends BlockEntity {
         want = in.read("want", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         city = in.getIntOr("city", -1);
         done = in.getBooleanOr("done", false);
+        lasting = in.getBooleanOr("lasting", false);
     }
 
     @Override

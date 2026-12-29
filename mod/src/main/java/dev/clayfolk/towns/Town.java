@@ -91,10 +91,26 @@ public final class Town {
             return p.bed() == null ? null : at(p.bed()).relative(Palette.WAYS[turns & 3]);
         }
 
+        /** Somewhere people live. The inn has beds too, but they are for whoever comes by. */
         public boolean home() {
-            return plan().bed() != null;
+            return plan().bed() != null && !plan.equals("teapot");
+        }
+
+        /** Where goods are laid out here, or null. */
+        public BlockPos mat() {
+            return plan().mat() == null ? null : at(plan().mat());
+        }
+
+        /** Where whoever keeps the place stands, or null. */
+        public BlockPos post() {
+            return plan().post() == null ? null : at(plan().post());
         }
     }
+
+    /** Buildings stay this far from the foot of a door to the world above. */
+    static final int OFF = 6;
+    /** The feet of the doors near here. Not saved: the doors know where they are. */
+    List<BlockPos> keepOff = List.of();
 
     public final int city;
     public final BlockPos hearth;
@@ -235,6 +251,9 @@ public final class Town {
             int floor = Math.round(sum / (float) spots.length) - 1;
             // Never where somebody has built, or right against it.
             if (Placed.near(level, new BlockPos(cx, floor + 2, cz), Math.max(w, d) / 2 + 2)) continue;
+            // Nor over the way up to the world above.
+            int clear = Math.max(w, d) / 2 + OFF;
+            if (keepOff.stream().anyMatch(k -> Math.abs(k.getX() - cx) <= clear && Math.abs(k.getZ() - cz) <= clear)) continue;
             return new Lot(name, corner.atY(floor), turns, 0, 0, false);
         }
         return null;
@@ -290,6 +309,7 @@ public final class Town {
 
     /** Lays one block of street in the top of the ground, or on the slip. Not under a building, and not in place of anything of somebody's. */
     private boolean pave(ServerLevel level, int x, int z, Palette palette) {
+        if (keepOff.stream().anyMatch(k -> Math.abs(k.getX() - x) <= 3 && Math.abs(k.getZ() - z) <= 3)) return false;
         BlockPos top = new BlockPos(x, stand(level, x, z) - 1, z);
         BlockState now = level.getBlockState(top), street = palette.street();
         if (now == street || !now.getFluidState().isEmpty() && Placed.is(level, top)) return false;

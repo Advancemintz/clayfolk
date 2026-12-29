@@ -230,3 +230,18 @@ fn the_world_below_has_numbers_of_its_own() {
     };
     assert!(run(1) == run(4), "the world below is not the same on 1 and 4 threads");
 }
+
+#[test]
+fn a_town_takes_its_sisters_word_for_a_giant() {
+    let mut w = World::new(Config::parse_below(BALANCE).unwrap(), 5, 1);
+    w.act(Act::Heard { city: 0, player: "p".into(), trust: 55 });
+    let r = &w.cities[0].relations[0];
+    assert_eq!((r.player.as_str(), r.trust), ("p", 55));
+    assert!(r.alarm_until <= w.now, "someone they were told about caused a panic");
+    // Later word replaces earlier word, and it is kept within what trust can be.
+    w.act(Act::Heard { city: 0, player: "p".into(), trust: -400 });
+    assert_eq!((w.cities[0].relations.len(), w.cities[0].relations[0].trust), (1, -100));
+    // A town that is gone hears nothing, and nothing breaks.
+    w.act(Act::Heard { city: 999, player: "p".into(), trust: 5 });
+    assert_eq!(w.ledger().implied_start(), w.starting_clay());
+}

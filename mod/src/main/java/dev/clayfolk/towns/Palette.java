@@ -51,7 +51,8 @@ public record Palette(Faction faction, Block wall, Block roof, Block floor) {
             case Plan.SLAB -> block("mud_brick_slab").defaultBlockState();
             case Plan.LANTERN -> block("lantern").defaultBlockState();
             case Plan.POT -> block("decorated_pot").defaultBlockState();
-            case Plan.CARPET, Plan.MAT -> Blocks.CARPET.pick(faction.dye).defaultBlockState();
+            case Plan.CARPET -> Blocks.CARPET.pick(faction.dye).defaultBlockState();
+            case Plan.MAT -> dev.clayfolk.folk.FolkContent.TRADE_MAT.defaultBlockState();
             case Plan.FIRE -> block("campfire").defaultBlockState().setValue(CampfireBlock.SIGNAL_FIRE, true);
             case Plan.LADDER -> block("ladder").defaultBlockState().setValue(LadderBlock.FACING, WAYS[c.facing() & 3]);
             case Plan.PANE -> {

@@ -338,6 +338,39 @@ public final class Cities {
         return best;
     }
 
+    /** A city whose mine broke through, and the crack by its mine. */
+    public record Breach(int city, int faction, BlockPos crack) {}
+
+    /** Every city that has a door of its own to the land below. */
+    public List<Breach> breaches() {
+        List<Breach> out = new ArrayList<>();
+        if (core == null) return out;
+        for (Seeps.Laid l : save.seeps) {
+            Site s = l.breach() ? site(-1 - l.id()) : null;
+            if (s != null && !s.ruin) out.add(new Breach(s.city, s.faction, l.crack()));
+        }
+        return out;
+    }
+
+    /** Every crack in the ground, of a well or of a city: below, people come out at the same place on the map. */
+    public List<BlockPos> cracks() {
+        return core == null ? List.of() : save.seeps.stream().map(Seeps.Laid::crack).toList();
+    }
+
+    /** How far each player it knows is trusted by a city, or null while nobody is near enough for that to be known here. */
+    public Map<String, Integer> trusts(int city) {
+        CoreView.City c = view == null ? null : view.cities().get(city);
+        if (c == null) return null;
+        Map<String, Integer> out = new HashMap<>();
+        c.relations().forEach((player, r) -> out.put(player, r.trust()));
+        return out;
+    }
+
+    /** Something a player did at this city's sister town below. It counts here as well. */
+    public void echo(int city, String player, String deed, int weight) {
+        cityAct("deed", city, "player", player, "deed", deed, "weight", weight);
+    }
+
     /** Every seep and breach that is in the ground. */
     List<Seeps.Laid> laidSeeps() {
         return List.copyOf(save.seeps);
@@ -1168,11 +1201,13 @@ public final class Cities {
     /** Someone saw a player do something. */
     public void deed(ServerPlayer player, int city, String deed, int weight) {
         cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+        Clayfolk.towns().echo(city, player.getStringUUID(), deed, weight);
         if (deed.equals("gift") || deed.equals("trade") || deed.equals("stomp")) Found.mark(player, deed);
     }
 
     void deed(UUID player, int city, String deed) {
         cityAct("deed", city, "player", player.toString(), "deed", deed, "weight", 1);
+        Clayfolk.towns().echo(city, player.toString(), deed, 1);
     }
 
     /** Soldiers in the world go back to the simulation. */

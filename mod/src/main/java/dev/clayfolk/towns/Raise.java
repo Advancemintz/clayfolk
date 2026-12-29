@@ -46,7 +46,7 @@ public final class Raise {
             case Plan.KEEP -> {
                 return true;
             }
-            case Plan.AIR -> {
+            case Plan.AIR, Plan.POST -> {
                 BlockState now = level.getBlockState(pos);
                 if (now.isAir()) return true;
                 // Slip is left where it is: a room is never dug below it.

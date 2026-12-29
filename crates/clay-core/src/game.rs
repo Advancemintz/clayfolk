@@ -21,6 +21,8 @@ pub enum Act {
     Borrow { city: u32, count: i64 },
     /// They come home, or strays from the world join.
     Join { city: u32, count: i64 },
+    /// Word from a sister town in the other world of what it thinks of a giant. They take it as their own.
+    Heard { city: u32, player: String, trust: i64 },
     /// Strays in the world start a camp.
     Found {
         x: i64, z: i64, count: i64,
@@ -407,6 +409,11 @@ impl World {
                     let now = self.now;
                     self.cities[c].wind(now);
                     self.cities[c].welcome(&self.map.cfg, count);
+                }
+            }
+            Act::Heard { city, player, trust } => {
+                if let Some(c) = self.living(city) {
+                    self.cities[c].take_word(&self.map.cfg, self.now, &player, trust);
                 }
             }
             Act::Found { x, z, count, made, faction } => {

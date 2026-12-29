@@ -190,6 +190,18 @@ impl City {
         self.witness(cfg, player, deed, weight);
     }
 
+    /// What a sister town thinks of a giant becomes what they think. Someone they were told of is no surprise, so there is no panic.
+    pub(crate) fn take_word(&mut self, cfg: &Config, now: u64, player: &str, trust: i64) {
+        let new = !self.relations.iter().any(|r| r.player == player);
+        self.make_of(cfg, now, player, Deed::Seen, 1);
+        if let Some(r) = self.relations.iter_mut().find(|r| r.player == player) {
+            r.trust = trust.clamp(-100, 100);
+            if new {
+                r.alarm_until = now;
+            }
+        }
+    }
+
     /// What they make of something a giant did. New giants cause a panic first.
     pub(crate) fn make_of(&mut self, cfg: &Config, now: u64, player: &str, deed: Deed, weight: i64) {
         let f = &cfg.factions[self.faction];

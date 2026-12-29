@@ -20,6 +20,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import dev.clayfolk.city.Faction;
+import dev.clayfolk.folk.CompanionItem;
+import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Rider;
+import dev.clayfolk.folk.TradeMatEntity;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -52,6 +63,18 @@ public final class Towns {
     /** Places that count as if a player stood there. For tests, which have nobody to send below. */
     final List<Vec3> eyes = new ArrayList<>();
     private long spent, ticks;
+    /** What is to be told to the simulation, as soon as it listens. */
+    private JsonArray acts = new JsonArray();
+    /** When a mat that was traded on or taken is laid out again. */
+    private final Map<BlockPos, Long> restock = new HashMap<>();
+    /** What each city above with a door thought of people when that was last known here. */
+    private final Map<Integer, Map<String, Integer>> word = new HashMap<>();
+    /** Ticks until a stall has something new, clay balls for a clay person from a potter, and how many people a sister town starts with. */
+    static final int RESTOCK = 600, SHAPE = 8, SISTER = 8;
+    /** Pieces of a building that a ball of clay is worth to them, as above. */
+    private static final int BALL = 16;
+    /** How far from the foot of its door a sister town is asked for, on the simulation's map. */
+    private static final int ASIDE = 10;
 
     /** Starts the towns of this world, if it has a land below. Without the simulation the land is still there, and empty. */
     public void start(MinecraftServer server) {
@@ -84,6 +107,9 @@ public final class Towns {
         view = null;
         people.clear();
         eyes.clear();
+        restock.clear();
+        word.clear();
+        acts = new JsonArray();
         save = new TownSave();
     }
 
@@ -198,8 +224,10 @@ public final class Towns {
                 pause("the simulation of the towns below stopped after an internal error");
                 return;
             }
+            if (!acts.isEmpty() && core.act(acts.toString())) acts = new JsonArray();
             long now = level.getGameTime();
             if (now % 20 == 4) look();
+            if (now % 100 == 44) sisters();
             if (!level.players().isEmpty() || !eyes.isEmpty()) {
                 work(began + WORK_NANOS);
                 if (now % 20 == 14) settle();
@@ -262,6 +290,7 @@ public final class Towns {
 
     /** The flattest open place near where the simulation has a town, or null while the land there is not loaded or somebody has built on all of it. */
     private BlockPos survey(int x, int z) {
+        List<BlockPos> doors = doors();
         BlockPos best = null;
         int least = Integer.MAX_VALUE;
         for (int r = 0; r <= SURVEY; r += 6) {
@@ -280,6 +309,7 @@ public final class Towns {
                 if (score >= least) continue;
                 BlockPos at = new BlockPos(cx, y - 1, cz);
                 if (Ground.top(level, cx, cz) == Ground.NONE || Placed.near(level, at, Town.SQUARE + 2)) continue;
+                if (doors.stream().anyMatch(door -> Math.abs(door.getX() - cx) <= Town.SQUARE + Town.OFF && Math.abs(door.getZ() - cz) <= Town.SQUARE + Town.OFF)) continue;
                 least = score;
                 best = at;
             }
@@ -290,10 +320,12 @@ public final class Towns {
 
     /** Builds a little at every town that someone is near. */
     private void work(long until) {
+        List<BlockPos> doors = doors();
         for (Town t : save.towns) {
             if (t.ruin || !near(t.hearth.getX(), t.hearth.getZ(), NEAR)) continue;
             CoreView.City c = view.cities().get(t.city);
             if (c == null || !c.alive()) continue;
+            t.keepOff = doors;
             boolean watched = near(t.hearth.getX(), t.hearth.getZ(), Math.max(WATCH, t.reach() + 24));
             // What a town built while nobody was there goes up at once. Only what is new is built slowly, to be seen.
             boolean behind = c.shown() - t.built() > BEHIND || t.lots.size() < 3;
@@ -316,6 +348,8 @@ public final class Towns {
                 }
                 continue;
             }
+            keep(t, here);
+            stock(t, c.faction());
             List<Town.Lot> homes = t.lots.stream().filter(l -> l.finished() && l.home()).toList();
             int want = Math.min(Math.min(c.people(), MOST_SHOWN), 2 + homes.size() * PER_HOME);
             if (here.size() >= want) continue;
@@ -327,6 +361,233 @@ public final class Towns {
             if (d != null) here.add(d);
         }
         people.keySet().removeIf(id -> save.town(id) == null);
+    }
+
+    /** The feet of every way up: of the doors that have been used, and under every crack that has not been yet. Only x and z count. */
+    private List<BlockPos> doors() {
+        List<BlockPos> out = new ArrayList<>();
+        for (dev.clayfolk.under.Doors.Door d : dev.clayfolk.under.Doors.of(level.getServer()).all()) out.add(d.below());
+        out.addAll(Clayfolk.cities().cracks());
+        return out;
+    }
+
+    /** Every stall, the potter's and the inn get someone to keep them. */
+    private void keep(Town t, List<Dweller> here) {
+        for (Town.Lot l : t.lots) {
+            if (!l.finished() || l.post() == null || here.stream().anyMatch(d -> d.lot() == l)) continue;
+            here.stream().filter(d -> d.lot() == null).findFirst().ifPresent(d -> d.keep(l));
+        }
+        // Whoever keeps a stall holds up what they want for what is on the mat, while someone stands by it.
+        for (Dweller d : here) {
+            BlockPos mat = d.lot() == null ? null : d.lot().mat();
+            if (mat == null || !(level.getBlockEntity(mat) instanceof TradeMatEntity e) || e.done() || e.offer().isEmpty()) continue;
+            if (level.getNearestPlayer(mat.getX() + 0.5, mat.getY(), mat.getZ() + 0.5, 5, false) != null) d.show(e.want().copy(), 30);
+        }
+    }
+
+    /** Lays goods out on the mats of the stalls, and again a while after they were sold or taken. */
+    private void stock(Town t, int faction) {
+        long now = level.getGameTime();
+        for (Town.Lot l : t.lots) {
+            BlockPos m = l.finished() ? l.mat() : null;
+            if (m == null || !Ground.loaded(level, m.getX(), m.getZ())) continue;
+            Long due = restock.get(m);
+            if (!level.getBlockState(m).is(FolkContent.TRADE_MAT)) {
+                // Somebody took the mat.
+                if (due == null) restock.put(m.immutable(), now + RESTOCK);
+                if (due == null || now < due || !Raise.free(level, m)) continue;
+                level.setBlock(m, FolkContent.TRADE_MAT.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
+            if (!(level.getBlockEntity(m) instanceof TradeMatEntity e)) continue;
+            boolean empty = e.offer().isEmpty() || e.done() || !e.lasting();
+            if (!empty) continue;
+            if (e.done() && due == null) {
+                restock.put(m.immutable(), now + RESTOCK);
+                continue;
+            }
+            if (due != null && now < due) continue;
+            Wares.Swap swap = Wares.pick(Faction.of(faction).style().ordinal(), level.getRandom());
+            e.stock(t.city, swap.give().copy(), swap.want().copy());
+            restock.remove(m);
+        }
+    }
+
+    // ---- What players do ----
+
+    private void cityAct(String kind, int city, Object... more) {
+        JsonObject o = new JsonObject();
+        o.addProperty("act", kind);
+        o.addProperty("city", city);
+        for (int i = 0; i < more.length; i += 2) {
+            if (more[i + 1] instanceof Number n) o.addProperty((String) more[i], n);
+            else o.addProperty((String) more[i], (String) more[i + 1]);
+        }
+        acts.add(o);
+    }
+
+    /** Someone saw a player do something. A sister town's city above hears of it too. */
+    public void deed(ServerPlayer player, int city, String deed, int weight) {
+        if (core == null) return;
+        cityAct("deed", city, "player", player.getStringUUID(), "deed", deed, "weight", weight);
+        TownSave.Sister s = save.sisterAt(city);
+        if (s != null) Clayfolk.cities().echo(s.above(), player.getStringUUID(), deed, weight);
+    }
+
+    /** Something a player did at a city above. If it has a sister town, that counts there as well. */
+    public void echo(int above, String player, String deed, int weight) {
+        if (core == null) return;
+        TownSave.Sister s = save.sisterOf(above);
+        if (s != null && s.below() >= 0) cityAct("deed", s.below(), "player", player, "deed", deed, "weight", weight);
+    }
+
+    /** A player paid what the mat of a stall asked for. */
+    public void traded(ServerPlayer player, TradeMatEntity mat) {
+        if (level == null || player.level() != level) return;
+        BlockPos at = mat.getBlockPos();
+        // Tossed over to them, as above.
+        Vec3 from = Vec3.atBottomCenterOf(at).add(0, 0.3, 0), way = player.position().subtract(from).scale(0.13);
+        level.addFreshEntity(new ItemEntity(level, from.x, from.y, from.z, mat.offer().copy(), way.x, 0.2, way.z));
+        level.playSound(null, at, SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.8f, 1.3f);
+        deed(player, mat.city(), "trade", 1);
+        if (mat.want().is(Items.CLAY_BALL)) cityAct("give", mat.city(), "pieces", mat.want().getCount() * BALL);
+        restock.put(at.immutable(), level.getGameTime() + RESTOCK);
+    }
+
+    /** A player took a mat of a stall with the goods still on it. */
+    public void stolen(ServerPlayer player, TradeMatEntity mat) {
+        if (level != null && player.level() == level && !mat.done() && !mat.offer().isEmpty()) deed(player, mat.city(), "steal", 1);
+    }
+
+    /** A player turned to one of the people of a town. What comes back is the picture they hold up in answer. */
+    ItemStack talk(Dweller d, ServerPlayer p) {
+        Town t = d.town();
+        Town.Lot l = d.lot();
+        CoreView.City c = t == null || view == null ? null : view.cities().get(t.city);
+        ItemStack banner = new ItemStack(Items.BANNER.pick(Faction.of(d.getFaction()).dye));
+        if (c == null || l == null) return banner;
+        return switch (l.plan) {
+            case "wheel" -> potter(d, p, t);
+            case "teapot" -> gossip(d, p, c);
+            default -> level.getBlockEntity(l.mat() == null ? d.blockPosition() : l.mat()) instanceof TradeMatEntity e && !e.done() && !e.offer().isEmpty() ? e.want().copy() : banner;
+        };
+    }
+
+    /** The potter mends a clay person held out to them, and shapes a new one of their own colour for enough clay. */
+    private ItemStack potter(Dweller d, ServerPlayer p, Town t) {
+        ItemStack held = p.getMainHandItem();
+        if (held.is(FolkContent.COMPANION)) {
+            Rider r = CompanionItem.rider(held);
+            if (r.health() < Rider.MAX_HEALTH) {
+                p.setItemInHand(InteractionHand.MAIN_HAND, CompanionItem.stack(r.withHealth(Rider.MAX_HEALTH)));
+                level.playSound(null, d.blockPosition(), SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.9f, 1.2f);
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, d.getX(), d.getY() + 2.1, d.getZ(), 3, 0.3, 0.2, 0.3, 0);
+            }
+            return p.getMainHandItem().copy();
+        }
+        if (held.is(Items.CLAY_BALL) && held.getCount() >= SHAPE) {
+            held.consume(SHAPE, p);
+            // One of nobody's city: a town below is no city above, and a clay person remembers which they came from.
+            ItemStack made = CompanionItem.stack(new Rider(Rider.nameFor(level.getRandom().nextInt(1 << 20)), d.getFaction(), -1, Rider.MAX_HEALTH));
+            p.getInventory().placeItemBackInInventory(made.copy(), net.minecraft.util.Prediction.SERVER_ONLY);
+            level.playSound(null, d.blockPosition(), SoundEvents.DECORATED_POT_INSERT, SoundSource.NEUTRAL, 0.9f, 0.9f);
+            deed(p, t.city, "trade", 1);
+            return made;
+        }
+        return new ItemStack(Items.CLAY_BALL, SHAPE);
+    }
+
+    /** What the keeper of the inn has heard, one picture for each time they are asked. */
+    private ItemStack gossip(Dweller d, ServerPlayer p, CoreView.City c) {
+        List<ItemStack> all = new ArrayList<>();
+        // Beds, for whoever comes by.
+        all.add(new ItemStack(Items.BED.pick(Faction.of(c.faction()).dye)));
+        if (c.campaign() != null) {
+            all.add(new ItemStack(Items.IRON_SWORD));
+            all.add(new ItemStack(Items.BANNER.pick(Faction.of(faction(c.campaign().target())).dye)));
+        }
+        for (CoreView.Truce t : view.truces()) {
+            if (t.a() != c.id() && t.b() != c.id()) continue;
+            all.add(new ItemStack(t.ally() ? Items.POPPY : Items.FEATHER));
+            all.add(new ItemStack(Items.BANNER.pick(Faction.of(faction(t.a() == c.id() ? t.b() : t.a())).dye)));
+        }
+        if (c.hungry() > 0) all.add(new ItemStack(Items.BOWL));
+        if (save.sisterAt(c.id()) != null) all.add(new ItemStack(Items.LADDER));
+        CoreView.Relation r = c.relations().get(p.getStringUUID());
+        if (r != null) all.add(new ItemStack(r.trust() >= 40 ? Items.EMERALD : r.trust() >= 0 ? Items.CLAY_BALL : Items.FLINT));
+        return all.get(d.asked() % all.size());
+    }
+
+    // ---- Sister towns ----
+
+    /** Every city above whose mine broke through gets a town of its own colour near the foot of its door, and that town takes its word for people. */
+    private void sisters() {
+        Cities above = Clayfolk.cities();
+        for (Cities.Breach b : above.breaches()) {
+            // What the city thinks is only known here while a player is near it, so it is kept for when its town is ready to hear it.
+            Map<String, Integer> trust = above.trusts(b.city());
+            if (trust != null) word.put(b.city(), trust);
+            adopt(b, word.get(b.city()));
+        }
+    }
+
+    /**
+     * One step towards a sister town for this city: asks the simulation for it, then finds which town it became, then
+     * tells it how far its city trusts each player, once that is known here.
+     */
+    void adopt(Cities.Breach b, Map<String, Integer> trust) {
+        TownSave.Sister s = save.sisterOf(b.city());
+        if (s == null) {
+            int[] at = aside(b.crack());
+            if (at == null) return;
+            JsonObject o = new JsonObject();
+            o.addProperty("act", "found");
+            o.addProperty("x", at[0]);
+            o.addProperty("z", at[1]);
+            o.addProperty("count", SISTER);
+            o.addProperty("faction", b.faction());
+            acts.add(o);
+            save.sisters.add(new TownSave.Sister(b.city(), -1, at[0], at[1], false));
+            save.setDirty();
+            return;
+        }
+        if (s.below() < 0) {
+            for (CoreView.Brief x : view.all()) {
+                if (!x.alive() || x.faction() != b.faction() || Math.abs(x.x() - s.x()) > 2 || Math.abs(x.z() - s.z()) > 2 || save.sisterAt(x.id()) != null) continue;
+                s = new TownSave.Sister(s.above(), x.id(), s.x(), s.z(), false);
+                save.sisters.set(save.sisters.indexOf(save.sisterOf(b.city())), s);
+                save.setDirty();
+                break;
+            }
+        }
+        if (s.below() >= 0 && !s.told() && trust != null) {
+            int town = s.below();
+            trust.forEach((player, much) -> cityAct("heard", town, "player", player, "trust", much));
+            save.sisters.set(save.sisters.indexOf(s), new TownSave.Sister(s.above(), s.below(), s.x(), s.z(), true));
+            save.setDirty();
+        }
+    }
+
+    /** Where on the map below to ask for the town of a city whose crack is here: a little aside of where people come out, on wet land if there is any. */
+    private int[] aside(BlockPos crack) {
+        int[][] ways = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+        int[] dry = null;
+        for (int[] w : ways) {
+            int wx = crack.getX() + w[0] * ASIDE * SCALE, wz = crack.getZ() + w[1] * ASIDE * SCALE;
+            int x = Math.floorDiv(wx, SCALE) + size / 2, z = Math.floorDiv(wz, SCALE) + size / 2;
+            if (x < 20 || z < 20 || x >= size - 20 || z >= size - 20) continue;
+            Lands.Land l = lands.land(wx, wz);
+            if (l == Lands.Land.GREAT_KILN || l == Lands.Land.KILNLANDS) continue;
+            boolean wet = (l == Lands.Land.SLIPMARSH || l == Lands.Land.COIL_DOWNS) && lands.height(wx, wz) >= Lands.SLIP;
+            if (wet) return new int[] {x, z};
+            if (dry == null) dry = new int[] {x, z};
+        }
+        return dry;
+    }
+
+    /** The town below of a city above, or -1: not founded yet, or the city has no door. */
+    public int sister(int above) {
+        TownSave.Sister s = save.sisterOf(above);
+        return s == null ? -1 : s.below();
     }
 
     /** The people of a town who are in the world now. */

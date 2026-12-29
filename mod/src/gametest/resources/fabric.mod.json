@@ -81,6 +81,7 @@
 			"dev.clayfolk.under.UnderClientTest",
 			"dev.clayfolk.city.SeepClientTest",
 			"dev.clayfolk.towns.TownClientTest",
+			"dev.clayfolk.city.SisterClientTest",
 			"dev.clayfolk.test.MiniClientTest",
 			"dev.clayfolk.test.FolkClientTest",
 			"dev.clayfolk.test.WildClientTest",

@@ -10,11 +10,14 @@ import java.util.Map;
  * A building of the land below, one block for each place. The door is in the middle of the front, which is the side
  * with the highest z. Letters are turned into blocks by {@link Palette}.
  *
- * <p>{@code door} is the lower half of the doorway and {@code bed} the foot of the first bed, or null.
+ * <p>{@code door} is the lower half of the doorway and {@code bed} the foot of the first bed, or null. {@code mat} is
+ * where goods are laid out and {@code post} where whoever keeps the place stands, or null.
  */
-public record Plan(String name, int width, int depth, int height, List<Cell> cells, Cell door, Cell bed) {
+public record Plan(String name, int width, int depth, int height, List<Cell> cells, Cell door, Cell bed, Cell mat, Cell post) {
     /** Letters that stand for something other than a plain block. */
     public static final char AIR = 'a', DOOR = 'D', BED = 'B', LANTERN = 'L', HANGING = 'H', FIRE = 'S', POT = 'k', CARPET = 'c', PANE = 'g', LADDER = 'J', MAT = 't', SLAB = '=';
+    /** Kept clear for whoever keeps the place to stand in. */
+    public static final char POST = 'K';
     /** Left as it is: the top of a door, the head of a bed. */
     public static final char KEEP = 'u';
 
@@ -44,7 +47,7 @@ public record Plan(String name, int width, int depth, int height, List<Cell> cel
     /** Puts a building together. A later block at the same place takes the place of an earlier one. */
     static final class Draft {
         private final Map<Long, Cell> cells = new LinkedHashMap<>();
-        private Cell door, bed;
+        private Cell door, bed, mat, post;
 
         private static long key(int x, int y, int z) {
             return (long) (x + 512) << 40 | (long) (y + 512) << 20 | z + 512;
@@ -59,6 +62,8 @@ public record Plan(String name, int width, int depth, int height, List<Cell> cel
             cells.put(key(x, y, z), c);
             if (kind == DOOR && door == null) door = c;
             if (kind == BED && bed == null) bed = c;
+            if (kind == MAT) mat = c;
+            if (kind == POST) post = c;
         }
 
         char at(int x, int y, int z) {
@@ -90,10 +95,10 @@ public record Plan(String name, int width, int depth, int height, List<Cell> cel
             double mx = (x0 + x1) / 2.0, mz = (z0 + z1) / 2.0;
             List<Cell> all = new ArrayList<>(cells.values());
             // Air goes first in its layer: what is dug away must not take a wall with it. What hangs on a wall or stands on a floor goes last.
-            all.sort(Comparator.<Cell>comparingInt(c -> c.y).thenComparingInt(c -> c.kind == AIR ? 0 : fitting(c.kind) ? 2 : 1).thenComparingDouble(c -> Math.hypot(c.x - mx, c.z - mz)));
+            all.sort(Comparator.<Cell>comparingInt(c -> c.y).thenComparingInt(c -> c.kind == AIR || c.kind == POST ? 0 : fitting(c.kind) ? 2 : 1).thenComparingDouble(c -> Math.hypot(c.x - mx, c.z - mz)));
             List<Cell> moved = new ArrayList<>(all.size());
             for (Cell c : all) moved.add(new Cell(c.x - fx, c.y, c.z - fz, c.kind, c.facing));
-            return new Plan(name, w, d, top + 1, List.copyOf(moved), move(door, fx, fz), move(bed, fx, fz));
+            return new Plan(name, w, d, top + 1, List.copyOf(moved), move(door, fx, fz), move(bed, fx, fz), move(mat, fx, fz), move(post, fx, fz));
         }
 
         private static boolean fitting(char kind) {

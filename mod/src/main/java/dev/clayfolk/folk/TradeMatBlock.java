@@ -43,12 +43,14 @@ public final class TradeMatBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof TradeMatEntity mat) || mat.done()) return InteractionResult.PASS;
+        if (!(level.getBlockEntity(pos) instanceof TradeMatEntity mat) || mat.done() || mat.offer().isEmpty()) return InteractionResult.PASS;
         ItemStack want = mat.want();
         if (!ItemStack.isSameItem(stack, want) || stack.getCount() < want.getCount()) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (player instanceof ServerPlayer p) {
             stack.consume(want.getCount(), p);
-            Clayfolk.cities().traded(p, mat);
+            // A mat in a town below is that town's, which is another simulation's business.
+            if (mat.lasting()) Clayfolk.towns().traded(p, mat);
+            else Clayfolk.cities().traded(p, mat);
             mat.finish();
         }
         return InteractionResult.SUCCESS;
@@ -56,7 +58,7 @@ public final class TradeMatBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer p && level.getBlockEntity(pos) instanceof TradeMatEntity mat && !mat.done()) {
+        if (player instanceof ServerPlayer p && level.getBlockEntity(pos) instanceof TradeMatEntity mat && !mat.done() && !mat.offer().isEmpty()) {
             p.sendOverlayMessage(Component.translatable("message.clayfolk.offer", mat.offer().getCount(), mat.offer().getHoverName(),
                     mat.want().getCount(), mat.want().getHoverName()));
         }
@@ -71,6 +73,7 @@ public final class TradeMatBlock extends BaseEntityBlock {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof TradeMatEntity mat && mat.lasting()) return;
         level.removeBlock(pos, false);
     }
 }

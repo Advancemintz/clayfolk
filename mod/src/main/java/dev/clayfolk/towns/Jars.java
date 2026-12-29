@@ -190,6 +190,7 @@ public final class Jars {
         d.put(0, 1, -r, Plan.AIR);
         d.put(0, 2, -r, Plan.AIR);
         d.put(-3, 1, -2, Plan.LANTERN);
+        d.put(0, 1, -2, Plan.POST);
         return d.done("wheel");
     }
 
@@ -230,6 +231,7 @@ public final class Jars {
         d.put(-4, 1, 2, Plan.LANTERN);
         d.put(4, 1, 2, Plan.LANTERN);
         d.ring(0, 2, 1, -1, 1.1, Plan.CARPET);
+        d.put(0, 1, -1, Plan.POST);
         return d.done("teapot");
     }
 
@@ -241,7 +243,10 @@ public final class Jars {
         d.ring(0, 0, 3, 1.2, 2.3, 'r');
         d.ring(0, 0, 4, -1, 1.5, 'r');
         d.put(0, 1, 0, Plan.MAT);
-        d.put(0, 1, -1, Plan.POT);
+        d.put(0, 1, -1, Plan.POST);
+        d.put(0, 2, -1, Plan.AIR);
+        d.put(-2, 1, -1, Plan.POT);
+        d.put(2, 1, -1, Plan.POT);
         return d.done("stall");
     }
 

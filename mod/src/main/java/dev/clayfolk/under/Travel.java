@@ -68,7 +68,7 @@ public final class Travel {
     }
 
     /** A player has walked into the hole of a crack. */
-    static void down(ServerPlayer p, BlockPos where, Direction facing) {
+    public static void down(ServerPlayer p, BlockPos where, Direction facing) {
         // The game hands out positions that it changes again afterwards.
         BlockPos crack = where.immutable();
         if (p.isSpectator() || p.isOnPortalCooldown() || p.isPassenger() || p.level().dimension() != Level.OVERWORLD) return;
@@ -143,6 +143,19 @@ public final class Travel {
     }
 
     /**
+     * The first open y over whatever stands or flows here. The game's own height maps only count blocks that a tag
+     * names, and a map that was saved before a block was in the tag stays wrong, so this looks at the blocks.
+     */
+    private static int ground(ServerLevel to, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, to.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
+        while (p.getY() > to.getMinY() + 1) {
+            BlockState s = to.getBlockState(p.move(Direction.DOWN));
+            if (!s.getFluidState().isEmpty() || !s.getCollisionShape(to, p).isEmpty()) return p.getY() + 1;
+        }
+        return to.getMinY() + 1;
+    }
+
+    /**
      * Sets a root down at this place on the map below, with its door to the side {@code out}, and says where the
      * door is. The root comes down from the roof of the world, so it can be seen from far off.
      */
@@ -154,7 +167,7 @@ public final class Travel {
             for (int t = -2; t <= 3; t++) {
                 BlockPos c = new BlockPos(x, 0, z).relative(right, r).relative(back, t);
                 to.getChunk(c);
-                y = Math.max(y, to.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()));
+                y = Math.max(y, ground(to, c.getX(), c.getZ()));
             }
         }
         y = Math.min(y, to.getMaxY() - FOOT - 2);

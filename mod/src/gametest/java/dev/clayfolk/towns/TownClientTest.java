@@ -96,6 +96,34 @@ public final class TownClientTest implements FabricClientGameTest {
                 look(door.add(out.scale(12)).add(out.z * 6, 4, -out.x * 6), middle);
                 shot("town-" + kind);
             }
+            // Those who keep the stall, the potter's and the inn, at their posts. The one at the stall holds up what they want for what is on the mat.
+            for (String kind : new String[] {"stall", "wheel", "teapot"}) {
+                Town.Lot l = t.lots.stream().filter(k -> k.plan.equals(kind) && k.finished()).findFirst().orElse(null);
+                if (l == null) continue;
+                Vec3 post = Vec3.atBottomCenterOf(l.post()), door = Vec3.atBottomCenterOf(l.doorstep());
+                until(600, s -> towns.people(b.id()).stream().anyMatch(d -> d.lot() == l && d.position().distanceTo(post) < 1.5), "for someone to keep the " + kind);
+                Vec3 inward = post.subtract(door).multiply(1, 0, 1).normalize();
+                if (kind.equals("stall")) {
+                    look(post.subtract(inward.scale(5.5)).add(0, 0.6, 0), post.add(0, 0.8, 0));
+                    game.waitTicks(30);
+                } else {
+                    server.runCommand("gamemode spectator @a");
+                    look(door.add(inward.scale(1.2)).add(0, 0.3, 0), post.add(0, 1.2, 0));
+                    if (kind.equals("wheel")) {
+                        // Ask the potter what a clay person costs.
+                        server.runOnServer(s -> towns.people(b.id()).stream().filter(d -> d.lot() == l).findFirst().orElseThrow().interact(me(s), net.minecraft.world.InteractionHand.MAIN_HAND, post));
+                        game.waitTicks(5);
+                    } else {
+                        server.runOnServer(s -> {
+                            Dweller host = towns.people(b.id()).stream().filter(d -> d.lot() == l).findFirst().orElseThrow();
+                            host.interact(me(s), net.minecraft.world.InteractionHand.MAIN_HAND, post);
+                        });
+                        game.waitTicks(5);
+                    }
+                }
+                shot("town-keeper-" + kind);
+                server.runCommand("gamemode creative @a");
+            }
             // Its people: whoever is nearest the fire, from the fire.
             Vec3 someone = server.computeOnServer(s -> towns.people(b.id()).stream().min(java.util.Comparator.comparingDouble(d -> d.distanceToSqr(fire))).orElseThrow().position());
             Vec3 back = fire.subtract(someone).multiply(1, 0, 1).normalize();
