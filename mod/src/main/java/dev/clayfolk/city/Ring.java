@@ -138,12 +138,21 @@ public final class Ring {
 
     /** The way out through the wall here: straight across it, whichever way it runs. */
     Vec3 out(List<Integer> at, BlockPos center) {
-        // Two columns alone may be a step to the side in a wall that runs another way. A gate is as wide as it is.
-        int more = columns.get(at.getFirst()).gate() ? 0 : 4, n = columns.size(), first = at.getFirst(), last = at.getLast();
-        while (more-- > 0) {
+        // Two columns alone may be a step to the side in a wall that runs another way, and then straight out would be along the wall.
+        if (columns.get(at.getFirst()).gate()) {
+            Vec3 out = across(at.getFirst(), at.getLast(), center), mid = Siege.middle(this, at);
+            if (!inside(mid.x + out.x * 2, mid.z + out.z * 2) && inside(mid.x - out.x * 2, mid.z - out.z * 2)) return out;
+        }
+        int n = columns.size(), first = at.getFirst(), last = at.getLast();
+        for (int more = 0; more < 4; more++) {
             if (beside(first - 1, first)) first = Math.floorMod(first - 1, n);
             if (beside(last, last + 1)) last = (last + 1) % n;
         }
+        return across(first, last, center);
+    }
+
+    /** At right angles to the line between two columns, away from the fire. */
+    private Vec3 across(int first, int last, BlockPos center) {
         BlockPos a = columns.get(first).pos(), b = columns.get(last).pos();
         Vec3 along = new Vec3(b.getX() - a.getX(), 0, b.getZ() - a.getZ());
         Vec3 away = Vec3.atLowerCornerOf(a).add(Vec3.atLowerCornerOf(b)).scale(0.5).subtract(Vec3.atLowerCornerOf(center)).multiply(1, 0, 1).normalize();
