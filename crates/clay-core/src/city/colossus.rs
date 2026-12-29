@@ -47,7 +47,7 @@ impl World {
         let (capital, cfg) = (self.capital(from), &self.map.cfg);
         let Some(pit) = self.cities[from as usize].pit else {
             let another = self.vassals(from).chain([&self.cities[from as usize]]).any(|c| c.has_colossus() || c.pit.is_some());
-            if capital && !another {
+            if capital && !another && cfg.settings.shapes(COLOSSUS) {
                 let now = self.now;
                 self.cities[from as usize].dig_pit(now, false);
             }
@@ -56,7 +56,7 @@ impl World {
         if pit.granted {
             return;
         }
-        if !capital {
+        if !capital || !cfg.settings.shapes(COLOSSUS) {
             return self.cities[from as usize].leave_pit();
         }
         let c = &cfg.colossus;

@@ -47,6 +47,15 @@ The quickest look: make a new creative world with cheats, type `/clayfolk goto`,
 
 A knocked-out companion drops as an item and is never lost. It warns you of monsters behind you, and points to clay while you crouch.
 
+**A soldier pouch holds five companions.** Craft it from two string, a clay ball and five leather. Right-click with it to put in the companion from your other hand, or use it on them in your inventory like a bundle.
+
+| With the pouch | What happens |
+|---|---|
+| Hold right-click, then let go | They all fly out in a fan, and climb back in when they are done |
+| Something hurts you | They jump out and defend you. Nobody fights their own people, and the badly hurt stay inside |
+| Hold a clay ball in the other hand and right-click | Mends the one who needs it most |
+| Crouch and right-click | Takes one out |
+
 **There are 16 factions, one for each dye.** The people are made of Minecraft's own clay, stained with that dye, so a resource pack with other clay changes them too. Strays are plain clay. A new camp has about one chance in three of taking the colour of the nearest city, and otherwise gets any other. Each colour has its own nature: brown, black, gray and lime go to war easily, light gray, white and pink hardly ever. Worlds from before 0.15.0 keep their four factions: Brick is red now, Terracotta orange, Mud brown and Porcelain white.
 
 ![All sixteen colours, and giants](docs/images/clay-people.png)
@@ -215,6 +224,20 @@ People climb up one by one at dusk and come down in the morning, and a few stay 
 - **To protect your land:** `/gamerule clayfolk:avatar_breaks_blocks false` stops it breaking anything on a hunt, and `/gamerule clayfolk:avatar_digging 0` stops it digging. With `mob_griefing` off it does neither.
 - A city that loses its avatar waits 30 days before starting another, and needs the clay and diamonds again. Raiders who win while one is being shaped set it back 3 days.
 
+**The capital of an empire may raise a colossus:** 8 blocks tall, with 400 health. That is rare: in 120 test worlds without a player, 26 had one by day 400.
+
+![People around the colossus in its pit](docs/images/colossus-pit.png)
+
+- It takes a great city with a finished wonder and an avatar, at peace. There is only one in an empire.
+- It lies on its back in a ring of earth for 20 days or more, while up to 20 people shape it and the whole empire sends clay, 150 blocks in all. Then it stands up.
+- You can break clay out of it while it lies there. That clay is lost to them, and they will hold it against you.
+- It steps over houses and walls and never breaks a block. It guards its city, and goes along when the empire wants another city to bow. Most small ones do, when they see it.
+- Its foot comes down for up to 9 hearts, a moment after you see it rise. From further off it throws clay. Killed, it leaves half its clay and its heart.
+- **If its city trusts you** with 40 or more, right-click it with an empty hand and it carries you on its shoulder. Crouch to get off.
+- Archers ride too: two on a golem, four on a colossus.
+
+![A ride on its shoulder](docs/images/shoulder-ride.png)
+
 **Great cities build wonders.** One goes up in the open over about 20 days, takes 160 clay blocks, and needs 16 of a rare thing. The city comes across one every two days or so. You can hurry it by giving some at the fire (crouch to give a whole stack).
 
 Any city can build any wonder. It picks the one it needs most: a threatened one the bell, a warlike one the colosseum. With 5, 8 and 11 districts it may add another, so the greatest can have all four.
@@ -334,11 +357,11 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | Game rule | Values | What it does |
 |---|---|---|
 | `clayfolk:new_camps` | `none`, `few`, `usual`, `many` | How many wandering clay people turn up. Camps you make always work |
-| `clayfolk:clay_wars` | `peaceful`, `usual`, `fierce` | Peaceful: no wars, no robberies and no avatar that hunts you |
+| `clayfolk:clay_wars` | `peaceful`, `usual`, `fierce` | Peaceful: no wars, no robberies and no avatar that hunts you. Small places move in with bigger ones instead, so great cities still come about |
 | `clayfolk:avatar_hunts` | `true`, `false` | Whether avatars may come for players |
 | `clayfolk:avatar_breaks_blocks` | `true`, `false` | Whether one may break what you built on the way |
 | `clayfolk:avatar_digging` | a number, 0 for none | How much avatars dig for real |
-| `clayfolk:clay_giants`, `clayfolk:clay_avatars` | `true`, `false` | Whether they make new ones. Those that live stay |
+| `clayfolk:clay_giants`, `clayfolk:clay_avatars` | `true`, `false` | Whether they make new ones. Those that live stay. The colossus counts as a giant |
 | `clayfolk:most_camps` | 0 to 100 | No new camps while so many are alive |
 | `clayfolk:camp_distance` | 200 to 5000 | How far out new camps start, in blocks |
 
@@ -357,7 +380,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk outpost` | The nearest camp gets a finished outpost, and says where. Add `clay`, `stone` or `wood` to choose what for, or `raid` to have a rival go after one |
 | `/clayfolk demand <goal>` | A rival's army comes to the nearest camp and says what it wants |
 | `/clayfolk try <approach>` | Makes the nearest camp try `avoid`, `study`, `trade`, `drive_off`, `kill` or `appease` |
-| `/clayfolk giant <brute, golem or avatar>` | Has the nearest camp raise a clay giant |
+| `/clayfolk giant <brute, golem, avatar or colossus>` | Has the nearest camp raise a clay giant |
 | `/clayfolk craft <wonder>` | Gives the nearest city what is made at the altar of the `bell`, `lighthouse`, `colosseum` or `library` |
 | `/clayfolk hunt` | The avatar of the nearest city comes for you, if that city hates you |
 | `/clayfolk lone` | An avatar comes to raid the nearest camp, all alone |
@@ -365,6 +388,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 | `/clayfolk rebel` | The nearest city that answers to another breaks away, if it dares |
 | `/clayfolk wonder` | Gives the nearest camp its finished wonder. Add `start` to have it begin instead |
 | `/clayfolk giant shape` | The nearest camp starts shaping an avatar, whatever its size. Follow with `skip` to see it grow |
+| `/clayfolk giant pit <percent>` | The nearest camp has a colossus that is finished so far |
 | `/clayfolk truce` | The nearest camp makes a truce with a rival |
 | `/clayfolk ally` | The nearest camp and a rival become allies |
 | `/clayfolk help` | The same, and the ally sends soldiers |
@@ -538,11 +562,10 @@ The village added 6-11% in each run. This machine has no graphics card, so the p
 - Roads between cities are not repaired. A wall only gets whole missing blocks back, for free.
 - A raid is decided by the simulation. The fight you see is a show of it.
 - Towns, cities and their districts use the same buildings as villages, only more of them.
-- Empires and the colossus are still to come.
+- In a thick forest a colossus walks through trunks if there is no way around. A pit more than 4 deep holds it.
 - An avatar copies a skin only while that player is or has been online with you. Until then it wears one of the game's standard skins.
 - An avatar cannot trade, and its work (bringing clay, going to war) happens in the simulation, not before your eyes.
 - Pieces come in three shapes. Stairs, windows and doors come later.
-- The colossus and riders on giants' shoulders come later.
 - Only clay limits how many houses a camp can build. Stone and wood you give save it clay on its wall, and show up in houses, but it does not need any.
 - Raids on a city without a finished gate are shown near the fire. Nobody patrols the walls yet.
 - Most soldiers you see are only pictures of the simulation and walk where it says. They use gates, go around other cities, and stop where a rival's long wall is in the way. Its gates stay shut to them. People who are boxed in with no way home wait half a day for somebody to open the wall, and then join the city that built it or die.
