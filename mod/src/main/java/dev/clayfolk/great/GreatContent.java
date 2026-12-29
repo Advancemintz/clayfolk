@@ -63,6 +63,11 @@ public final class GreatContent {
     public static final Item BRICK_ITEM = item("great_kiln_brick", BRICK), FLOOR_ITEM = item("great_kiln_floor", FLOOR), CRACKED_ITEM = item("cracked_kiln_floor", CRACKED),
             DOOR_ITEM = item("great_kiln_door", DOOR), SEAT_ITEM = item("cone_seat", SEAT), EMBERS_ITEM = item("great_kiln_embers", EMBERS);
 
+    private static final ResourceKey<net.minecraft.world.entity.EntityType<?>> HAND_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MiniContent.id("hand"));
+    /** One of those who open the First Pool, or who rise from it. As tall as a player. */
+    public static final net.minecraft.world.entity.EntityType<Hand> HAND = Registry.register(BuiltInRegistries.ENTITY_TYPE, HAND_KEY,
+            net.minecraft.world.entity.EntityType.Builder.of(Hand::new, net.minecraft.world.entity.MobCategory.MISC).sized(0.6f, 1.8f).eyeHeight(1.62f).clientTrackingRange(8).noLootTable().build(HAND_KEY));
+
     private static Block block(String name, Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties properties) {
         ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, MiniContent.id(name));
         return Registry.register(BuiltInRegistries.BLOCK, key, make.apply(properties.setId(key)));
@@ -80,6 +85,12 @@ public final class GreatContent {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.OP_BLOCKS).register(out -> {
             for (Item i : new Item[] {BRICK_ITEM, FLOOR_ITEM, CRACKED_ITEM, DOOR_ITEM, SEAT_ITEM, EMBERS_ITEM}) out.accept(i);
         });
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(HAND, Hand.attributes());
         ServerTickEvents.END_LEVEL_TICK.register(Great::tick);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 200 == 61) Pool.count(server);
+        });
+        // With the King broken, the fire is out in every one of the Legion, wherever they are.
+        dev.clayfolk.legion.Legionary.out = Great::ended;
     }
 }

@@ -169,4 +169,119 @@ public class GreatTests {
         load(below, at, 48, false);
         test.succeed();
     }
+
+    /**
+     * The King is broken. Run apart from every other test, because while it runs the fire is out in the whole world.
+     * The Legion stands and cannot be woken, the fire of a drying tower goes out by itself, and the Great Kiln goes
+     * dark. The floor over the First Pool is cracked. Hands come and break it up from the top down, then fill it
+     * with slip, and leave the first clay at the bottom and whatever a player put there. Then the pool is open and
+     * somebody rises from it.
+     */
+    @GameTest(environment = "clayfolk-test:after_the_king", maxTicks = 600)
+    public void afterTheKing(GameTestHelper test) {
+        ServerLevel below = Below.open(test.getLevel().getServer());
+        Lands lands = new Lands(below.getSeed());
+        BlockPos at = Great.site(lands);
+        load(below, at, 48, true);
+        GreatSave save = Great.save(below);
+        Great g = Great.found(below, at);
+        g.raise(below);
+        g.people(below);
+        ServerPlayer p = Steps.survivor(test);
+        p.teleportTo(below, at.getX() + 0.5, at.getY() + 1, at.getZ() + Great.HALL - 3.5, Set.of(), 180, 0, false);
+        // One of the Legion who is awake and has seen the player, and a tower whose fire burns, close enough to be watched.
+        Legionary awake = Legionary.make(below, net.minecraft.world.phys.Vec3.atBottomCenterOf(at.offset(6, 1, Great.HALL - 6)), 0, 0, at.offset(6, 1, Great.HALL - 6), false, false);
+        BlockPos towerAt = new BlockPos(at.getX() + 70, lands.height(at.getX() + 70, at.getZ()) + 1, at.getZ());
+        load(below, towerAt, 24, true);
+        dev.clayfolk.legion.Tower tower = dev.clayfolk.legion.Towers.found(below, towerAt);
+        dev.clayfolk.legion.Towers.raise(below, tower);
+        test.assertTrue(!Great.ended(below) && dev.clayfolk.court.Acts.count(below.getServer()) < 5 && tower.burns(below) && !tower.out(), "the King is broken before anyone broke him");
+        test.assertTrue(Pool.CELLS.size() == 498 && Pool.CELLS.get(0).equals(BlockPos.ZERO) && Pool.CELLS.get(Pool.CELLS.size() - 1).getY() == -Great.POOL_DEEP, "the pool has " + Pool.CELLS.size() + " places");
+        Runnable back = () -> {
+            for (Legionary l : g.legion(below)) l.discard();
+            awake.discard();
+            for (Hand h : below.getEntitiesOfClass(Hand.class, new net.minecraft.world.phys.AABB(at).inflate(80))) h.discard();
+            save.kiln = null;
+            save.king = GreatSave.STANDS;
+            save.by = null;
+            save.ended = 0;
+            save.dark = save.pool = false;
+            save.work = 0;
+            save.friends.clear();
+            Steps.leave(p);
+            load(below, at, 48, false);
+            load(below, towerAt, 24, false);
+        };
+        test.runAfterDelay(30, () -> {
+            try {
+                test.assertTrue(!awake.standing(), "one of the Legion who is awake stands still before the King is broken");
+                test.assertTrue(Ending.broke(below, p) && !Ending.broke(below, p), "the King cannot be broken, or can be broken twice");
+                test.assertTrue(Great.ended(below) && Great.ended(test.getLevel()) && dev.clayfolk.court.Acts.count(below.getServer()) == 5 && save.by.equals(p.getUUID()), "nobody knows that the King is broken");
+            } catch (Throwable t) {
+                back.run();
+                throw t;
+            }
+        });
+        test.runAfterDelay(90, () -> {
+            try {
+                // The Legion: the one who was awake stands, and neither a call nor a blow wakes anyone.
+                List<Legionary> legion = g.legion(below);
+                Legionary deep = legion.stream().filter(Legionary::deep).findFirst().orElseThrow();
+                deep.rouse();
+                awake.wake();
+                awake.hurtServer(below, below.damageSources().playerAttack(p), 1);
+                test.assertTrue(awake.isAlive() && awake.standing() && awake.getTarget() == null && deep.standing() && legion.stream().allMatch(Legionary::standing), "the fire is not out in the Legion");
+                test.assertTrue(tower.out() && !tower.burns(below), "the fire of a drying tower still burns");
+                // The Great Kiln: dark, whole, and cracked over the pool.
+                int lit = 0, embers = 0;
+                for (BlockPos q : BlockPos.betweenClosed(at.offset(-Great.OUT, 0, -Great.OUT), at.offset(Great.OUT, Great.TOP, Great.OUT))) {
+                    if (!below.getBlockState(q).is(GreatContent.EMBERS)) continue;
+                    embers++;
+                    if (below.getBlockState(q).getValue(GreatContent.Embers.LIT)) lit++;
+                }
+                test.assertTrue(save.dark && lit == 0 && embers > 100, lit + " of " + embers + " embers still burn");
+                test.assertTrue(at(below, at, Great.HALL + 2, 3, 0).is(GreatContent.BRICK) && at(below, at, Great.POOL + 2, 0, 0).is(GreatContent.FLOOR) && at(below, at, Great.POOL + 1, -1, 0).is(GreatContent.BRICK), "more than the pool cracked");
+                // Two came, because nobody is known to trust anyone, and they have begun on the middle of the floor.
+                test.assertTrue(Pool.hands(below) == Pool.FIRST_HANDS && Pool.hands(below, g).size() == Pool.FIRST_HANDS, Pool.hands(below, g).size() + " hands came for " + Pool.hands(below));
+                test.assertTrue(at(below, at, 0, 0, 0).isAir() && at(below, at, Great.POOL, 0, 0).is(GreatContent.CRACKED) && at(below, at, 0, -1, 0).is(GreatContent.CRACKED), "the hands have not begun, or not at the top and in the middle");
+                save.friends.addAll(List.of("b1", "b2", "a7"));
+                test.assertTrue(Pool.hands(below) == 5, "towns that trust a player send nobody");
+                for (int k = 0; k < 40; k++) save.friends.add("a" + (100 + k));
+                test.assertTrue(Pool.hands(below) == Pool.MOST_HANDS, "more hands than there is room for");
+                // What a player put into the pool, and where a player dug, is left as it is.
+                below.setBlock(at.offset(1, -2, 0), Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                below.setBlock(at.offset(0, -Great.POOL_DEEP, 0), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                // The whole lid, and no more.
+                int lid = (int) Pool.CELLS.stream().filter(c -> c.getY() == 0).count();
+                int open = (int) Pool.CELLS.stream().filter(c -> c.getY() == 0 && below.getBlockState(at.offset(c)).isAir()).count();
+                Pool.work(below, save, g, (lid - open) * Pool.BLOCK - save.work);
+                test.assertTrue(Pool.CELLS.stream().allMatch(c -> c.getY() == 0 ? below.getBlockState(at.offset(c)).isAir() : c.getY() == -Great.POOL_DEEP || !below.getBlockState(at.offset(c)).isAir()) && !save.pool, "the floor is not broken up from the top down");
+                // All of the breaking, and no more: it is dry, and the first clay lies open.
+                Pool.work(below, save, g, (int) Pool.CELLS.stream().filter(c -> below.getBlockState(at.offset(c)).is(GreatContent.CRACKED)).count() * Pool.BLOCK);
+                test.assertTrue(!save.pool && at(below, at, 0, -1, 0).isAir() && at(below, at, 3, -4, 0).isAir() && at(below, at, 1, -Great.POOL_DEEP, 0).is(Clays.FIRST.raw) && Pool.CELLS.stream().noneMatch(c -> below.getBlockState(at.offset(c)).is(Blocks.WATER)), "slip was carried in before the floor was broken up");
+                // One block of slip goes to the bottom.
+                Pool.work(below, save, g, Pool.BLOCK);
+                test.assertTrue(at(below, at, 0, -Great.POOL_DEEP, 0).is(Blocks.WATER) && at(below, at, 0, -1, 0).isAir(), "slip does not fill the pool from the bottom");
+                Pool.work(below, save, g, 400 * Pool.BLOCK);
+                int water = 0, first = 0;
+                for (BlockPos c : Pool.CELLS) {
+                    BlockState now = below.getBlockState(at.offset(c));
+                    if (now.is(Blocks.WATER)) water++;
+                    if (now.is(Clays.FIRST.raw)) first++;
+                    test.assertTrue(c.getY() == 0 ? now.isAir() : now.is(Blocks.WATER) || now.is(Clays.FIRST.raw) || now.is(Blocks.GOLD_BLOCK), "the pool is not full at " + c + ": " + now);
+                }
+                test.assertTrue(save.pool && Great.poolOpen(below) && first == 20 && water == Pool.CELLS.size() - lid - 20 - 1 && at(below, at, 1, -2, 0).is(Blocks.GOLD_BLOCK), "the pool is not open: " + water + " of slip over " + first + " of first clay");
+                test.assertTrue(Pool.done(below, g) == Pool.CELLS.size() - 1 && at(below, at, Great.POOL + 1, -1, 0).is(GreatContent.BRICK) && at(below, at, 0, -Great.POOL_DEEP - 1, 0).is(GreatContent.BRICK), "the pool leaks");
+                // Those who did it go, and somebody new rises.
+                test.assertTrue(Pool.hands(below, g).isEmpty(), "the hands stay when the work is done");
+                Hand risen = Pool.risen(below, g);
+                test.assertTrue(risen != null && !risen.works() && !risen.shouldBeSaved() && !risen.hurtServer(below, below.damageSources().playerAttack(p), 5), "nobody rises from the open pool");
+                GreatSave kept = GreatSave.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, GreatSave.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, save).getOrThrow()).getOrThrow();
+                test.assertTrue(kept.king == GreatSave.BROKEN && kept.pool && kept.dark && kept.by.equals(p.getUUID()) && kept.friends.equals(save.friends) && kept.ended == save.ended, "what became of the King is not kept with the world");
+            } finally {
+                back.run();
+            }
+            test.succeed();
+        });
+    }
 }

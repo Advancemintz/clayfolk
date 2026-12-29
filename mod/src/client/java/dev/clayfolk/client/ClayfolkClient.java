@@ -29,6 +29,7 @@ public final class ClayfolkClient implements ClientModInitializer {
         draw("dweller", dev.clayfolk.towns.TownContent.DWELLER, DwellerRenderer::new);
         draw("legionary", dev.clayfolk.legion.LegionContent.LEGIONARY, LegionRenderers.OfLegion::new);
         draw("captive", dev.clayfolk.legion.LegionContent.CAPTIVE, LegionRenderers.OfCaptive::new);
+        draw("hand", dev.clayfolk.great.GreatContent.HAND, LegionRenderers.OfHand::new);
         ModelLayerRegistry.registerModelLayer(UnshapedRenderer.LAYER, UnshapedRenderer::layer);
         draw("unshaped", dev.clayfolk.legion.LegionContent.UNSHAPED, UnshapedRenderer::new);
         draw("mended", dev.clayfolk.legion.LegionContent.MENDED, LegionRenderers.OfMended::new);

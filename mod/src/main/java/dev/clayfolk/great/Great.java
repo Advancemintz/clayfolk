@@ -156,6 +156,18 @@ public final class Great {
             g.people(level);
             if (save.open) g.unseal(level);
         }
+        if (g.built() && close && Ground.loaded(level, g.at.getX(), g.at.getZ())) Pool.tick(level, save, g, now);
+    }
+
+    /** Whether the King of this world has been broken. Asked of any level of the world. */
+    public static boolean ended(ServerLevel level) {
+        ServerLevel below = level.dimension() == UnderContent.UNDERCLAY ? level : level.getServer().getLevel(UnderContent.UNDERCLAY);
+        return below != null && save(below).king == GreatSave.BROKEN;
+    }
+
+    /** Whether the First Pool is open again. */
+    public static boolean poolOpen(ServerLevel level) {
+        return save(level).pool;
     }
 
     /** Starts the Great Kiln here, whatever the map says. For commands and tests. */

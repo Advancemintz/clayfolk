@@ -27,7 +27,10 @@ final class GreatSave extends SavedData {
             Codec.LONG.optionalFieldOf("ended", 0L).forGetter(s -> s.ended),
             Codec.INT.optionalFieldOf("work", 0).forGetter(s -> s.work),
             Codec.BOOL.optionalFieldOf("pool", false).forGetter(s -> s.pool),
-            UUIDUtil.CODEC.listOf().optionalFieldOf("risen", List.of()).forGetter(s -> s.risen)).apply(i, GreatSave::new));
+            UUIDUtil.CODEC.listOf().optionalFieldOf("risen", List.of()).forGetter(s -> s.risen),
+            Codec.BOOL.optionalFieldOf("dark", false).forGetter(s -> s.dark),
+            Codec.STRING.listOf().optionalFieldOf("friends", List.of()).forGetter(s -> List.copyOf(s.friends)),
+            Codec.LONG.optionalFieldOf("rose", 0L).forGetter(s -> s.rose)).apply(i, GreatSave::new));
     static final SavedDataType<GreatSave> TYPE = new SavedDataType<>(MiniContent.id("great_kiln"), GreatSave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     /** The Great Kiln, once somebody has come near where it stands. */
@@ -42,18 +45,24 @@ final class GreatSave extends SavedData {
     /** Who broke him, and when. */
     UUID by;
     long ended;
-    /** How much of the work on the First Pool is done, in tenths of a block. */
+    /** Work done on the First Pool that has not broken or filled a block yet. */
     int work;
     /** Whether the First Pool is open. */
     boolean pool;
     /** The players for whom somebody of first clay has risen from the pool. One rises for each. */
     final List<UUID> risen;
+    /** Whether the embers of the Great Kiln have been put out and its floor cracked, which happens when somebody is there after the King broke. */
+    boolean dark;
+    /** The towns below and cities above that are known to trust a player: "b" or "a" and the number of the town. */
+    final java.util.Set<String> friends;
+    /** When somebody last rose from the open pool. */
+    long rose;
 
     GreatSave() {
-        this(Optional.empty(), 0, false, false, STANDS, Optional.empty(), 0, 0, false, List.of());
+        this(Optional.empty(), 0, false, false, STANDS, Optional.empty(), 0, 0, false, List.of(), false, List.of(), 0);
     }
 
-    private GreatSave(Optional<Great> kiln, int cones, boolean open, boolean throned, int king, Optional<UUID> by, long ended, int work, boolean pool, List<UUID> risen) {
+    private GreatSave(Optional<Great> kiln, int cones, boolean open, boolean throned, int king, Optional<UUID> by, long ended, int work, boolean pool, List<UUID> risen, boolean dark, List<String> friends, long rose) {
         this.kiln = kiln.orElse(null);
         this.cones = cones;
         this.open = open;
@@ -64,5 +73,8 @@ final class GreatSave extends SavedData {
         this.work = work;
         this.pool = pool;
         this.risen = new ArrayList<>(risen);
+        this.dark = dark;
+        this.friends = new java.util.TreeSet<>(friends);
+        this.rose = rose;
     }
 }

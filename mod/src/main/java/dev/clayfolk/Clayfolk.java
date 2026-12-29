@@ -292,6 +292,10 @@ public final class Clayfolk implements ModInitializer {
                                 p.teleportTo(TOWNS.level(), to.getX() + 0.5, to.getY() + 10, to.getZ() + dev.clayfolk.great.Great.REACH + 24.5, java.util.Set.of(), 180, 10, false);
                                 return say(c.getSource(), "The Great Kiln stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
+                            .then(Commands.literal("ending").executes(c -> {
+                                if (TOWNS.level() == null) return fail(c.getSource(), "There is no land below in this world");
+                                return dev.clayfolk.great.Ending.broke(TOWNS.level(), c.getSource().getPlayer()) ? say(c.getSource(), "It is as if the Kiln King had been broken") : fail(c.getSource(), "The Kiln King is broken already");
+                            }))
                             .then(Commands.literal("court").executes(c -> {
                                 ServerPlayer p = c.getSource().getPlayerOrException();
                                 if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");

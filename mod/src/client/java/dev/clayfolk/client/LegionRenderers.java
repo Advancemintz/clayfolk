@@ -142,4 +142,33 @@ final class LegionRenderers {
             pose.scale(SCALE, SCALE, SCALE);
         }
     }
+
+    /** One of the many hands at the First Pool, in the colour of the town that sent them, or somebody who has just risen from it. */
+    static final class OfHand extends HumanoidMobRenderer<dev.clayfolk.great.Hand, State, HumanoidModel<State>> {
+        OfHand(EntityRendererProvider.Context context) {
+            super(context, new HumanoidModel<>(SoldierRenderer.bare(context.bakeLayer(SoldierRenderer.LAYER))), 0.5f);
+        }
+
+        @Override
+        public State createRenderState() {
+            return new State();
+        }
+
+        @Override
+        public Identifier getTextureLocation(State state) {
+            return ClaySkins.person(state.faction, state.look);
+        }
+
+        @Override
+        public void extractRenderState(dev.clayfolk.great.Hand mob, State state, float partial) {
+            super.extractRenderState(mob, state, partial);
+            state.faction = mob.getFaction();
+            state.look = mob.look();
+        }
+
+        @Override
+        protected void scale(State state, PoseStack pose) {
+            pose.scale(SCALE, SCALE, SCALE);
+        }
+    }
 }

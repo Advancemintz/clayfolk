@@ -130,7 +130,10 @@ public final class Captive extends PathfinderMob {
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         if (!free() && leader != null && tickCount % 5 == 0) {
-            if (level.getEntity(leader) instanceof Legionary l && l.isAlive()) {
+            if (Legionary.out.test(level)) {
+                // The fire went out in the one who led them. They turn round and go home.
+                release(blockPosition().offset(position().subtract(level.getEntity(leader) == null ? position().add(1, 0, 0) : level.getEntity(leader).position()).x > 0 ? 24 : -24, 0, 12));
+            } else if (level.getEntity(leader) instanceof Legionary l && l.isAlive()) {
                 alone = 0;
                 double far = distanceTo(l);
                 if (far > 20) snapTo(l.getX(), l.getY(), l.getZ(), getYRot(), 0);
