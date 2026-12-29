@@ -34,6 +34,9 @@ final class SaveGuard {
      */
     private static final byte[] BEFORE = "{\"deposits\":\"this world was last played with Clayfolk 0.17.0 or newer, so please use that version\",\"world\":".getBytes(StandardCharsets.UTF_8);
 
+    /** Many numbers, kept small. A stream must never be the default for a missing field, as it can be used only once. */
+    static final Codec<List<Long>> LONGS = Codec.LONG_STREAM.xmap(s -> s.boxed().toList(), l -> l.stream().mapToLong(x -> x));
+
     private static final String PLAYED = "this world was last played with Clayfolk ";
 
     private SaveGuard() {}
