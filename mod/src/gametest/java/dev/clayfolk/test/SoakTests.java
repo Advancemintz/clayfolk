@@ -35,7 +35,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 public final class SoakTests {
     private static final boolean ON = Boolean.getBoolean("clayfolk.soak");
-    private static final int DAYS = Integer.getInteger("clayfolk.soak.days", 60), HERE = 1800, AWAY = 260;
+    private static final int DAYS = Math.max(10, Integer.getInteger("clayfolk.soak.days", 60)), HERE = 1800, AWAY = 260;
     private static final BlockPos FAR = new BlockPos(20_000, 0, 0);
 
     private ServerPlayer player;
