@@ -403,4 +403,21 @@ public final class GateTests {
             });
         });
     }
+
+    /** In a great city the look at where everyone is once began again and again, never got to the end, and no gate moved. */
+    @GameTest
+    public void lookingForPeopleGetsToTheEnd(GameTestHelper test) {
+        List<Soldier> people = new ArrayList<>();
+        for (int i = 0; i < 50; i++) people.add(new Soldier(i, 0, Soldier.REST, -1, 0, 0, 1));
+        List<Integer> asked = new ArrayList<>();
+        Gates.Crowd all = new Gates.Crowd(people, p -> {
+            asked.add(p.index());
+            return p.index() % 5 == 0 ? null : new Vec3(p.index(), 0, 0);
+        });
+        int looks = 1;
+        while (!all.look(System.nanoTime() - 1)) test.assertTrue(looks++ < 50, "it does not get anywhere");
+        test.assertTrue(looks == 50 && asked.equals(java.util.stream.IntStream.range(0, 50).boxed().toList()), looks + " looks at " + asked);
+        test.assertTrue(all.found.size() == 40 && all.look(System.nanoTime() - 1) && asked.size() == 50, "found " + all.found.size());
+        test.succeed();
+    }
 }

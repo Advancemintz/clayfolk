@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -31,29 +32,31 @@ final class Gates {
     static final int KNOWN = 10;
 
     /**
-     * Nanoseconds to find out where people are. The first time a town is seen all their ways have to be found, and a
-     * city remembers those, so what is not done now goes on the next time. Until then gates stay as they are.
+     * Nanoseconds a tick to find out where people are. In a big town that can take longer, above all the first time, when
+     * all their ways have to be found. Then it goes on in the next tick, and until it is done gates stay as they are.
      */
-    private static final long MOST = 6_000_000;
+    private static final long MOST = 3_000_000;
 
     private final Cities cities;
     private long until;
     private boolean late;
+    /** Who has been found in this look so far, by city. */
+    private final Map<Site, Crowd> walking = new HashMap<>();
 
     Gates(Cities cities) {
         this.cities = cities;
     }
 
     void tick(ServerLevel level) {
-        if (level.getGameTime() % EVERY != 0) return;
-        Map<Site, List<Vec3>> walking = new HashMap<>();
+        if (!late && level.getGameTime() % EVERY != 0) return;
+        if (!late) walking.clear();
         Set<Vec3> envoys = cities.envoys().keySet();
         until = System.nanoTime() + MOST;
         late = false;
         for (Site s : cities.sites()) {
             if (s.ruin || s.edge() == null) continue;
             if (level.players().stream().noneMatch(p -> s.distanceTo(p.getX(), p.getZ()) < SEEN)) continue;
-            List<Vec3> passers = passers(level, s, walking, envoys);
+            List<Vec3> passers = passers(level, s, envoys);
             if (late) return;
             tend(level, s, passers);
         }
@@ -63,7 +66,7 @@ final class Gates {
                 for (Ring.Gate g : s.gates) {
                     BlockPos p = s.columns.get(g.columns.getFirst()).pos();
                     if (level.players().stream().noneMatch(x -> Math.hypot(x.getX() - p.getX(), x.getZ() - p.getZ()) < SEEN)) continue;
-                    List<Vec3> travellers = travellers(level, w, p, walking, envoys);
+                    List<Vec3> travellers = travellers(level, w, p, envoys);
                     if (late) return;
                     swing(level, Wall.GREAT, g, s.columns, s.hinges::get, i -> true, Faction.of(w.faction), w.faction, travellers);
                 }
@@ -98,30 +101,54 @@ final class Gates {
     }
 
     /** Where everyone of a city is who can be seen outdoors. */
-    private List<Vec3> walking(Site s, Map<Site, List<Vec3>> known) {
-        return known.computeIfAbsent(s, k -> {
-            List<Vec3> out = new ArrayList<>();
+    private List<Vec3> walking(Site s) {
+        if (late) return List.of(); // whoever asked is not going to do anything with it
+        Crowd all = walking.computeIfAbsent(s, k -> {
             CoreView.City c = cities.view().cities().get(s.city);
-            if (c == null) return out;
+            if (c == null) return new Crowd(List.of(), it -> null);
             Scene scene = cities.scene(s, c);
-            for (Soldier it : c.soldiers()) {
-                if (late |= System.nanoTime() > until) return out;
+            return new Crowd(c.soldiers(), it -> {
                 Scene.Pose p = scene.pose(it, cities.clock());
-                if (p.act() != Scene.Act.HIDDEN && p.act() != Scene.Act.PATROL) out.add(new Vec3(p.x(), p.y(), p.z()));
-            }
-            return out;
+                return p.act() == Scene.Act.HIDDEN || p.act() == Scene.Act.PATROL ? null : new Vec3(p.x(), p.y(), p.z());
+            });
         });
+        late = !all.look(until);
+        return all.found;
+    }
+
+    /** Finds out where each of these people is, as far as time allows, and goes on from there the next time. */
+    static final class Crowd {
+        final List<Vec3> found = new ArrayList<>();
+        private final List<Soldier> people;
+        private final Function<Soldier, Vec3> where;
+        private int next;
+
+        /** {@code where} is null for those who cannot be seen. */
+        Crowd(List<Soldier> people, Function<Soldier, Vec3> where) {
+            this.people = people;
+            this.where = where;
+        }
+
+        /** Goes on until this time, but always does at least one. True once it knows about everyone. */
+        boolean look(long until) {
+            while (next < people.size()) {
+                Vec3 at = where.apply(people.get(next++));
+                if (at != null) found.add(at);
+                if (System.nanoTime() - until > 0) break;
+            }
+            return next == people.size();
+        }
     }
 
     /**
      * Where everyone is that a long wall's gate would open for: envoys, and
      * those who stand together with the city that built it.
      */
-    private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
+    private List<Vec3> travellers(ServerLevel level, LongWall w, BlockPos gate, Set<Vec3> envoys) {
         List<Vec3> out = new ArrayList<>(envoys);
         for (Site s : cities.sites()) {
             if (s.ruin || !cities.friends(s.city, w.owner())) continue;
-            for (Vec3 v : walking(s, known)) if (Math.abs(v.x - gate.getX()) < 8 && Math.abs(v.z - gate.getZ()) < 8) out.add(Double.isNaN(v.y) ? new Vec3(v.x, gate.getY(), v.z) : v);
+            for (Vec3 v : walking(s)) if (Math.abs(v.x - gate.getX()) < 8 && Math.abs(v.z - gate.getZ()) < 8) out.add(Double.isNaN(v.y) ? new Vec3(v.x, gate.getY(), v.z) : v);
         }
         AABB near = new AABB(gate).inflate(8);
         for (SoldierMob m : level.getEntitiesOfClass(SoldierMob.class, near, m -> m.isAlive() && m.welcome(w.faction))) out.add(m.position());
@@ -132,20 +159,20 @@ final class Gates {
     }
 
     /** Where everyone is that a gate would open for. */
-    private List<Vec3> passers(ServerLevel level, Site s, Map<Site, List<Vec3>> known, Set<Vec3> envoys) {
+    private List<Vec3> passers(ServerLevel level, Site s, Set<Vec3> envoys) {
         List<Vec3> out = new ArrayList<>();
         CoreView.City c = cities.view().cities().get(s.city);
         boolean night = cities.night();
         double r = 0;
         for (Ring ring : s.walls()) r = Math.max(r, ring.radius);
         if (s.cart != null) out.add(s.cart);
-        for (Vec3 v : walking(s, known)) {
+        for (Vec3 v : walking(s)) {
             if (s.distanceTo(v.x, v.z) > 8 && s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
         }
         // Friends come past on their way to work.
         for (Site o : cities.sites()) {
             if (o == s || o.ruin || !cities.friends(o.city, s.city) || o.distanceTo(s.center.getX(), s.center.getZ()) > 500) continue;
-            for (Vec3 v : walking(o, known)) if (s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
+            for (Vec3 v : walking(o)) if (s.fromCenter(v.x, v.z) < r + 12) out.add(new Vec3(v.x, Double.isNaN(v.y) ? s.center.getY() : v.y, v.z));
         }
         // Envoys come to talk, so they are let in and out.
         for (Vec3 at : envoys) if (s.fromCenter(at.x, at.z) < r + 12) out.add(at);
