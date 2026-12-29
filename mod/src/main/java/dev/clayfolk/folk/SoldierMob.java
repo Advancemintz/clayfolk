@@ -68,6 +68,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     /** The faction that takes this one for a guest, or -1. */
     public int guestOf = -1;
     public UUID owner;
+    /** Came out of a {@link PouchItem}, and goes back there. */
+    boolean pouched;
     /** A volunteer waits to be picked up instead of jumping into a hand. */
     private boolean waiting;
     private boolean goingHome;
@@ -491,6 +493,11 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
     }
 
     private void hopInto(Player player) {
+        if (pouched && PouchItem.back(player, rider())) {
+            level().playSound(null, blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.8f, 1.2f);
+            discard();
+            return;
+        }
         ItemStack stack = CompanionItem.stack(rider());
         if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         else player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
@@ -677,6 +684,8 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         out.putInt("city", city);
         out.putBoolean("counted", counted);
         out.putBoolean("waiting", waiting);
+        out.putBoolean("champion", champion);
+        out.putBoolean("pouched", pouched);
         out.putString("folk_name", name);
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
     }
@@ -693,6 +702,9 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         city = in.getIntOr("city", -1);
         counted = in.getBooleanOr("counted", false);
         waiting = in.getBooleanOr("waiting", false);
+        // It was not saved up to 0.18.0, but how big they are was.
+        champion = in.getBooleanOr("champion", role == Role.COMPANION && getAttributeBaseValue(Attributes.SCALE) > 1.2);
+        pouched = in.getBooleanOr("pouched", false);
         name = in.getStringOr("folk_name", name);
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         // Whatever they were doing was forgotten, so they head back.

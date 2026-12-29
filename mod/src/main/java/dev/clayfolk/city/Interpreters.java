@@ -6,6 +6,7 @@ import dev.clayfolk.folk.CompanionItem;
 import dev.clayfolk.folk.FolkContent;
 import dev.clayfolk.folk.Note;
 import dev.clayfolk.folk.NoteItem;
+import dev.clayfolk.folk.PouchItem;
 import dev.clayfolk.folk.Rider;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -220,12 +221,12 @@ final class Interpreters {
     }
 
     /** The first companion with them who is from a city and awake, or null. */
-    private static Rider rider(CoreView v, ServerPlayer p) {
+    static Rider rider(CoreView v, ServerPlayer p) {
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack stack = p.getInventory().getItem(i);
-            if (!stack.is(FolkContent.COMPANION)) continue;
-            Rider r = CompanionItem.rider(stack);
-            if (r.city() >= 0 && r.city() < v.all().size() && r.health() > 0) return r;
+            for (Rider r : stack.is(FolkContent.COMPANION) ? List.of(CompanionItem.rider(stack)) : PouchItem.riders(stack)) {
+                if (r.city() >= 0 && r.city() < v.all().size() && r.health() > 0) return r;
+            }
         }
         return null;
     }

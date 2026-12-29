@@ -25,6 +25,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 
 /** Those who read hands and write a few words. */
 public final class InterpreterTests {
@@ -157,6 +158,11 @@ public final class InterpreterTests {
             // As it is after the world was closed and opened.
             Interpreters.Tongue read = copy(Interpreters.Tongue.CODEC, kept.getFirst());
             test.assertTrue(read.city == s.city && read.player.equals(me) && read.since == now && read.last == now + 4 * day && read.said.equals("army") && read.about == kept.getFirst().about, "forgotten");
+            // One in a pouch counts too.
+            ItemStack pouch = new ItemStack(FolkContent.POUCH);
+            pouch.set(FolkContent.POUCH_DATA, List.of(new Rider("Asleep", 0, 0, 0), new Rider("Stray", -1, -1, 10), new Rider("Nib", 0, 0, 9)));
+            p.getInventory().add(pouch);
+            test.assertTrue(Interpreters.rider(v, p).name().equals("Nib"), "not found in a pouch");
             // A companion from elsewhere.
             CoreView.Brief home = v.all().stream().filter(b -> b.id() != s.city).findFirst().orElseThrow();
             Rider r = new Rider("Oldie", home.faction(), home.id(), Rider.MAX_HEALTH);
