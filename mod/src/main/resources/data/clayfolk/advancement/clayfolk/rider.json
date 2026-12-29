@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:saddle"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.rider.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.rider.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"rider": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "rider"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"rider"
+		]
+	],
+	"sends_telemetry_event": false
+}

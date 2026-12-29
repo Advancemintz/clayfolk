@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/root",
+	"display": {
+		"icon": {
+			"id": "clayfolk:companion"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.person.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.person.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"person": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "person"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"person"
+		]
+	],
+	"sends_telemetry_event": false
+}

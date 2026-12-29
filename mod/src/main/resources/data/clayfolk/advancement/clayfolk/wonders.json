@@ -1,0 +1,56 @@
+{
+	"parent": "clayfolk:clayfolk/wonder",
+	"display": {
+		"icon": {
+			"id": "minecraft:spyglass"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.wonders.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.wonders.description"
+		},
+		"frame": "challenge"
+	},
+	"criteria": {
+		"wonder.bell": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.bell"
+			}
+		},
+		"wonder.lighthouse": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.lighthouse"
+			}
+		},
+		"wonder.colosseum": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.colosseum"
+			}
+		},
+		"wonder.library": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "wonder.library"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"wonder.bell"
+		],
+		[
+			"wonder.lighthouse"
+		],
+		[
+			"wonder.colosseum"
+		],
+		[
+			"wonder.library"
+		]
+	],
+	"sends_telemetry_event": false
+}

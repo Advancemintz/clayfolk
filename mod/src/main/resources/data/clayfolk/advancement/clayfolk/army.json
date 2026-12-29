@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/person",
+	"display": {
+		"icon": {
+			"id": "minecraft:note_block"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.army.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.army.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"army": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "army"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"army"
+		]
+	],
+	"sends_telemetry_event": false
+}

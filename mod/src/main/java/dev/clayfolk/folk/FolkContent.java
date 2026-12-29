@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
@@ -59,6 +61,12 @@ public final class FolkContent {
     public static final Item COMPANION = item("companion", CompanionItem::new, new Item.Properties().stacksTo(1)
             .component(RIDER, new Rider("Pip", -1, -1, Rider.MAX_HEALTH)));
     public static final Item LETTER = item("letter", LetterItem::new, new Item.Properties().stacksTo(1));
+    public static final Item NOTEBOOK = item("notebook", NotebookItem::new, new Item.Properties().stacksTo(1)
+            .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.WRITTEN_BOOK_CONTENT, true)));
+    /** Makes whoever drinks it as small as they are, see {@link Shrinking}. */
+    public static final Item SHRINKING_POTION = item("shrinking_potion", Item::new, new Item.Properties().stacksTo(1).usingConvertsTo(net.minecraft.world.item.Items.GLASS_BOTTLE)
+            .component(net.minecraft.core.component.DataComponents.CONSUMABLE, net.minecraft.world.item.component.Consumables.defaultDrink().onConsume(
+                    new net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect(new net.minecraft.world.effect.MobEffectInstance(Shrinking.EFFECT, Shrinking.TIME, 0, false, false, true))).build()));
     /** Made by the clay people, see {@code Tool}. */
     public static final Item CLAY_SHOVEL = item("clay_shovel", Item::new, new Item.Properties());
     public static final Item CLAY_POT = item("clay_pot", Item::new, new Item.Properties());
@@ -91,7 +99,9 @@ public final class FolkContent {
         for (GolemMob.Kind k : GolemMob.Kind.values()) FabricDefaultAttributeRegistry.register(k.type(), k.attributes());
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
             out.accept(COMPANION);
+            out.accept(SHRINKING_POTION);
             for (Marvel m : Marvel.values()) out.accept(thing(m));
+            out.accept(NOTEBOOK);
         });
     }
 

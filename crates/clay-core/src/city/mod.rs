@@ -1051,10 +1051,10 @@ impl City {
             }
             self.wall.links.iter().for_each(|l| add(l.pieces));
             self.wall.links.iter().filter(|l| l.broken > 0).for_each(|l| add(l.broken));
+            add(self.walled_in as i64);
             if self.wall.broken > 0 {
                 add(self.wall.broken);
             }
-            add(self.walled_in as i64);
         }
         self.feed_dealings(add);
         self.feed_lone(add);

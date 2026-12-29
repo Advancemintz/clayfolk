@@ -1,0 +1,29 @@
+{
+	"parent": "clayfolk:clayfolk/giant",
+	"display": {
+		"icon": {
+			"id": "minecraft:diamond"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.avatar.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.avatar.description"
+		},
+		"frame": "task"
+	},
+	"criteria": {
+		"avatar": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "avatar"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"avatar"
+		]
+	],
+	"sends_telemetry_event": false
+}

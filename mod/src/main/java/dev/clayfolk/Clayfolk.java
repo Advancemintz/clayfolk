@@ -6,8 +6,10 @@ import dev.clayfolk.city.Cargo;
 import dev.clayfolk.city.Cities;
 import dev.clayfolk.city.Critter;
 import dev.clayfolk.city.Marvel;
+import dev.clayfolk.city.Notes;
 import dev.clayfolk.city.Placed;
 import dev.clayfolk.folk.FolkContent;
+import dev.clayfolk.folk.Found;
 import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.TradeMatEntity;
 import dev.clayfolk.mini.MiniContent;
@@ -26,6 +28,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -70,8 +73,13 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         dev.clayfolk.city.AvatarWork.register();
+        Found.register();
+        ServerPlayConnectionEvents.JOIN.register((net, out, server) -> Found.joined(net.player));
         Packets.register();
         Placed.register();
+        Notes.register();
+        dev.clayfolk.folk.Shrinking.register();
+        dev.clayfolk.city.Visitors.register();
         ServerLifecycleEvents.SERVER_STARTED.register(CITIES::start);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> CITIES.store());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -80,6 +88,7 @@ public final class Clayfolk implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!server.tickRateManager().runsNormally()) return;
+            dev.clayfolk.folk.Shrinking.tick(server);
             CITIES.tick();
             watchForWaves(server);
         });

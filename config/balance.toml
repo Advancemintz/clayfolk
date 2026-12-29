@@ -678,3 +678,11 @@ ear_percent = 10           # more of the people turn out, if they hear raiders e
 champion_strength = 12     # soldiers that one with champion's clay is worth
 champion_most_percent = 25 # better they fight with it at most, in a small city
 young_percent = 50         # of the time it takes to raise someone, with a memory tablet
+
+# Players who take a side in a rebellion.
+[sides]
+uneasy = 30          # unrest from which a subject listens
+trust = 15           # it must have in whoever speaks
+urge = 20            # more unrest when told to break away
+soothe = 30          # less when told to stay
+days = 10            # it remembers that, and listens to nothing more from them

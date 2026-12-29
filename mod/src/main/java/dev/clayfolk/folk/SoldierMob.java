@@ -522,13 +522,14 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         }
         boolean made = isPersistenceRequired(); // by a player, so not afraid of them
         Player giant = level.getNearestPlayer(this, 5);
-        if (!made && giant != null && !giant.isShiftKeyDown() && !giant.isSpectator()) {
+        if (!made && giant != null && !Shrinking.small(giant) && !giant.isShiftKeyDown() && !giant.isSpectator()) {
             walk(position().add(position().subtract(giant.position()).multiply(1, 0, 1).normalize().scale(6)), 1.4);
             return;
         }
         var band = level.getEntitiesOfClass(SoldierMob.class, getBoundingBox().inflate(16, 6, 16), m -> m.role == Role.STRAY && m.isAlive());
         if (band.size() >= 4 && tickCount > 400 && tickCount % 200 == 0 || band.size() >= 4 && tickCount == 400) {
             if (cities.found(getX(), getZ(), band.size(), made, colour(band))) {
+                if (made && colour(band) != null && level.getNearestPlayer(this, 24) instanceof ServerPlayer p) Found.mark(p, "colour");
                 band.forEach(Entity::discard);
                 return;
             }
@@ -563,7 +564,7 @@ public final class SoldierMob extends PathfinderMob implements MiniBlock.Walker 
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         boolean mine = role == Role.COMPANION && player.getUUID().equals(owner);
-        if (held.isEmpty() && (mine || role == Role.STRAY)) {
+        if (held.isEmpty() && !Shrinking.small(player) && (mine || role == Role.STRAY)) {
             if (level() instanceof ServerLevel) {
                 if (role == Role.STRAY) setHealth(Rider.MAX_HEALTH);
                 player.setItemInHand(hand, CompanionItem.stack(role == Role.STRAY ? rider().withHealth(Rider.MAX_HEALTH) : rider()));

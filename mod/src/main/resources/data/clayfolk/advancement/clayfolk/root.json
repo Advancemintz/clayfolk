@@ -1,0 +1,37 @@
+{
+	"display": {
+		"icon": {
+			"id": "minecraft:clay_ball"
+		},
+		"title": {
+			"translate": "advancements.clayfolk.root.title"
+		},
+		"description": {
+			"translate": "advancements.clayfolk.root.description"
+		},
+		"frame": "task",
+		"background": "minecraft:block/clay",
+		"announce_to_chat": false
+	},
+	"criteria": {
+		"smoke": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "smoke"
+			}
+		},
+		"person": {
+			"trigger": "clayfolk:found",
+			"conditions": {
+				"what": "person"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"smoke",
+			"person"
+		]
+	],
+	"sends_telemetry_event": false
+}

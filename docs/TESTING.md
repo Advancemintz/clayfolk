@@ -27,7 +27,7 @@ Last updated for version 0.16.0. Minecraft 26.4.1, Linux, December 2026. "Auto" 
 | Clay people are made of clay in sixteen colours | **Pass** | Auto, new in 0.15.0: all sixteen side by side, and strays of plain clay. Pictures were looked at |
 | Friends form alliances and send help, and the weak can pay for peace | **Pass** | Simulator and auto, new in 0.15.0: help on its way to a city under attack, and clay changing hands instead of a siege |
 | Caravans supply outposts, and soldiers ride small animals | **Pass** | Auto, new in 0.15.0 |
-| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed |
+| Tree homes are joined by bridges | **Pass** | Auto, new in 0.15.0: in three woods. Bridges keep a block away from anything a player placed. In a city of over 100 homes in trees, looking for the next one takes a few ms |
 | Camps dig tiny mines and make better tools | **Pass** | Auto, new in 0.15.0: a camp made tools by itself and took others from a player. You can lend them real tools, and they put out fires |
 | A crafted colour joins or starts a faction | **Pass** | Auto, new in 0.16.0: stained soldiers set down together, and a town in that colour |
 | People walk on streets, not through houses | **Pass** | Auto, new in 0.16.0: the same people followed for a day on the server and in the game |
@@ -75,7 +75,7 @@ The play tests above were run on 0.8.1. 0.8.2 changes only this, and was checked
 
 0.14.0 (wars for a reason, weapons, siege engines and outposts) was checked with 149 core tests, 111 server tests, the packaged jar, the two-player test, the load test, and the Siege, Host, War, Letter, Wonder, Outpost, Trade, Road, Repair, Folk, Avatar, Visuals and District client tests. The Wall test passed before outposts were merged. Mini, Tree, Envoy, Shut and Start were last run on earlier versions of this code. In the load test Clayfolk used 0.44 ms a tick on average and 46 ms at most.
 
-0.16.0 (daily life, natural walls, colours, streets, rumors) was checked with 224 core tests, 179 server tests in the normal, packaged and paused modes, the two-player test, the load test, and the Street, Folk, Road, Tree, Bridge, Trade, Wall, Siege, Letter, Rumor, Visuals, Host, Repair, Outpost, Supply, Mini, Wild, Loan, Shut and Night client tests. Stain, Outline, Animal, War, District, Envoy, Start and Mine passed just before daily life was merged. In the load test the mean was 9.9 ms a tick with three cities in view and 11.0 with war parties out. Clayfolk used 1.3 ms a tick on average, up from about 0.5 in 0.14.0, and 47 ms at most.
+0.16.0 (daily life, natural walls, colours, streets, rumors) was checked with 224 core tests, 179 server tests in the normal, packaged and paused modes, the two-player test, the load test, and the Street, Folk, Road, Tree, Bridge, Trade, Wall, Siege, Letter, Rumor, Visuals, Host, Repair, Outpost, Supply, Mini, Wild, Loan, Shut, Night and Outline client tests. Stain, Animal, War, District, Envoy, Start and Mine passed just before daily life was merged. In the load test the mean was 9.9 ms a tick with three cities in view and 11.0 with war parties out. Clayfolk used 1.3 ms a tick on average, up from about 0.5 in 0.14.0, and 47 ms at most.
 
 ## Running them
 
