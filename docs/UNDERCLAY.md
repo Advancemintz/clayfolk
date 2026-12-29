@@ -443,6 +443,8 @@ So you decide what someone should be before you bake them. That is the King's ba
 
 A furnace is too quick for a person. Baked that fast, they crack. A kiln is slow.
 
+**Why gold mends.** Wet clay will not stick to baked clay, so a baked thing cannot be mended with clay. Gold can do it because it melts in a kiln long before clay does. The pieces are set together, gold is laid along the cracks, and in the heat it runs in and holds them. It never softens in rain. It is also scarce, which is the point: baking someone is cheap, and putting them right afterwards is not. The gold mending kit carries its own coals, so it works away from a kiln.
+
 A baked companion that was mended shows gold seams. A knocked-out companion still drops as an item and is never lost, whatever it is made of.
 
 | Glaze | Made from | Power |
