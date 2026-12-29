@@ -74,6 +74,7 @@ public final class Clayfolk implements ModInitializer {
         MiniContent.register();
         FolkContent.register();
         dev.clayfolk.city.AvatarWork.register();
+        dev.clayfolk.city.WorldRules.register();
         Found.register();
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> Found.joined(net.player));
         ServerPlayConnectionEvents.JOIN.register((net, out, server) -> {
@@ -113,6 +114,9 @@ public final class Clayfolk implements ModInitializer {
             if (entity instanceof ServerPlayer p && !p.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) dev.clayfolk.folk.TabletItem.fallen(p);
             return true;
         });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof net.minecraft.server.level.ServerPlayer p && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity foe) dev.clayfolk.folk.PouchItem.defend(p, foe);
+        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) CITIES.playerDied(p);
             else if (CITIES.beastFell(entity, source.getEntity() instanceof ServerPlayer p ? p : null)) return;
@@ -136,6 +140,9 @@ public final class Clayfolk implements ModInitializer {
             }
             giants.then(Commands.literal("shape").executes(c -> CITIES.shape(c.getSource().getPosition().x, c.getSource().getPosition().z)
                     ? say(c.getSource(), "The nearest camp starts on its avatar") : fail(c.getSource(), "There is no camp within 200 blocks")));
+            giants.then(Commands.literal("pit").then(Commands.argument("percent", IntegerArgument.integer(0, 100)).executes(c ->
+                    CITIES.pit(c.getSource().getPosition().x, c.getSource().getPosition().z, IntegerArgument.getInteger(c, "percent"))
+                            ? say(c.getSource(), "The nearest camp works on a colossus") : fail(c.getSource(), "There is no camp within 200 blocks"))));
             var animals = Commands.literal("animal").requires(admin);
             var tame = Commands.literal("tame");
             for (Critter k : Critter.values()) {
@@ -228,6 +235,8 @@ public final class Clayfolk implements ModInitializer {
                             ? say(c.getSource(), "The nearest camp has your shovel, axe and pickaxe") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("letter").requires(admin).executes(c -> CITIES.letter(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "The nearest camp has a letter for you to carry") : fail(c.getSource(), "There is no camp nearby")))
+                    .then(Commands.literal("note").requires(admin).executes(c -> CITIES.note(c.getSource().getPlayerOrException())
+                            ? say(c.getSource(), "Someone in the nearest camp writes you a note") : fail(c.getSource(), "There is no camp nearby")))
                     .then(Commands.literal("robbers").requires(admin).executes(c -> CITIES.rob(c.getSource().getPlayerOrException())
                             ? say(c.getSource(), "A rival looks for the nearest camp's caravan") : fail(c.getSource(), "There is no camp nearby, or it has no rivals")))
                     .then(outposts)

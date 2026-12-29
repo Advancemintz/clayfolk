@@ -93,7 +93,7 @@ final class Host {
             h.army.add(m);
         }
         if (h.army.isEmpty()) return null;
-        h.big = director.giant(h.spot(STAND + 5, 0), faction, news.has("golems") ? news.getAsJsonArray("golems") : new JsonArray(), true, Siege.RAIDERS);
+        h.big = director.giant(h.spot(STAND + 5, 0), faction, news.has("golems") ? news.getAsJsonArray("golems") : new JsonArray(), true, Siege.RAIDERS, ticks);
         String engine = CoreView.text(news.get("engine"));
         if (engine != null) h.engine = engine.equals("ladder") ? Rig.ladder(level, h.spot(STAND + 0.5, -3), new Vec3(-to.z, 0, to.x), 1.8) : Rig.catapult(level, h.spot(STAND + 1, 3.2), to.reverse());
         for (int i = 0; i < GUARDS; i++) {

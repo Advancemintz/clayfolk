@@ -30,7 +30,13 @@ jobs:
             ~/.gradle/wrapper
             mod/.gradle/loom-cache
           key: checks-${{ hashFiles('Cargo.lock', 'mod/*.gradle*', 'mod/gradle.properties', 'mod/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Whether the core is any different
+        id: core
+        run: |
+          git fetch -q --depth=1 origin "$GITHUB_BASE_REF"
+          git diff --quiet FETCH_HEAD HEAD -- crates config Cargo.toml Cargo.lock .github && echo "same=yes" >> "$GITHUB_OUTPUT" || echo "The core is tested too"
       - name: Core
+        if: steps.core.outputs.same != 'yes'
         run: |
           cargo clippy --release --all-targets -- -D warnings
           cargo test --release

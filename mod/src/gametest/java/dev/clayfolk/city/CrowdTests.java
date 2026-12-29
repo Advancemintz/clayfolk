@@ -50,7 +50,7 @@ public final class CrowdTests {
 
     private static Scene scene(Site s, Streets map, Sight... sights) {
         // Nobody lives in the library.
-        return StreetTests.scene(StreetTests.town(16), map, 0, 0).with(new Works(s.buildings.get(1).door().at(), null, List.of(), Map.of(), List.of(), List.of(sights), null, 0, 0));
+        return StreetTests.scene(StreetTests.town(16), map, 0, 0).with(new Works(s.buildings.get(1).door().at(), null, List.of(), Map.of(), List.of(), List.of(sights), 0, 0));
     }
 
     @GameTest

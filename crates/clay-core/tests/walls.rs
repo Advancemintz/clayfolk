@@ -348,3 +348,46 @@ fn holes_make_a_wall_weaker() {
     println!("raiders won {whole} against a whole wall, {holed} against rubble");
     assert!(holed > whole + 15, "{holed} against {whole}");
 }
+
+/// Holes in a long wall are paid for like others, after those around the city.
+#[test]
+fn holes_in_long_walls_are_paid_for() {
+    let mut w = rivals(1);
+    w.act(Act::Wall { city: 0, tier: 4, to: Some(1) });
+    let clay = w.cities[0].wall().clay;
+    let before = w.fingerprint();
+    w.act(Act::LongHole { city: 0, to: 1, pieces: -5 });
+    w.act(Act::LongHole { city: 0, to: 2, pieces: 50 });
+    w.act(Act::LongHole { city: 1, to: 0, pieces: 50 });
+    w.act(Act::LongHole { city: 999, to: 1, pieces: 50 });
+    assert_eq!(w.fingerprint(), before, "a hole in a wall that is not there");
+
+    w.act(Act::LongHole { city: 0, to: 1, pieces: 90 });
+    w.act(Act::Hole { city: 0, pieces: 30 });
+    let holes = |w: &World| (w.cities[0].wall().broken, w.cities[0].wall().links[0].broken);
+    assert_eq!(holes(&w), (30, 90));
+    assert!(w.cities[0].wall().clay < clay && balanced(&w), "no clay was lost");
+    let v = serde_json::to_value(w.view(&Ask { cities: vec![], spots: vec![w.cities[0].pos], range: 100 })).unwrap();
+    assert_eq!(v["long_walls"][0][9].as_i64(), Some(90));
+
+    // With stone for less than all of it, the ring comes first.
+    let saved = w.save().unwrap();
+    let mut b = World::load(w.map.cfg.clone(), &saved, 1).unwrap();
+    assert_eq!(b.fingerprint(), w.fingerprint());
+    b.act(Act::Donate { city: 0, stone: 120, wood: 0 });
+    let (mut ring, mut all) = (false, false);
+    for _ in 0..48 {
+        b.run_until(b.now + DAY / 8);
+        let (r, l) = holes(&b);
+        assert!(r == 0 || l == 90, "the long wall came first");
+        ring |= r == 0;
+        all |= (r, l) == (0, 0);
+        assert!(balanced(&b));
+    }
+    assert!(ring && all, "never mended: {:?}", holes(&b));
+
+    // More than there is.
+    w.act(Act::LongHole { city: 0, to: 1, pieces: 1 << 40 });
+    let l = &w.cities[0].wall().links[0];
+    assert!(l.broken == l.pieces && balanced(&w));
+}

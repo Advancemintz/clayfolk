@@ -36,7 +36,7 @@ impl City {
     /// Once a day. Peaceful factions hardly ever think of it.
     pub(super) fn lone_day(&mut self, cfg: &Config) {
         // Without an avatar nothing is drawn, so nothing else changes.
-        if self.ready_alone(cfg) && self.rng.below(10_000) < cfg.lone.day_percent * cfg.factions[self.faction].raid_percent {
+        if self.ready_alone(cfg) && self.rng.below(10_000) < cfg.lone.day_percent * cfg.factions[self.faction].raid_percent * cfg.settings.wars / 100 {
             self.send(Msg::Lone);
         }
     }

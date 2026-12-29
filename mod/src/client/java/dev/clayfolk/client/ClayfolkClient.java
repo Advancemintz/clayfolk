@@ -28,6 +28,9 @@ public final class ClayfolkClient implements ClientModInitializer {
         draw("soldier", FolkContent.SOLDIER, SoldierRenderer::new);
         draw("brute", FolkContent.BRUTE, x -> new GolemRenderer(x, GolemMob.Kind.BRUTE));
         draw("golem", FolkContent.GOLEM, x -> new GolemRenderer(x, GolemMob.Kind.GOLEM));
+        ModelLayerRegistry.registerModelLayer(ColossusRenderer.LAYER, ColossusRenderer::layer);
+        draw("colossus", FolkContent.COLOSSUS, ColossusRenderer::new);
+        draw("clay_boulder", FolkContent.CLAY_BOULDER, c -> new ThrownItemRenderer<>(c, 3, false));
         ModelLayerRegistry.registerModelLayer(AvatarRenderer.WIDE, () -> AvatarRenderer.layer(false));
         ModelLayerRegistry.registerModelLayer(AvatarRenderer.SLIM, () -> AvatarRenderer.layer(true));
         draw("avatar", FolkContent.AVATAR, AvatarRenderer::new);
@@ -39,6 +42,7 @@ public final class ClayfolkClient implements ClientModInitializer {
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, MiniContent.id("altar"), altar);
         ClientFolk.register();
         PieceOutline.register();
+        dev.clayfolk.folk.NoteItem.reader = n -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new NoteScreen(n));
         dev.clayfolk.folk.LetterItem.reader = l -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new LetterScreen(l));
     }
 

@@ -2,6 +2,7 @@ package dev.clayfolk.city;
 
 import com.google.gson.JsonObject;
 import dev.clayfolk.folk.GolemMob;
+import dev.clayfolk.folk.Shoulders;
 import dev.clayfolk.folk.SoldierMob;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -140,11 +141,20 @@ final class Siege {
             double facing = out.dot(to);
             if (facing <= most || g.columns.size() > 6) continue;
             if (!g.columns.stream().allMatch(i -> ring.up(i) && Wall.isGate(level.getBlockState(ring.columns.get(i).pos())))) continue;
+            // It is seldom round, so what is a few steps out of one gate may be inside again.
+            if (!sides(ring, at, out)) continue;
             if (!open(level, at, out, 2) || !open(level, at, out, 5) || !open(level, at, out, 8) || !open(level, at, out, -3) || !open(level, at, out, -INSIDE)) continue;
             most = facing;
             best = g.columns;
         }
         return best;
+    }
+
+    /** Whether those who come would stand outside the wall, and those who meet them inside. */
+    static boolean sides(Ring ring, Vec3 at, Vec3 out) {
+        for (double far : new double[] {2, 4.5, 8}) if (ring.inside(at.x + out.x * far, at.z + out.z * far)) return false;
+        for (double far : new double[] {2, 3.5, INSIDE}) if (!ring.inside(at.x - out.x * far, at.z - out.z * far)) return false;
+        return true;
     }
 
     /** Two plain columns a little way along from a gate. */
@@ -432,6 +442,9 @@ final class Siege {
             big.fight(prey, 600);
         }
         home.forEach(m -> m.fight(targets, 600));
+        // Only on the side that wins, or nobody on foot could get at the last ones up there.
+        if (won) Shoulders.board(big, theirs);
+        else if (!yielded) home.forEach(m -> Shoulders.board(m, ours));
         match();
         if (riders != null) riders.cross(level, this::over, won || yielded);
         director.tellRaid(site, news);

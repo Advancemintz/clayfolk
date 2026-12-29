@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"s": "minecraft:string",
+		"l": "minecraft:leather",
+		"o": "minecraft:clay_ball"
+	},
+	"pattern": [
+		"sos",
+		"l l",
+		"lll"
+	],
+	"result": {
+		"id": "clayfolk:pouch"
+	}
+}

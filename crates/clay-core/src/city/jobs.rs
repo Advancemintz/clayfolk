@@ -58,6 +58,7 @@ impl City {
                 self.consider_birth(cfg);
             }
             Job::Build if (walls::WOOD..=walls::CLAY).contains(&t) => self.wall_built(cfg, t, load),
+            Job::Build if t == colossus::PIT => self.shaped(),
             Job::Build if let Some(g) = gear::errand(t) => self.fetched(cfg, g),
             Job::Build if let Some(w) = mine::work_at(t) => self.mine_done(cfg, w, load),
             Job::Build if let Some(tool) = tools::made_at(t) => {
@@ -186,6 +187,9 @@ impl City {
         if quiet {
             self.set_job(i, Job::Rest);
             return self.wake(i, self.now + w.idle_ticks as u64);
+        }
+        if self.go_to_pit(cfg, i) {
+            return;
         }
         // New people come before new tools.
         if spare >= cfg.clay.soldier_pieces + tools::COST && let Some(what) = self.tool_wanted(cfg) {

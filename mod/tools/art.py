@@ -112,6 +112,7 @@ L.update({
 "wonder.clayfolk.bell":"Great Bell","wonder.clayfolk.lighthouse":"Lighthouse","wonder.clayfolk.colosseum":"Colosseum","wonder.clayfolk.library":"Library","message.clayfolk.wonder.begun":"%s has begun to build a %s","message.clayfolk.wonder.done":"%s has finished its %s","screen.clayfolk.wonder.part":"%s: %s%%","screen.clayfolk.wonders":"%s wonders","screen.clayfolk.wonders.and":"%s wonders, %s","screen.clayfolk.wonder.rare.bell":"Copper: %s/%s","screen.clayfolk.wonder.rare.lighthouse":"Glowstone: %s/%s","screen.clayfolk.wonder.rare.colosseum":"Gold: %s/%s","screen.clayfolk.wonder.rare.library":"Books: %s/%s","chronicle.clayfolk.title":"The Chronicle of %s\n\nWritten down by those who were there, and by some who only heard of it.","chronicle.clayfolk.day":"Day %s","chronicle.clayfolk.nothing":"Nothing has happened yet that anyone wrote down.","chronicle.clayfolk.stage.3":"%s became a town.","chronicle.clayfolk.stage.4":"%s became a city.","chronicle.clayfolk.great":"%s became a great city.","chronicle.clayfolk.wonder.bell":"%s hung its Great Bell.","chronicle.clayfolk.wonder.lighthouse":"%s lit its Lighthouse.","chronicle.clayfolk.wonder.colosseum":"%s opened its Colosseum.","chronicle.clayfolk.wonder.library":"%s opened its Library.","chronicle.clayfolk.shaping":"%s began to shape a clay person as tall as the giants.","chronicle.clayfolk.avatar_fell":"The avatar of %s fell.","chronicle.clayfolk.betrayed":"%s attacked %s, though there was peace.","chronicle.clayfolk.truce":"%s and %s made peace.","chronicle.clayfolk.raid.won":"%s was beaten by raiders from %s.","chronicle.clayfolk.raid.held":"%s held out against raiders from %s.",
 "entity.clayfolk.brute":"Clay Brute","entity.clayfolk.golem":"Clay Golem","entity.clayfolk.avatar":"Clay Avatar","message.clayfolk.shaping":"%s has begun to shape a clay person as tall as you","message.clayfolk.shaping.like":"%s has begun to shape a giant of clay. It looks a lot like %s","message.clayfolk.avatar_fell":"The avatar of %s has fallen","message.clayfolk.hunted":"The avatar of %s is coming for you","message.clayfolk.present":"The avatar of %s has something for you","screen.clayfolk.avatar":"Their avatar stands","screen.clayfolk.avatar.shaping":"Avatar: %s%% done","screen.clayfolk.avatar.gems":"Avatar: %s/%s diamonds","message.clayfolk.golem":"%s has raised a %s","screen.clayfolk.golems":"Giants: %s brutes, %s golems",
  "message.clayfolk.heart":"%s keeps it for the heart of a golem",
+"message.clayfolk.pit.begun":"The empire of %s has begun to make a colossus","message.clayfolk.pit.left":"%s has given up on its colossus","screen.clayfolk.pit":"Colossus: %s%%","chronicle.clayfolk.pit":"The empire of %s began to make a colossus.","chronicle.clayfolk.colossus":"The colossus of %s got up and walked.","message.clayfolk.shoulder":"It only lets good friends of its city up","entity.clayfolk.colossus":"Clay Colossus","entity.clayfolk.clay_boulder":"Lump of Clay","screen.clayfolk.golems.colossus":"Giants: %s brutes, %s golems, colossus","message.clayfolk.demand.colossus":"A colossus walks at the head of their army",
 "wall.clayfolk.1":"stick fence","wall.clayfolk.2":"wall of earth and logs","wall.clayfolk.3":"stone wall","wall.clayfolk.4":"great wall","message.clayfolk.wall":"%s has finished its %s","screen.clayfolk.wall":"Around it: a %s","screen.clayfolk.wall.part":"Around it: a %s (%s%%)",
 "block.clayfolk.hearth":"Tiny Hearth","block.clayfolk.trade_mat":"Trade Mat","item.clayfolk.companion":"Clay Companion","item.clayfolk.leaf_hat":"Leaf Hat",
 "entity.clayfolk.soldier":"Clay Soldier","entity.clayfolk.thrown_soldier":"Thrown Clay Soldier","entity.clayfolk.tiny_arrow":"Tiny Arrow",
@@ -268,4 +269,35 @@ SOUNDS={
 w('sounds.json',{k:{'subtitle':'subtitles.clayfolk.'+k,'sounds':[{'name':'minecraft:'+n,'type':'event','volume':v,'pitch':p} for n,v,p in s]} for k,(t,s) in SOUNDS.items()})
 for k,(t,s) in SOUNDS.items(): L['subtitles.clayfolk.'+k]=t
 L.update({'options.clayfolk.voices':'Clay People','options.clayfolk.voices.about':'How loud the voices and the work of the clay people are'})
+# What whoever runs the world can choose.
+for k,(t,d) in {
+'new_camps':('New clay camps','How many wandering clay people turn up and start camps. With none, no new camps appear by themselves. Those that players make always do, and so do the first ones of a new world.'),
+'clay_wars':('Wars between clay cities','Peaceful cities never go to war or rob anyone by themselves, and stop getting ready for a war. Small camps near a bigger town of friends move in there instead, but not camps that know a player. An army that has left finishes its trip. No avatar hunts a player there. They still defend themselves.'),
+'avatar_hunts':('Avatars hunt players','Whether the avatar of a city that hates a player comes for them at night. Never in a world with peaceful cities. It still defends itself and its city.'),
+'clay_giants':('Cities shape clay giants','Brutes, golems and colossi. Without this they shape no new ones. Those that are there stay.'),
+'clay_avatars':('Cities shape avatars','Without this they shape no new ones. One that is being shaped goes back into the store. Those that are there stay.'),
+'most_camps':('Most clay cities at once','No new camps start by themselves while this many cities and camps are alive. None is ever removed.'),
+'camp_distance':('How far out new clay camps start','In blocks to each side of where the world began. Cities that are farther out stay.')}.items():
+    L['gamerule.clayfolk.'+k]=t; L['gamerule.clayfolk.'+k+'.description']=d
+L.update({'gamerule.clayfolk.new_camps.none':'None','gamerule.clayfolk.new_camps.few':'Few','gamerule.clayfolk.new_camps.usual':'Usual','gamerule.clayfolk.new_camps.many':'Many',
+'gamerule.clayfolk.clay_wars.peaceful':'Peaceful','gamerule.clayfolk.clay_wars.usual':'Usual','gamerule.clayfolk.clay_wars.fierce':'Fierce'})
 w('lang/en_us.json',L)
+# a scrap torn off something, with a few crooked words on it
+NOTE=["................","...oooooo.......","..oppppppoooo...","..opiippippppo..","..oppppppppppo..","..opiiipiippo...","..oppppppppppo..","..opipiiippppo..","..oppppppppppo..","..opiipiipippo..","..opppppppppo...","..oopppppppo....","....opopppo.....",".....o.ooo......","................","................"]
+n=Image.new('RGBA',(16,16),(0,0,0,0))
+for y,r in enumerate(NOTE):
+    for x,c in enumerate(r):
+        if c!='.': n.putpixel((x,y),{'o':(140,112,74),'p':(240,228,200),'i':(74,58,50)}[c]+(255,))
+n.save(R+'textures/item/note.png')
+w('models/item/note.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/note'}}); w('items/note.json',{'model':mod('note')})
+# a leather bag with string round its neck, and with someone looking out of it
+POUCH=["................","................","................",".....bb..bb.....","....bLLbbLLb....",".....bLLLLb.....",".....ssssss.....",".....bLLLLbs....","....bLLLLLLbs...","...bLLHLLLLLb...","..bLLHLLLLLLLb..","..bLLLLLLLLLLb..","..bLLLLLLLLDLb..","..bDLLLLLLDDLb..","...bbDDDDDDbb...",".....bbbbbb....."]
+HEADS=["................","....cccc........","....cCCc.cccc...","....kCkc.cCCc...","....cCCc.kCkc...",".....cccbcccb..."]
+PC={'b':(74,44,24),'L':(158,98,56),'H':(196,134,84),'D':(122,72,40),'s':(228,220,204),'c':(128,138,156),'C':(172,182,200),'k':(40,40,48)}
+for name,rows in(('pouch',POUCH),('pouch_full',HEADS+POUCH[6:])):
+    n=Image.new('RGBA',(16,16),(0,0,0,0))
+    for y,r in enumerate(rows):
+        for x,c in enumerate(r):
+            if c!='.': n.putpixel((x,y),PC[c]+(255,))
+    n.save(R+f'textures/item/{name}.png'); w(f'models/item/{name}.json',{'parent':'minecraft:item/generated','textures':{'layer0':'clayfolk:item/'+name}})
+w('items/pouch.json',{'model':{'type':'minecraft:select','property':'minecraft:custom_model_data','index':0,'cases':[{'when':'full','model':mod('pouch_full')}],'fallback':mod('pouch')}})

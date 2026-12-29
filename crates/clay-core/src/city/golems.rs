@@ -13,6 +13,8 @@ pub const KINDS: usize = 3;
 pub const BRUTE: usize = 0;
 pub const GOLEM: usize = 1;
 pub const AVATAR: usize = 2;
+/// Eight blocks tall. Only an empire makes one (`colossus.rs`), so it is not among the `KINDS`.
+pub const COLOSSUS: usize = 3;
 /// How much likelier a golem is to be hit than soldiers of the same worth.
 const FRONT: i64 = 3;
 
@@ -33,7 +35,7 @@ pub struct Golem {
 
 impl Golem {
     fn new(cfg: &Config, id: u32, kind: usize) -> Self {
-        Golem { id, kind, health: cfg.golems.health[kind], clay: cfg.golems.cost(kind), engaged: 0, heart: None }
+        Golem { id, kind, health: cfg.golem_health(kind), clay: cfg.golem_cost(kind), engaged: 0, heart: None }
     }
     /// Clay left lying where it falls. The rest is lost.
     pub fn remains(&self) -> i64 {
@@ -41,7 +43,7 @@ impl Golem {
     }
     /// How many soldiers it is worth in its present state.
     pub(super) fn units(&self, cfg: &Config) -> i64 {
-        let (max, strength) = (cfg.golems.health[self.kind], cfg.golems.strength[self.kind]);
+        let (max, strength) = (cfg.golem_health(self.kind), cfg.golem_strength(self.kind));
         ((self.health * strength + max - 1) / max).max(1)
     }
 }
@@ -85,7 +87,7 @@ impl Force {
             let g = &mut self.golems[i];
             let units = g.units(cfg) * FRONT;
             if at < units {
-                let (max, strength) = (cfg.golems.health[g.kind], cfg.golems.strength[g.kind]);
+                let (max, strength) = (cfg.golem_health(g.kind), cfg.golem_strength(g.kind));
                 g.health -= (max + strength - 1) / strength;
                 let dead = (g.health <= 0).then(|| self.golems.remove(i));
                 self.hearts.extend(dead.and_then(|g| g.heart));
@@ -108,6 +110,14 @@ impl City {
         self.golems.iter().map(|g| g.clay).sum::<i64>() + self.moulding.map_or(0, |m| m.clay)
     }
 
+    /// Once a day. Nobody finishes one that may not be, and all that went into it goes back.
+    pub(super) fn leave_unshaped(&mut self, cfg: &Config) {
+        if let Some(m) = self.moulding.take_if(|m| !cfg.settings.shapes(m.kind)) {
+            self.stock += m.clay;
+            self.gems += if m.kind == AVATAR { cfg.golems.gems } else { 0 };
+        }
+    }
+
     /// Once a day. The biggest kind they are ready for comes first, but never
     /// at the cost of going hungry.
     pub(super) fn consider_golem(&mut self, cfg: &Config) {
@@ -119,7 +129,7 @@ impl City {
         let days = cfg.clay.lookahead_days[self.stage];
         let fit = |k: &usize| {
             let clay = g.cost(*k);
-            self.stage >= g.stage[*k]
+            cfg.settings.shapes(*k) && self.stage >= g.stage[*k]
                 && (*k != AVATAR || self.may_shape_avatar(cfg))
                 && self.golems.iter().filter(|x| x.kind == *k).count() < g.most[*k]
                 && self.stock >= clay + self.reserve(cfg)
@@ -162,7 +172,7 @@ impl City {
     pub(super) fn avatar_day(&mut self, cfg: &Config) {
         let g = &cfg.golems;
         let making = self.moulding.is_some_and(|m| m.kind == AVATAR);
-        if self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
+        if cfg.settings.avatars && self.avatar().is_none() && self.lone.to.is_none() && !making && self.away == 0 && self.districts >= cfg.districts.great
             && self.gems < g.gems && self.rng.below((g.gem_days / cfg.altars.gem_haste).max(1)) == 0
         {
             self.gems += 1;
@@ -218,6 +228,7 @@ impl City {
             self.totals.avatars += 1;
             self.first_avatar_at.get_or_insert(self.now);
         }
+        self.totals.colossi += (g.kind == COLOSSUS) as u32;
         self.news.push(News::Golem { city: self.id, golem: g.kind });
         self.golems.push(g);
     }
@@ -227,7 +238,7 @@ impl City {
         let g = &cfg.golems;
         let mut spare = self.stock - self.reserve(cfg);
         for x in &mut self.golems {
-            let max = g.health[x.kind];
+            let max = cfg.golem_health(x.kind);
             let heal = (max - x.health).min((max * g.mend_percent / 100).max(1));
             // Being mended from nothing costs half a new body.
             let price = (heal * x.clay / 2 + max - 1) / max;
@@ -240,8 +251,12 @@ impl City {
         }
     }
 
+    pub(super) fn fit(&self, cfg: &Config, g: &Golem) -> bool {
+        g.engaged <= self.now && g.health * 2 >= cfg.golem_health(g.kind)
+    }
+
     pub(super) fn fit_to_march(&self, cfg: &Config, g: &Golem) -> bool {
-        g.engaged <= self.now && g.health * 2 >= cfg.golems.health[g.kind]
+        g.kind != COLOSSUS && self.fit(cfg, g)
     }
 
     /// Villages and up look for a reason to go to war. Nobody pays for a golem
@@ -256,22 +271,32 @@ impl City {
         }
         let golem = self.plan == Plan::Grow && self.golems.iter().any(|g| self.fit_to_march(cfg, g));
         let percent = w.quarrel_percent + if golem { cfg.golems.war_percent } else { 0 };
-        if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent {
+        if self.rng.below(10_000) < percent * cfg.factions[self.faction].raid_percent * cfg.settings.wars / 100 {
             let reach = w.quarrel_reach.max(self.reach(cfg));
             self.send(Msg::Rival { reach });
         }
     }
 
     /// Those fit for a long walk leave with the raiders.
-    pub(super) fn march_golems(&mut self, cfg: &Config) -> Vec<Golem> {
-        let (go, stay) = std::mem::take(&mut self.golems).into_iter().partition(|g| self.fit_to_march(cfg, g));
+    pub(super) fn march_golems(&mut self, cfg: &Config, lead: bool) -> Vec<Golem> {
+        let (go, stay) = std::mem::take(&mut self.golems).into_iter().partition(|g| self.fit_to_march(cfg, g) || lead && self.fit_to_lead(cfg, g));
         self.golems = stay;
+        self.colossus_out = go.iter().any(|g: &Golem| g.kind == COLOSSUS);
+        self.totals.colossi_led += self.colossus_out as u32;
         self.avatar_out = go.iter().any(|g: &Golem| g.kind == AVATAR);
         go
     }
 
+    /// It gets up out of its pit, with this in its chest.
+    pub(super) fn rise_from_pit(&mut self, cfg: &Config, clay: i64, heart: Option<Heart>) {
+        self.arise(Golem { clay, heart, ..Golem::new(cfg, self.next_golem, COLOSSUS) });
+    }
+
     /// Books the death of a golem. Returns the clay left behind.
     pub(super) fn mourn(&mut self, g: Golem) -> i64 {
+        if g.kind == COLOSSUS {
+            self.totals.colossi_fallen += 1;
+        }
         self.totals.golems_fallen += 1;
         self.totals.avatars_fallen += (g.kind == AVATAR) as u32;
         self.totals.fallen += g.clay - g.remains();
@@ -300,6 +325,7 @@ impl City {
         if g.kind == AVATAR {
             self.lost_avatar(cfg);
         }
+        self.lost_colossus(&g);
         self.mourn(g)
     }
 

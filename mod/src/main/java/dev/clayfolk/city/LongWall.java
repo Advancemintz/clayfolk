@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 
@@ -36,6 +37,9 @@ final class LongWall {
     final boolean old;
     /** Nobody looks after it any more, so its gates are gone, and it slowly crumbles. False for all that are kept up. */
     boolean left;
+    /** What {@link LongMend} remembers: pieces too few to tell of yet, and when it last told of any. */
+    double loose;
+    long told = Long.MIN_VALUE / 2;
 
     LongWall(List<Long> line, List<Integer> done, Map<Integer, BlockPos> posts) {
         this(line, done, posts, -1, Optional.of(List.of()), false, false);
@@ -73,8 +77,13 @@ final class LongWall {
                 Wall.COLUMNS.fieldOf("gates").forGetter(s -> s.columns),
                 Codec.INT_STREAM.fieldOf("hinges").forGetter(s -> s.hinges.stream().mapToInt(x -> x)),
                 SaveGuard.LONGS.optionalFieldOf("shore", List.of()).forGetter(s -> List.copyOf(s.shore)),
-                Wall.COLUMNS.optionalFieldOf("wall", List.of()).forGetter(s -> s.wall))
-                .apply(i, (a, b, c, h, w, l) -> new Stretch(a, b, c, h.boxed().toList(), Set.copyOf(w), l)));
+                Wall.COLUMNS.optionalFieldOf("wall", List.of()).forGetter(s -> s.wall),
+                Codec.INT.listOf().optionalFieldOf("gaps", List.of()).forGetter(s -> List.copyOf(s.gaps)))
+                .apply(i, (a, b, c, h, w, l, g) -> {
+                    Stretch s = new Stretch(a, b, c, h.boxed().toList(), Set.copyOf(w), l);
+                    s.gaps.addAll(g);
+                    return s;
+                }));
 
         final BlockPos from, to;
         final List<Wall.Column> columns;
@@ -84,6 +93,10 @@ final class LongWall {
         final Set<Long> shore;
         /** The rest of it, between the gates, for as long as anything is left. Empty for walls from older saves. */
         final List<Wall.Column> wall;
+        /** Holes the core knows of: columns of the wall by their place in it, and then those of gates. */
+        final TreeSet<Integer> gaps = new TreeSet<>();
+        /** Which columns were looked at and mended last. */
+        int looked, mended = -1;
 
         Stretch(BlockPos from, BlockPos to, List<Wall.Column> columns, List<Integer> hinges, Set<Long> shore, List<Wall.Column> wall) {
             this.wall = new ArrayList<>(wall);
@@ -104,6 +117,15 @@ final class LongWall {
             int[] gates = IntStream.range(0, wall.size()).filter(i -> wall.get(i).gate()).toArray();
             return new Stretch(path.getFirst(), path.getLast(), IntStream.of(gates).mapToObj(wall::get).toList(),
                     IntStream.of(gates).mapToObj(i -> Wall.hinge(wall.get(i), wall.get(Math.max(0, i - 1)), wall.get(Math.min(wall.size() - 1, i + 1)))).toList(), shore, wall.stream().filter(c -> !c.gate()).toList());
+        }
+
+        int size() {
+            return wall.size() + columns.size();
+        }
+
+        /** A column of the wall, or of a gate, by its place among {@link #gaps}. */
+        Wall.Column column(int i) {
+            return i < wall.size() ? wall.get(i) : columns.get(i - wall.size());
         }
 
         private static boolean beside(BlockPos a, BlockPos b) {
