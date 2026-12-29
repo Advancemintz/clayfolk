@@ -1,0 +1,32 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_it": {
+			"conditions": {
+				"items": [
+					{
+						"items": "clayfolk:grog_brick"
+					}
+				]
+			},
+			"trigger": "minecraft:inventory_changed"
+		},
+		"has_the_recipe": {
+			"conditions": {
+				"recipes": "clayfolk:grog_loop"
+			},
+			"trigger": "minecraft:recipe_unlocked"
+		}
+	},
+	"requirements": [
+		[
+			"has_the_recipe",
+			"has_it"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"clayfolk:grog_loop"
+		]
+	}
+}

@@ -84,6 +84,9 @@ public final class UnderContent {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(out -> {
             for (Clays.Clay c : Clays.ALL) for (Item i : new Item[] {c.ball, c.brick, c.rawTile, c.tile}) out.accept(i);
         });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(out -> {
+            for (Clays.Clay c : Clays.ALL) out.accept(c.loop);
+        });
         Travel.register();
     }
 
@@ -92,8 +95,12 @@ public final class UnderContent {
     }
 
     static Item item(String name, Function<Item.Properties, Item> make) {
+        return item(name, make, new Item.Properties());
+    }
+
+    static Item item(String name, Function<Item.Properties, Item> make, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
-        return Registry.register(BuiltInRegistries.ITEM, key, make.apply(new Item.Properties().setId(key)));
+        return Registry.register(BuiltInRegistries.ITEM, key, make.apply(properties.setId(key)));
     }
 
     static Item item(Block block) {

@@ -32,11 +32,11 @@ public final class BuildClientTest extends UnderPlay {
             row++;
         }
         run("gamemode spectator @a");
-        look(6.5, 7, 9, 6.5, 1.5, -4);
+        look(6.5, 8.6, 9, 6.5, 3.1, -4);
         shot("build-clays");
-        look(2.5, 2.6, 4.2, 5, 0.8, 0);
+        look(2.5, 4.2, 4.2, 5, 2.4, 0);
         shot("build-umber");
-        look(11, 6.5, -4.5, 6, 3.2, -9);
+        look(11, 8.1, -4.5, 6, 4.8, -9);
         shot("build-kaolin");
 
         // In the hand.
@@ -69,7 +69,7 @@ public final class BuildClientTest extends UnderPlay {
         String[] soft = {"umber", "grog", "ironclay", "kaolin"};
         for (int x = 0; x < 8; x++) for (int y = 1; y <= 2; y++) set(bx + x, y, -1, "clayfolk:" + soft[x % 4]);
         run("gamemode spectator @a");
-        look(bx + 3.5, 4, 5, bx + 3.5, 1.2, -1);
+        look(bx + 3.5, 5.6, 5, bx + 3.5, 2.8, -1);
         shot("build-soft-wall");
         run("gamerule random_tick_speed 300");
         BlockPos first = at.offset(bx, 1, -1);

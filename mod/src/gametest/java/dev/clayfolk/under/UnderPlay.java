@@ -21,6 +21,7 @@ abstract class UnderPlay implements FabricClientGameTest {
     TestServerContext server;
     /** The first free block over the ground, a little way from where the world starts. */
     BlockPos at;
+    private static final double EYES = 1.62;
 
     /** What the test does once it stands in its world. */
     abstract void play();
@@ -66,9 +67,14 @@ abstract class UnderPlay implements FabricClientGameTest {
         run("fill %d %d %d %d %d %d %s", at.getX() + x0, at.getY() + y0, at.getZ() + z0, at.getX() + x1, at.getY() + y1, at.getZ() + z1, block);
     }
 
-    /** Stands at one place, counted from the place to build on, and looks at another. */
+    /** Puts the eyes at one place, counted from the place to build on, and looks at another. */
     void look(double x, double y, double z, double tx, double ty, double tz) {
-        run("tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f", at.getX() + x, at.getY() + y, at.getZ() + z, at.getX() + tx, at.getY() + ty, at.getZ() + tz);
+        stand(x, y - EYES, z, tx, ty, tz);
+    }
+
+    /** Puts the feet at one place and looks at another. The game aims from the feet, so the aim is lowered by as much as the eyes are higher. */
+    void stand(double x, double y, double z, double tx, double ty, double tz) {
+        run("tp @a %.2f %.2f %.2f facing %.2f %.2f %.2f", at.getX() + x, at.getY() + y, at.getZ() + z, at.getX() + tx, at.getY() + ty - EYES, at.getZ() + tz);
         game.waitTicks(20);
         world.getConnection().waitForChunksRender();
     }

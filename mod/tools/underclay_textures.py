@@ -337,6 +337,28 @@ for name, (soft, baked, brick, joint) in PALETTE.items():
     img, al = slab_item(tuple(min(255, int(v * 1.12)) for v in baked), darker(baked, 0.85), darker(brick, 0.6), False, name + 'tile')
     save(name + '_tile', img, al, 'item')
 
+# Loops: a ring of baked clay on a stick, held like a shovel.
+for name, (soft, baked, brick, joint) in PALETTE.items():
+    img = np.zeros((N, N, 3))
+    al = np.zeros((N, N))
+    for i in range(8):
+        # The stick, from the lower left to the middle.
+        x, y = 1 + i, 14 - i
+        for dx, dy, col in ((0, 0, (137, 103, 39)), (1, 0, (104, 78, 30)), (0, -1, (73, 54, 21))):
+            if i < 7 or (dx, dy) == (0, 0):
+                img[y + dy, x + dx] = col
+                al[y + dy, x + dx] = 255
+    rim = darker(brick, 0.6)
+    lit = tuple(min(255, int(v * 1.15)) for v in baked)
+    for y in range(N):
+        for x in range(N):
+            # A ring that is pointed where it meets the stick.
+            d = np.hypot(x - 10.5, y - 5.5)
+            if 2.3 <= d < 4.6 or (7 <= x <= 8 and 8 <= y <= 9):
+                img[y, x] = rim if d >= 3.9 or d < 2.9 else (lit if x + y < 16 else baked)
+                al[y, x] = 255
+    save(name + '_loop', img, al, 'item')
+
 # A sheet of all of them, to look at.
 import glob, os
 files = sorted(glob.glob(f'{OUT}/block/*.png') + glob.glob(f'{OUT}/item/*.png'))
