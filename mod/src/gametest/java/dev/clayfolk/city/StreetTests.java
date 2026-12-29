@@ -4,6 +4,8 @@ import dev.clayfolk.Clayfolk;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -42,7 +44,7 @@ public final class StreetTests {
         List<Vec3> pit = new ArrayList<>();
         for (int i = 0; i <= 30; i++) pit.add(Vec3.atBottomCenterOf(FIRE.offset(i * 2, 0, i / 2)));
         Vec3 work = s.buildings.get(3).door().at();
-        return new Scene(1, 0, 2, FIRE, hiddenFrom, hiddenUntil, false, work, work, List.of(new Scene.Home(FIRE, Scene.Home.HERE, doors)), Map.of(0, new Route(pit, true, true)), null, 0, 0, Around.NOTHING, null, List.of()).on(map);
+        return new Scene(1, 0, 2, FIRE, hiddenFrom, hiddenUntil, false, work, work, List.of(new Scene.Home(FIRE, Scene.Home.HERE, doors)), Map.of(0, new Route(pit, true, true)), null, 0, 0, new Around(List.of(), List.of()), null, List.of()).on(map);
     }
 
     static double jump(Scene.Pose a, Scene.Pose b) {
@@ -72,23 +74,45 @@ public final class StreetTests {
     public void nobodyLeapsOrWalksThroughHouses(GameTestHelper test) {
         Site s = town(16);
         Streets map = Streets.of(s);
-        everyDay(test, map, scene(s, map, 0, 0), scene(s, Streets.read(map.write()), 0, 0));
+        everyDay(test, map, () -> scene(s, Streets.of(s), 0, 0), () -> scene(s, Streets.read(map.write()), 0, 0));
         test.succeed();
     }
 
-    /** {@code there} is the same on a client. */
-    static void everyDay(GameTestHelper test, Streets map, Scene here, Scene there) {
+    /** What people did, added up. */
+    private record Days(int slept, int strolled, int turned, int street, int steps) {
+        Days and(Days o) {
+            return new Days(slept + o.slept, strolled + o.strolled, turned + o.turned, street + o.street, steps + o.steps);
+        }
+    }
+
+    /** {@code there} is the same on a client. Both are asked for more than once, as a scene is not for more than one thread. */
+    static void everyDay(GameTestHelper test, Streets map, Supplier<Scene> here, Supplier<Scene> there) {
+        record Pair(Scene here, Scene there) {}
+        List<Pair> each = IntStream.range(0, Math.clamp(Runtime.getRuntime().availableProcessors(), 1, 4)).mapToObj(i -> new Pair(here.get(), there.get())).toList();
+        Days all = IntStream.range(0, each.size()).parallel().mapToObj(i -> days(test, map, each.get(i).here, each.get(i).there, i, each.size())).reduce(new Days(0, 0, 0, 0, 0), Days::and);
+        Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", all.slept, all.strolled, all.turned, all.street, all.steps);
+        test.assertTrue(all.slept > 10_000 && all.strolled > 1000 && all.turned > 200, "too little happened: " + all);
+        test.assertTrue(all.street > all.steps * 0.95, "off the streets: " + all);
+    }
+
+    /** The days of every {@code of}th of a hundred people. */
+    private static Days days(GameTestHelper test, Streets map, Scene here, Scene there, int first, int of) {
         int[] jobs = {Soldier.REST, Soldier.DIG, Soldier.HAUL, Soldier.BUILD, Soldier.SCOUT};
         int slept = 0, strolled = 0, turned = 0, street = 0, steps = 0;
-        for (int i = 0; i < 100; i++) {
+        for (int i = first; i < 100; i += of) {
             Scene.Pose last = null;
             long from = DAWN - 9000, until = 0;
             for (int k = 0; k < 14; k++, from = until) {
                 int job = from >= DAWN - 12_000 && from < DAWN ? Soldier.REST : jobs[(i + k) % jobs.length];
                 until = job == Soldier.REST ? from < DAWN ? DAWN + 1 + i * 12 : from + 1200 : from + (job == Soldier.BUILD ? 600 : 3000);
                 Soldier it = new Soldier(i, 1, job, job == Soldier.BUILD ? -1 : 0, job == Soldier.SCOUT ? 200 : 64, from, until);
+                // Where they were one and two ticks ago in this same job, as asking again takes longer than everything else here.
+                Scene.Pose one = null, two = null;
                 for (long now = from; now < until; now += 1) {
-                    if (job == Soldier.REST && from < DAWN && now > from + 1000 && now < DAWN - 1500) continue;
+                    if (job == Soldier.REST && from < DAWN && now > from + 1000 && now < DAWN - 1500) {
+                        one = two = null;
+                        continue;
+                    }
                     Scene.Pose p = here.pose(it, now);
                     if (now % 50 == 0) test.assertTrue(p.equals(there.pose(it, now)), "a client sees " + there.pose(it, now) + " and not " + p);
                     boolean out = p.act() != Scene.Act.HIDDEN;
@@ -99,13 +123,15 @@ public final class StreetTests {
                         double d = jump(p, last);
                         test.assertTrue(d < most, i + " leapt " + d + " in job " + job + " after " + (now - from) + " of " + (until - from) + ", from " + last + " to " + p);
                         // They face the way they go before they start.
-                        if (d > 0.02 && jump(here.pose(it, now - 1), here.pose(it, now - 2)) < 1e-6 && now > from + 3 && !Float.isNaN(last.face())) {
+                        if (d > 0.02 && now > from + 3 && jump(one != null ? one : here.pose(it, now - 1), two != null ? two : here.pose(it, now - 2)) < 1e-6 && !Float.isNaN(last.face())) {
                             float went = Lane.yaw(p.x() - last.x(), p.z() - last.z());
                             if (Math.abs(net.minecraft.util.Mth.wrapDegrees(went - last.face())) < 50) turned++;
                             else turned -= 5;
                         }
                     }
                     last = p;
+                    two = one;
+                    one = p;
                     if (!out) continue;
                     double off = Math.hypot(p.x() - FIRE.getX() - 0.5, p.z() - FIRE.getZ() - 0.5);
                     test.assertTrue(off > 0.8, i + " is in the fire, in job " + job + ": " + p);
@@ -118,9 +144,7 @@ public final class StreetTests {
                 }
             }
         }
-        Clayfolk.LOG.info("People in town: {} ticks asleep, {} out on a walk, {} turns, {} of {} steps on a street", slept, strolled, turned, street, steps);
-        test.assertTrue(slept > 10_000 && strolled > 1000 && turned > 200, "too little happened: " + slept + " " + strolled + " " + turned);
-        test.assertTrue(street > steps * 0.95, "off the streets: " + street + " of " + steps);
+        return new Days(slept, strolled, turned, street, steps);
     }
 
     /** Those who stand somewhere have room, and those who meet pass each other. */
