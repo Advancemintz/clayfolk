@@ -1,4 +1,5 @@
 //! The colossus: an empire's capital makes one in a pit, from the clay of its members.
+use clay_core::city::campaign::Goal;
 use clay_core::city::golems::{AVATAR, COLOSSUS};
 use clay_core::city::hearts::Heart;
 use clay_core::city::siege::Way;
@@ -264,4 +265,111 @@ fn it_goes_on_after_a_save_and_on_any_number_of_threads() {
         days(&mut again, 40, 0..4);
         assert_eq!(again.fingerprint(), w.fingerprint(), "{threads} threads");
     }
+}
+
+/// Two rivals of 30, and the first has a colossus and more people.
+fn rivals(seed: u64, more: i64, pride: i64) -> World {
+    let mut cfg = Config::parse(BALANCE).unwrap();
+    (cfg.world.starting_camps, cfg.world.camp_soldiers, cfg.world.starter_pieces) = (2, 30, 60 * BLOCK);
+    cfg.strays.packs_per_day = 0;
+    cfg.predators.night_percent = [0; 5];
+    cfg.predators.trip_ppm = 0;
+    cfg.predators.per_100_blocks_ppm = 0;
+    cfg.diplomacy.ask_percent = 0;
+    for f in &mut cfg.factions {
+        (f.attack, f.defense, f.raid_percent, f.pride) = (100, 100, 0, pride);
+    }
+    let mut w = (seed * 100..).map(|s| World::new(cfg.clone(), s, 1)).find(|w| w.cities[0].faction != w.cities[1].faction).unwrap();
+    w.run_until(3 * DAY);
+    w.act(Act::Give { city: 0, pieces: 100 * BLOCK });
+    for _ in 0..more / 50 {
+        w.act(Act::Join { city: 0, count: 50 });
+    }
+    w.act(Act::Mould { city: 0, kind: COLOSSUS });
+    w.news = Some(Vec::new());
+    w
+}
+
+fn walks(w: &World) -> bool {
+    !w.cities[0].golems().iter().any(|g| g.kind == COLOSSUS)
+}
+
+/// Runs until something is so, and counts the clay all the way.
+fn until(w: &mut World, days: u64, f: impl Fn(&World) -> bool) -> bool {
+    for _ in 0..days * 24 {
+        w.run_until(w.now + DAY / 24);
+        assert!(balanced(w), "clay went missing at {}", w.now);
+        if f(w) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn it_leads_an_army_that_wants_another_city_to_bow() {
+    let (mut asked, mut bowed, mut home) = (0, 0, 0);
+    for seed in 0..20 {
+        let mut w = rivals(seed, 100, 100);
+        w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days: 3 });
+        if !until(&mut w, 8, |w| w.cities[1].demand().is_some()) {
+            continue;
+        }
+        asked += 1;
+        assert!(walks(&w) && w.cities[0].has_colossus(), "it is at the gates, and still theirs");
+        assert!(w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Demand { city: 1, from: 0, golems, .. } if golems.contains(&COLOSSUS))));
+        until(&mut w, 2, |w| w.cities[1].demand().is_none());
+        bowed += w.news.as_ref().unwrap().iter().any(|n| matches!(n, News::Yielded { city: 1, to: 0, fought: false, .. })) as usize;
+        home += until(&mut w, 8, |w| !walks(w)) as usize;
+    }
+    assert!(asked >= 15 && bowed * 2 > asked && home * 10 >= asked * 8, "{asked} asked, {bowed} bowed, {home} home again");
+}
+
+#[test]
+fn it_never_goes_to_rob_or_destroy() {
+    for goal in [Goal::Deposit, Goal::Destroy] {
+        let mut w = rivals(3, 150, 100);
+        w.act(Act::War { from: 0, to: 1, goal, days: 3 });
+        let sent = w.cities[0].totals.raids_sent;
+        assert!(until(&mut w, 10, |w| w.cities[0].totals.raids_sent > sent), "nobody left");
+        assert!(!walks(&w), "{goal:?}");
+    }
+    // Nor in a hurry, nor in secret.
+    for way in [Way::Gate, Way::Gift] {
+        let mut w = rivals(3, 150, 100);
+        w.act(Act::Raid { from: 0, to: 1, way: Some(way), goal: None });
+        assert!(!walks(&w), "{way:?}");
+    }
+}
+
+/// Then it is their loss, and not that of the city where it fell.
+#[test]
+fn it_can_fall_far_from_home() {
+    let mut fell = 0;
+    for seed in 0..40 {
+        let mut w = rivals(seed, 0, 1_000_000);
+        w.act(Act::Join { city: 1, count: 60 });
+        w.act(Act::Mould { city: 1, kind: COLOSSUS });
+        w.map.cfg.campaigns.courage_percent = 0;
+        w.map.cfg.campaigns.turn_percent = 0;
+        w.act(Act::War { from: 0, to: 1, goal: Goal::Rule, days: 1 });
+        // Armies turn back long before one in good health is down, so these fight to the last.
+        w.map.cfg.war.retreat_percent = 0;
+        let id = w.cities[0].golems().iter().find(|g| g.kind == COLOSSUS).unwrap().id;
+        for _ in 0..200 {
+            if walks(&w) {
+                break;
+            }
+            w.act(Act::Wound { city: 0, golem: id, health: 200 });
+            w.run_until(w.now + 1000);
+        }
+        until(&mut w, 6, |w| w.cities[0].at_home());
+        if w.cities[1].totals.colossi_fallen != 1 || !walks(&w) {
+            continue; // none, or both
+        }
+        fell += 1;
+        assert!(!w.cities[0].has_colossus() && w.cities[1].has_colossus(), "somebody has the wrong one");
+        assert!(w.cities[0].colossus_fell().is_some() && w.cities[1].colossus_fell().is_none());
+    }
+    assert!(fell > 5, "only {fell} fell");
 }

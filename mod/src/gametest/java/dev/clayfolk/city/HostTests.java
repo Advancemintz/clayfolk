@@ -3,6 +3,7 @@ package dev.clayfolk.city;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.clayfolk.Clayfolk;
+import dev.clayfolk.folk.GolemMob;
 import dev.clayfolk.folk.SoldierMob;
 import dev.clayfolk.test.Steps;
 import java.util.List;
@@ -39,6 +40,36 @@ public final class HostTests {
 
     private static double far(Site s, List<SoldierMob> who) {
         return who.stream().mapToDouble(m -> s.fromCenter(m.getX(), m.getZ())).average().orElse(0);
+    }
+
+    /** Too tall to miss, and it breaks nothing on the way there or back. */
+    @GameTest(maxTicks = 1500)
+    public void aColossusComesWithThem(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos at = WallTests.country(test, 21_500, 10_400, 48);
+        Site s = walled(test, at);
+        var before = WallTests.snapshot(level, at, 40);
+        Director d = new Director(Clayfolk.cities());
+        Host h = Host.raise(Clayfolk.cities(), d, s, new CoreView.Demand(3, "rule", Clayfolk.cities().view().now() + 1200, 40, 90, 30), RIVAL, null,
+                JsonParser.parseString("{\"golems\":[0,3]}").getAsJsonObject());
+        GolemMob big = h == null ? null : h.big();
+        test.assertTrue(big != null && big.kind() == GolemMob.Kind.COLOSSUS, "it stayed at home");
+        int[] ticks = {0};
+        boolean[] over = {false};
+        test.onEachTick(() -> {
+            if (over[0]) return;
+            boolean on = h.tick(level);
+            if (big.isAlive()) test.assertTrue(!s.ring().inside(big.getX(), big.getZ()), "it went in without an answer");
+            // It waits as long as they do, which can be a minute.
+            if (ticks[0] < 1000) test.assertTrue(big.isAlive() && d.showsFor(big) > 0, "it was gone after " + ticks[0]);
+            if (++ticks[0] == 1000) h.leave(false);
+            if (ticks[0] <= 1000 || on) return;
+            over[0] = true;
+            test.assertTrue(!big.isAlive() || big.isRemoved(), "it was left behind");
+            var after = WallTests.snapshot(level, at, 40);
+            before.forEach((p, state) -> test.assertTrue(state.equals(after.get(p)), "it broke " + state + " at " + p));
+            test.succeed();
+        });
     }
 
     /** They stay outside, step back when a player stands with the city, and go away again. */

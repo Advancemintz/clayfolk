@@ -410,6 +410,9 @@ pub struct Totals {
     pub colossi: u32,
     #[serde(default)]
     pub colossi_fallen: u32,
+    /// Armies with a colossus at their head.
+    #[serde(default)]
+    pub colossi_led: u32,
     /// Clay from others for one.
     #[serde(default)]
     pub levied: i64,
@@ -626,6 +629,9 @@ pub struct City {
     /// The avatar is out with the raiders.
     #[serde(default)]
     avatar_out: bool,
+    /// At the head of an army.
+    #[serde(default)]
+    colossus_out: bool,
     #[serde(default)]
     lone: Lone,
     #[serde(default)]
@@ -743,7 +749,7 @@ impl City {
             carried: 0, buildings: 0, outposts: 0, build_reserved: 0, districts: 0, peak_districts: 0, great_at: None, damage: 0, holdings: Vec::new(),
             known: Vec::new(), claiming: false, move_target: None, marching: false, raining: false, quiet_day: 0,
             war_target: None, raid_ready_at: 0, upkeep_due: 0, hungry_days: 0, eaten_today: 0, wildness: 100,
-            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
+            deposits_claimed: 0, outposts_built: 0, march: None, golems: Vec::new(), next_golem: 0, moulding: None, hearts: Vec::new(), gems: 0, likeness: None, avatar_after: 0, avatar_out: false, colossus_out: false, lone: Lone::default(), first_avatar_at: None, wall: Wall::default(),
             goods: Goods::default(), wonders: Vec::new(), dream: None, overlord: None, bond: empire::Bond::default(), sides: Vec::new(), walled_in: false, old_lord: None, ranks: Vec::new(), routed_at: None, campaign: None, demand: None, backed: None, faced: None,
             plan: Plan::default(), failing_days: 0, beaten_at: None, wise_until: 0, seeking: false, bound_for: None, dealings: Vec::new(), mission: None, block: None, trade: Trading::default(), rumors: Default::default(), post: Post::default(), stable: Stable::default(), tools: Tools::default(), gear: gear::Store::default(), mine: mine::Mine::default(), lump: waking::Lump::default(), altar: altar::Altar::default(), pit: None, colossus_fell: None, watch: Watch::default(), labour: avatar::Labour::default(), supplies: Supplies::default(), aid: Aid::default(), posts: Posts::default(),
             relations: Vec::new(), news: Vec::new(),

@@ -833,11 +833,21 @@ final class Director {
     }
 
     GolemMob giant(Vec3 at, int faction, JsonArray kinds, boolean wins, int city) {
+        return giant(at, faction, kinds, wins, city, 600);
+    }
+
+    /** How much longer this one may be on show, in ticks. */
+    long showsFor(GolemMob m) {
+        return golemShows.getOrDefault(m, 0L) - cities.level().getGameTime();
+    }
+
+    /** The biggest of these, for this many ticks at most. */
+    GolemMob giant(Vec3 at, int faction, JsonArray kinds, boolean wins, int city, int ticks) {
         int kind = -1;
         for (var k : kinds) kind = Math.max(kind, k.getAsInt());
         if (kind < 0) return null;
         GolemMob m = GolemMob.send(cities.level(), at, GolemMob.Kind.of(kind), Math.max(0, faction), city, wins ? 80 : 20, 80);
-        if (m != null) golemShows.put(m, cities.level().getGameTime() + 600);
+        if (m != null) golemShows.put(m, cities.level().getGameTime() + ticks);
         return m;
     }
 

@@ -251,8 +251,12 @@ impl City {
         }
     }
 
+    pub(super) fn fit(&self, cfg: &Config, g: &Golem) -> bool {
+        g.engaged <= self.now && g.health * 2 >= cfg.golem_health(g.kind)
+    }
+
     pub(super) fn fit_to_march(&self, cfg: &Config, g: &Golem) -> bool {
-        g.kind != COLOSSUS && g.engaged <= self.now && g.health * 2 >= cfg.golem_health(g.kind)
+        g.kind != COLOSSUS && self.fit(cfg, g)
     }
 
     /// Villages and up look for a reason to go to war. Nobody pays for a golem
@@ -274,9 +278,11 @@ impl City {
     }
 
     /// Those fit for a long walk leave with the raiders.
-    pub(super) fn march_golems(&mut self, cfg: &Config) -> Vec<Golem> {
-        let (go, stay) = std::mem::take(&mut self.golems).into_iter().partition(|g| self.fit_to_march(cfg, g));
+    pub(super) fn march_golems(&mut self, cfg: &Config, lead: bool) -> Vec<Golem> {
+        let (go, stay) = std::mem::take(&mut self.golems).into_iter().partition(|g| self.fit_to_march(cfg, g) || lead && self.fit_to_lead(cfg, g));
         self.golems = stay;
+        self.colossus_out = go.iter().any(|g: &Golem| g.kind == COLOSSUS);
+        self.totals.colossi_led += self.colossus_out as u32;
         self.avatar_out = go.iter().any(|g: &Golem| g.kind == AVATAR);
         go
     }
@@ -290,7 +296,6 @@ impl City {
     pub(super) fn mourn(&mut self, g: Golem) -> i64 {
         if g.kind == COLOSSUS {
             self.totals.colossi_fallen += 1;
-            self.colossus_fell = Some(self.now);
         }
         self.totals.golems_fallen += 1;
         self.totals.avatars_fallen += (g.kind == AVATAR) as u32;
@@ -320,6 +325,7 @@ impl City {
         if g.kind == AVATAR {
             self.lost_avatar(cfg);
         }
+        self.lost_colossus(&g);
         self.mourn(g)
     }
 

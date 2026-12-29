@@ -84,7 +84,45 @@ impl City {
     }
 
     pub fn has_colossus(&self) -> bool {
-        self.golems.iter().any(|g| g.kind == COLOSSUS)
+        self.colossus_out || self.golems.iter().any(|g| g.kind == COLOSSUS)
+    }
+
+    /// When they last lost one.
+    pub fn colossus_fell(&self) -> Option<u64> {
+        self.colossus_fell
+    }
+
+    /// Whether it would walk at the head of an army.
+    pub(super) fn fit_to_lead(&self, cfg: &Config, g: &Golem) -> bool {
+        g.kind == COLOSSUS && self.fit(cfg, g)
+    }
+
+    /// It leaves home only for the greatest show of force: to make another city
+    /// bow, after days of preparation and in the open. Never to rob or destroy.
+    pub(super) fn colossus_leads(&self, cfg: &Config, war: &Campaign) -> bool {
+        war.goal == Goal::Rule && war.leaves > war.since && self.golems.iter().any(|g| self.fit_to_lead(cfg, g))
+    }
+
+    /// Soldiers it adds to the army of the war they prepare, if it goes along.
+    pub(super) fn led_by_colossus(&self, cfg: &Config) -> i64 {
+        if !self.campaign.as_ref().is_some_and(|w| self.colossus_leads(cfg, w)) {
+            return 0;
+        }
+        self.golems.iter().filter(|g| self.fit_to_lead(cfg, g)).map(|g| g.units(cfg)).sum()
+    }
+
+    /// One of their own has fallen, here or far away.
+    pub(super) fn lost_colossus(&mut self, g: &Golem) {
+        if g.kind == COLOSSUS {
+            self.colossus_fell = Some(self.now);
+        }
+    }
+
+    /// The army is back, with or without it.
+    pub(super) fn colossus_home(&mut self, back: &[Golem]) {
+        if std::mem::take(&mut self.colossus_out) && !back.iter().any(|g| g.kind == COLOSSUS) {
+            self.colossus_fell = Some(self.now);
+        }
     }
 
     pub(super) fn pit_view(&self, cfg: &Config) -> Option<PitView> {
