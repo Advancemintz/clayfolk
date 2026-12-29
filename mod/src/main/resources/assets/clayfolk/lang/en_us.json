@@ -848,5 +848,8 @@
 	"item.clayfolk.old_crazing_spawn_egg": "Old Crazing Spawn Egg",
 	"message.clayfolk.mended_rest": "Old Crazing is at rest. Whoever did that is one of us",
 	"entity.clayfolk.bottle_kiln": "The Bottle Kiln",
-	"item.clayfolk.bottle_kiln_spawn_egg": "Bottle Kiln Spawn Egg"
+	"item.clayfolk.bottle_kiln_spawn_egg": "Bottle Kiln Spawn Egg",
+	"message.clayfolk.kiln_out": "The Bottle Kiln is out. Nobody will be baked in it again, and every town below will hear who did it",
+	"message.clayfolk.mended_kiln": "The Bottle Kiln walks in a fort %s blocks to the %s. Bring water",
+	"message.clayfolk.mended_kiln_out": "The Bottle Kiln is out. We did not think to see it"
 }

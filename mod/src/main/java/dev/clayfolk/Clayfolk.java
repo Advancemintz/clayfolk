@@ -272,6 +272,15 @@ public final class Clayfolk implements ModInitializer {
                                 p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
                                 return say(c.getSource(), "A fort of the Legion stands at " + to.getX() + ", " + to.getY() + ", " + to.getZ() + ". It is put up as you watch");
                             }))
+                            .then(Commands.literal("kiln").executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");
+                                net.minecraft.core.BlockPos to = dev.clayfolk.legion.Forts.kilnFort(g.lands());
+                                if (to == null) return fail(c.getSource(), "The Kilnlands of this world have no fort for the Bottle Kiln");
+                                net.minecraft.core.BlockPos out = to.offset(0, 12, dev.clayfolk.legion.Fort.REACH + 30);
+                                p.teleportTo(TOWNS.level(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, java.util.Set.of(), 180, 20, false);
+                                return say(c.getSource(), (dev.clayfolk.legion.Forts.kilnOut(TOWNS.level()) ? "The Bottle Kiln walked in the fort at " : "The Bottle Kiln walks in the fort at ") + to.getX() + ", " + to.getY() + ", " + to.getZ());
+                            }))
                             .then(Commands.literal("monastery").executes(c -> {
                                 ServerPlayer p = c.getSource().getPlayerOrException();
                                 if (TOWNS.level() == null || !(TOWNS.level().getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g)) return fail(c.getSource(), "There is no land below in this world");

@@ -16,7 +16,8 @@ final class LegionSave extends SavedData {
             Tower.CODEC.listOf().optionalFieldOf("towers", List.of()).forGetter(s -> s.towers),
             Codec.BOOL.optionalFieldOf("unshaped_beaten", false).forGetter(s -> s.beaten), Codec.LONG.optionalFieldOf("unshaped_lair", 0L).forGetter(s -> s.lair),
             Codec.LONG.optionalFieldOf("unshaped_risen", -1L).forGetter(s -> s.risen),
-            Monastery.CODEC.optionalFieldOf("monastery").forGetter(s -> java.util.Optional.ofNullable(s.monastery))).apply(i, LegionSave::new));
+            Monastery.CODEC.optionalFieldOf("monastery").forGetter(s -> java.util.Optional.ofNullable(s.monastery)),
+            Codec.BOOL.optionalFieldOf("kiln_out", false).forGetter(s -> s.kilnOut)).apply(i, LegionSave::new));
     static final SavedDataType<LegionSave> TYPE = new SavedDataType<>(MiniContent.id("legion"), LegionSave::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     final List<Fort> forts;
@@ -26,13 +27,16 @@ final class LegionSave extends SavedData {
     long lair, risen;
     /** The monastery of the Mended, once somebody has come near where it stands. */
     Monastery monastery;
+    /** Whether the Bottle Kiln has been put out for good. There is one in a world. */
+    boolean kilnOut;
 
     LegionSave() {
-        this(List.of(), List.of(), false, 0, -1, java.util.Optional.empty());
+        this(List.of(), List.of(), false, 0, -1, java.util.Optional.empty(), false);
     }
 
-    private LegionSave(List<Fort> forts, List<Tower> towers, boolean beaten, long lair, long risen, java.util.Optional<Monastery> monastery) {
+    private LegionSave(List<Fort> forts, List<Tower> towers, boolean beaten, long lair, long risen, java.util.Optional<Monastery> monastery, boolean kilnOut) {
         this.monastery = monastery.orElse(null);
+        this.kilnOut = kilnOut;
         this.forts = new ArrayList<>(forts);
         this.towers = new ArrayList<>(towers);
         this.beaten = beaten;

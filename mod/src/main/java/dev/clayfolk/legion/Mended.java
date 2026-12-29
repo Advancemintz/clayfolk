@@ -46,7 +46,7 @@ public final class Mended extends PathfinderMob {
     /** What they give for one gold ingot, in balls of grog. */
     public static final int FOR_GOLD = 6;
     /** The things they say, one after the other. */
-    public static final int SAYINGS = 4;
+    public static final int SAYINGS = 5;
     private int said;
 
     public Mended(EntityType<? extends Mended> type, Level level) {
@@ -100,10 +100,10 @@ public final class Mended extends PathfinderMob {
             p.sendOverlayMessage(Component.translatable("message.clayfolk.mended_gold"));
             return InteractionResult.SUCCESS;
         }
-        // They say their few things in turn. One of them is where Old Crazing lies, if anyone knows.
+        // They say their few things in turn. Two of them are where Old Crazing lies and where the Bottle Kiln walks, if anyone knows.
         int line = said++ % SAYINGS;
-        Component say = line == 2 ? Monastery.whereCrazingLies(level, blockPosition()) : null;
-        p.sendOverlayMessage(say != null ? say : Component.translatable("message.clayfolk.mended_" + (line == 2 ? 0 : line)));
+        Component say = line == 2 ? Monastery.whereCrazingLies(level, blockPosition()) : line == 4 ? Monastery.whereTheKilnWalks(level, blockPosition()) : null;
+        p.sendOverlayMessage(say != null ? say : Component.translatable("message.clayfolk.mended_" + (line == 2 ? 0 : line == 4 ? 1 : line)));
         level.playSound(null, blockPosition(), SoundEvents.DECORATED_POT_INSERT, getSoundSource(), 0.8f, 0.8f);
         return InteractionResult.SUCCESS;
     }

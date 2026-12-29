@@ -10,6 +10,8 @@ import dev.clayfolk.under.Clays;
 import dev.clayfolk.under.Lands;
 import dev.clayfolk.under.UnderContent;
 import dev.clayfolk.under.UnderGenerator;
+import dev.clayfolk.under.boss.Bosses;
+import dev.clayfolk.under.boss.BottleKiln;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -91,6 +93,72 @@ public final class Forts {
     }
 
     /** The nearest place for a fort to this spot, within so many squares, or null. */
+    /** How far the Bottle Kiln goes from the middle of its fort, and what every town thinks of whoever puts it out. */
+    public static final int KILN_HOME = 26, KILN_THANKS = 6;
+    private static Lands kilnOf;
+    private static BlockPos kilnAt;
+
+    /**
+     * The one fort of a world where the Bottle Kiln walks: the fort nearest the Great Kiln. Null in a world that has
+     * no fort within 1,300 blocks of it.
+     */
+    public static synchronized BlockPos kilnFort(Lands lands) {
+        if (kilnOf != lands) {
+            kilnAt = nearest(lands, lands.kilnX, lands.kilnZ, 3);
+            kilnOf = lands;
+        }
+        return kilnAt;
+    }
+
+    /** Whether the Bottle Kiln of this world has been put out for good. */
+    public static boolean kilnOut(ServerLevel level) {
+        return level.dimension() == UnderContent.UNDERCLAY && save(level).kilnOut;
+    }
+
+    /** What the Bottle Kiln spits: one of the Legion who belongs to no fort. */
+    static net.minecraft.world.entity.Mob spat(ServerLevel level) {
+        return Legionary.loose(level);
+    }
+
+    private static Lands lands(ServerLevel level) {
+        return level.getChunkSource().getGenerator() instanceof UnderGenerator g ? g.lands() : null;
+    }
+
+    /** Puts the Bottle Kiln before the kiln of its fort, if this is that fort and it is neither out nor about. */
+    private static void kiln(ServerLevel level, Fort f, float out) {
+        Lands lands = lands(level);
+        if (lands == null || save(level).kilnOut || !f.at.equals(kilnFort(lands))) return;
+        if (!level.getEntitiesOfClass(BottleKiln.class, new AABB(f.at).inflate(96), LivingEntity::isAlive).isEmpty()) return;
+        BottleKiln k = Bosses.BOTTLE_KILN.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        if (k == null) return;
+        Vec3 at = stand(f, 0, 9);
+        k.snapTo(at.x, at.y, at.z, out, 0);
+        k.setYBodyRot(out);
+        k.setYHeadRot(out);
+        k.setHomeTo(f.at.above(), KILN_HOME);
+        level.addFreshEntity(k);
+    }
+
+    /** The Bottle Kiln fell. If it was the one of the world, by its fort, it is out for good: the pen opens, and every town hears of it. */
+    private static boolean kilnFell(BottleKiln k, ServerPlayer by) {
+        if (!(k.level() instanceof ServerLevel level) || level.dimension() != UnderContent.UNDERCLAY) return false;
+        Lands lands = lands(level);
+        BlockPos at = lands == null ? null : kilnFort(lands);
+        LegionSave save = save(level);
+        // One from an egg, somewhere else, is nobody's business.
+        if (at == null || save.kilnOut || at.distSqr(k.blockPosition()) > 128 * 128) return true;
+        save.kilnOut = true;
+        save.setDirty();
+        for (Fort f : save.forts) {
+            if (f.at.equals(at)) for (Captive c : held(level, f)) free(level, f, c, by);
+        }
+        if (by != null) {
+            Clayfolk.towns().thank(by, -1, KILN_THANKS);
+            by.sendSystemMessage(Component.translatable("message.clayfolk.kiln_out"));
+        }
+        return true;
+    }
+
     public static BlockPos nearest(Lands lands, int x, int z, int squares) {
         BlockPos best = null;
         int cx = Math.floorDiv(x, CELL), cz = Math.floorDiv(z, CELL);
@@ -232,6 +300,7 @@ public final class Forts {
         // Towards the gate, as the fort is turned.
         float out = f.turns * 90f;
         long key = f.key();
+        kiln(level, f, out);
         if (have.stream().noneMatch(Legionary::captain)) Legionary.make(level, stand(f, 0, 6), out, key, f.at.above(), true, false);
         long guards = have.stream().filter(l -> !l.captain() && !l.standing()).count(), ranks = have.stream().filter(Legionary::standing).count();
         double[][] posts = {{-3, 11}, {3, 11}, {-4, -9}, {4, -9}, {9, 6}, {-9, 9}};
@@ -290,6 +359,7 @@ public final class Forts {
 
     /** Somebody of the Legion fell. If it was the captain of a fort, the fort is broken, and the towns hear of it. */
     public static boolean fell(LivingEntity fell, ServerPlayer by) {
+        if (fell instanceof BottleKiln k) return kilnFell(k, by);
         if (!(fell instanceof Legionary l) || !(fell.level() instanceof ServerLevel level)) return false;
         // Whoever strikes down one who marched on a town stood guard for it.
         if (l.city() >= 0 && by != null) Clayfolk.towns().deed(by, l.city(), "guard", 1);

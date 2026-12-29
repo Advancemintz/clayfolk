@@ -93,6 +93,16 @@ public final class Legionary extends Monster {
         return level.addFreshEntity(l) ? l : null;
     }
 
+    /** One who belongs to no fort and is not in the world yet: what the Bottle Kiln spits. Left alone, they go as other monsters go. */
+    public static Legionary loose(ServerLevel level) {
+        Legionary l = LegionContent.LEGIONARY.create(level, EntitySpawnReason.EVENT);
+        if (l == null) return null;
+        l.entityData.set(LOOK, level.getRandom().nextInt(1 << 16));
+        l.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
+        l.setDropChance(EquipmentSlot.MAINHAND, 0);
+        return l;
+    }
+
     private void promote() {
         entityData.set(CAPTAIN, true);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);

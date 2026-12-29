@@ -80,10 +80,21 @@ public final class Monastery {
     static Component whereCrazingLies(ServerLevel level, BlockPos from) {
         if (dev.clayfolk.under.boss.Bosses.crazingSlain(level)) return Component.translatable("message.clayfolk.mended_rest");
         BlockPos lair = crazing.apply(level);
-        if (lair == null) return null;
-        int dx = lair.getX() - from.getX(), dz = lair.getZ() - from.getZ();
+        return lair == null ? null : pointing("message.clayfolk.mended_crazing", from, lair);
+    }
+
+    /** What one of the Mended says about the Bottle Kiln to someone standing here, or null if this world has none. */
+    static Component whereTheKilnWalks(ServerLevel level, BlockPos from) {
+        if (Forts.kilnOut(level)) return Component.translatable("message.clayfolk.mended_kiln_out");
+        BlockPos fort = level.getChunkSource().getGenerator() instanceof dev.clayfolk.under.UnderGenerator g && g.lands() != null ? Forts.kilnFort(g.lands()) : null;
+        return fort == null ? null : pointing("message.clayfolk.mended_kiln", from, fort);
+    }
+
+    /** How far and which way, to the nearest ten blocks. */
+    private static Component pointing(String key, BlockPos from, BlockPos to) {
+        int dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ();
         String way = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? "east" : "west") : (dz > 0 ? "south" : "north");
-        return Component.translatable("message.clayfolk.mended_crazing", (int) Math.round(Math.hypot(dx, dz) / 10) * 10, Component.translatable("message.clayfolk.way." + way));
+        return Component.translatable(key, (int) Math.round(Math.hypot(dx, dz) / 10) * 10, Component.translatable("message.clayfolk.way." + way));
     }
 
     /**

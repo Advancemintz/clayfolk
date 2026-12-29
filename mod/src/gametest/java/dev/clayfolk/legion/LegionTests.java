@@ -33,6 +33,76 @@ public class LegionTests {
         }
     }
 
+    /** The fort nearest the middle of the Kilnlands that is not the Bottle Kiln's. */
+    private static BlockPos plainFort(Lands lands) {
+        BlockPos kiln = Forts.kilnFort(lands), best = null;
+        int x = (int) (lands.kilnX * 0.87), z = (int) (lands.kilnZ * 0.87);
+        for (int cx = Math.floorDiv(x, Forts.CELL) - 6; cx <= Math.floorDiv(x, Forts.CELL) + 6; cx++) {
+            for (int cz = Math.floorDiv(z, Forts.CELL) - 6; cz <= Math.floorDiv(z, Forts.CELL) + 6; cz++) {
+                BlockPos s = Forts.site(lands, cx, cz);
+                if (s != null && !s.equals(kiln) && (best == null || s.distToCenterSqr(x, s.getY(), z) < best.distToCenterSqr(x, best.getY(), z))) best = s;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The Bottle Kiln walks in one fort of a world, the nearest to the Great Kiln, and nowhere else. When it falls
+     * there it is out for good: the pen opens, and it does not come back with the fort's people.
+     */
+    @GameTest(maxTicks = 300)
+    public void theBottleKilnWalksInOneFort(GameTestHelper test) {
+        ServerLevel below = Below.open(test.getLevel().getServer());
+        Lands lands = new Lands(below.getSeed());
+        for (long seed = 1; seed <= 30; seed++) test.assertTrue(Forts.kilnFort(new Lands(seed)) != null, "the world of seed " + seed + " has no fort for the Bottle Kiln");
+        BlockPos at = Forts.kilnFort(lands);
+        test.assertTrue(at.equals(Forts.kilnFort(new Lands(below.getSeed()))) && lands.land(at.getX(), at.getZ()) == Lands.Land.KILNLANDS, "the Bottle Kiln's fort is not one place in the Kilnlands");
+        test.assertTrue(at.equals(Forts.nearest(lands, lands.kilnX, lands.kilnZ, 3)) && Math.hypot(at.getX() - lands.kilnX, at.getZ() - lands.kilnZ) < 1300, "it is not the fort nearest the Great Kiln");
+        test.assertTrue(!Forts.kilnOut(below), "the Bottle Kiln is out before anyone came");
+        // What it spits: one of the Legion who belongs to no fort, and who is not kept when nobody is about.
+        test.assertTrue(Forts.spat(below) instanceof Legionary l && l.fort() == 0 && !l.captain() && !l.standing() && !l.isPersistenceRequired() && below.getEntity(l.getUUID()) == null, "what the Bottle Kiln spits is not a loose legionary");
+        load(below, at, 64, true);
+        Fort f = Forts.found(below, at, Forts.turns(lands, at));
+        Forts.raise(below, f);
+        Forts.man(below, f);
+        AABB round = new AABB(at).inflate(64);
+        ServerPlayer p = Steps.survivor(test);
+        int[] stage = {0};
+        test.onEachTick(() -> {
+            p.setHealth(p.getMaxHealth());
+            List<dev.clayfolk.under.boss.BottleKiln> kilns = below.getEntitiesOfClass(dev.clayfolk.under.boss.BottleKiln.class, round);
+            if (stage[0] == 0) {
+                if (kilns.isEmpty() || Forts.held(below, f).size() < Forts.HELD) return;
+                // Manned again, there is still one.
+                Forts.man(below, f);
+                stage[0] = 1;
+            } else if (stage[0] == 1) {
+                test.assertTrue(kilns.size() == 1, kilns.size() + " Bottle Kilns walk in the fort");
+                dev.clayfolk.under.boss.BottleKiln k = kilns.getFirst();
+                test.assertTrue(k.lit() && k.getHomePosition().closerThan(at, 3) && k.blockPosition().closerThan(at, Fort.REACH), "it is not alight in its fort: " + k.blockPosition());
+                test.assertTrue(Forts.garrison(below, f).size() == 1 + Forts.GUARDS + Forts.RANKS, "its fort has a garrison of " + Forts.garrison(below, f).size());
+                // Its fire is put out, and it is struck down by the player.
+                k.doused(below);
+                test.assertTrue(!k.lit(), "water did not put its fire out");
+                k.hurtServer(below, below.damageSources().playerAttack(p), 5000);
+                test.assertTrue(!k.isAlive() && Forts.kilnOut(below), "it fell, and it is not out");
+                stage[0] = 2;
+            } else if (stage[0] == 2) {
+                test.assertTrue(Forts.held(below, f).isEmpty() && f.freed() == Forts.HELD, "the Bottle Kiln is out and " + Forts.held(below, f).size() + " are still held");
+                // It does not come back with the fort's people.
+                Forts.man(below, f);
+                stage[0] = 3;
+            } else if (stage[0] == 3) {
+                test.assertTrue(kilns.stream().noneMatch(net.minecraft.world.entity.LivingEntity::isAlive), "a new Bottle Kiln walks where the old one fell");
+                for (Legionary l : Forts.garrison(below, f)) l.discard();
+                for (Captive c : below.getEntitiesOfClass(Captive.class, round)) c.discard();
+                Steps.leave(p);
+                load(below, at, 64, false);
+                test.succeed();
+            }
+        });
+    }
+
     /** The same seed has the same forts, all of them in the Kilnlands, apart from each other, with the gate away from the Great Kiln. None is in the wet lands. */
     @GameTest
     public void fortsFollowTheSeed(GameTestHelper test) {
@@ -308,7 +378,7 @@ public class LegionTests {
     public void aFortIsBuiltMannedAndBroken(GameTestHelper test) {
         ServerLevel below = Below.open(test.getLevel().getServer());
         Lands lands = new Lands(below.getSeed());
-        BlockPos at = Forts.nearest(lands, (int) (lands.kilnX * 0.87), (int) (lands.kilnZ * 0.87), 6);
+        BlockPos at = plainFort(lands);
         load(below, at, 64, true);
         Fort f = Forts.found(below, at, Forts.turns(lands, at));
         // Somebody's block, where the wall is to go, and another in the yard.

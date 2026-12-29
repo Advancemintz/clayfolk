@@ -54,6 +54,8 @@ public final class LegionContent {
         FabricDefaultAttributeRegistry.register(MENDED, Mended.attributes());
         // The Mended say where Old Crazing lies.
         Monastery.crazingLiesAt(dev.clayfolk.under.Lair::at);
+        // The Bottle Kiln spits Legion.
+        dev.clayfolk.under.boss.BottleKiln.spits(Forts::spat);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(MENDED_SHARDS_ITEM));
         ServerTickEvents.END_LEVEL_TICK.register(Forts::tick);
     }
