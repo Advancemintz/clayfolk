@@ -2,6 +2,7 @@
 name = "clay-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 rayon = "1"

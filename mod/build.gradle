@@ -14,6 +14,9 @@ processResources {
 	filesMatching("fabric.mod.json") {
 		expand "version": version
 	}
+	from("../LICENSE") {
+		rename { "LICENSE_clayfolk" }
+	}
 	// One balance file, shared with the simulator.
 	from("../config/balance.toml") {
 		into "clayfolk"

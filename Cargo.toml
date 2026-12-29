@@ -5,6 +5,7 @@ members = ["crates/clay-core", "crates/clay-ffi", "crates/clay-sim"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [profile.release]
 strip = "debuginfo"

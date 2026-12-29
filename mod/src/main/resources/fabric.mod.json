@@ -4,7 +4,7 @@
 	"version": "${version}",
 	"name": "Clayfolk",
 	"description": "Tiny clay people build cities and try to work out what you are.",
-	"license": "All-Rights-Reserved",
+	"license": "MIT",
 	"environment": "*",
 	"accessWidener": "clayfolk.classtweaker",
 	"entrypoints": {
