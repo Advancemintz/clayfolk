@@ -129,7 +129,7 @@ public final class CradleTests {
             test.assertTrue(Works.read(wire).toString().equals(w.toString()), "lost on the way");
             Streets map = Streets.of(s);
             Scene c = StreetTests.scene(s, map, 0, 0).with(w);
-            StreetTests.everyDay(test, map, c, c);
+            StreetTests.everyDay(test, map, () -> StreetTests.scene(s, Streets.of(s), 0, 0).with(w), () -> StreetTests.scene(s, Streets.read(map.write()), 0, 0).with(w));
             int came = 0;
             for (int i = 0; i < 40; i++) {
                 Soldier who = new Soldier(i, 1, Soldier.BUILD, Cradle.PIT, 0, StreetTests.DAWN + 500, StreetTests.DAWN + 2500);
