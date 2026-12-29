@@ -22,7 +22,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Homes in and on trees. */
 public final class TreeTests {
+    /** The same one every time. One wood of mangroves in a hundred has no room for a home. */
     static void grow(ServerLevel level, String tree, BlockPos at) {
+        level.getRandom().setSeed(at.asLong());
         level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
                 "place feature minecraft:" + tree + " " + at.getX() + " " + at.getY() + " " + at.getZ());
     }

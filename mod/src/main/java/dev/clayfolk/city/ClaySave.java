@@ -30,6 +30,8 @@ final class ClaySave extends SavedData {
 
     /** Why it could not be read, or null. */
     final String wrong;
+    /** The version that wrote it, "" for one before 0.17.0 and null for a new world. */
+    String by;
     private boolean frozen;
     byte[] core;
     /** The world position at the middle of the core's map. */
@@ -69,6 +71,7 @@ final class ClaySave extends SavedData {
 
     private ClaySave(String version, ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges) {
         this(core, origin, sites, pits, longWalls, roads, chronicle, outposts, loans, digs, grudges, null);
+        by = version;
     }
 
     private ClaySave(ByteBuffer core, BlockPos origin, List<Site> sites, List<Pit> pits, List<LongWall> longWalls, List<Highway> roads, List<Chronicle.Entry> chronicle, List<Outposts.Camp> outposts, List<Loans.Loan> loans, List<Dig> digs, List<Hunts.Grudge> grudges, String wrong) {

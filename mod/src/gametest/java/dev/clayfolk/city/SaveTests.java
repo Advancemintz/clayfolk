@@ -5,6 +5,9 @@ import dev.clayfolk.bridge.ClayCore;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -141,6 +144,26 @@ public final class SaveTests {
         test.assertTrue(save.wrong == null, "paused: " + save.wrong);
         test.assertTrue(save.loans.size() == loans.size() - 1, save.loans.size() + " tools left");
         test.assertTrue(save.sites.getFirst().donated.get(net.minecraft.world.level.block.Blocks.OAK_LOG) == 7 && save.sites.getFirst().donated.size() == gifts.size() - 1, "gifts: " + save.sites.getFirst().donated);
+        test.succeed();
+    }
+
+    @GameTest
+    public void onlyTheNewestCopiesStay(GameTestHelper test) throws IOException {
+        Path folder = Files.createTempDirectory("clayfolk"), file = folder.resolve("cities.dat");
+        Files.writeString(folder.resolve("cities.dat.before-mine"), "a player's own");
+        for (String v : List.of("0.9.0", "0.10.0", "0.17.0", "0.18.0", "0.18.0")) {
+            Files.writeString(file, "last saved before " + v);
+            SaveGuard.copy(file, v);
+        }
+        try (var files = Files.list(folder)) {
+            List<String> left = files.map(f -> f.getFileName().toString()).sorted().toList();
+            test.assertTrue(left.equals(List.of("cities.dat", "cities.dat.before-0.10.0", "cities.dat.before-0.17.0", "cities.dat.before-0.18.0", "cities.dat.before-mine")), "left: " + left);
+        }
+        test.assertTrue(Files.readString(folder.resolve("cities.dat.before-0.17.0")).equals("last saved before 0.17.0"), "the wrong copy");
+        try (var files = Files.list(folder)) {
+            for (Path f : files.toList()) Files.delete(f);
+        }
+        Files.delete(folder);
         test.succeed();
     }
 }
