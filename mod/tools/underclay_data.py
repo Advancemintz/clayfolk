@@ -124,6 +124,10 @@ tag(f'{MC}/block/mineable/shovel', 'clayfolk:umber', 'clayfolk:streaked_clay', '
 tag(f'{MC}/block/mineable/pickaxe', 'clayfolk:baked_umber', 'clayfolk:umber_bricks', 'clayfolk:leatherhard')
 tag(f'{MC}/block/mineable/axe', 'clayfolk:coiled_clay', 'clayfolk:taproot')
 tag(f'{MC}/block/supports_vegetation', 'clayfolk:clay_turf')
+# The game takes a block for solid only if this tag says so. Without it the height of the land reads as the bottom of the
+# world wherever no slip stands, rain falls through, and nobody is smothered inside it.
+tag(f'{MC}/block/blocks_motion_no_leaves', *(f'clayfolk:{n}' for n in (
+    'umber', 'streaked_clay', 'seep', 'crack', 'marl', 'coiled_clay', 'clay_turf', 'leatherhard', 'bonedry', 'shards', 'grog', 'ironclay', 'kaolin', 'taproot')))
 tag(f'{MC}/block/dragon_immune', 'clayfolk:crack', 'clayfolk:crack_light')
 tag(f'{MC}/block/wither_immune', 'clayfolk:crack', 'clayfolk:crack_light')
 # What each loop digs that the one before it does not.
