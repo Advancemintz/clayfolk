@@ -643,6 +643,17 @@ As built in 0.23: the Kiln King, and the vents in the floor of his hall. The sec
 - **The end.** When he breaks, every vent of his hall goes out and the glaze is gone. What follows is called once, with the player who struck him last: `KilnKing.broken`. He leaves his crown, always. It is worn as a helmet and guards 1, as leather does. It does not wear out and fire does not burn it. Mending him with the gold kit is not built: he can only be broken.
 - **One bar** shows his health and names the part.
 
+As built in 0.23: where the King's fire is out. One switch says where that is, `Baked.out`, and the Great Kiln sets it to the whole world once the King is broken. There the fire is out of all that he baked: the crackhound, the steamer, the kiln ox, the gargoyle, the sherdling, the Bottle Kiln, and Old Crazing with every length of its body. The Legion has a switch of its own, and the Empress, who was never his, is left as she is.
+
+- **Each stands where it is,** as a statue, the grey of ash. Each looks at most a second after the fire goes out, and one that comes into a loaded part of the world later is a statue from its first moment. It goes for nobody, walks nowhere and makes no sound. Nothing pushes it: not a player, not a blow, not a blast, not running water. It is not hot and cannot be crazed, and fire does it no more than it did. It does not go when players are far, nor in a peaceful world.
+- **A gargoyle in the air** folds its wings and drops like a stone. It lands whole, since no fall harms a gargoyle, and stands where it landed. A statue falls again if the ground under it is dug away.
+- **It can be broken** for what it leaves, with blows as they harm anything.
+- **A sherdling** that is struck down then does not lie in a heap to get up: it is broken and leaves its shards or grog. A heap that already lay there stays a heap, and the first blow breaks it.
+- **The Bottle Kiln's** fire is out for good. It spits nothing and burns nobody, blows harm it, its bar is gone, and it leaves the ember cone.
+- **Old Crazing** and its lengths stand, and the lengths cut nobody. A length that is struck down is gone as if slip had taken it, and so is a heap at the first blow. The head is still not harmed while a length is left. With none left it is broken like anything, and leaves the shard cone. Its bar is gone. If nobody ever woke it, it is still put in its lair when a player first comes near, as a statue.
+- **No new ones are born.** The dry lands, where only his animals live, stay empty. Statues are not counted among the wild animals, so the soft ones are born as before.
+- For as long as the switch holds, and no longer: if it stopped holding they would go on as before. In a game it holds for good.
+
 ## 14. The Overworld
 
 **[User]** The clay shows up above.

@@ -61,6 +61,8 @@ final class BeastRenderers {
         boolean full, warm, chest, saddled;
         /** A baked one that is hot, and one that water has cracked. A sherdling that lies in a heap. */
         boolean hot, crazed, heap;
+        /** One of the King's own where his fire is out: a statue. */
+        boolean cold;
         /** A beetle at glaze, a crab that grinds, a jar with its lid open. */
         boolean feeds, grinds, awake;
         /** The glaze a beetle's shell has the colour of. */
@@ -564,6 +566,12 @@ final class BeastRenderers {
     }
 
     /** One renderer for all of them: a model, a picture, and what the model is told. */
+    /** One the fire has gone out of has a picture of its own, the grey of ash. This stops everything its drawing does by itself, each at a moment of its own. */
+    static void still(LivingEntityRenderState state, int id) {
+        state.ageInTicks = id * 13 % 97;
+        state.walkAnimationSpeed = 0;
+    }
+
     private static final class Renderer<T extends Mob, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
         private final Function<State, String> picture;
         private final BiConsumer<T, State> tell;
@@ -584,13 +592,15 @@ final class BeastRenderers {
 
         @Override
         public Identifier getTextureLocation(State state) {
-            return MiniContent.id("textures/entity/beast/" + picture.apply(state) + ".png");
+            return MiniContent.id("textures/entity/beast/" + picture.apply(state) + (state.cold ? "_cold" : "") + ".png");
         }
 
         @Override
         public void extractRenderState(T mob, State state, float partial) {
             super.extractRenderState(mob, state, partial);
             tell.accept(mob, state);
+            state.cold = Crazing.cold(mob);
+            if (state.cold) still(state, mob.getId());
         }
 
         /** The young are the same, at half the size. */

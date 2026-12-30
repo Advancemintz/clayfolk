@@ -39,6 +39,9 @@ import org.jspecify.annotations.Nullable;
  * Shards of someone baked, that nobody mended or ground. It walks and cuts. Struck down, it falls into a heap, and
  * after {@link #RISES} ticks it gets up again, whole. Only water takes it in for good: a heap that lies in water, is
  * rained on, or is reached by a bottle of water is gone, and leaves shards or grog. A blow moves a heap along the ground.
+ *
+ * <p>Where the King's fire is out it stands still, as all that he baked does. One that is struck down then does not
+ * get up, and a heap that lies there breaks at a blow.
  */
 public final class Sherdling extends PathfinderMob implements Beast, Crazing.Doused {
     private static final EntityDataAccessor<Boolean> HEAP = SynchedEntityData.defineId(Sherdling.class, EntityDataSerializers.BOOLEAN);
@@ -99,15 +102,17 @@ public final class Sherdling extends PathfinderMob implements Beast, Crazing.Dou
 
     @Override
     protected boolean isImmobile() {
-        return heap() || super.isImmobile();
+        return heap() || Baked.cold(this) || super.isImmobile();
     }
 
     @Override
     public void tick() {
+        boolean cold = Baked.still(this);
         super.tick();
         if (!(level() instanceof ServerLevel level) || !heap() || !isAlive()) return;
         if (isInWater() || (tickCount + getId()) % 10 == 0 && isInWaterOrRain()) takeIn(level);
-        else if (--risesIn <= 0) rise();
+        // Where the fire is out, a heap lies as it is.
+        else if (!cold && --risesIn <= 0) rise();
     }
 
     /** Falls into a heap, to get up again in a while. */
@@ -150,6 +155,11 @@ public final class Sherdling extends PathfinderMob implements Beast, Crazing.Dou
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (heap() && !taken && Baked.cold(this) && !source.is(DamageTypeTags.IS_FIRE)) {
+            // Nothing holds a cold heap together. A blow breaks it, and it leaves what water would have left.
+            taken = true;
+            return super.hurtServer(level, source, Float.MAX_VALUE);
+        }
         if (heap() && !taken && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             // A heap is only moved by a blow.
             Vec3 from = source.getSourcePosition();
@@ -170,7 +180,7 @@ public final class Sherdling extends PathfinderMob implements Beast, Crazing.Dou
     /** Struck down, it only falls apart for a while. What nothing stands against, and water, end it. */
     @Override
     public void die(DamageSource source) {
-        if (level() instanceof ServerLevel level && !taken && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (level() instanceof ServerLevel level && !taken && !Baked.cold(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, UnderContent.SHARDS.defaultBlockState()), getX(), getY() + 0.6, getZ(), 20, 0.25, 0.4, 0.25, 0.05);
             fall();
             return;
@@ -180,17 +190,37 @@ public final class Sherdling extends PathfinderMob implements Beast, Crazing.Dou
 
     @Override
     public boolean isPushable() {
-        return !heap() && super.isPushable();
+        return !heap() && !Baked.cold(this) && super.isPushable();
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return !Baked.cold(this) && super.isPushedByFluid();
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (!Baked.cold(this)) super.push(x, y, z);
+    }
+
+    @Override
+    public void knockback(double power, double x, double z, DamageSource source, float damage, boolean fromEffect) {
+        if (!Baked.cold(this)) super.knockback(power, x, z, source, damage, fromEffect);
+    }
+
+    @Override
+    public void playAmbientSound() {
+        if (!Baked.cold(this)) super.playAmbientSound();
     }
 
     @Override
     public boolean removeWhenFarAway(double distance) {
-        return !kept();
+        return !kept() && !Baked.cold(this);
     }
 
     @Override
     public void checkDespawn() {
-        Beast.vanishHostile(this);
+        if (!Baked.cold(this)) Beast.vanishHostile(this);
     }
 
     @Override

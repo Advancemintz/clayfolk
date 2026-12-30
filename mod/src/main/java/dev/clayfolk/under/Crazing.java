@@ -62,9 +62,9 @@ public final class Crazing {
     }
 
     private static final AttachmentType<State> STATE = AttachmentRegistry.create(id("crazing"));
-    /** What everyone who sees it is told: 1 for hot, 2 for crazed, and nothing for neither. */
+    /** What everyone who sees it is told: 1 for hot, 2 for crazed, 3 for one the fire has gone out of, and nothing for none of these. */
     private static final AttachmentType<Byte> SEEN = AttachmentRegistry.create(id("crazed"), b -> b.syncWith(ByteBufCodecs.BYTE, AttachmentSyncPredicate.all()));
-    private static final byte IS_HOT = 1, IS_CRAZED = 2;
+    private static final byte IS_HOT = 1, IS_CRAZED = 2, IS_COLD = 3;
 
     private Crazing() {}
 
@@ -94,9 +94,27 @@ public final class Crazing {
         return seen != null && seen == IS_HOT;
     }
 
+    /**
+     * Whether the fire has gone out of it for good, where the King's fire is out. Such a one is never hot and never
+     * crazed. True on the server and for everyone who sees it.
+     */
+    public static boolean cold(LivingEntity mob) {
+        Byte seen = mob.getAttached(SEEN);
+        return seen != null && seen == IS_COLD;
+    }
+
+    /** Says that the fire has gone out of it, or that it is back. Whoever knows where the King's fire is out says so. */
+    public static void cold(LivingEntity mob, boolean cold) {
+        if (mob.level().isClientSide() || cold(mob) == cold) return;
+        State s = mob.getAttached(STATE);
+        if (s != null) s.hot = s.crazed = 0;
+        if (cold) mob.setAttached(SEEN, IS_COLD);
+        else mob.removeAttached(SEEN);
+    }
+
     /** To be called every tick on the server by a baked mob. Keeps how hot it is, and crazes it when water reaches it. */
     public static void tick(LivingEntity mob) {
-        if (!(mob.level() instanceof ServerLevel level) || spared(mob) || !mob.isAlive()) return;
+        if (!(mob.level() instanceof ServerLevel level) || spared(mob) || !mob.isAlive() || cold(mob)) return;
         State s = mob.getAttachedOrCreate(STATE, State::new);
         if (s.crazed > 0) {
             if (--s.crazed == 0) show(mob, s);
@@ -115,7 +133,7 @@ public final class Crazing {
 
     /** Makes it hot now, as fire would. */
     public static void heat(LivingEntity mob) {
-        if (mob.level().isClientSide() || spared(mob)) return;
+        if (mob.level().isClientSide() || spared(mob) || cold(mob)) return;
         State s = mob.getAttachedOrCreate(STATE, State::new);
         if (s.crazed > 0) return;
         boolean was = s.hot > 0;
@@ -125,7 +143,7 @@ public final class Crazing {
 
     /** Water has reached it. A hot one is crazed, and this says so. A cold one, a soft one and one that is crazed already are left as they are. */
     public static boolean douse(LivingEntity mob) {
-        if (!(mob.level() instanceof ServerLevel level) || spared(mob)) return false;
+        if (!(mob.level() instanceof ServerLevel level) || spared(mob) || cold(mob)) return false;
         State s = mob.getAttached(STATE);
         if (s == null || s.hot <= 0 || s.crazed > 0) return false;
         s.hot = 0;
