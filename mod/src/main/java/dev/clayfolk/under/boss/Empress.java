@@ -41,7 +41,6 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -72,7 +71,7 @@ import org.jspecify.annotations.Nullable;
  * leaves the white cone.
  *
  * <p>She does not leave her home, if she was given one with {@link #setHomeTo}: she fights nobody outside it and
- * never steps out of it. Left with nobody to fight for {@link #RESTS} ticks she is whole again, and the next duel
+ * never steps out of it. When a blow throws her out of it she walks straight back. Left with nobody to fight for {@link #RESTS} ticks she is whole again, and the next duel
  * starts at the first bout.
  */
 public final class Empress extends PathfinderMob implements Glazed.Unshaken, Crazing.Spared {
@@ -155,7 +154,7 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new Lunge(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1, true));
-        goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.9));
+        goalSelector.addGoal(4, new Homeward(this, 0.9));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 12));
     }
@@ -260,7 +259,9 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
             Vec3 spot = spot(level, foe, turn + Mth.TWO_PI * i / n);
             float faces = (float) (Mth.atan2(foe.getZ() - spot.z, foe.getX() - spot.x) * Mth.RAD_TO_DEG) - 90;
             if (i == mine) {
+                // She stands as still as her likenesses. A step she was in the middle of would show which she is, and could carry her out of her home.
                 getNavigation().stop();
+                setDeltaMovement(Vec3.ZERO);
                 teleportTo(spot.x, spot.y, spot.z);
                 setYRot(faces);
                 setYHeadRot(faces);
@@ -518,6 +519,47 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
         playSound(SoundEvents.DECORATED_POT_INSERT, 0.15f, 1.5f);
     }
 
+    /**
+     * Back into her home, when a blow or a push has put her out of it: straight to the middle, until she is a block
+     * inside the edge. The game's own way home looks for a place by chance, and a small home it all but never finds.
+     * Her likenesses do it too.
+     */
+    private static final class Homeward extends Goal {
+        private final PathfinderMob mob;
+        private final double speed;
+        private int waits;
+
+        Homeward(PathfinderMob mob, double speed) {
+            this.mob = mob;
+            this.speed = speed;
+            setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (waits > 0) {
+                waits--;
+                return false;
+            }
+            return mob.hasHome() && !mob.isWithinHome();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            if (mob.getNavigation().isDone()) return false;
+            double inside = Math.max(1, mob.getHomeRadius() - 1);
+            return mob.getHomePosition().distSqr(mob.blockPosition()) >= inside * inside;
+        }
+
+        @Override
+        public void start() {
+            BlockPos home = mob.getHomePosition();
+            mob.getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, speed);
+            // Where there is no way home, she does not look for one every tick.
+            waits = reducedTickDelay(20);
+        }
+    }
+
     /** A long step at her foe from a few blocks off, as a fencer's. Her likenesses do it too. */
     private static final class Lunge extends Goal {
         private final PathfinderMob mob;
@@ -582,7 +624,7 @@ public final class Empress extends PathfinderMob implements Glazed.Unshaken, Cra
             goalSelector.addGoal(0, new FloatGoal(this));
             goalSelector.addGoal(1, new Lunge(this));
             goalSelector.addGoal(2, new MeleeAttackGoal(this, 1, true));
-            goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.9));
+            goalSelector.addGoal(4, new Homeward(this, 0.9));
             goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 12));
         }
 

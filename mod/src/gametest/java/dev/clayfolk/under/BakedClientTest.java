@@ -225,8 +225,16 @@ public final class BakedClientTest extends UnderPlay {
         until(2400, s -> Beasts.wild(me(s).level(), me(s).getBoundingBox().inflate(Beasts.FAR)) > 0, "for the Kilnlands to bring forth a beast");
         game.waitTicks(600);
         run("gamerule spawn_mobs false");
-        List<Mob> born = ask(s -> me(s).level().getEntitiesOfClass(Mob.class, me(s).getBoundingBox().inflate(Beasts.FAR), m -> m instanceof Beast));
-        dev.clayfolk.Clayfolk.LOG.info("Baked client test: {} born in the Kilnlands: {}", born.size(), born.stream().map(m -> m.getType().toShortString()).toList());
+        // The animals of the caves are born under the same land. They are not of the dry land, and are counted apart.
+        List<Mob> born = ask(s -> me(s).level().getEntitiesOfClass(Mob.class, me(s).getBoundingBox().inflate(Beasts.FAR), m -> m instanceof Beast b && !b.grotto()));
+        List<Mob> under = ask(s -> me(s).level().getEntitiesOfClass(Mob.class, me(s).getBoundingBox().inflate(Beasts.FAR), m -> m instanceof Beast b && b.grotto()));
+        List<Integer> deep = ask(s -> {
+            Lands lands = ((UnderGenerator) s.getLevel(UnderContent.UNDERCLAY).getChunkSource().getGenerator()).lands();
+            return under.stream().map(m -> lands.height(m.getBlockX(), m.getBlockZ()) - m.getBlockY()).toList();
+        });
+        dev.clayfolk.Clayfolk.LOG.info("Baked client test: {} born in the Kilnlands: {}; {} in the caves under them: {}, this many blocks under the land: {}", born.size(), born.stream().map(m -> m.getType().toShortString()).toList(),
+                under.size(), under.stream().map(m -> m.getType().toShortString()).toList(), deep);
+        check(deep.stream().allMatch(d -> d > 0), "an animal of the caves is on the dry land: " + deep);
         check(!born.isEmpty() && born.size() <= Beasts.DRY_MOST - 1 + 4, born.size() + " beasts were born");
         check(born.stream().allMatch(m -> Beasts.BAKED.contains(m.getType())), "something soft was born in the Kilnlands");
         run("gamemode spectator @a");

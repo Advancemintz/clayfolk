@@ -229,6 +229,10 @@ public final class EmpressTests {
         test.runAfterDelay(30, () -> {
             test.assertTrue(e.getTarget() == p && e.likenesses().size() == 2, "she does not fight somebody inside her home");
             test.assertTrue(e.isWithinHome() && e.likenesses().stream().allMatch(l -> l.isWithinHome() && l.hasHome()), "she or a likeness stepped out of her home: " + e.position() + e.likenesses().stream().map(l -> l.position()).toList());
+            // When she steps apart she stands still, as her likenesses do. A step she was in the middle of does not carry her on, out of her home.
+            e.setDeltaMovement(0.4, 0, 0.4);
+            e.stepApart(level, p);
+            test.assertTrue(e.getDeltaMovement().horizontalDistanceSqr() == 0 && e.isWithinHome() && e.likenesses().size() == 2 && e.likenesses().stream().allMatch(l -> l.isWithinHome()), "she stepped apart and on: " + e.getDeltaMovement());
             e.hurtServer(level, level.damageSources().playerAttack(p), 10);
             test.assertTrue(e.getHealth() < e.getMaxHealth(), "a blow did not count");
             // The player steps out. She lets them go.
@@ -238,7 +242,13 @@ public final class EmpressTests {
             // The blow may have thrown her a step out of her home. She walks back; what counts is that she follows nobody.
             test.assertTrue(e.getTarget() == null && e.blockPosition().closerThan(e.getHomePosition(), 5), "she went after somebody who left her home: " + e.getTarget() + " from " + test.relativeVec(e.position()) + " moving " + e.getDeltaMovement() + " ground " + e.onGround());
             test.assertTrue(e.getHealth() < e.getMaxHealth(), "she was whole again at once");
+            // Put out of her home, two blocks past its edge, she walks straight back, and so does a likeness.
+            e.snapTo(test.absoluteVec(new Vec3(6.5, 2, 3.5)));
+            e.likenesses().get(0).snapTo(test.absoluteVec(new Vec3(3.5, 2, 6.5)));
+            test.assertTrue(!e.isWithinHome() && !e.likenesses().get(0).isWithinHome(), "the far side of the pen is in her home");
         });
+        test.runAfterDelay(160, () -> test.assertTrue(e.getTarget() == null && e.isWithinHome() && e.likenesses().size() == 2 && e.likenesses().stream().allMatch(l -> l.isWithinHome()),
+                "five seconds after she was put out of her home she is at " + test.relativeVec(e.position()) + ", her likenesses at " + e.likenesses().stream().map(l -> test.relativeVec(l.position())).toList()));
         // Left alone for half a minute she is whole, and her likenesses are gone.
         test.runAfterDelay(60 + Empress.RESTS + 60, () -> {
             test.assertTrue(e.getHealth() == e.getMaxHealth() && e.bout() == 1 && e.likenesses().isEmpty() && e.isWithinHome(), "left alone she has " + e.getHealth() + " health and " + e.likenesses().size() + " likenesses, in bout " + e.bout() + ", at " + test.relativeVec(e.position()));

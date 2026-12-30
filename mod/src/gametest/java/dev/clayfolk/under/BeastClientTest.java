@@ -198,7 +198,8 @@ public final class BeastClientTest extends UnderPlay {
         until(1800, s -> Beasts.wild(me(s).level(), me(s).getBoundingBox().inflate(Beasts.FAR)) > 0, "for the land to bring forth a beast");
         game.waitTicks(400);
         run("gamerule spawn_mobs false");
-        List<Mob> born = ask(s -> me(s).level().getEntitiesOfClass(Mob.class, me(s).getBoundingBox().inflate(Beasts.FAR), m -> m instanceof Beast));
+        // Those of the caves under the land are not among them: they have their own count, and their own play test.
+        List<Mob> born = ask(s -> me(s).level().getEntitiesOfClass(Mob.class, me(s).getBoundingBox().inflate(Beasts.FAR), m -> m instanceof Beast b && !b.grotto()));
         check(!born.isEmpty() && born.size() <= Beasts.ROOM - 1 + Beasts.LARGEST, born.size() + " beasts were born in two minutes");
         dev.clayfolk.Clayfolk.LOG.info("Beast client test: {} born below: {}", born.size(), born.stream().map(m -> m.getType().toShortString()).toList());
         for (Mob m : born) {
