@@ -1,6 +1,6 @@
 # What has been tested
 
-Last updated for version 0.22.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
+Last updated for version 0.23.0. Minecraft 26.4.1, Linux, December 2026. "Auto" means a test in this repository plays it. The manual list at the end is for things a machine with no screen cannot judge.
 
 | Question | Result | How it was checked |
 |---|---|---|

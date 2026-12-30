@@ -767,6 +767,7 @@ Each release is playable by itself and leaves the Overworld game as it is for an
 - **First clay** is 21 blocks at the bottom of the pool, one world's worth. The hands leave it where it is, under the slip.
 - **Clay people rise from the open pool** every half minute while a player is there, walk out by the door and are gone. They are only seen: nothing counts them. The first to rise are not the ones the marsh lost.
 - **Someone of first clay** rises once for each player who comes to the open pool, and is not made in a crafting grid. They have 20 health, are never baked or glazed, and take up sword, bow, shield and pike in turn when the one they walk with crouches and turns to them. They come with a note of eight lines that says what happened. Carried above, they write about a city on the first day, where another companion has to learn for days first, and take no side.
+- **Armour of first clay** is made over a piece of ironclay with four balls, and mends itself on clay and in slip. Section 12 has it as built. The Rib and the Needle are not built.
 - **Not built:** the kiln wind dropping, the slip rain coming back, dried land soaking soft again, and the mend ending with everything that needs gold.
 
 **What 0.22 built differently, and what it left.**
