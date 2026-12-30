@@ -753,7 +753,7 @@ With `clay_wars` on `peaceful` there are no kiln parties.
 | **0.22**, built | Courts and colours | Kaolin Heights, the Empress, glazes and the grottos. Ironclay and kaolin. Rare clay in trade above, kilns in towns above, kiln parties |
 | **0.23**, built | The Great Kiln | The Kiln King, the ending where you break him, the First Pool, first clay, and what that does above |
 | **Later** | Gold mending | The mending kit, mending baked people, gear and animals, the ending where you mend the King, and what that ending does above |
-| **Planned** | The quick | What makes clay live, caught from the rain below. Making clay people of your own needs it, and worked with rare things it makes other kinds. The plan is in [ESSENCE.md](ESSENCE.md) |
+| **Planned** | The spark | What makes clay live, caught from the rain below. Making clay people of your own needs it, and with a rare thing at a camp's altar it makes other kinds. The plan is in [SPARK.md](SPARK.md) |
 
 Each release is playable by itself and leaves the Overworld game as it is for anyone who never goes down.
 
