@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "dev.clayfolk.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"BatchOrderMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -192,6 +192,9 @@
 			"dev.clayfolk.test.ShoulderClientTest"
 		]
 	},
+	"mixins": [
+		"clayfolk-test.mixins.json"
+	],
 	"depends": {
 		"clayfolk": "*"
 	}

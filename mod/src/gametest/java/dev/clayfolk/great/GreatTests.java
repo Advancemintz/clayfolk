@@ -272,15 +272,17 @@ public class GreatTests {
                 // What shut the stack is gone, and no more of it: the sky looks in on the middle of the floor.
                 test.assertTrue(at(below, at, 0, Great.NECK + 1, 0).isAir() && at(below, at, 0, Great.TOP, 0).isAir() && below.canSeeSky(at.above()) && !below.canSeeSky(at.offset(Great.POOL + 2, 1, 0)) && at(below, at, 4, Great.TOP, 0).is(GreatContent.EMBERS), "the stack is not open to the sky, or more than the stack is");
                 test.assertTrue(at(below, at, Great.HALL + 2, 3, 0).is(GreatContent.BRICK) && at(below, at, Great.POOL + 2, 0, 0).is(GreatContent.FLOOR) && at(below, at, Great.POOL + 1, -1, 0).is(GreatContent.BRICK), "more than the pool cracked");
-                // Two came, because nobody is known to trust anyone, and they have begun on the middle of the floor.
-                test.assertTrue(Pool.hands(below) == Pool.FIRST_HANDS && Pool.hands(below, g).size() == Pool.FIRST_HANDS, Pool.hands(below, g).size() + " hands came for " + Pool.hands(below));
+                // Two came, and one more for every town that other tests left trusting a player. They have begun on the middle of the floor.
+                Pool.count(below.getServer());
+                int known = save.friends.size();
+                test.assertTrue(Pool.hands(below) == Math.min(Pool.MOST_HANDS, Pool.FIRST_HANDS + known) && Pool.hands(below, g).size() >= Pool.FIRST_HANDS && Pool.hands(below, g).size() <= Pool.hands(below), Pool.hands(below, g).size() + " hands came for " + Pool.hands(below) + " with " + save.friends);
                 test.assertTrue(at(below, at, 0, 0, 0).isAir() && at(below, at, Great.POOL, 0, 0).is(GreatContent.CRACKED) && at(below, at, 0, -1, 0).is(GreatContent.CRACKED), "the hands have not begun, or not at the top and in the middle");
                 // Asking round changes nothing while nobody is known to trust the player, and forgets no town that is out of sight.
                 Pool.count(below.getServer());
-                test.assertTrue(save.friends.isEmpty(), "somebody trusts a player nobody has met: " + save.friends);
+                test.assertTrue(save.friends.size() == known, "asking round twice gave another answer: " + save.friends);
                 save.friends.addAll(List.of("b900001", "b900002", "a900007"));
                 Pool.count(below.getServer());
-                test.assertTrue(Pool.hands(below) == 5, "towns that trust a player send nobody, or are forgotten when out of sight");
+                test.assertTrue(Pool.hands(below) == Math.min(Pool.MOST_HANDS, 5 + known), "towns that trust a player send nobody, or are forgotten when out of sight");
                 for (int k = 0; k < 40; k++) save.friends.add("a" + (100 + k));
                 test.assertTrue(Pool.hands(below) == Pool.MOST_HANDS, "more hands than there is room for");
                 // What a player put into the pool, and where a player dug, is left as it is.
