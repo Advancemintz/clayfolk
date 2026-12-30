@@ -779,7 +779,7 @@ Each release is playable by itself and leaves the Overworld game as it is for an
 - **Cities do not fight over a seep**, kiln moths and gargoyles do not come up through doors, and no mural shows a crowned figure.
 - **The Kaolin Court** is one place, 900 to 1,800 blocks behind the Great Kiln, with eight courtiers. The Heights have no other building.
 - **Glazes on people** follow section 10's rule of dip and fire. Lustre gives more of what a beast leaves, not better trades.
-- **The Empress** is in the hall of the Court from the start, and the whole hall is her home. She yields to whoever fought her if nobody of her Court was killed by a player, and falls otherwise. Either way she counts as beaten. Section 13 has what her fight is as built. Nobody has fought her by hand.
+- **The Empress** is in the hall of the Court from the start, and the whole hall is her home. Since 0.23, when a blow throws her out of her home she walks straight back in, and she stands still when she steps apart. She yields to whoever fought her if nobody of her Court was killed by a player, and falls otherwise. Either way she counts as beaten. Section 13 has what her fight is as built. Nobody has fought her by hand.
 - **Raw glaze** lies in pools, one to about eighteen squares of 96 blocks, and a pool is not filled again. Sections 6 and 10 have the rest.
 - **Glazed armour** has its powers by the piece. Ash glaze hides its wearer from the animals below, not from the Legion or a boss.
 - **Of the potter's tools** there are the Wire and the Sponge, each with a plain recipe and not from an act. The Wire does not split blocks. The Rib, the Needle and the gold kit are not built.

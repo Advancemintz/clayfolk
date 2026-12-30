@@ -181,6 +181,10 @@ public class ClayPeopleTests {
         net.minecraft.world.entity.animal.cow.Cow cow = test.spawn(net.minecraft.world.entity.EntityTypes.COW, new BlockPos(3, 2, 1));
         Vec3 fell = cow.position();
         cow.hurtServer(level, level.damageSources().mobAttack(lustre), 500);
+        // Counted at once: later the water carries what lies there, and a zombie may take it up.
+        int left = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(fell, fell).inflate(4), i -> i.getItem().is(Items.BEEF)).stream().mapToInt(i -> i.getItem().getCount()).sum();
+        // A cow leaves one to three beef. Twice over, that is two at the least.
+        test.assertTrue(left >= 2, "struck down by lustre, a cow left " + left);
         // Cobalt: with a foe close, a shout that stuns, and then not again for a while.
         cobalt.fight(zombie);
         int[] stage = {0};
@@ -196,9 +200,6 @@ public class ClayPeopleTests {
                 // Held where the water is: the others push, and water carries.
                 celadon.snapTo(at.x, at.y, at.z);
                 if (celadon.getHealth() < 6) return;
-                int leather = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(fell, fell).inflate(4), i -> i.getItem().is(Items.BEEF) || i.getItem().is(Items.LEATHER)).stream().mapToInt(i -> i.getItem().getCount()).sum();
-                // A cow leaves one to three beef. Twice over, that is two at the least.
-                test.assertTrue(leather >= 2, "struck down by lustre, a cow left " + leather);
                 for (SoldierMob m : List.of(clay, iron, white, porcelain, dull, celadon, tenmoku, cobalt, ash, crackle, lustre)) m.discard();
                 test.succeed();
             }
