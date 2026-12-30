@@ -49,6 +49,9 @@ import org.jspecify.annotations.Nullable;
  * {@link #OUT} ticks, ten seconds. For that long blows harm it as they harm anything, and it spits nothing. Then it
  * lights itself again, unless it still stands in water. It leaves the ember cone.
  *
+ * <p>Where the King's fire is out, so is its own, for good. It stands where it is, spits nothing and burns nobody,
+ * and blows harm it.
+ *
  * <p>What it spits is not made here. Whoever makes the Legion says how with {@link #spits(Function)}. Until
  * somebody has, it spits nothing.
  */
@@ -116,14 +119,28 @@ public final class BottleKiln extends PathfinderMob implements Crazing.Doused {
     }
 
     @Override
+    protected boolean isImmobile() {
+        return Baked.cold(this) || super.isImmobile();
+    }
+
+    @Override
     public void tick() {
+        boolean cold = Baked.still(this);
         super.tick();
         if (!isAlive()) return;
         if (!(level() instanceof ServerLevel level)) {
-            smoke();
+            if (!cold) smoke();
             return;
         }
-        if (lit()) {
+        if (cold != !bar.isVisible()) bar.setVisible(!cold);
+        if (cold) {
+            // Its fire went out with the King's, and stays out.
+            if (lit()) {
+                entityData.set(LIT, false);
+                clearFire();
+            }
+            outFor = Math.max(outFor, 1);
+        } else if (lit()) {
             if (isInWater() || tickCount % 10 == 0 && isInWaterOrRain()) putOut(level);
             else {
                 if (tickCount % 20 == 0) scorch(level);
@@ -253,6 +270,26 @@ public final class BottleKiln extends PathfinderMob implements Crazing.Doused {
     @Override
     public boolean isPushable() {
         return false;
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return !Baked.cold(this) && super.isPushedByFluid();
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (!Baked.cold(this)) super.push(x, y, z);
+    }
+
+    @Override
+    public void knockback(double power, double x, double z, DamageSource source, float damage, boolean fromEffect) {
+        if (!Baked.cold(this)) super.knockback(power, x, z, source, damage, fromEffect);
+    }
+
+    @Override
+    public void playAmbientSound() {
+        if (!Baked.cold(this)) super.playAmbientSound();
     }
 
     @Override

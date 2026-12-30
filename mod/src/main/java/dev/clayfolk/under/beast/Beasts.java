@@ -185,7 +185,12 @@ public final class Beasts {
 
     /** How many wild beasts are in this box. Those of the caves are not among them. */
     public static int wild(ServerLevel level, AABB box) {
-        return level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Beast b && m.isAlive() && !b.kept() && !b.grotto()).size();
+        return level.getEntitiesOfClass(Mob.class, box, m -> m instanceof Beast b && m.isAlive() && !b.kept() && !b.grotto() && !Baked.cold(m)).size();
+    }
+
+    /** Whether the King's fire made this kind: the baked animals and the sherdling. */
+    public static boolean fired(EntityType<?> type) {
+        return BAKED.contains(type) || type == SHERDLING;
     }
 
     /** How many wild animals of the caves are in this box. */
@@ -324,6 +329,8 @@ public final class Beasts {
             }
             pick -= h.weight;
         }
+        // Where the King's fire is out, no more of his are born.
+        if (fired(herd.type) && Baked.fireOut(level)) return 0;
         int many = herd.least + random.nextInt(herd.most - herd.least + 1), born = 0;
         for (int i = 0; i < many * 3 && born < many; i++) {
             BlockPos here = ground(level, at.getX() + random.nextInt(9) - 4, at.getZ() + random.nextInt(9) - 4);

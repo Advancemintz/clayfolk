@@ -77,6 +77,14 @@ public final class KilnKingTests {
         return king;
     }
 
+    /**
+     * He calls nobody in this test. In a running game the Great Kiln has said whom he calls, and they would come and
+     * fight. He reckons anew when he crazes, so this says it every tick.
+     */
+    private static void callsNobody(GameTestHelper test, KilnKing king) {
+        test.onEachTick(() -> king.callsIn = 100000);
+    }
+
     /** A player in the hall, whom nothing fells. */
     private static ServerPlayer player(GameTestHelper test, double x, double z) {
         ServerPlayer p = Steps.survivor(test);
@@ -212,6 +220,7 @@ public final class KilnKingTests {
         ServerLevel level = test.getLevel();
         pen(test, VENTS);
         KilnKing king = king(test);
+        callsNobody(test, king);
         ServerPlayer p = player(test, 2.5, 3.5);
         BlockPos[] abs = new BlockPos[4];
         for (int i = 0; i < 4; i++) abs[i] = test.absolutePos(VENTS[i]);
@@ -369,6 +378,7 @@ public final class KilnKingTests {
         BlockPos[] vents = {new BlockPos(5, 1, 2), new BlockPos(2, 1, 5)};
         pen(test, vents);
         KilnKing king = king(test);
+        callsNobody(test, king);
         // A pig shut in by the wall, and the player with it.
         BlockPos cell = new BlockPos(2, 2, 2);
         for (BlockPos side : new BlockPos[] {cell.north(), cell.south(), cell.east(), cell.west()}) test.setBlock(side, Blocks.GLASS);
@@ -465,6 +475,7 @@ public final class KilnKingTests {
         ServerLevel level = test.getLevel();
         pen(test, VENTS);
         KilnKing king = king(test);
+        callsNobody(test, king);
         ServerPlayer p = player(test, 2.5, 3.5);
         int[] step = {0}, told = {0};
         ServerPlayer[] who = {null};
@@ -493,6 +504,7 @@ public final class KilnKingTests {
                     test.assertTrue(lying(test, Bosses.KILN_CROWN) == 1 && told[0] == 1, "he left " + lying(test, Bosses.KILN_CROWN) + " crowns, and what follows was called " + told[0] + " times");
                     // One that no player ever struck: nobody is named.
                     KilnKing other = king(test);
+                    other.callsIn = 100000;
                     BiConsumer<KilnKing, ServerPlayer> before = KilnKing.broken();
                     who[0] = p;
                     KilnKing.broken(heard(other, before, told, who));
@@ -520,13 +532,18 @@ public final class KilnKingTests {
         KilnKing king = test.spawn(Bosses.KILN_KING, new Vec3(5, 2, 5));
         // This hall holds the whole pen, corners and all: he pushes whoever he walks into.
         king.setHomeTo(test.absolutePos(MIDDLE), REACH + 2);
-        // He does not stamp until the test says so.
+        // He does not stamp until the test says so, and calls nobody: with no vent he is crazed at once, and whoever came would strike the player too.
         king.stampsIn = 100000;
+        callsNobody(test, king);
         ServerPlayer p = Steps.survivor(test);
         p.snapTo(test.absoluteVec(new Vec3(2.5, 2, 2.5)));
         float whole = p.getHealth();
         int[] step = {0}, wait = {0};
+        RuntimeException[] failed = {null};
         test.onEachTick(() -> {
+            // What failed first is what the test says, not what the next tick made of it.
+            if (failed[0] != null) throw failed[0];
+            try {
             p.doTick();
             boolean struck = p.getLastDamageSource() != null && p.getLastDamageSource().getEntity() == king;
             test.assertTrue(test.getTick() < 1150, "stuck at step " + step[0] + ": he is at " + king.position() + " after " + king.getTarget() + ", the player at " + p.position() + " with " + p.getHealth());
@@ -577,11 +594,15 @@ public final class KilnKingTests {
                         return;
                     }
                     // On the ground, within reach: harmed and thrown.
-                    test.assertTrue(p.getHealth() < whole && p.getDeltaMovement().y > 0.3, "one on the ground has " + p.getHealth() + " of " + whole + " and is thrown " + p.getDeltaMovement());
+                    test.assertTrue(p.getHealth() < whole && p.getDeltaMovement().y > 0.3, "one on the ground has " + p.getHealth() + " of " + whole + " and is thrown " + p.getDeltaMovement() + ", last harmed by " + (p.getLastDamageSource() == null ? null : p.getLastDamageSource().getEntity()) + ", " + Math.sqrt(p.distanceToSqr(king)) + " from him");
                     clear(test, p);
                     test.succeed();
                 }
                 default -> {}
+            }
+            } catch (RuntimeException e) {
+                failed[0] = e;
+                throw e;
             }
         });
     }

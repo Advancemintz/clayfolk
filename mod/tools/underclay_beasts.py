@@ -798,6 +798,16 @@ for name, shell, spots in (('slipworm', WET, (198, 184, 160)), ('potbelly', POT,
     rgb *= (a > 0)[:, :, None]
     Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a]).astype(np.uint8), 'RGBA').save(f'{OUT}/item/{name}_spawn_egg.png')
 
+# ---- Where the King's fire is out: each of his own as a statue, the grey of ash with a little of its clay left ----
+COLD = ('crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling', 'bottle_kiln', 'old_crazing', 'old_crazing_part')
+for name in COLD:
+    im = np.asarray(Image.open(f'{OUT}/entity/beast/{name}.png').convert('RGBA')).astype(float)
+    lum = im[..., :3] @ np.array((0.3, 0.59, 0.11))
+    # Flatter than it was, so that the light is gone out of it, and a shade cooler.
+    ash = (lum[..., None] * 0.62 + 52) * np.array((0.97, 0.98, 1.02))
+    im[..., :3] = im[..., :3] * 0.14 + ash * 0.86
+    Image.fromarray(np.clip(im, 0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}/entity/beast/{name}_cold.png')
+
 if len(sys.argv) > 2:
     names = ['slipworm', 'potbelly', 'potbelly_empty', 'urnback', 'clay_pigeon', 'marsh_hound', 'wild_lump', 'crackhound', 'steamer', 'kiln_ox', 'gargoyle', 'sherdling',
              'crackhound_hot', 'crackhound_cracks', 'kiln_ox_cracks', 'steamer_hot', 'old_crazing', 'old_crazing_glow', 'old_crazing_part', 'old_crazing_part_glow', 'bottle_kiln', 'bottle_kiln_glow',

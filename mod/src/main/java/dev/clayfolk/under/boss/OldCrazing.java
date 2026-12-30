@@ -58,6 +58,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>There is one bar for all of it: what the head and the lengths that stand have left, of what all of them had.
  * When nobody has been near for half a minute it goes back to where it lay, and what was struck down gets up. What slip took stays gone.
+ *
+ * <p>Where the King's fire is out, the head and every length stand where they are. A length that is struck down then
+ * is gone as if slip had taken it, and so is a heap at the first blow. The head is still not harmed while a length is
+ * left, and leaves the shard cone when it breaks.
  */
 public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
     /** Lengths of body behind the head. */
@@ -145,21 +149,25 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
 
     @Override
     protected boolean isImmobile() {
-        return heap() || super.isImmobile();
+        return heap() || Baked.cold(this) || super.isImmobile();
     }
 
     @Override
     public void tick() {
+        boolean cold = Baked.still(this);
         super.tick();
         if (!(level() instanceof ServerLevel level) || !isAlive()) return;
+        if (cold != !bar.isVisible()) bar.setVisible(!cold);
         if (heap()) {
             if (isInWater() || tickCount % 10 == 0 && isInWaterOrRain()) takeIn(level);
-            else if (--risesIn <= 0) rise();
+            // Where the fire is out, a heap lies as it is.
+            else if (!cold && --risesIn <= 0) rise();
         }
         if (tickCount % 10 == 0) {
             grow(level);
             show();
-            home(level);
+            // A statue does not go home and is not made whole.
+            if (!cold) home(level);
         }
     }
 
@@ -266,6 +274,12 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         if (taken || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurtServer(level, source, damage);
+        if (heap() && Baked.cold(this)) {
+            // Nothing holds a cold heap together. A blow ends it, as slip would have.
+            if (source.is(DamageTypeTags.IS_FIRE)) return false;
+            taken = true;
+            return super.hurtServer(level, source, Float.MAX_VALUE);
+        }
         if (heap()) {
             shove(this, source);
             return false;
@@ -294,7 +308,7 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
     /** Struck down with no body left, the head falls into a heap as they did. Slip ends it. */
     @Override
     public void die(DamageSource source) {
-        if (level() instanceof ServerLevel level && !taken && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (level() instanceof ServerLevel level && !taken && !Baked.cold(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, UnderContent.SHARDS.defaultBlockState()), getX(), getY() + 0.7, getZ(), 40, 0.5, 0.5, 0.5, 0.05);
             fall();
             return;
@@ -335,6 +349,26 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
     @Override
     protected void doPush(Entity other) {
         if (!(other instanceof Part)) super.doPush(other);
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return !Baked.cold(this) && super.isPushedByFluid();
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (!Baked.cold(this)) super.push(x, y, z);
+    }
+
+    @Override
+    public void knockback(double power, double x, double z, DamageSource source, float damage, boolean fromEffect) {
+        if (!Baked.cold(this)) super.knockback(power, x, z, source, damage, fromEffect);
+    }
+
+    @Override
+    public void playAmbientSound() {
+        if (!Baked.cold(this)) super.playAmbientSound();
     }
 
     /** Shards do not breathe. One that stands in a pool comes to no harm: only a heap is taken in. */
@@ -434,11 +468,12 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
 
         @Override
         protected boolean isImmobile() {
-            return heap() || super.isImmobile();
+            return heap() || Baked.cold(this) || super.isImmobile();
         }
 
         @Override
         public void tick() {
+            boolean cold = Baked.still(this);
             super.tick();
             if (!(level() instanceof ServerLevel level) || !isAlive()) return;
             // A length with no head is nothing.
@@ -448,7 +483,12 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
             }
             if (heap()) {
                 if (isInWater() || (tickCount + getId()) % 10 == 0 && isInWaterOrRain()) takeIn(level);
-                else if (--risesIn <= 0) rise();
+                else if (!cold && --risesIn <= 0) rise();
+                return;
+            }
+            if (cold) {
+                // It stands where it stood, follows nothing and cuts nobody.
+                setDeltaMovement(0, getDeltaMovement().y, 0);
                 return;
             }
             follow(head.heap() ? null : head.before(this));
@@ -522,6 +562,13 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
         @Override
         public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
             if (taken || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurtServer(level, source, damage);
+            if (heap() && Baked.cold(this)) {
+                // Nothing holds a cold heap together. A blow ends it, as slip would have.
+                if (source.is(DamageTypeTags.IS_FIRE)) return false;
+                taken = true;
+                if (head != null) head.took(this);
+                return super.hurtServer(level, source, Float.MAX_VALUE);
+            }
             if (heap()) {
                 shove(this, source);
                 return false;
@@ -533,7 +580,7 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
 
         @Override
         public void die(DamageSource source) {
-            if (level() instanceof ServerLevel level && !taken && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (level() instanceof ServerLevel level && !taken && !Baked.cold(this) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                 level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, UnderContent.SHARDS.defaultBlockState()), getX(), getY() + 0.5, getZ(), 24, 0.4, 0.4, 0.4, 0.05);
                 fall();
                 return;
@@ -550,6 +597,26 @@ public final class OldCrazing extends PathfinderMob implements Crazing.Doused {
         @Override
         protected void doPush(Entity other) {
             if (!(other instanceof Part) && !(other instanceof OldCrazing)) super.doPush(other);
+        }
+
+        @Override
+        public boolean isPushedByFluid() {
+            return !Baked.cold(this) && super.isPushedByFluid();
+        }
+
+        @Override
+        public void push(double x, double y, double z) {
+            if (!Baked.cold(this)) super.push(x, y, z);
+        }
+
+        @Override
+        public void knockback(double power, double x, double z, DamageSource source, float damage, boolean fromEffect) {
+            if (!Baked.cold(this)) super.knockback(power, x, z, source, damage, fromEffect);
+        }
+
+        @Override
+        public void playAmbientSound() {
+            if (!Baked.cold(this)) super.playAmbientSound();
         }
 
         /** Shards do not breathe. */

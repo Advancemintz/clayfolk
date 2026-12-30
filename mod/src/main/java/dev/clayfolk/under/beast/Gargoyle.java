@@ -72,10 +72,12 @@ public final class Gargoyle extends Baked {
     public void aiStep() {
         super.aiStep();
         flapBefore = flap;
-        flap += ((onGround() ? 0 : 1) - flap) * 0.3f;
+        // One the fire has gone out of folds its wings and drops like a stone. It lands whole, and stands where it landed.
+        boolean cold = cold(this);
+        flap += ((onGround() || cold ? 0 : 1) - flap) * 0.3f;
         // It is heavy, but it does not drop like a stone.
         Vec3 v = getDeltaMovement();
-        if (!onGround() && v.y < 0 && !isNoGravity()) setDeltaMovement(v.multiply(1, 0.7, 1));
+        if (!cold && !onGround() && v.y < 0 && !isNoGravity()) setDeltaMovement(v.multiply(1, 0.7, 1));
     }
 
     @Override

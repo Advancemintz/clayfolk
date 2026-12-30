@@ -53,6 +53,8 @@ final class BossRenderers {
 
     static final class State extends LivingEntityRenderState {
         boolean heap;
+        /** One of the King's own where his fire is out: a statue. */
+        boolean cold;
         /** Each length rides the wave a little after the one before it. */
         float wave;
         /** How far through a bite it is, from 0 to 1. */
@@ -385,12 +387,13 @@ final class BossRenderers {
 
         @Override
         public void submit(PoseStack pose, SubmitNodeCollector to, int light, State s, float yRot, float xRot) {
-            if (!s.heap) to.order(1).submitModel(getParentModel(), s, pose, RenderTypes.eyes(glow), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
+            if (!s.heap && !s.cold) to.order(1).submitModel(getParentModel(), s, pose, RenderTypes.eyes(glow), light, OverlayTexture.NO_OVERLAY, s.outlineColor);
         }
     }
 
     private static final class Renderer<T extends Mob, M extends EntityModel<State>> extends MobRenderer<T, State, M> {
-        private final Identifier picture;
+        /** Its picture, and the one of it as a statue where the King's fire is out. */
+        private final Identifier picture, cold;
         private final BiConsumer<T, State> tell;
         private final float size;
 
@@ -399,6 +402,7 @@ final class BossRenderers {
             super(context, model, shadow);
             this.size = size;
             this.picture = MiniContent.id("textures/entity/beast/" + picture + ".png");
+            cold = MiniContent.id("textures/entity/beast/" + picture + "_cold.png");
             this.tell = tell;
             if (glows) addLayer(new Glow<>(this, picture));
         }
@@ -410,7 +414,7 @@ final class BossRenderers {
 
         @Override
         public Identifier getTextureLocation(State state) {
-            return picture;
+            return state.cold ? cold : picture;
         }
 
         @Override
@@ -418,6 +422,8 @@ final class BossRenderers {
             super.extractRenderState(mob, state, partial);
             state.bite = mob.getSwingAnimation(partial);
             tell.accept(mob, state);
+            state.cold = dev.clayfolk.under.Crazing.cold(mob);
+            if (state.cold) BeastRenderers.still(state, mob.getId());
         }
 
         @Override

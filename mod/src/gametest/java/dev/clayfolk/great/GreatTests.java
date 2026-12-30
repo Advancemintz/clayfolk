@@ -238,9 +238,12 @@ public class GreatTests {
         test.runAfterDelay(30, () -> {
             try {
                 test.assertTrue(!awake.standing(), "one of the Legion who is awake stands still before the King is broken");
+                test.assertTrue(!dev.clayfolk.under.beast.Baked.fireOut(below), "the fire of the baked animals is out while the King stands");
                 // What the King himself calls when he breaks.
                 dev.clayfolk.under.boss.KilnKing.broken().accept(king, p);
                 test.assertTrue(Great.ended(below) && !Ending.broke(below, p) && Hall.throne(below, save, g) == null, "the King's breaking was not heard, or he can be broken twice, or another comes");
+                // The fire of the baked animals goes out with his, in every level.
+                test.assertTrue(dev.clayfolk.under.beast.Baked.fireOut(below) && dev.clayfolk.under.beast.Baked.fireOut(test.getLevel()), "the baked animals burn on after the King");
                 test.assertTrue(Great.ended(below) && Great.ended(test.getLevel()) && dev.clayfolk.court.Acts.count(below.getServer()) == 5 && save.by.equals(p.getUUID()), "nobody knows that the King is broken");
             } catch (Throwable t) {
                 back.run();

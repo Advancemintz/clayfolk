@@ -241,7 +241,7 @@ public final class EmpressTests {
         });
         // Left alone for half a minute she is whole, and her likenesses are gone.
         test.runAfterDelay(60 + Empress.RESTS + 60, () -> {
-            test.assertTrue(e.getHealth() == e.getMaxHealth() && e.bout() == 1 && e.likenesses().isEmpty() && e.isWithinHome(), "left alone she has " + e.getHealth() + " health and " + e.likenesses().size() + " likenesses");
+            test.assertTrue(e.getHealth() == e.getMaxHealth() && e.bout() == 1 && e.likenesses().isEmpty() && e.isWithinHome(), "left alone she has " + e.getHealth() + " health and " + e.likenesses().size() + " likenesses, in bout " + e.bout() + ", at " + test.relativeVec(e.position()));
             Empress read = again(level, e);
             test.assertTrue(read.hasHome() && read.getHomePosition().equals(e.getHomePosition()) && read.getHomeRadius() == 3, "her home is not kept in a save");
             read.discard();
