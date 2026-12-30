@@ -1,0 +1,17 @@
+{
+	"values": [
+		"minecraft:clay",
+		"minecraft:mud",
+		"minecraft:muddy_mangrove_roots",
+		"minecraft:water",
+		"clayfolk:umber",
+		"clayfolk:grog",
+		"clayfolk:ironclay",
+		"clayfolk:kaolin",
+		"clayfolk:first_clay",
+		"clayfolk:streaked_clay",
+		"clayfolk:coiled_clay",
+		"clayfolk:clay_turf",
+		"clayfolk:seep"
+	]
+}

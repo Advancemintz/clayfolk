@@ -1,0 +1,22 @@
+{
+	"layers": {
+		"humanoid": [
+			{
+				"texture": "clayfolk:first_clay_crazed"
+			},
+			{
+				"texture": "clayfolk:first_clay_crazed_glaze",
+				"dyeable": {}
+			}
+		],
+		"humanoid_leggings": [
+			{
+				"texture": "clayfolk:first_clay_crazed"
+			},
+			{
+				"texture": "clayfolk:first_clay_crazed_glaze",
+				"dyeable": {}
+			}
+		]
+	}
+}

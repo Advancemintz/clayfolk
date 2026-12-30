@@ -310,7 +310,9 @@ recipe('kiln', shaped(['###', '#F#', '###'], {'#': 'clayfolk:umber_brick', 'F': 
 PIECES = {'helmet': ('head', ['###', '# #']), 'chestplate': ('chest', ['# #', '###', '###']), 'leggings': ('leg', ['###', '# #', '# #']), 'boots': ('foot', ['# #', '# #'])}
 LOOKS = ['', '_cracked', '_crazed']
 ARMOURS = ('umber', 'grog', 'ironclay', 'kaolin')
-for c in ARMOURS:
+# First clay is not baked into tiles. A piece of it is a piece of ironclay with four balls of first clay worked over it.
+FIRST_COSTS = 4
+for c in ARMOURS + ('first_clay',):
     for look in LOOKS:
         # What is worn on the body, for each look. Leggings have a sheet of their own, as in the game.
         # The second layer is the glaze. It is drawn only on a piece that has a colour, in that colour.
@@ -328,9 +330,17 @@ for c in ARMOURS:
         by_wear = lambda of: {'type': 'minecraft:range_dispatch', 'property': 'minecraft:damage', 'entries': [{'threshold': 0.333, 'model': of('_cracked')}, {'threshold': 0.666, 'model': of('_crazed')}], 'fallback': of('')}
         # A piece that was dipped or glazed has a colour, as a dyed thing has.
         put(f'{A}/items/{name}.json', {'model': {'type': 'minecraft:condition', 'property': 'minecraft:has_component', 'component': 'minecraft:dyed_color', 'on_true': by_wear(glazed), 'on_false': by_wear(model)}})
-        recipe(name, shaped(pattern, {'#': f'clayfolk:{c}_tile'}, f'clayfolk:{name}', 1, 'equipment'), f'clayfolk:{c}_tile', 'combat')
+        if c == 'first_clay':
+            # The piece keeps what the ironclay had on it: its wear, its glaze, what is enchanted on it and its name.
+            recipe(name, {'type': 'minecraft:crafting_transmute', 'category': 'equipment', 'input': f'clayfolk:ironclay_{piece}', 'material': 'clayfolk:first_clay_ball', 'material_count': FIRST_COSTS,
+                          'result': {'id': f'clayfolk:{name}'}}, 'clayfolk:first_clay_ball', 'combat')
+        else:
+            recipe(name, shaped(pattern, {'#': f'clayfolk:{c}_tile'}, f'clayfolk:{name}', 1, 'equipment'), f'clayfolk:{c}_tile', 'combat')
         tag(f'{MC}/item/{where}_armor', f'clayfolk:{name}')
     tag(f'{D}/tags/item/repairs_{c}_armor', f'clayfolk:{c}_ball')
+# What armour of first clay mends itself on: clay and mud, raw clay of every tier, and slip, which is water.
+tag(f'{D}/tags/block/mends_first_clay', 'minecraft:clay', 'minecraft:mud', 'minecraft:muddy_mangrove_roots', 'minecraft:water', 'clayfolk:umber', 'clayfolk:grog', 'clayfolk:ironclay', 'clayfolk:kaolin',
+    'clayfolk:first_clay', 'clayfolk:streaked_clay', 'clayfolk:coiled_clay', 'clayfolk:clay_turf', 'clayfolk:seep')
 put(f'{D}/recipe/mend_clay_armour.json', {'type': 'clayfolk:mending'})
 put(f'{D}/recipe/dip_clay_armour.json', {'type': 'clayfolk:dipping'})
 
@@ -564,6 +574,9 @@ for c in CLAYS:
 for c in ARMOURS:
     for piece in PIECES:
         words[f'item.clayfolk.{c}_{piece}'] = f'{HARD[c]} {piece.capitalize()}'
+for piece in PIECES:
+    words[f'item.clayfolk.first_clay_{piece}'] = f'First Clay {piece.capitalize()}'
+words['item.clayfolk.first_clay_armour.mends_itself'] = 'Mends itself while you stand on clay or mud'
 for name, (said, _, _) in BEASTS.items():
     words[f'entity.clayfolk.{name}'] = said
     words[f'item.clayfolk.{name}_spawn_egg'] = f'{said} Spawn Egg'

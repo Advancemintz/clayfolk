@@ -19,6 +19,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,11 +27,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Armour of baked tiles. Umber and grog protect like iron and wear faster, the cracks show as it wears,
@@ -39,6 +43,10 @@ import net.minecraft.world.item.equipment.EquipmentAssets;
  * <p>Ironclay guards as diamond does and is heavy: each piece makes its wearer {@link #HEAVY} slower and harder to push.
  * Porcelain lies between iron and diamond and is light: each piece makes its wearer {@link #LIGHT} faster, and shards
  * fly at whoever strikes them, {@link #SHARDS} of harm for each piece. It is thin, and wears fastest of all.
+ *
+ * <p>First clay is not baked. A piece of it is a piece of ironclay with first clay worked over it. It guards just under
+ * netherite, weighs nothing, and mends itself: a point of wear every {@link #MENDS_EVERY} ticks while its wearer stands
+ * on clay or mud, or in slip.
  */
 public final class Armour {
     private Armour() {}
@@ -57,6 +65,10 @@ public final class Armour {
     public static final float FIRM = 0.15f;
     /** The harm that each piece of porcelain does to whoever strikes its wearer by hand. */
     public static final float SHARDS = 1;
+    /** A worn piece of first clay mends one point of wear in this many ticks, while its wearer stands on what {@link #MENDS_ON} names. */
+    public static final int MENDS_EVERY = 20;
+    /** Clay and mud, raw clay of every tier, and slip, which is water. */
+    public static final TagKey<Block> MENDS_ON = TagKey.create(Registries.BLOCK, id("mends_first_clay"));
 
     /** A set of one clay. */
     public static final class Set {
@@ -69,6 +81,8 @@ public final class Armour {
 
         /** Whether shards fly from it at whoever strikes its wearer. */
         public final boolean sharp;
+        /** Whether it mends itself on clay. Only first clay does. */
+        public final boolean mendsItself;
 
         /** As iron guards, and no more to it. */
         Set(Clay clay, int wear, int enchants, float mends) {
@@ -80,6 +94,7 @@ public final class Armour {
             this.clay = clay;
             this.mends = mends;
             this.sharp = sharp;
+            mendsItself = clay == Clays.FIRST;
             for (String look : LOOKS) looks.add(ResourceKey.create(EquipmentAssets.ROOT_ID, id(clay.name + look)));
             TagKey<Item> ball = TagKey.create(Registries.ITEM, id("repairs_" + clay.name + "_armor"));
             Map<ArmorType, Integer> each = new EnumMap<>(Map.of(ArmorType.HELMET, guards[0], ArmorType.CHESTPLATE, guards[1], ArmorType.LEGGINGS, guards[2], ArmorType.BOOTS, guards[3], ArmorType.BODY, guards[4]));
@@ -107,9 +122,23 @@ public final class Armour {
     public static final Set IRONCLAY = new Set(Clays.IRONCLAY, 22, 9, 0.25f, new int[] {3, 8, 6, 3, 11}, 2, FIRM, -HEAVY, false);
     // Baked kaolin is porcelain. Iron guards 15 in all and diamond 20: this guards 18, and is the thinnest there is.
     public static final Set PORCELAIN = new Set(Clays.KAOLIN, 7, 15, 0.34f, new int[] {3, 7, 6, 2, 7}, 1, 0, LIGHT, true);
+    // Netherite wears at 37 and guards as diamond does, with a toughness of 3 and 0.1 off a push for each piece.
+    public static final Set FIRST = new Set(Clays.FIRST, 35, 12, 0.25f, new int[] {3, 8, 6, 3, 11}, 2.5f, 0, 0, false);
+    /** The four that are made of baked tiles. First clay is not among them, as it is not among the clays that are built with. */
     public static final List<Set> ALL = List.of(UMBER, GROG, IRONCLAY, PORCELAIN);
 
     public static final RecipeSerializer<MendRecipe> MENDING = Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id("mending"), MendRecipe.SERIALIZER);
+
+    /** Whether somebody stands on clay or mud, or in slip: where armour of first clay mends itself. */
+    public static boolean onClay(Entity who) {
+        return who.getInBlockState().is(MENDS_ON) || who.onGround() && who.getBlockStateOn().is(MENDS_ON);
+    }
+
+    /** A worn piece of first clay mends itself. Asked every tick for each piece a player has. */
+    public static void mend(ItemStack piece, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+        if (slot == null || !slot.isArmor() || !piece.isDamaged() || (level.getGameTime() + slot.ordinal() * 5L) % MENDS_EVERY != 0 || !onClay(owner)) return;
+        piece.setDamageValue(piece.getDamageValue() - 1);
+    }
 
     /** How many pieces of this set someone wears. */
     public static int worn(LivingEntity who, Set set) {
@@ -147,6 +176,7 @@ public final class Armour {
     static void register() {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(out -> {
             for (Set set : ALL) for (ArmorType type : PIECES) out.accept(set.piece(type));
+            for (ArmorType type : PIECES) out.accept(FIRST.piece(type));
         });
     }
 }

@@ -995,5 +995,10 @@
 	"entity.clayfolk.kiln_king.part_3": "%s: overbaked",
 	"entity.clayfolk.glaze_run": "Molten Glaze",
 	"item.clayfolk.kiln_king_spawn_egg": "Kiln King Spawn Egg",
-	"item.clayfolk.kiln_crown": "The Kiln King's Crown"
+	"item.clayfolk.kiln_crown": "The Kiln King's Crown",
+	"item.clayfolk.first_clay_helmet": "First Clay Helmet",
+	"item.clayfolk.first_clay_chestplate": "First Clay Chestplate",
+	"item.clayfolk.first_clay_leggings": "First Clay Leggings",
+	"item.clayfolk.first_clay_boots": "First Clay Boots",
+	"item.clayfolk.first_clay_armour.mends_itself": "Mends itself while you stand on clay or mud"
 }

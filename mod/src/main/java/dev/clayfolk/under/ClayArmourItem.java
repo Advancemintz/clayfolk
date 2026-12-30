@@ -17,7 +17,7 @@ import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.Equippable;
 import org.jspecify.annotations.Nullable;
 
-/** A piece of armour of baked clay. As it wears it looks cracked, in the hand and on the body. */
+/** A piece of armour of clay. As it wears it looks cracked, in the hand and on the body. A piece of first clay mends itself on clay. */
 public final class ClayArmourItem extends Item {
     public final Armour.Set set;
 
@@ -39,6 +39,7 @@ public final class ClayArmourItem extends Item {
     @Override
     public void inventoryTick(ItemStack piece, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
         Glazed.tick(piece, level, owner, slot);
+        if (set.mendsItself) Armour.mend(piece, level, owner, slot);
         Equippable now = piece.get(DataComponents.EQUIPPABLE);
         if (now == null) return;
         ResourceKey<EquipmentAsset> right = set.looks.get(look(piece));
@@ -61,6 +62,7 @@ public final class ClayArmourItem extends Item {
         }
         if (set == Armour.GROG) lines.accept(Component.translatable("item.clayfolk.grog_armour.eases").withStyle(ChatFormatting.BLUE));
         if (set.sharp) lines.accept(Component.translatable("item.clayfolk.kaolin_armour.shards").withStyle(ChatFormatting.BLUE));
+        if (set.mendsItself) lines.accept(Component.translatable("item.clayfolk.first_clay_armour.mends_itself").withStyle(ChatFormatting.BLUE));
         lines.accept(Component.translatable("item.clayfolk.clay_armour.mends", Component.translatable(set.clay.ball.getDescriptionId())).withStyle(ChatFormatting.GRAY));
     }
 

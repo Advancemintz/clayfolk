@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "clayfolk:item/first_clay_chestplate_cracked",
+		"layer1": "clayfolk:item/first_clay_chestplate_cracked_glaze"
+	}
+}

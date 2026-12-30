@@ -117,6 +117,7 @@
 			"dev.clayfolk.under.EmpressClientTest",
 			"dev.clayfolk.under.PotterToolsClientTest",
 			"dev.clayfolk.under.FirstClayClientTest",
+			"dev.clayfolk.under.FirstClayArmourClientTest",
 			"dev.clayfolk.under.KilnKingClientTest",
 			"dev.clayfolk.under.FireOutClientTest",
 			"dev.clayfolk.city.SeepClientTest",

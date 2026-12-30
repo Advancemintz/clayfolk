@@ -426,7 +426,7 @@ def crack_lines(name, on, lines, long):
     return out
 
 
-def worn_look(name, img, on, look):
+def worn_look(name, img, on, look, crack=(30, 22, 20)):
     """Cracks for the second look. More of them for the third, a duller colour, and bits gone."""
     al = on * 255.0
     if look == 0:
@@ -442,7 +442,7 @@ def worn_look(name, img, on, look):
             i = r.integers(len(ys))
             al[ys[i], xs[i]] = 0
             lines[max(0, ys[i] - 1):ys[i] + 2, max(0, xs[i] - 1):xs[i] + 2] = np.maximum(lines[max(0, ys[i] - 1):ys[i] + 2, max(0, xs[i] - 1):xs[i] + 2], 0.5)
-    return mix(img, (30, 22, 20), lines * 0.85), al
+    return mix(img, crack, lines * 0.85), al
 
 
 def tiled(name, h, w, base, joint, on, step=4):
@@ -492,12 +492,24 @@ def glaze_over(new, img, al, step, bare):
 
 
 # Ironclay is laid in larger plates with studs. Porcelain is all but smooth, with a blue line.
-STEP = {'umber': (3, 4), 'grog': (3, 4), 'ironclay': (4, 5), 'kaolin': (3, 4)}
+STEP = {'umber': (3, 4), 'grog': (3, 4), 'ironclay': (4, 5), 'kaolin': (3, 4), 'first_clay': (4, 5)}
 STUD, LINE = (150, 96, 84), (70, 104, 176)
-for c in ('umber', 'grog', 'ironclay', 'kaolin'):
-    base, joint = PALETTE[c][1], PALETTE[c][3]
-    if c == 'kaolin':
-        joint = (204, 210, 222)
+# First clay is nearly black. Its cracks are pale, and small lights sit in it as they do in the clay.
+CRACK = {'first_clay': (150, 140, 200)}
+SPARKS = [(255, 226, 150), (150, 232, 220), (238, 170, 200), (210, 214, 255), (176, 150, 255)]
+
+
+def sparks(name, img, on, one_in):
+    """First clay: here and there a small light."""
+    r = rng(name + 'sparks')
+    ys, xs = np.nonzero(on)
+    for _ in range(max(2, len(ys) // one_in)):
+        i = r.integers(len(ys))
+        img[ys[i], xs[i]] = np.array(SPARKS[r.integers(len(SPARKS))]) * 0.85
+    return img
+
+
+def armour_of(c, base, joint):
     for piece, rows in SHAPES.items():
         on = np.zeros((N, N), bool)
         for y, row in enumerate(rows):
@@ -508,11 +520,13 @@ for c in ('umber', 'grog', 'ironclay', 'kaolin'):
             img = studs(img, on, STEP[c][0], STUD)
         if c == 'kaolin':
             img = lined(img, on, LINE)
-        # A dark rim, so that the piece stands out in a slot.
+        # A dark rim, so that the piece stands out in a slot. Of first clay the rim is the lighter part, or nothing of it would show.
         rim = on & ~(np.roll(on, 1, 0) & np.roll(on, -1, 0) & np.roll(on, 1, 1) & np.roll(on, -1, 1))
-        img = mix(img, darker(joint, 0.8) if c != 'kaolin' else (120, 132, 156), rim * 0.9)
+        img = mix(img, {'kaolin': (120, 132, 156), 'first_clay': (84, 78, 122)}.get(c, darker(joint, 0.8)), rim * 0.9)
+        if c == 'first_clay':
+            img = sparks(f'{c}_{piece}', img, on & ~rim, 14)
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            shown, al = worn_look(f'{c}_{piece}', img, on, look)
+            shown, al = worn_look(f'{c}_{piece}', img, on, look, CRACK.get(c, (30, 22, 20)))
             save(f'{c}_{piece}{word}', shown, al, kind='item')
             save(f'{c}_{piece}{word}_glaze', *glaze_over(img, shown, al, STEP[c][0], rim), kind='item')
 
@@ -551,12 +565,21 @@ for c in ('umber', 'grog', 'ironclay', 'kaolin'):
             # The darker rims of the others are blue here.
             img = mix(img, LINE, (shade < 0.75) * 0.75)
             img = img * np.where(shade < 0.75, 1, 0.5 + 0.5 * shade)[:, :, None]
+        elif c == 'first_clay':
+            # The rims of the others are darker. These are lighter, and the lights are in the plates.
+            img = mix(img, (84, 78, 122), (shade < 0.75) * 0.8)
+            img = sparks(f'{c}_{kind}', img, on & (shade >= 0.75), 26)
         else:
             img = img * shade[:, :, None]
         for look, word in enumerate(('', '_cracked', '_crazed')):
-            shown, al = worn_look(f'{c}_{kind}', img, on, look)
+            shown, al = worn_look(f'{c}_{kind}', img, on, look, CRACK.get(c, (30, 22, 20)))
             save(f'{c}{word}', shown, al, kind=f'entity/equipment/{kind}')
             save(f'{c}{word}_glaze', *glaze_over(img, shown, al, STEP[c][1], shade < 0.75), kind=f'entity/equipment/{kind}')
+
+
+for c in ('umber', 'grog', 'ironclay', 'kaolin'):
+    armour_of(c, PALETTE[c][1], (204, 210, 222) if c == 'kaolin' else PALETTE[c][3])
+armour_of('first_clay', (40, 37, 62), (16, 14, 28))
 
 # The four cones that seal the Great Kiln: a thin leaning pyramid on a pat of clay, each of its own clay.
 for name, col, dot in (('wet', (126, 142, 122), (86, 104, 96)), ('shard', (190, 160, 122), (88, 70, 60)), ('ember', (232, 120, 44), (255, 214, 120)), ('white', (236, 238, 240), (176, 190, 204))):
