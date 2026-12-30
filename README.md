@@ -16,7 +16,7 @@ A Minecraft mod about tiny clay people and the unknown giant they live near: you
 
 ## Playing
 
-Put `clayfolk-0.23.0.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
+Put `clayfolk-0.23.1.jar` and Fabric API 0.170.1 or newer in the `mods` folder of a Fabric 26.4.1 game with Java 25. Make a backup before using it in a world you care about. Worlds from older versions open in this one. Don't go back to an older version without that backup: Minecraft removes blocks the old version doesn't have.
 
 If the saved cities can't be read, Clayfolk pauses them, leaves the file as it is, puts a copy called `cities.dat.broken` beside it, and tells the world's owner and admins in red what to do.
 
@@ -360,6 +360,7 @@ If a rival takes the offer, it gives you its answer to bring home. Without that 
 - At the bottom is a **well**, a small room of clay, and in its wall a glowing **crack** that nothing can break. It is half a block wide. You do not fit.
 - A ball of umber in an awkward potion brews the shrinking potion. Drink it and walk into the crack.
 - You come out below at your own size, at the foot of a root that comes down from the sky. One piece of their world up here is one block down there. The time you had left to be small waits for you. Walk back into the light in the root and you step out of the crack small again, with that time, and grow when there is room.
+- Everything soft below has the blue-grey of the clay you know from above, darker where it is wet and paler where it dries. What is baked has the colour of terracotta.
 - The land near where you arrive is wet: the **Slipmarsh** and the **Coil Downs**, with caves under them. Umber lies in the ground there, and any shovel digs it. Far off, in a direction that depends on the world, the land dries out ring by ring: steppe, flats, wastes of shards, the Kilnlands, and at the heart of them the Great Kiln, with white heights behind it. Grog, ironclay and kaolin lie out there and cannot be dug yet.
 - A bed works below. Without one, dying there wakes you above, at the crack you went in by.
 - A city whose mine has gone below iron breaks through in the end. Then there is a small pit by the mouth of its mine, with a crack in its side.

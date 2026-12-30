@@ -20,12 +20,12 @@
 		"minecraft:gameplay/nether_portal_spawns_piglin": false,
 		"minecraft:gameplay/can_start_raid": false,
 		"minecraft:gameplay/can_pillager_patrol_spawn": false,
-		"minecraft:visual/ambient_light_color": "#0d0a08",
-		"minecraft:visual/cloud_color": "#ccd9c9b0",
+		"minecraft:visual/ambient_light_color": "#0a0b0d",
+		"minecraft:visual/cloud_color": "#ccdde1ea",
 		"minecraft:visual/cloud_height": 236.33,
-		"minecraft:visual/fog_color": "#d6c4a4",
+		"minecraft:visual/fog_color": "#c6ccd8",
 		"minecraft:visual/has_sky_occluder": true,
-		"minecraft:visual/sky_color": "#b99a72"
+		"minecraft:visual/sky_color": "#a4adc0"
 	},
 	"coordinate_scale": 1.0,
 	"default_clock": "minecraft:overworld",

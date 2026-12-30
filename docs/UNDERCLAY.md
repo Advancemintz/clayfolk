@@ -322,7 +322,7 @@ As built in 0.19: each door below is the foot of a root that comes down out of t
 | Land | Looks like | Who lives there | Clay found |
 |---|---|---|---|
 | **Slipmarsh** | Rivers of liquid clay, reed beds, houses on stilts | Soft fishers | Umber |
-| **Coil Downs** | Green-grey hills with spiral ridges, forests of coiled clay, fields | Most Soft towns, and Coilhaven | Umber |
+| **Coil Downs** | Blue-grey hills under a pale green turf, with spiral ridges, forests of coiled clay, fields | Most Soft towns, and Coilhaven | Umber |
 | **Leatherhard Steppe** | Firm carved canyons, pictures scratched into the cliffs | Soft nomads on urnbacks | A little grog |
 | **Bonedry Flats** | Pale cracked ground that crumbles under you | Almost nobody | None |
 | **Shardwastes** | A sea of broken pots, some as big as hills | Sherdlings, scavengers, the Mended | Grog |
@@ -332,6 +332,8 @@ As built in 0.19: each door below is the foot of a root that comes down out of t
 | **The Great Kiln** | One place, in the middle of the baked lands | The Kiln King | First clay, under it |
 
 Lands get drier and hotter towards the Great Kiln, so the way in is also the way up the tiers.
+
+**The colours** come from the clay of the world above. [User] Since 0.23.1 everything soft below is a shade of that one blue-grey: the ground and the caves a little darker, as wet clay is, slip the colour itself, coiled clay between the two, and the turf and the reeds the same leaning to green. Where the land dries it pales and warms a little, to light grey on the steppe and nearly white on the flats. The sky and the haze are the same blue-grey over the wet lands and pale with the land. What is baked has the colour clay bakes to above: the orange and red of terracotta in the Shardwastes and the Kilnlands, and an orange haze over them. So the line between soft and baked is also the line between cool and warm. The rare clays keep colours of their own. The numbers are at the top of `mod/tools/underclay_textures.py` and by the biomes in `mod/tools/underclay_data.py`.
 
 As built in 0.22: pools of raw glaze in the halls of the caves. The land is cut into squares of 96 blocks, and the seed picks one spot in each. Three squares in four are tried. If a hall lies under the spot, six blocks high or more and with a roof of its own, a pool is set into its floor: a bowl of calcite, three to five blocks from the middle to the rim, with raw glaze in it, two blocks deep in the middle. A pool is green, brown or blue, which makes no difference to what is made of it, and gives a little light. About one spot in thirteen has such a hall, so one square in eighteen has a pool: one to every 400 blocks each way, under every land but the Great Kiln. None lies under the lair of Old Crazing, lower than the slip in the caves, or nearer than ten blocks to the ground above. Raw glaze does not run. Wading through it is slow. A glass bottle takes one block of it, and a pool is not filled again: one holds 40 to 120 bottles. The land lays a pool when it is first made, so land that was made before 0.22 has none. `Grottos.nearest` says where the nearest pool is. The Glaze Grottos are not a land of their own with their own name on the map yet: they are the caves.
 

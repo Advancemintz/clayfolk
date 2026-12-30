@@ -423,18 +423,18 @@ put(f'{D}/dimension_type/underclay.json', {
         'minecraft:gameplay/nether_portal_spawns_piglin': False,
         'minecraft:gameplay/can_start_raid': False,
         'minecraft:gameplay/can_pillager_patrol_spawn': False,
-        'minecraft:visual/ambient_light_color': '#0d0a08',
-        'minecraft:visual/cloud_color': '#ccd9c9b0',
+        'minecraft:visual/ambient_light_color': '#0a0b0d',
+        'minecraft:visual/cloud_color': '#ccdde1ea',
         'minecraft:visual/cloud_height': 236.33,
-        'minecraft:visual/fog_color': '#d6c4a4',
+        'minecraft:visual/fog_color': '#c6ccd8',
         'minecraft:visual/has_sky_occluder': True,
-        'minecraft:visual/sky_color': '#b99a72'},
+        'minecraft:visual/sky_color': '#a4adc0'},
     'coordinate_scale': 1.0, 'default_clock': 'minecraft:overworld', 'has_ceiling': False, 'has_ender_dragon_fight': False, 'has_skylight': True,
     'height': 320, 'infiniburn': '#minecraft:infiniburn_overworld', 'logical_height': 320, 'min_y': 0, 'monster_spawn_block_light_limit': 0,
     'monster_spawn_light_level': {'type': 'minecraft:uniform', 'max_inclusive': 7, 'min_inclusive': 0}, 'timelines': '#minecraft:in_overworld'})
 
 
-def biome(name, temperature, downfall, rain, water, sky=None, fog=None, water_fog='#8a7d66'):
+def biome(name, temperature, downfall, rain, water, sky=None, fog=None, water_fog='#788090'):
     attributes = {'minecraft:visual/water_fog_color': water_fog, 'minecraft:visual/water_fog_end_distance': {'argument': 0.3, 'modifier': 'multiply'}}
     if sky:
         attributes['minecraft:visual/sky_color'] = sky
@@ -443,15 +443,17 @@ def biome(name, temperature, downfall, rain, water, sky=None, fog=None, water_fo
     put(f'{D}/worldgen/biome/{name}.json', {'attributes': attributes, 'carvers': [], 'downfall': downfall, 'effects': {'water_color': water}, 'features': [], 'has_precipitation': rain, 'temperature': temperature})
 
 
-SLIP = '#b5a58c'
-biome('slipmarsh', 0.8, 0.9, True, SLIP, fog='#cfc3ac')
+# Slip is clay in water, and has the colour of the clay above. The wet lands have a haze of the same; where the land
+# dries the haze pales and warms, and over the baked lands it is the colour of fired clay.
+SLIP = '#a0a6b3'
+biome('slipmarsh', 0.8, 0.9, True, SLIP, fog='#bcc3d0')
 biome('coil_downs', 0.7, 0.7, True, SLIP)
-biome('leatherhard_steppe', 1.2, 0.2, False, SLIP, sky='#c2a070', fog='#dcc49a')
-biome('bonedry_flats', 2.0, 0.0, False, SLIP, sky='#cdb48c', fog='#e6d8ba')
-biome('shardwastes', 2.0, 0.0, False, '#a8866a', sky='#c09468', fog='#d9b48a')
-biome('kilnlands', 2.0, 0.0, False, '#a8755a', sky='#c2814e', fog='#d99a62')
+biome('leatherhard_steppe', 1.2, 0.2, False, SLIP, sky='#b4b4bc', fog='#d0cecc')
+biome('bonedry_flats', 2.0, 0.0, False, SLIP, sky='#c8c2b8', fog='#e4ddd0')
+biome('shardwastes', 2.0, 0.0, False, '#a8866a', sky='#c09468', fog='#d9b48a', water_fog='#8a7d66')
+biome('kilnlands', 2.0, 0.0, False, '#a8755a', sky='#c2814e', fog='#d99a62', water_fog='#8a7d66')
 biome('kaolin_heights', 0.0, 0.4, True, '#cfd6dc', sky='#c4c8cc', fog='#e2e4e4', water_fog='#aab4bc')
-biome('great_kiln', 2.0, 0.0, False, '#a8755a', sky='#a8552e', fog='#c26a38')
+biome('great_kiln', 2.0, 0.0, False, '#a8755a', sky='#a8552e', fog='#c26a38', water_fog='#8a7d66')
 biome('glaze_grottos', 0.8, 0.4, False, SLIP)
 
 for c in ('wet', 'shard', 'ember', 'white'):

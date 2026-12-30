@@ -48,7 +48,12 @@ def save(name, img, alpha=None, kind='block'):
     Image.fromarray(np.dstack([np.clip(img, 0, 255), a]).astype(np.uint8), 'RGBA').save(f'{OUT}/{kind}/{name}.png')
 
 
-UMBER, CLAY, MARL = (138, 78, 50), (160, 166, 179), (146, 134, 112)
+# The land below takes its colours from the clay of the world above: CLAY is the middle of that block. What is wet is
+# darker, what dries is paler and a little warmer, what grows on it leans to green, and what is baked has the colour
+# clay bakes to above. The rare clays keep colours of their own.
+UMBER, CLAY = (138, 78, 50), (160, 166, 179)
+MARL, COIL, TURF, REED = (126, 132, 146), (134, 142, 160), (128, 152, 150), (126, 152, 150)
+LEATHERHARD, BONEDRY, BONEDRY_CRACK = (184, 178, 172), (226, 228, 232), (146, 152, 166)
 
 save('umber', clay('umber', UMBER, 0.13, 0.07))
 save('baked_umber', clay('baked', (163, 95, 60), 0.05, 0.03, 2))
@@ -91,7 +96,7 @@ save('seep', mix(wet, (214, 222, 235), gloss))
 save('marl', clay('marl', MARL, 0.07, 0.05) * (1 + 0.04 * np.sin(np.arange(N) * 1.3)[:, None, None]))
 
 # Coiled clay: ropes of clay laid on each other, and a spiral where one is cut through.
-GREEN = (118, 134, 112)
+GREEN = COIL
 c = clay('coil', GREEN, 0.05, 0.04)
 band = np.array([0.16, 0.06, -0.06, -0.24] * 4)
 save('coiled_clay', c * (1 + band[:, None, None]))
@@ -106,7 +111,7 @@ for i in range(400):
 save('coiled_clay_top', top * (1 - 0.26 * sp[:, :, None]))
 
 # Turf.
-turf = clay('turf', (110, 128, 102), 0.12, 0.08)
+turf = clay('turf', TURF, 0.12, 0.08)
 r = rng('tufts')
 tuft = (r.random((N, N)) < 0.12) * 0.18
 save('clay_turf_top', turf * (1 + tuft[:, :, None]))
@@ -115,10 +120,10 @@ m = np.zeros((N, N))
 for x in range(N):
     depth = 2 + int(r.integers(0, 3))
     m[:depth, x] = 1
-save('clay_turf_side', mix(side, (110, 128, 102), m) * (1 + 0.1 * (r.random((N, N, 1)) - 0.5) * m[:, :, None]))
+save('clay_turf_side', mix(side, TURF, m) * (1 + 0.1 * (r.random((N, N, 1)) - 0.5) * m[:, :, None]))
 
 # Leatherhard: firm and smooth, with the marks of a tool.
-l = clay('leather', (170, 138, 94), 0.05, 0.03, 2)
+l = clay('leather', LEATHERHARD, 0.05, 0.03, 2)
 marks = np.zeros((N, N))
 for y in (3, 9, 13):
     marks[y, :] = -0.07
@@ -126,7 +131,7 @@ for y in (3, 9, 13):
 save('leatherhard', l * (1 + marks[:, :, None]))
 
 # Bone dry: pale, and cracked like a dry lake.
-d = clay('bonedry', (222, 211, 189), 0.04, 0.03)
+d = clay('bonedry', BONEDRY, 0.04, 0.03)
 r = rng('cracks')
 pts = r.random((7, 2)) * N
 best = np.full((N, N), 99.0)
@@ -136,7 +141,7 @@ for y in range(N):
         ds = sorted(min(abs(x - px), N - abs(x - px)) ** 2 + min(abs(y - py), N - abs(y - py)) ** 2 for px, py in pts)
         best[y, x], second[y, x] = ds[0] ** 0.5, ds[1] ** 0.5
 edge = (second - best) < 0.9
-save('bonedry', mix(d, (150, 136, 112), edge * 0.8))
+save('bonedry', mix(d, BONEDRY_CRACK, edge * 0.8))
 
 # Shards: bits of pots of every colour of fired clay.
 r = rng('shards')
@@ -216,7 +221,7 @@ for x, top in ((2, 5), (5, 1), (8, 6), (10, 3), (13, 7)):
         px = x + (lean if y < top + 4 else 0)
         px = min(N - 1, max(0, px))
         shadev = 0.85 + 0.3 * r.random()
-        img[y, px] = np.array((122, 138, 104)) * shadev
+        img[y, px] = np.array(REED) * shadev
         al[y, px] = 255
     for dy in range(3):
         px = min(N - 1, max(0, x + lean))

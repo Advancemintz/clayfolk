@@ -41,15 +41,15 @@ public final class UnderContent {
     public static final Block CRACK_LIGHT = block("crack_light", CrackLightBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(-1, 3600000).sound(BlockSoundSets.STONE)
             .noCollision().lightLevel(s -> 12).pushReaction(PushReaction.IMMOVEABLE).noLootTable());
     /** What the land below is made of under its skin. It is no clay that anybody can use. */
-    public static final Block MARL = block("marl", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_LIGHT_GRAY).strength(1.1f, 2).sound(BlockSoundSets.PACKED_MUD));
+    public static final Block MARL = block("marl", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(1.1f, 2).sound(BlockSoundSets.PACKED_MUD));
     /** What grows there in place of wood: clay that wound itself up. */
-    public static final Block COILED_CLAY = block("coiled_clay", RotatedPillarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_GREEN).strength(1, 2).sound(BlockSoundSets.PACKED_MUD));
+    public static final Block COILED_CLAY = block("coiled_clay", RotatedPillarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.CLAY).strength(1, 2).sound(BlockSoundSets.PACKED_MUD));
     /** The green-grey skin of the downs. */
-    public static final Block CLAY_TURF = block("clay_turf", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_LIGHT_GREEN).strength(0.7f).sound(BlockSoundSets.PACKED_MUD));
+    public static final Block CLAY_TURF = block("clay_turf", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.GLOW_LICHEN).strength(0.7f).sound(BlockSoundSets.PACKED_MUD));
     /** Clay that has dried firm, as the steppe is. */
-    public static final Block LEATHERHARD = block("leatherhard", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_YELLOW).strength(1.4f, 3).sound(BlockSoundSets.PACKED_MUD));
+    public static final Block LEATHERHARD = block("leatherhard", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY).strength(1.4f, 3).sound(BlockSoundSets.PACKED_MUD));
     /** Clay with no water left in it at all. Pale, and it breaks easily. */
-    public static final Block BONEDRY = block("bonedry", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_WHITE).strength(0.4f).sound(BlockSoundSets.GRAVEL));
+    public static final Block BONEDRY = block("bonedry", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(0.4f).sound(BlockSoundSets.GRAVEL));
     /** Broken pots, as far as anyone can see. */
     public static final Block SHARDS = block("shards", Block::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_ORANGE).strength(0.8f).sound(BlockSoundSets.GRAVEL));
     /** The clays of the lands further in. Soft like umber, but each only comes off in one piece under the loop made of the one before. */
@@ -61,7 +61,7 @@ public final class UnderContent {
     /** What a crack sends down from the roof of the world to the ground. At its foot is the door. */
     public static final Block TAPROOT = block("taproot", RotatedPillarBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_BROWN).strength(2, 3).sound(BlockSoundSets.WOOD));
     /** Stands in shallow slip. */
-    public static final Block REED = block("clay_reed", ReedBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_LIGHT_GREEN).instabreak().noCollision().sound(BlockSoundSets.WET_GRASS)
+    public static final Block REED = block("clay_reed", ReedBlock::new, BlockBehaviour.Properties.of().mapColor(MapColor.GLOW_LICHEN).instabreak().noCollision().sound(BlockSoundSets.WET_GRASS)
             .pushReaction(PushReaction.POPPED).replaceable());
 
     public static final Item UMBER_BALL = item("umber_ball", Item::new);

@@ -1,17 +1,17 @@
 {
 	"attributes": {
-		"minecraft:visual/water_fog_color": "#8a7d66",
+		"minecraft:visual/water_fog_color": "#788090",
 		"minecraft:visual/water_fog_end_distance": {
 			"argument": 0.3,
 			"modifier": "multiply"
 		},
-		"minecraft:visual/sky_color": "#c2a070",
-		"minecraft:visual/fog_color": "#dcc49a"
+		"minecraft:visual/sky_color": "#b4b4bc",
+		"minecraft:visual/fog_color": "#d0cecc"
 	},
 	"carvers": [],
 	"downfall": 0.2,
 	"effects": {
-		"water_color": "#b5a58c"
+		"water_color": "#a0a6b3"
 	},
 	"features": [],
 	"has_precipitation": false,
